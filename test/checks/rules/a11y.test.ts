@@ -469,6 +469,7 @@ const read = (part: Record<string, unknown> = {}, texts: Record<string, unknown>
     unsure: false,
     ...text,
   })),
+  fill: null,
   ...part,
 });
 

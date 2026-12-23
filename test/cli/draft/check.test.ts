@@ -180,7 +180,7 @@ test('with a browser, its findings and screenshots are listed', async () => {
       '  fix     a11y/image-alt  src/tsx/sections/Hero.tsx:6:7  sections/Hero:section/h1',
       '          Images must have alternative text',
       '          Add alt text.',
-      `Screenshots: 2 in ${join(h.draftDir, 'v1', 'build', 'shots')}`,
+      `Screenshots: 3 in ${join(h.draftDir, 'v1', 'build', 'shots')}`,
       `Results: ${join(json, 'checks.json')}`,
     ].join('\n'),
   );
@@ -219,15 +219,15 @@ test('--deep visits the deep widths too, writes deep: true and says so', async (
       [390, true, join(h.draftDir, 'v1', 'build', 'shots', 'filled-390.png')],
       [1280, true, join(h.draftDir, 'v1', 'build', 'shots', 'filled-1280.png')],
       [768, false, null],
+      [1920, false, join(h.draftDir, 'v1', 'build', 'shots', 'filled-1920.png')],
       [1024, false, null],
       [1440, false, null],
-      [1920, false, null],
       [2560, false, null],
     ],
   );
   assert.deepEqual((h.out.at(-1) ?? '').split('\n').slice(-3), [
-    'Deep check: the stress passes ran, and the widths 1024, 1440, 1920, 2560 were checked too.',
-    `Screenshots: 2 in ${join(h.draftDir, 'v1', 'build', 'shots')}`,
+    'Deep check: the stress passes ran, and the widths 1024, 1440, 2560 were checked too.',
+    `Screenshots: 3 in ${join(h.draftDir, 'v1', 'build', 'shots')}`,
     `Results: ${join(h.draftDir, 'v1', 'build', 'json', 'checks.json')}`,
   ]);
   assert.equal(savedDeep(h.draftDir), true);

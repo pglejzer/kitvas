@@ -1,10 +1,13 @@
-// A check's pages stand at their page address (`pageAddress`), which the browser answers from the
-// disk through the context's routing: nothing of it goes over the network, and the page reads the
-// rules of the sheets it links as it does in the studio. Every other request goes as before.
+// A check's pages stand at their page address (`pageAddress`), answered from the disk: they read the
+// rules of the sheets they link as they do in the studio. In a session kitvas launched, the page
+// server answers them (`page-server.ts`); the studio's shared browser and the offline pages, which
+// cannot reach it, are answered through the context's routing. Every other request goes as before.
 
-import { dirname, isAbsolute, relative } from 'node:path';
+import { dirname } from 'node:path';
 import { PAGE_ORIGIN, pageFile } from '../../../shared/index.ts';
+import { inside, type PageServer, ROOT_HEADER } from './page-server.ts';
 
+type Browser = import('playwright-core').Browser;
 type BrowserContext = import('playwright-core').BrowserContext;
 type Page = import('playwright-core').Page;
 
@@ -15,22 +18,38 @@ type Page = import('playwright-core').Page;
  */
 export const buildOf = (page: string): string => dirname(dirname(page));
 
+/** The page server of each browser kitvas launched, which resolves the page address to it. */
+const servers = new WeakMap<Browser, PageServer>();
+
+/** Pages of `browser`'s contexts are answered by `server` from now on. */
+export function serveFrom(browser: Browser, server: PageServer): void {
+  servers.set(browser, server);
+}
+
 /**
- * Each request of the context to a page address gets its file under `root`, typed by its
- * extension; a folder, a missing file and any file outside `root` get 404.
+ * Each request of the context to a page address gets its file under `root`; a folder, a missing
+ * file and any file outside `root` get 404. A context of a browser with a page server only carries
+ * its root's token; any other is answered through its routing.
  */
 export async function answerFromDisk(context: BrowserContext, root: string): Promise<void> {
-  const inside = (file: string): boolean => {
-    const from = relative(root, file);
-    return !from.startsWith('..') && !isAbsolute(from);
-  };
+  const browser = context.browser();
+  const server = browser === null ? undefined : servers.get(browser);
+  if (server === undefined) return routeFromDisk(context, root);
+  await context.setExtraHTTPHeaders({ [ROOT_HEADER]: server.register(root) });
+}
+
+/**
+ * As `answerFromDisk`, through the context's routing, typed by extension: for an offline context,
+ * which blocks requests to the page server.
+ */
+export async function routeFromDisk(context: BrowserContext, root: string): Promise<void> {
   await context.route(
     (url) => url.origin === PAGE_ORIGIN,
     async (route) => {
       const file = pageFile(route.request().url());
       const answered =
         file !== undefined &&
-        inside(file) &&
+        inside(root, file) &&
         (await route.fulfill({ path: file }).then(
           () => true,
           () => false,

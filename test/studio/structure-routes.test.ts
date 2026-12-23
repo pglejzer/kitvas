@@ -17,7 +17,7 @@ import { etagOf } from '../../src/studio/http/etag.ts';
 import { NOW, tempDrafts } from '../helpers/draft/drafts.ts';
 import { call, studioOver } from '../helpers/studio/studio.ts';
 
-const BASE = { id: 'kitvas-ui', version: '1.6.0', hash: 'b'.repeat(64) };
+const BASE = { id: 'kitvas-ui', version: '1.7.0', hash: 'b'.repeat(64) };
 const TSX_FILE = 'src/tsx/sections/Pricing.tsx';
 const SECTION = 'sections/Pricing:section';
 const CARD = `${SECTION}/Stack/Card`;
@@ -130,7 +130,13 @@ test("the palette route answers the kit's components, icons and sections", async
     assert.equal(button?.accepts, true);
     assert.equal(palette.icons?.component, 'Icon');
     assert.deepEqual(palette.sections, [
-      { slug: 'landing', section: 'hero', purpose: 'Say hello.' },
+      {
+        slug: 'landing',
+        title: 'Landing',
+        section: 'hero',
+        purpose: 'Say hello.',
+        picture: null,
+      },
     ]);
   } finally {
     await studio.close();

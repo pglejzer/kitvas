@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import type { Problems, ProtectedItem, RawFinding, VisitInput } from '../../../src/checks/index.ts';
 import {
   beforeProblemFindings,
+  countedProblems,
   protectedFindings,
   reworkScore,
 } from '../../../src/checks/index.ts';
@@ -114,6 +115,53 @@ test('a field is found by its label, and a brand by its alt', () => {
   assert.equal(protectedFindings([item('brand', 'brand', 'Globex')], [v]).length, 1);
 });
 
+const link = (name: string, part: Partial<ReturnType<typeof node>> = {}) =>
+  node({
+    tag: 'a',
+    action: {
+      kind: 'link',
+      name,
+      text: '',
+      href: '/',
+      submit: false,
+      disabled: false,
+      menu: false,
+      lines: 1,
+    },
+    ...part,
+  });
+
+test('a brand drawn as an svg is found by the name of the link around it', () => {
+  // The first node is hidden, so the link is not at the index its place in the visible list gives.
+  const v = at(390, [
+    node({ hidden: true }),
+    link('Go to the home page'),
+    node({ tag: 'svg', parent: 1 }),
+  ]);
+  assert.deepEqual(protectedFindings([item('brand', 'brand', 'Go to the home page')], [v]), []);
+  assert.equal(protectedFindings([item('brand', 'brand', 'Globex')], [v]).length, 1);
+});
+
+test('a brand drawn as an svg is found by its own name outside any link', () => {
+  const v = at(390, [node({ tag: 'svg', svgName: 'Acme logo' })]);
+  assert.deepEqual(protectedFindings([item('brand', 'brand', 'Acme')], [v]), []);
+});
+
+test('twin: a link with the brand name and no picture in it is no brand', () => {
+  const v = at(390, [link('Go to the home page')]);
+  assert.equal(protectedFindings([item('brand', 'brand', 'Go to the home page')], [v]).length, 1);
+});
+
+test('an item with widths is asked for there only', () => {
+  const search: ProtectedItem = { ...item('field-1', 'text', 'Search products'), widths: [390] };
+  const phone = at(390, [textNode('Search products')]);
+  const laptop = at(1280, [textNode('Something else')]);
+  assert.deepEqual(protectedFindings([search], [phone, laptop]), []);
+  const missing = protectedFindings([search], [at(390, [textNode('Bye')]), laptop]);
+  assert.equal(missing.length, 1);
+  assert.deepEqual(missing[0]?.widths, [390]);
+});
+
 const actionNode = (name: string) =>
   node({
     tag: 'button',
@@ -211,6 +259,30 @@ test('reworkScore gives exact numbers', () => {
   const after = [finding('ui/a'), finding('ui/b'), finding('ui/b'), finding('ui/b')];
   // a: 3 -> 1 (fixed 2, left 1); b: 2 -> 3 (fixed 0, left 2); c: 1 -> 0 (fixed 1, left 0)
   assert.deepEqual(reworkScore(before, after), { fixed: 3, left: 3 });
+});
+
+test('a rule about composition counts neither as fixed nor as left, nor as a problem to show', () => {
+  const original: Problems = {
+    counts: { 'ui/nested-frame': 40, 'ui/centered-text': 5, 'a11y/control-contrast': 4 },
+    findings: [],
+  };
+  assert.equal(countedProblems(original), 4);
+  // The composition rules are gone from the new page; the contrast rule is down to one.
+  assert.deepEqual(reworkScore(original, [finding('a11y/control-contrast')]), {
+    fixed: 3,
+    left: 1,
+  });
+  // They fire as often as before, and only the rule about broken output is asked about.
+  const worse = [
+    ...Array.from({ length: 40 }, () => finding('ui/nested-frame')),
+    finding('ui/centered-text'),
+    ...Array.from({ length: 4 }, () => finding('a11y/control-contrast')),
+  ];
+  assert.deepEqual(reworkScore(original, worse), { fixed: 0, left: 4 });
+  assert.deepEqual(
+    beforeProblemFindings(original, worse).map((one) => one.message.params.rule),
+    ['a11y/control-contrast'],
+  );
 });
 
 // KB-318: the owner's home page rework (2026-12-09) kept its header links in the kit's Menu at 390.

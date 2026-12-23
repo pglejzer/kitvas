@@ -1,18 +1,12 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-17):** 11 open · 77 fixed in code, to confirm in the lab · 8 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-22):** 10 open · 88 fixed in code, to confirm in the lab · 24 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
-Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-346); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
+Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-373); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
 
 ## Open
-
-### KB-060 · A kit cannot hold compound parts that exist only as members (`ActionList.Item`)
-
-- Seen while learning `github-primer` (`@primer/react` 38.47.0, 2026-11-30). Primer's parts exist only as properties of their parent: `ActionList.Item`, `ActionList.LeadingVisual`, `PageLayout.Pane`, `Dialog.Header`, `NavList.Item`, `UnderlineNav.Item`, `Timeline.Item`, `TreeView.Item` and about 100 more (the package's own `generated/components.json` lists them as `subcomponents`). Nothing exports them flat. kit.json names (`component.name`, `parts`, `example.imports`) must match `^[A-Z][A-Za-z0-9]*$` and be exports, so a part cannot be a component of the kit. The JSX runtime knows kit components by the export values on `__KITVAS_KIT__`, so a draft's `<ActionList.Item>` renders, but it is never recorded. The `ds` rules then never hold its props to anything, and the editor has no props panel and no Insert entry for it. Radix Themes (`Dialog.Root`) and Ark-style namespaces have the same shape; Chakra 3 escapes only because it also exports flat names.
-- Wanted: a component entry for a member, such as `{ "name": "ActionListItem", "import": { "from": "@primer/react", "name": "ActionList", "member": "Item" } }`, written into the generated entry as `export const ActionListItem = ActionList.Item`, so that drafts write `<ActionList.Item>` or the flat name and both are recorded; the schema's `parts` and `imports` then name it.
-- Code: `src/kit/domain/contract.ts` (`import`), the generated entry (`syncGeneratedEntry`), `client/jsx/jsx-dev-runtime.ts` (`kitName`), `reference/kit.schema.json`, `reference/learn.md` (L13).
 
 ### KB-068 · The rules for written kits disagree with the schema, and leave a family across files unclear
 
@@ -162,6 +156,116 @@ Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its tes
 ## Fixed in code, to confirm in the lab
 
 Each entry is fixed in code with a named test and waits only for its case to be seen gone in the lab (or checked by hand). When it is seen, and the fix is committed, the entry is removed from this file.
+
+### KB-376 · The draft's card and its Checks tab say different numbers to fix, with no word why
+
+- Seen: 2026-12-22 by the owner on a draft. Its card on the Drafts page said "166 to fix"; its Checks tab said "163 To fix". The 3 others were seen only at other widths.
+- **Cause:** the card counts the whole version (`checks.summary`), the tab only the findings of the state and width shown (`findingsFor`, `src/studio/views/status.ts`). Nothing on the tab said so, and the line under its tiles said "Also in other states:" about places that were the same state at another width.
+- **Rule:** a count that shows part of the version says how many there are in all, and a text names what it counts.
+- **Fix:** a tile with fewer findings than the version says "163 of 166" (`src/studio/pages/draft/notes.ts`), a dismissal or a restore keeps the total right (`client/studio/edit/checks/dismissed-view.ts`), and the line says "Also at other widths and states:". The bar still counts the state and width shown.
+- **Closed:** by `test/studio/pages/draft/notes.test.ts` ("a tile with fewer findings here than the version has says how many there are in all") and `test/studio/pages/pages.test.ts` ("findings only in other states: the panel names each state by its label, the bar says so").
+- Confirm: open a draft with a finding seen only at another width: its tile says "N of M", with M the number on the draft's card. Dismiss a finding shown: both numbers go down by one.
+
+### KB-375 · The studio says "All good" about a version whose checks were mostly skipped
+
+- Seen: 2026-12-22, while the README's pictures were taken. No browser could start, so the check of a new version skipped accessibility, layout, usability and runtime. The draft's bar said "All good" with the green dot; the version before it, with the same page, had 3 to review.
+- **Cause:** `versionStatus` (`src/studio/views/status.ts`) read only `summary.fix` and `summary.review`. A skipped check has no findings, so it counted as a clean one.
+- **Rule:** "All good" is said only when every check of the version ran. Nothing to fix or review and a skipped check says "Partly checked"; findings still win.
+- **Fix:** `partlyChecked` (`src/studio/views/status.ts`), read by the status line and next step, the draft page's bar and its dot (`src/studio/pages/draft/draft-page.ts`, `src/studio/pages/editor/editor-bar.ts`), and the Versions list (`src/studio/api/version-checks.ts`, `src/studio/api/schemas.ts`, `client/studio/edit/timeline/facts.ts`, `timeline.ts`).
+- **Closed:** by `test/studio/views/status.test.ts` ("a skipped check and no finding: not everything was checked, never all good"), `test/studio/pages/editor/editor-bar.test.ts` ("the findings say what the checks found and open the Checks pane"), `test/studio/pages/pages.test.ts` ("skipped checks are named, and a version without findings says partly checked"), `test/client/studio/edit/timeline/facts.test.ts` ("a saved version says when it was saved and what its check found") and `test/studio/api/version-checks.test.ts` ("a version says its counts, and whether a check was skipped").
+- Confirm: check a draft with no browser, or edit its `build/json/checks.json` so that one check is `skipped` and the findings are empty: the bar and the Versions row say "Partly checked".
+
+### KB-374 · A picked value falls back to the old look until the build arrives
+
+- Seen: 2026-12-22, the editor's `weight` chips: pressed "bold" (h1 weight 600), at 840 ms the edit was saved and the h1 went back to 400 while the panel said bold, until the new build at 2674 ms.
+- **Cause:** the chip's `pointerleave` or `blur` (during the save, or when the redraw removed it) and the `pointerenter` of the redrawn chip sent `unpreview`, which clears every preview, the one the edit had put up included.
+- **Fix:** `hoverPreview` (`client/studio/edit/props/panel/hover-preview.ts`) takes back only a preview it put up itself, and a started edit takes that preview over.
+- **Closed:** by `test/client/studio/edit/props/panel/hover-preview.test.ts` ("leaving during the save keeps what the edit shows", "leaving after the answer keeps it too, also for the value in force").
+- Confirm: in the editor, press a chip and move the pointer away: the page keeps the picked look until the build.
+
+### KB-373 · The start page and the kit pages read every kit again for each card
+
+- Seen: 2026-12-22, a project with 126 drafts and 38 kits: `/` took 3.2 to 3.5 s on the server on every load, `/kit` 1.6 to 2 s and `/kit/<id>` 1.65 s.
+- **Cause:** `/` loaded a card's kit twice for each card, only for its name, and each draft's `draft.json` four times; the kit pages loaded every kit with its hash, which reads a written kit's components and originals whole.
+- **Rule:** a page reads each kit and each `draft.json` once, and reads a written kit's files only for a hash it uses.
+- **Fix:** `readKit` (`src/kit/app/load-kit.ts`) reads a kit without its hash; `kitNames` (`src/studio/pages/start/kit-menu.ts`) keeps one page's names; `/` and the Drafts pane take the drafts from `readDrafts` (`src/drafts/app/load-draft.ts`).
+- **Closed:** by `test/kit/load-kit.test.ts` ("readKit leaves a written kit's files unread, and loadKit hashes them as before") and `test/studio/pages/gallery-page.test.ts` ("one page reads each kit and each draft.json once, and no states.json").
+- Confirm: in that project `/` and `/kit` load in a fraction of the time, with the same cards.
+
+### KB-372 · `kit verify` reported a shadow token as wrong when its colour is mixed or in another colour space
+
+- Seen: 2026-12-22, `kit verify` of a kit of `@radix-ui/themes` 3.3.0: 10 false issues of the step tokens, `shadow.2` to `shadow.6` in light and dark.
+- **Cause:** a shadow layer's colour was read only as hex or `rgb()`, while the browser computes a `color-mix()` or another colour space as `oklab()` and the like, so the two shadows were compared as text.
+- **Rule:** a colour in a computed shadow that the browser does not write as `rgb()` is read in hex, as a colour token is.
+- **Fix:** `readVars` (`src/checks/adapters/browser/playwright-vars.ts`) puts the hex that `paint` gives in place of each such colour.
+- **Closed:** by `test/checks/adapters/browser/playwright-browser.test.ts` ("a shadow colour the browser keeps in another space is read in hex").
+- Confirm: `kit verify` of that kit in kitvas-lab reports no issue for its shadow tokens.
+
+### KB-371 · A component exported as a member of an object was not in the compiled kit
+
+- Seen: 2026-12-22, a live `/kitvas:learn` of `@radix-ui/themes` 3.3.0: the kit holds 44 components, and 18 namespaces (`Dialog`, `Select`, `Tabs`, `Table` and others) were skipped as not a component.
+- **Cause:** the type reader read the members of a component only, and the front end skipped every export that is no component.
+- **Rule:** an exported object that is no component and cannot be called, constructed or read as a context gives its members that are components, as an exported component gives its static ones.
+- **Fix:** `exportFacts` (`src/kit/adapters/type-reader.ts`) reads the members of such an object, `addFits` reads them as parts, and `describeReact` (`src/compile/domain/front/react/describe.ts`) gives each one an entry with the member import.
+- **Closed:** by `test/kit/adapters/type-reader.test.ts` ("a namespace export is no component and holds its components as members") and `test/compile/front/react/describe-namespace.test.ts`.
+- Confirm: `kit compile` of the package in kitvas-lab holds the parts of its namespaces.
+
+### KB-369 · A rework's check failed when a section keeps a part in its own folder
+
+- Seen: 2026-12-22, the check of the rework `empik-home` v1 (kitvas-lab) ended with `INTERNAL`, `ENOENT … build/shots/sections/site-header/Bar-390.png`, and gave no findings.
+- **Cause:** `takeSectionShots` (`src/checks/adapters/browser/tall-shot.ts`) took every id `sections/<name>:` for a section, so a part file `sections/site-header/Bar` was cut too, into a folder nobody made.
+- **Fix:** a name with a `/` is a part of a section, not a section.
+- **Closed:** by `test/checks/adapters/browser/section-shots.test.ts` ("each section is cut out at its own size, …", with a part in its section's folder).
+- Confirmed 2026-12-22 in kitvas-lab: `check` of `empik-home` ends with its findings.
+
+### KB-368 · A shared value set through a small function of its section was reported as one no control sets
+
+- Seen: 2026-12-22, the draft `booking-idea` in kitvas-lab: `No control sets the shared value "day".` and the same for "towels", on a page whose day strip and towel stepper both work. The section clears its note and then calls `setShared(values)` in one function, which every control uses.
+- **Cause:** the rule read the keys only of an object written inside the call, `setShared({ … })`.
+- **Fix:** `src/checks/domain/shared-values/shared-values-rules.ts`: a file that hands `setShared` anything but such an object sets each shared value it names as a key.
+- **Closed:** by `test/checks/shared-values/shared-values-rules.test.ts` ("a value set through a function of the section gives nothing").
+
+### KB-367 · `kitvas layout` refused a `Components:` line whose names stand in backticks
+
+- Seen: 2026-12-22, a probe draft in kitvas-lab. The line ``Components: `Card`, `Dialog` `` gave ``Section "probe" uses "`Card`", which the kit does not have.`` The compose skill tells the agent to put kit component names in backticks, so an agent that writes them so in every `Components:` line made an invalid draft.
+- **Cause:** `parseLayout` split the line at commas and took each piece as the name, backticks included.
+- **Fix:** `parseLayout` (`src/drafts/domain/layout.ts`) takes the backticks out of a `Components:` value before it splits it, so a name in a backtick span is that name. What kitvas writes back into a layout stays without backticks.
+- **Closed:** by `test/drafts/domain/layout.test.ts` ("a component name in backticks is that name, and a wrong one is reported plain").
+- Confirmed 2026-12-22 in kitvas-lab: a layout with seven backticked names in `Components:` is valid.
+
+### KB-365 · No check sees a hover fill that does not fit the lines beside it
+
+- Seen: 2026-12-21, in the rework `aocr-home` v1 (kitvas-lab). Four rows stood between thin lines. Under the pointer the fill of a row reached 16 px past the lines on both sides, because the row had a negative inline margin and the lines did not. `check` reported nothing.
+- **Cause:** the `states` pass moved a real pointer over each control but kept only the texts whose look changed, so the box of a fill was never read and no rule could compare it with the lines beside it. The critic's shots stay at rest; that is not part of this fix.
+- **Fix:** `StateRead.fill` (`src/checks/domain/page/facts.ts`) holds the outermost box, from the control up through its ancestors, whose own background changed under the pointer; `readFills` and `changedFill` (`src/checks/adapters/facts/playwright-states.ts`) read it. The rule `ui/hover-past-lines` (`src/checks/domain/rules/ui-edges.ts`) reports a fill that ends more than 1 px past a line within 2 px of its top or bottom and past its parent; `lineOf` is the one decision of what a line is, shared with `ui/faint-divider`. Rows of one source element give one finding.
+- **Closed:** by `test/checks/rules/ui-edges.test.ts` ("hover-past-lines: …") and `test/checks/adapters/facts/playwright-states.test.ts` ("the fill under the pointer is the outermost box…").
+- Confirmed 2026-12-21 in kitvas-lab: a small draft with two lists of rows between lines got one `ui/hover-past-lines` on the list whose fill reached 16 px past its lines, and none on the list whose fill ended with them.
+
+### KB-364 · A false note on the last panel of almost every page whose ground is not white
+
+- Seen: while kitvas.com was reworked (2026-12-21). `ui/frame-on-edge` said a Card sat on the edge of its section, on a section that paints nothing.
+- **Cause:** `frameOnEdge` took a node for a ground when its `ground` differed from `groundAround`, and `groundAround` answers white for a node with no parent in the facts. On a page whose ground is not white, every top-level section (`parent -1`, own `background` `#00000000`, `ground` `#f6f7f9ff`) counted as painted. A node with no fill of its own has no edge a person can see.
+- **Fix:** `hasFill` in `src/checks/domain/rules/geometry.ts` is the one decision (its own background has some opacity and its ground differs from the one around it); `cuesOf` and `frameOnEdge` (`src/checks/domain/rules/ui-edges.ts`) both call it, and `groundAround` is no longer exported.
+- **Closed:** by `test/checks/rules/ui-edges.test.ts` ("frame-on-edge: a section with no fill of its own on a grey page is no ground").
+- Confirmed 2026-12-21 in kitvas-lab: `check` on version 3 of the drafts `incidents-idea` and `revenue-idea` lists no `ui/frame-on-edge`.
+
+### KB-363 · A rework's proposal took the theme switch for the main call to action, and the text beside a picture ran words together
+
+- Seen: 2026-12-21, reworking kitvas.com. `rework propose` named the theme switch, "Switch to light theme", as the page's main call to action (`cta`). The text beside a picture (`near` of `inventory.pictures`) joined the words of neighbouring elements with no space between them.
+- **Cause, the call to action:** `mainAction` took the first item of kind `action` at the laptop width, and the inventory gives that kind to every button, so a button that switches the theme came first when it stood before the page's own action. A call to action drawn as a link was never looked at.
+- **Cause, the joined words:** `nearOf` read `textContent`, which joins the text of neighbouring elements with nothing between.
+- **Rule:** the main action is the first control of the page, a button or a link, that has a fill of its own and shows words. The text beside a picture is the text as it is drawn.
+- **Fix:** `readInventory` (`src/checks/adapters/facts/playwright-inventory.ts`) marks a link or action `filled` (`InventoryItem.filled`, optional, `src/checks/domain/rework/inventory.ts`) when its own background is a colour that is not transparent or a gradient and it draws words of its own. `mainAction` (`src/checks/app/propose-protected.ts`) takes the first `filled` item at the laptop width, else at any width, else the first action with text as before; the `cta` may be a link, and the header's list leaves out the link that is `cta`. `nearOf` (`src/checks/adapters/facts/playwright-pictures.ts`) reads `innerText`.
+- **Closed:** by `test/checks/propose-protected.test.ts` ("the main action is the first control with a fill and words, a theme switch before it passes", "a filled control at another width counts when the laptop width has none", "with no filled control the first action with text at 1280 is the main one", "a filled link of the header is listed once, as cta"), `test/checks/adapters/facts/playwright-inventory.test.ts` ("a link or action is filled only with a fill of its own and words it draws") and `test/checks/adapters/facts/playwright-pictures.test.ts` ("a page lists each drawn picture once, …": the text beside a picture with no heading).
+- Confirmed 2026-12-22 on kitvas.com: `rework propose` names the link "Install" as `cta`, not the theme switch, and the words beside the pictures stand apart.
+
+### KB-060 · A kit cannot hold compound parts that exist only as members (`ActionList.Item`)
+
+- Seen: while learning `github-primer` (`@primer/react` 38.47.0, 2026-11-30). Primer's parts exist only as properties of their parent: `ActionList.Item`, `ActionList.LeadingVisual`, `PageLayout.Pane`, `Dialog.Header`, `NavList.Item`, `UnderlineNav.Item`, `Timeline.Item`, `TreeView.Item` and about 100 more. Nothing exports them flat, and kit.json names must be exports, so a part could not be a component of the kit. The `ds` rules never held its props to anything, and the editor had no props panel and no Insert entry for it. Radix Themes (`Dialog.Root`) and Ark-style namespaces have the same shape.
+- **Cause:** a component's `import` named only an export, never a member of one.
+- **Fix:** a component's `import` takes `{ from, name, member }` (`src/kit/domain/contract.ts:92-97`; `reference/kit.schema.json` regenerated). The generated entry imports the parent once and writes the part after the flat exports as `export const <Name> = <Parent>$.<member>;` (`src/kit/domain/generated-entry.ts:60-104`). The `imports` step of `kit verify` reads the member off its parent (`importedName` and the probe's `K<i>.<member>` in `src/checks/app/verify/imports.ts`). The React compiler writes every static member of an exported component that is itself a component as a kit component named `<Parent><Member>` with that import (`src/compile/domain/front/react/describe.ts`). The JSX runtime names a kit component by its export first (`client/jsx/jsx-dev-runtime.ts:52-63`: the part found on an export gets `Parent.Member`, then line 63 renames any value that is also an export to the export's name), so a draft's `<ActionList.Item>` is recorded as `ActionListItem`.
+- **Closed:** by `test/kit/contract.test.ts` ("a component may be a static member of an export", "a member import needs a name and no default, and both are identifiers", "a helper has no member import"), `test/kit/generated-entry.test.ts` ("a static member is one import of its parent and one constant of its own"), `test/checks/verify/imports.test.ts` ("a member component imports its parent and reads the member", "a missing parent of a member is reported by its own name") and `test/compile/front/react/describe.test.ts` ("parts, by static members: a member pointing at a flat component is that component; another is Parent+Member", "parts: a member whose kit name another export holds is skipped with its reason, never a second name"). Measured in the lab on 2026-12-18: the compiled `github-primer` kit holds `ActionListItem` and the other member parts, and `kit verify` passes schema, imports and types on it.
+- Confirm: in kitvas-lab, compile `github-primer` (`kit compile`), then make a draft that writes `<ActionList.Item>`; it is recorded as `ActionListItem` and its props are checked by the `ds` rules.
 
 ### KB-312 · An element longer than 20 000 characters could not be carried
 
@@ -825,6 +929,143 @@ Each entry is fixed in code with a named test and waits only for its case to be 
 ## Fixed
 
 The 200 entries fixed, checked and committed by `602158b` were removed from this file on 2026-12-06. Another 12, confirmed in the lab on 2026-12-06, were removed after commit `0f83428`, and 43 more, confirmed in the lab on 2026-12-07, after commit `20647ef`. KB-098, committed in `2678743` and confirmed by its eval case on 2026-12-07, was removed on 2026-12-08. Each stays whole in git history (`git show 602158b:docs/design/kitvas-bugs.md`), with the commit that fixed it. The highest id ever used is the one to count on from: a number is never used twice.
+
+### KB-362 · The original's screenshot of a tall page was only its first screen (fixed 2026-12-21)
+
+- **Seen:** a rework of a real page: `before/shots/1280.png` was 1280 x 900, while `390.png` held the whole page.
+- **Cause:** the survey asked for a full-page shot only when the page was at most `PAGE_HEIGHT_MAX` (8000 px) tall, so a taller page gave one window, without a word.
+- **Rule:** the original is shot whole however tall it is, in parts like a draft's, and a blocked page still writes nothing.
+- **Fix:** `surveyIn` (`src/checks/adapters/scan/playwright-survey.ts`) takes its shot last with `takeShot` (`src/checks/adapters/browser/tall-shot.ts`, which now takes the shot's options), and the parts stay in `before/shots/parts/`. `skills/rework/SKILL.md` names them.
+- **Closed:** by `test/checks/adapters/scan/playwright-survey.test.ts` ("a tall page is shot whole, with its parts beside the shot").
+
+### KB-361 · A grey box with a small icon in it was no placeholder (fixed 2026-12-21)
+
+- **Seen:** a rework of a shop's product page: the new version drew all 17 pictures as grey frames with a small icon, `ui/placeholder-media` gave 0 findings (the original gave 2), and `ux/before-problems` counted the rule as fixed.
+- **Cause:** `placeholderBoxes` skipped every box whose subtree held an `svg`, whatever its size.
+- **Rule:** an `svg` is the picture of a box only when it takes at least 40% of the box's width or height (`iconShare`). A neutral box with only smaller svgs in it is a placeholder; text, `img`, `video`, `picture`, `canvas`, a node with `image` and a background image keep a box exempt at any size.
+- **Fix:** `placeholderBoxes` (`src/checks/domain/rules/ui-look.ts`) and `UI_PLACEHOLDER_MEDIA.thresholds.iconShare`; the message and hint of the rule say a small icon is no picture (`locales/en.json`).
+- **Closed:** by `test/checks/rules/ui-look.test.ts` ("placeholder-media fires on boxes whose only content is a small icon", "placeholder-media is silent where an svg takes 40% of the width or the height", "placeholder-media is silent where a small svg stands beside text or an image", "wireframe counts its media signal for boxes with a small icon").
+
+### KB-360 · A page that shows different things on a phone and on a laptop failed its own protected list (fixed 2026-12-21)
+
+- **Seen:** reported by the owner, from a rework of a real page: a search field with one label at 390 px and another at 1280 px gave a finding at each width, though the original does the same.
+- **Cause:** the list kept no width, and each item was asked for at both.
+- **Rule:** an item is asked for at the widths at which the check finds it on the original. A link is asked for at both, because a closed menu hides it on a phone and the capture opens nothing. What the check finds at no width of the original is listed apart.
+- **Fix:** `InventoryItem.held` (`src/checks/app/start-rework.ts`), `ProtectedItem.widths` and `proposeProtected` (`src/checks/app/propose-protected.ts`), and `unfound` in `kitvas rework propose`.
+- **Closed:** by `test/checks/adapters/scan/rework-invariant.test.ts`: a page's own markup passes the list proposed from it.
+
+### KB-359 · A logo drawn as an inline svg never matched the brand on the protected list (fixed 2026-12-21)
+
+- **Seen:** reported by the owner, from a rework of a real page: a logo `svg` inside a link named "Go to the home page" was reported missing in every version.
+- **Cause:** the check looked for the brand's name on the svg as if it were an action itself, and an svg's own name (`aria-label`, `title`) was not read.
+- **Rule:** a drawn svg or image goes by its own name and by the name of the nearest link or button it stands in.
+- **Fix:** `FactNode.svgName` (`src/checks/adapters/facts/playwright-facts-controls.ts`) and `drawnNames` in `src/checks/domain/rework/rework.ts`.
+- **Closed:** by the three tests "a brand drawn as an svg ..." in `test/checks/rework/rework.test.ts`.
+
+### KB-358 · An element with `display: contents` hid everything in it (fixed 2026-12-21)
+
+- **Seen:** reported by the owner, from a rework of a real page: the header's links in a row styled `display: contents; overflow-x: auto` were reported missing (`ux/protected`), and other checks skipped them.
+- **Cause:** such an element has no box, so its measured size is 0 by 0, and "1 px or less with its overflow cut" read it as hiding what it holds.
+- **Rule:** an element with no box clips nothing.
+- **Fix:** `hides` in `src/checks/adapters/facts/playwright-facts-walk.ts`.
+- **Closed:** by the test "an element with no box hides nothing" in `test/checks/adapters/facts/playwright-facts-visibility.test.ts` (fixture `test/fixtures/checks/no-box.html`), red before.
+
+### KB-357 · `kit new` refused a design system that lies outside the folder kitvas runs in (fixed 2026-12-21)
+
+- **Seen:** reported by a person: nobody could keep the kits of several repositories in one place.
+- **Cause:** a source had to lie inside the project (ADR 0030).
+- **Fix:** a source may carry a `root` (ADR 0162).
+- **Closed:** by `test/kit/source-place.test.ts`, `test/render/adapters/project-packages.test.ts` and `test/cli/kit/kit.test.ts`. Measured on a system beside an empty folder: new, compile, verify, a draft with its check and the hand-off back work, and none of its 154 files changed.
+
+### KB-356 · `kit exports` listed the icons of a kit as components still to learn (fixed 2026-12-21)
+
+- **Seen:** reported by a person: 208 open, 206 of them icons, so the learn skill could never call such a kit complete.
+- **Cause:** `kit exports` listed the icons a kit covers by its `icons` entry, `part` gaps and helpers as open.
+- **Rule:** the icons a kit covers, a part only its parent uses and a helper are not components still to learn.
+- **Fix:** in `src/checks/domain/kit/exports.ts` and `src/checks/app/kit-exports.ts`.
+- **Closed:** by `test/checks/kit-exports.test.ts`. Measured in the lab: IBM Carbon 261 of 261, MUI 125 of 125.
+
+### KB-355 · A repo kit whose example needs a helper of another package did not draw (fixed 2026-12-21)
+
+- **Seen:** a repo kit whose example needs a helper of another package (`toast` of sonner): the helper was taken as a path of the project, the page of examples did not build, and the trial went on with the page of the build before, so its answers were about old examples.
+- **Rule:** a helper may come from a package the kit declares, and a page of examples that does not build is an error, never an old page.
+- **Fix:** `helperKind` in `src/kit/domain/sources.ts`; the helper's package joins `runtime.packages` in `src/kit/app/compile-described.ts`; `KIT_INVALID` when the page does not build, in `src/checks/app/draw/draw-examples.ts`.
+- **Closed:** by `test/kit/sources.test.ts` (`helperKind`) and `test/checks/draw/draw-examples.test.ts` (`KIT_INVALID`). Measured on shadcn-ui from the lab: 24 components that did not draw before, 5 after.
+
+### KB-354 · Installing the plugin warned that eight packages of `package-lock.json` were not installed (fixed 2026-12-21)
+
+- **Seen:** the owner, installing kitvas on another computer: Claude Code said it had left packages out, because the entry `node_modules/sass-embedded-linux-arm` has an unreadable libc list. kitvas still worked: its SessionStart hook installs its own packages with `npm ci`.
+- **Cause:** the eight Linux packages of `sass-embedded` publish `"libc": "glibc"` (or `"musl"`) as one word. npm copies it into the lockfile as it is, and Claude Code reads only a list.
+- **Rule:** every `os`, `cpu` and `libc` of `package-lock.json` is a list.
+- **Fix:** the eight entries are lists. npm writes the word again when it next rewrites those entries, and the test then says which ones to change.
+- **Closed:** by `test/guards/lockfile.test.ts`, red first with the eight entries; `npm ci --dry-run` takes the file. Not checked: an install of the plugin on a computer without it.
+
+### KB-353 · `kit compile` of a large React kit took longer than five minutes (fixed 2026-12-20)
+
+- **Seen:** plan 54, measure t16 in the lab: Chakra UI took 953 s. The owner's rule is at most 5 minutes a kit, with nothing drawn changed.
+- **Cause:** measured on Chakra, the pages took most of the time.
+  - A round opened up to 8 own variants of each failing component, and a page whose example did not show was closed, so each failing variant paid a new browser context and a cold load of a 4.6 MB bundle.
+  - The provider ids were worked out again for every failed variant, and a declared prop's doc and tags were read again for each use.
+  - Each page's files went through the browser's routing, which also turns off its HTTP cache.
+- **Rule:** a compile may reuse what it already drew and read, as long as what it draws does not change.
+- **Fix:**
+  - the trial tries one own variant of a component a round, in a fixed order;
+  - the provider ids are worked out once a round;
+  - inspect keeps every page whose example answered, shown or failed, and reads a page in one evaluate;
+  - the type reader caches a declared prop's doc, tags and holder by its declarations;
+  - the page server (ADR 0158);
+  - a warm page that keeps the package loaded and draws each example first, where only a `failed` answer is final, and one browser session for the whole trial (ADR 0160).
+- **Closed:** by `test/compile/front/react/trial.test.ts` and `test/kit/compile/compile-trial.test.ts` (one own variant a round, the providers once a round), `test/checks/adapters/browser/inspect-keep.test.ts`, `test/kit/adapters/type-reader.test.ts` and `test/checks/adapters/browser/page-server.test.ts` (with a kept-page session test for the `/favicon.ico` answer).
+- **Measured:** all 8 lab kits' kit.json are byte-identical to the pre-speed baseline. Compile seconds, before and after: MUI 234 and 46, Mantine 212 and 77, Chakra 953 and 221, Ant Design 65 and 51, Primer 115 and 74, Carbon 123 and 61, Fluent 83 and 57, shadcn/ui 349 and 127. With KB-352's fix, which judges the provider again each compile, Mantine takes 105 s and Chakra 271 s. `kit verify` takes 14 to 51 s a kit.
+  - With the warm page and one session per trial (ADR 0160), kit.json byte-identical again, compile seconds: MUI 40, Mantine 62, Chakra 141, Ant Design 45, Primer 62, Carbon 56, Fluent 47, shadcn/ui 83. Before it (warm page off): 45, 108, 269, 50, 75, 60, 53, 125. With the warm page and a session per round: 57, 99, 174, 67, 97, 77, 72, 118.
+
+### KB-352 · `kit compile` kept a provider the trial had once chosen and never judged it again (fixed 2026-12-20)
+
+- **Seen:** plan 54, in the lab: after a noisy run MUI kept `CssVarsProvider` and Fluent kept `FluentProvider`, and later compiles gave a different kit.json from a clean one.
+- **Cause:** `kit compile` kept `runtime.providers` from the last kit.json, so a provider the trial chose looked like the kit's own and the trial was skipped for good.
+- **Rule:** a value the compiler chose is not the person's, so the next compile decides it again.
+- **Fix:** in `src/kit/app/compile-described.ts`, a kit provider equal to one of the compiler's candidates, as the compiler offers it, is the trial's pick. The next compile drops it, so the root's providers come in, or the trial judges again. A provider a person changed (another prop, `themes`) stays.
+- **Closed:** by `test/kit/compile/compile-described.test.ts`, red first. In the lab, MUI and Fluent from a stuck kit.json are back to the baseline, byte for byte.
+
+### KB-351 · Single examples of eight React kits did not draw, cause not read (fixed in part 2026-12-20)
+
+- **Seen:** plan 53, the lab's eight React kits after `kit compile`: 141 examples with issues at t14.
+- **Cause:** several, read in plan 54: a part outside the holder whose context it reads, a part outside the tags its element needs (`<div>` in a table), a required prop with no value, a deprecation notice that failed the example, and a provider kept for the font.
+- **Rule:** the causes are covered by the rules of KB-347 to KB-350.
+- **Fix:** ADR 0159.
+- **Closed:** by the tests named in KB-347 to KB-350. Measure t16, examples still open per kit: MUI 2 (Autocomplete: `renderInput` needs the props bag; StepContent: needs `orientation="vertical"` on an ancestor), Mantine 2 (ColorSchemeScript draws only a script; ToolbarToggleItem), Chakra 51, Ant Design 6 (among them QuarterPicker, which says "legacy usage", and TreeTreeNode, with two real warnings), Primer 1 (TableRowSelection), Carbon 1 (Tooltip), Fluent 1 (MessageBarGroup), shadcn/ui 0: 64 in all, where t14 had 141. Chakra's open ones include Toaster and the Toast parts (a toast appears only after a call) and the Combobox parts that need an `item`.
+
+### KB-350 · The step that kept a provider for the page's font judged it on the first page only (fixed 2026-12-20)
+
+- **Seen:** plan 53. MUI kept `CssVarsProvider` and GitHub Primer kept `ThemeProvider` for the font, and the system page sheet was written anyway.
+- **Cause:** the step in `src/kit/app/compile-trial.ts` judged the font on the first page alone.
+- **Rule:** a provider is kept by what it draws, not by a font the page sheet already gives.
+- **Fix:** the step is deleted (ADR 0159).
+- **Closed:** by `test/kit/compile/compile-trial.test.ts` ("no provider is kept for the font alone", the old test replaced). Fresh compiles in the lab: MUI and Primer keep no provider.
+
+### KB-349 · A holder named for its items was not found by the name family (fixed 2026-12-20)
+
+- **Seen:** plan 53. The family by prefix made shadcn/ui's `ResizablePanelGroup` a child of `ResizablePanel`, when it is the holder of `ResizablePanel` and `ResizableHandle`. MUI's Tabs hold Tab ("RovingTabIndexContext is missing").
+- **Cause:** the name family reads a longer name with the same prefix as a child.
+- **Rule:** a part that reads a context nobody above it provides needs to stand inside a component whose drawn tree provides that context, whatever the names.
+- **Fix:** the catalog page numbers the contexts and notes the ones read with no provider and the ones each kit component provides (`client/frame/page/react/`), and the trial tries the part inside such a component (ADR 0159).
+- **Closed:** by `test/compile/front/react/trial.test.ts`, `test/render/catalog-mount.test.ts` and `test/checks/adapters/browser/playwright-browser.test.ts`, with invented components of two shapes. Measured: MUI Accordion and Tab, and shadcn/ui, now draw.
+
+### KB-348 · A component the package deprecates only at run time was not marked in the kit (fixed 2026-12-20)
+
+- **Seen:** plan 53, Ant Design: BackTop, ButtonGroup, DatePickerQuarterPicker, DropdownButton, List, StatisticCountdown, Menu and its parts, TreeTreeNode. The package warns when they draw, and its types say nothing.
+- **Cause:** the front end dropped a deprecated part from its parent's example only when the types say so, and a notice failed the example.
+- **Rule:** a notice names what it deprecates, as a dotted name equal to the component's import path. The package's owner tag and the names a notice offers as replacements name nothing deprecated.
+- **Fix:** a deprecation notice no longer fails an example, a component the notice names is marked `deprecated`, and a variant whose notices mark another component did not draw (ADR 0159). A draft's console finding stays.
+- **Closed:** by `test/checks/page/page.test.ts`, `test/checks/draw/draw-examples.test.ts`, `test/checks/verify/page-steps.test.ts` and `test/kit/compile/compile-trial.test.ts`. Confirmed in the lab at t17: Tabs, Mentions, Breadcrumb and Timeline are not marked, and their replacements are not marked.
+
+### KB-347 · A required prop whose value a function of the same package makes was left empty in the compiled example (fixed 2026-12-20)
+
+- **Seen:** plan 53, Chakra: about 90 examples open, in the Combobox, Select, Listbox, Command and Tree families and six Toast parts. A `collection` is what `createListCollection({ items })` returns.
+- **Cause:** the trial bound a required prop to a value the same module exports, for providers, but not to what a function of the package returns.
+- **Rule:** a prop's value can be made by the function of its package that returns exactly its type.
+- **Fix:** the type facts carry each function's return family and first parameter; an example writes `name={maker({ … })}`, with the maker's required params filled by the same rules, `{}` for an object that takes an empty one, and `[]` for an array a maker takes (`createFileTreeCollection([])`). Measured: `createListCollection`, `createSystem()` and `createFileTreeCollection([])` are written.
+- **Closed:** by `test/kit/adapters/type-reader.test.ts`, `test/compile/front/react/example.test.ts`, `test/compile/front/react/describe.test.ts` and `test/kit/compile/compile-described.test.ts`. Chakra went from 99 open at t14 to 51 at t16.
 
 ### KB-345 · `ux/form-refused` filled a field with a day no calendar holds
 

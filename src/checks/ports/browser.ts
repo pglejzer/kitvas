@@ -5,8 +5,13 @@ import type { Pixels } from '../domain/kit/look-score.ts';
 import type { PageFacts } from '../domain/page/facts.ts';
 import type { LayerFacts, PlacedRead } from '../domain/page/layers.ts';
 import type { PageReport } from '../domain/page/page.ts';
-import type { InventoryItem } from '../domain/rework/inventory.ts';
+import type { InventoryItem, PagePicture } from '../domain/rework/inventory.ts';
+import type { PageModule } from '../domain/rework/modules.ts';
 import type { ScanFacts } from '../domain/scan/scan-facts.ts';
+import type { StyleCounts } from '../domain/scan/style-counts.ts';
+import type { Inspect, InspectReport } from './inspect.ts';
+
+export type { Inspect, InspectReport } from './inspect.ts';
 
 export type Visit = {
   /** Absolute path of build/html/index.html. */
@@ -21,6 +26,16 @@ export type Visit = {
    * null: none. A picture that cannot be taken is left out and fails nothing.
    */
   card: string | null;
+  /**
+   * Absolute folder a small picture of each section is written to beside the card,
+   * `<Component>.webp` (`SECTION_PICTURE`); absent: none.
+   */
+  cards?: string;
+  /**
+   * Absolute folder each section is cut out to, `<Component>-<width>.png`, a section taller than a
+   * part leaving the rest of its parts in `parts/` beside it; absent: none.
+   */
+  sections?: string;
   /** The extra passes after axe, in the order of ADR 0044. */
   passes: Pass[];
   /** The option values that differ from the defaults (plan 25); `{}` is the default combination. */
@@ -47,71 +62,6 @@ export type Pass =
   | 'forms'
   | 'views';
 
-/** A look at one example page of a kit's catalog, for `kit verify`. */
-export type Inspect = {
-  /** Absolute path of the catalog's build/html/index.html. */
-  page: string;
-  /** The query, `?example=Button.1`. */
-  search: string;
-  /** A theme of the kit to open the page in: the address gets `opt-theme=<id>` (ADR 0114). */
-  theme?: string;
-  width: number;
-  height: number;
-  /** Custom properties to read, computed on the first element inside `#root` (or `:root`). */
-  vars: string[];
-  /** Font families to ask the page about, once its fonts are ready. */
-  fonts: string[];
-  /**
-   * The element ids of kit components to look for as classes. Given, the page opens with the class
-   * probe on (`CLASS_PROBE` in its address), which gives each kit component its id as a class.
-   */
-  classes?: string[];
-};
-
-export type InspectReport = {
-  /** `document.documentElement.dataset.example` after rendering: `shown`, `failed` or absent. */
-  example: 'shown' | 'failed' | null;
-  /** Page errors and console errors, as text. */
-  errors: string[];
-  /** Requests that failed: `<url> (<reason>)`. */
-  failed: string[];
-  /** The element ids (`data-ks`) on the page after rendering, each once. */
-  marks: string[];
-  /** Of `Inspect.classes`, those some element of the page has as a class. */
-  classes: string[];
-  /** Computed value of each asked variable, trimmed; `''` when it has none. */
-  vars: Record<string, string>;
-  /**
-   * Each asked variable painted by the browser as a colour, `#rrggbb` (or `#rrggbbaa` when not
-   * opaque); `null` when its value is not a colour. Lets oklch, hsl and named colours be compared
-   * with the kit's hex values.
-   */
-  colors: Record<string, string | null>;
-  /**
-   * Each asked variable laid out as a width, in px; `null` when its value is no length. Lets a
-   * `calc()` (`calc(var(--radius) - 2px)`) be compared with the kit's px.
-   */
-  lengths: Record<string, number | null>;
-  /**
-   * Each asked variable as the browser writes a `box-shadow` (colours as `rgb()`, lengths in px);
-   * `null` when its value is no shadow.
-   */
-  shadows: Record<string, string | null>;
-  /** Each asked variable as the browser writes a `transition-timing-function`; `null` when it is none. */
-  easings: Record<string, string | null>;
-  /**
-   * What the page keeps of a base. `margin`: some sheet of the page other than the catalog's own
-   * `body` rule sets the body's margin. `font`: text in the example's root has another font than
-   * a blank frame's body has.
-   */
-  base: { margin: boolean; font: boolean };
-  /**
-   * Each asked family: whether the page draws it (a face it loaded or one installed on the machine,
-   * and a generic family always). One that could not be read counts as drawn.
-   */
-  fonts: Record<string, boolean>;
-};
-
 /**
  * Whether a request of a scan may go out: called for every request of the page, its frames and its
  * redirects. False drops the request; for the page's own document the scan ends `blocked`.
@@ -135,12 +85,40 @@ export type Survey = {
   height: number;
   /** Absolute path of the screenshot to write. */
   shot: string;
+  /** Absolute folder the picture of each module goes to, `<id>.png`; absent: no modules are read. */
+  modules?: string;
   policy: ScanPolicy;
 };
 
 export type SurveyReport =
-  | { state: 'surveyed'; facts: PageFacts; inventory: InventoryItem[]; viewportMeta: boolean }
+  | {
+      state: 'surveyed';
+      facts: PageFacts;
+      inventory: InventoryItem[];
+      pictures: PagePicture[];
+      /** The spacing, radii and shadows the page uses, counted by value. */
+      counts: StyleCounts;
+      /** The cards, list rows and panels of the page; [] when not asked. */
+      modules: PageModule[];
+      viewportMeta: boolean;
+    }
   /** The page, or a redirect of it, was refused by the policy. */
+  | { state: 'blocked'; url: string }
+  | { state: 'failed'; error: string };
+
+/** One live page opened to keep the bytes of the pictures it is asked for, for `rework images`. */
+export type PictureFetch = {
+  url: string;
+  width: number;
+  height: number;
+  /** The addresses of the pictures to keep, as the page asks for them. */
+  wanted: string[];
+  policy: ScanPolicy;
+};
+
+export type PictureFetchReport =
+  /** The bytes of each wanted address the page answered; an address the page never asked for is missing. */
+  | { state: 'fetched'; pictures: { src: string; bytes: Uint8Array }[] }
   | { state: 'blocked'; url: string }
   | { state: 'failed'; error: string };
 
@@ -427,6 +405,8 @@ export interface BrowserSession {
   shoot?(input: ShotBatch): Promise<ShotReport[]>;
   /** A live page for rework and craft: shot, page facts and inventory. */
   survey?(input: Survey): Promise<SurveyReport>;
+  /** The bytes of a live page's pictures, read from the page's own answers. */
+  fetchPictures?(input: PictureFetch): Promise<PictureFetchReport>;
   /** The person's page shot and scaled beside a reference, for the hand-off's comparison. */
   match?(input: Match): Promise<MatchReport>;
   /** One script in a blank page of a fresh context, network off, closed before it returns. */

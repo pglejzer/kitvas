@@ -22,9 +22,24 @@ test('at most 20 codes are kept; the oldest goes first', () => {
 });
 
 test("links lead only to the drafts, one draft or one kit's page", () => {
-  for (const path of ['/', '/drafts/shop', '/drafts/a-1', '/kit/acme-sfc'])
-    assert.equal(pagePathAllowed(path), true);
   for (const path of [
+    '/',
+    '/drafts/shop',
+    '/drafts/a-1',
+    '/kit/acme-sfc',
+    '/drafts/shop?width=390',
+    '/drafts/shop?width=768',
+    '/drafts/shop?width=1280',
+  ])
+    assert.equal(pagePathAllowed(path), true, path);
+  for (const path of [
+    '/drafts/shop?width=1000',
+    '/drafts/shop?width=1280&x=1',
+    '/drafts/shop?x=1',
+    '/drafts/shop?width=1280#a',
+    '/drafts/shop?width=1280//evil.example',
+    '/kit/acme?width=1280',
+    '/?width=1280',
     '',
     '//evil.example',
     '/drafts/',

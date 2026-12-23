@@ -164,6 +164,8 @@ export type FactNode = {
   field: FieldFacts | null;
   action: ActionFacts | null;
   image: ImageFacts | null;
+  /** An inline svg's own accessible name (aria-label, aria-labelledby, title); '' when it has none, null for any other element. */
+  svgName: string | null;
   /** aria-busy=true. */
   busy: boolean;
   /** role status, alert or progressbar, or an aria-live value; null when none. */
@@ -199,7 +201,7 @@ export type StateText = {
   unsure: boolean;
 };
 
-/** A control whose text is painted differently in a state than at rest (the `states` pass, ADR 0085). */
+/** A control whose text is painted differently in a state than at rest, or that gets a fill under the pointer (the `states` pass, ADR 0085). */
 export type StateRead = {
   /** The control. */
   node: number;
@@ -209,8 +211,14 @@ export type StateRead = {
   on: boolean;
   /** The control's accessible name or text, at most 40 characters. */
   name: string;
-  /** Only the texts whose ink or ground differs from rest; never empty. */
+  /** Only the texts whose ink or ground differs from rest; empty when only a fill appeared. */
   texts: StateText[];
+  /**
+   * The outermost box, from the control up through its ancestors, whose own background is another
+   * colour under the pointer than at rest and is not fully transparent (`box` as under the pointer,
+   * in page coordinates); null with keyboard focus and when no background changed.
+   */
+  fill: { node: number; box: Box } | null;
 };
 
 /** What using a control did to the page (the `press` pass, ADR 0085). */
@@ -339,11 +347,12 @@ export const REFLOW_VIEWPORT = { width: 320, height: 568 } as const;
 export const LANDSCAPE_VIEWPORT = { width: 844, height: 390 } as const;
 /** The tablet width every check visits besides the phone and the laptop (ADR 0074): measured only. */
 export const TABLET_VIEWPORT = { width: 768, height: 1024 } as const;
+/** The wide screen every screen check visits: a picture is written, and only the width rules run. */
+export const WIDE_VIEWPORT = { width: 1920, height: 1080 } as const;
 /** The widths only `--deep` visits, measured only (ADR 0073). */
 export const DEEP_VIEWPORTS = [
   { width: 1024, height: 768 },
   { width: 1440, height: 900 },
-  { width: 1920, height: 1080 },
   { width: 2560, height: 1440 },
 ] as const;
 /** WCAG 1.4.12. */

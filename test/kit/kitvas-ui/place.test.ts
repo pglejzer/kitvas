@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { placeFloating } from '../../../kits/kitvas-ui/tsx/overlay/place.ts';
+import { placeFloating } from '../../../kits/kitvas-ui/tsx/shared/place/place.ts';
 
 const view = { width: 400, height: 600 };
 const panel = { width: 120, height: 200 };

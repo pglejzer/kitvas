@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { EditStudioBody } from '../../../../../client/channel/edit-protocol.ts';
 import { SWAP_TIMEOUT_MS } from '../../../../../client/frame/page/swap.ts';
-import type { Bridge } from '../../../../../client/studio/edit/bridge.ts';
-import { createStore } from '../../../../../client/studio/edit/store.ts';
 import {
   frameAddress,
   pageAddress,
@@ -12,147 +9,31 @@ import {
   withScrollAt,
 } from '../../../../../client/studio/edit/sync/frame-address.ts';
 import {
-  createLiveFrame,
-  type LiveFrameIo,
   SWAP_ANSWER_MS,
   WAIT_FOR_NEXT_MS,
 } from '../../../../../client/studio/edit/sync/live-frame.ts';
 import { TAB } from '../../../../../client/studio/edit/sync/tab.ts';
 import type { Frame } from '../../../../../client/studio/frames.ts';
-import type { EditState } from '../../../../../src/studio/api/edit/edit-schemas.ts';
-import { fakeClock } from '../../../../helpers/studio/fake-clock.ts';
-
-const HERO = 'src/tsx/sections/Hero.tsx';
-const BOARD = 'board/things.json';
-const CHANNEL = 'c'.repeat(20);
-const HASH = `#kitvas=${CHANNEL}&studio=5173`;
-const DRAFT = 'http://kitvas.localhost:5174/f/key123/shop';
-const FRAME = `${DRAFT}/v2/html/index.html?state=default${HASH}`;
-/** The same draft after the studio started again: another port, key and channel. */
-const SERVED = 'http://kitvas.localhost:5180/f/newkey/shop/v2/html/index.html';
-const OTHER_HASH = `#kitvas=${'d'.repeat(20)}&studio=5173`;
-const PAGE = 'http://kitvas.localhost:5173/drafts/shop?version=2&state=default&width=1280';
-
-/** Lets every promise that can settle now settle. */
-const settled = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
-
-const editState = (version: number, etags: Record<string, string> = {}): EditState => ({
-  slug: 'shop',
-  version,
-  session: null,
-  format: 'scss',
-  etags,
-  tokens: [],
-  things: [],
-});
-
-const source = (fields: Record<string, unknown>) => ({
-  event: 'source',
-  data: JSON.stringify({ slug: 'shop', version: 2, files: {}, by: 'other', ...fields }),
-});
-const build = (version: number, state = 'succeeded', script?: string) => ({
-  event: 'build',
-  data: JSON.stringify({ slug: 'shop', version, state, ms: 300, script }),
-});
-
-/** Where a card's frame goes when it loads build `live` of `version`. */
-const loaded = (from: string, live: number, version = 2): string | undefined =>
-  frameAddress(from, { version, state: 'default', live });
-
-/** An editor in edit mode on version 2, with a fake frame, bridge, page and clock. */
-function setup() {
-  const clock = fakeClock(1_000);
-  const store = createStore('shop');
-  store.set({ on: true, edit: editState(2, { [HERO]: '"old"' }), etags: { [HERO]: '"old"' } });
-  const element = { src: FRAME };
-  const frame: Frame = {
-    role: 'current',
-    channel: CHANNEL,
-    element: element as unknown as HTMLIFrameElement,
-    ready: true,
-  };
-  const sent: EditStudioBody[] = [];
-  let requests = 0;
-  /** The width cards, the edit card first; a test adds more. */
-  const cards: Frame[] = [frame];
-  const bridge: Bridge = {
-    frame,
-    send: (body) => {
-      sent.push(body);
-    },
-    on: () => () => undefined,
-    receive: () => undefined,
-    nextRequest: () => {
-      requests += 1;
-      return requests;
-    },
-    frames: () => cards,
-    sendLive: () => undefined,
-    onLive: () => () => undefined,
-    receiveLive: () => undefined,
-  };
-  const main: { dataset: DOMStringMap } = { dataset: { state: 'default', version: '2' } };
-  const pages: string[] = [];
-  const reads: string[] = [];
-  /** The cards asked to take a build in place, each with the build's number. */
-  const swaps: [Frame, number][] = [];
-  /** The draft script each of those swaps named. */
-  const named: (string | undefined)[] = [];
-  const answers = { state: editState(2), served: undefined as string | undefined };
-  /** The visible area of a card; a card not named here is wholly on screen. */
-  const areas = new Map<Frame, number>();
-  const io: LiveFrameIo = {
-    visible: (card) => areas.get(card) ?? 1,
-    getEditState: async (slug) => {
-      reads.push(slug);
-      return { ok: true, status: 200, body: answers.state };
-    },
-    after: (ms, fn) => clock.after(ms, fn),
-    now: () => clock.now(),
-    page: () => pages.at(-1) ?? PAGE,
-    replacePage: (href) => {
-      pages.push(href);
-    },
-    servedFrame: async () => answers.served,
-    claudeLabel: () => 'Edited the code',
-    swap: (card, live, script) => {
-      swaps.push([card, live]);
-      named.push(script);
-    },
-  };
-  const live = createLiveFrame({ slug: 'shop', store, bridge, main }, io);
-  return {
-    clock,
-    store,
-    element,
-    frame,
-    cards,
-    sent,
-    main,
-    pages,
-    reads,
-    swaps,
-    named,
-    answers,
-    areas,
-    live,
-  };
-}
-
-const WIDE_HASH = `#kitvas=${'w'.repeat(20)}&studio=5173`;
-const WIDE = `${DRAFT}/v2/html/index.html?state=default${WIDE_HASH}`;
-
-/** A second width card on its own channel. */
-function wideCard(): { card: Frame; element: { src: string } } {
-  const element = { src: WIDE };
-  const card: Frame = {
-    role: 'current',
-    channel: 'w'.repeat(20),
-    element: element as unknown as HTMLIFrameElement,
-    ready: true,
-  };
-  return { card, element };
-}
+import {
+  addCards,
+  BOARD,
+  build,
+  DRAFT,
+  editState,
+  FRAME,
+  HASH,
+  HERO,
+  loaded,
+  OTHER_HASH,
+  PAGE,
+  SERVED,
+  settled,
+  setup,
+  source,
+  WIDE,
+  WIDE_HASH,
+  wideCard,
+} from './live-frame-setup.ts';
 
 test('the frame address names the option values the page shows, not the ones it was loaded with', () => {
   const loaded = `${DRAFT}/v2/html/index.html?state=default&opt-theme=dark&opt-cards=big${HASH}`;
@@ -321,6 +202,8 @@ test('a build of another version loads the frame again at that version, and the 
   live.hear(source({ version: 3, files: { [HERO]: '"new"' }, by: 'editor', tab: TAB }));
   live.hear(build(3));
   assert.deepEqual(swaps, [], 'the page in the frame is the one of version 2');
+  // It says where it is scrolled first (`leave.test.ts`).
+  live.swapped(frame, 1, 'failed');
   assert.equal(element.src, loaded(FRAME, 1, 3));
   assert.equal(frame.ready, false);
   assert.equal(main.dataset.version, '3');
@@ -372,6 +255,16 @@ test('a card that does not answer in time loads its frame again', () => {
   assert.equal(store.get().builds, builds);
   live.ready(frame);
   assert.equal(store.get().builds, builds + 1);
+});
+
+test('a card that answers its swap after 20 s is never loaded anew', () => {
+  const { clock, store, element, frame, live } = setup();
+  const builds = store.get().builds;
+  live.hear(build(2));
+  clock.advance(20_000);
+  live.ready(frame, 1);
+  assert.equal(element.src, FRAME);
+  assert.equal(store.get().builds, builds + 1, 'the page it kept shows the build');
 });
 
 test('a card that loads on its own while it is asked shows the build too', () => {
@@ -569,11 +462,12 @@ test('outside edit mode the frame is left to the page, which loads itself again'
 });
 
 test('a reset reads the state again and loads the frame from the address served now', async () => {
-  const { store, element, swaps, answers, live } = setup();
+  const { store, element, frame, swaps, answers, live } = setup();
   answers.state = editState(2, { [HERO]: '"fresh"' });
   answers.served = `${SERVED}?state=default${OTHER_HASH}`;
   live.hear({ event: 'reset', data: '{}' });
   await settled();
+  live.swapped(frame, 1, 'failed');
   assert.deepEqual(store.get().etags, { [HERO]: '"fresh"' });
   assert.equal(element.src, `${SERVED}?state=default&live=1${HASH}`);
   assert.deepEqual(swaps, [], 'a new key is another page: nothing to take in place');
@@ -654,12 +548,14 @@ test('a card closed while it takes a build does not keep the others waiting', ()
 });
 
 test('after a reset every card loads the address served now on its own channel', async () => {
-  const { element, cards, answers, live } = setup();
+  const { element, frame, cards, answers, live } = setup();
   const wide = wideCard();
   cards.push(wide.card);
   answers.served = `${SERVED}?state=default${OTHER_HASH}`;
   live.hear({ event: 'reset', data: '{}' });
   await settled();
+  live.swapped(frame, 1, 'failed');
+  live.swapped(wide.card, 1, 'failed');
   assert.equal(element.src, `${SERVED}?state=default&live=1${HASH}`);
   assert.equal(wide.element.src, `${SERVED}?state=default&live=1${WIDE_HASH}`);
 });
@@ -684,16 +580,6 @@ test('a load for another reason leaves the scroll out of the address', () => {
   assert.equal(silent.element.src, loaded(FRAME, 1), 'no answer in time');
   assert.ok(!silent.element.src.includes('scroll='));
 });
-
-/** Adds `count` width cards to the editor, each with the visible area given. */
-function addCards(env: ReturnType<typeof setup>, ...areas: number[]): Frame[] {
-  return areas.map((area) => {
-    const { card } = wideCard();
-    env.cards.push(card);
-    env.areas.set(card, area);
-    return card;
-  });
-}
 
 test('a build reaches the edit card and the visible ones at once, an off-screen one after their answers', () => {
   const env = setup();

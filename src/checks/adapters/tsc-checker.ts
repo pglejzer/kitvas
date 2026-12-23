@@ -4,19 +4,22 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import {
+  ASSETS,
+  type DeclaredResolve,
   KitvasError,
-  PLUGIN_ROOT,
-  packageDirFrom,
+  nodeModulesFrom,
+  type ProjectResolve,
+  pathInside,
+  reactTypesDir,
   readProjectResolve,
   resolveDep,
+  typesConfig,
 } from '../../shared/index.ts';
-import { parseTscOutput, typesConfig } from '../domain/code/tsc.ts';
+import { parseTscOutput } from '../domain/code/tsc.ts';
 import type { TypeChecker } from '../ports/type-checker.ts';
 
-const TIMEOUT_MS = 60_000;
-
-/** Style and asset imports as modules, for every check: drafts and kits, built-in or not. */
-const ASSETS = join(PLUGIN_ROOT, 'client', 'types', 'assets.d.ts');
+/** A guard against a tsc that hangs, never against a big kit: a large probe takes over a minute. */
+const TIMEOUT_MS = 10 * 60_000;
 
 const slashes = (path: string): string => path.split(sep).join('/');
 
@@ -25,15 +28,6 @@ const slashes = (path: string): string => path.split(sep).join('/');
  * keeps its path, so tsc reports it in the draft instead of the check failing here.
  */
 const real = (path: string): string => (existsSync(path) ? realpathSync.native(path) : path);
-
-/** React's types: the project's own when it has them, so its components and the draft agree. */
-function reactTypesDir(roots: string[], project: string | undefined): string {
-  if (project !== undefined) {
-    const own = packageDirFrom(project, '@types/react');
-    if (own !== undefined) return own;
-  }
-  return dirname(resolveDep('@types/react/package.json', roots));
-}
 
 function run(args: string[], cwd: string): Promise<{ code: number | null; output: string }> {
   return new Promise((done, fail) => {
@@ -57,6 +51,23 @@ function run(args: string[], cwd: string): Promise<{ code: number | null; output
   });
 }
 
+/**
+ * How the project finds its files. For a check in a folder outside the project, whose own search
+ * never meets the project's node_modules, its installed packages are a last place `*` leads to.
+ */
+function projectOf(
+  home: string,
+  cwd: string,
+  resolve: DeclaredResolve | undefined,
+): ProjectResolve {
+  const found = readProjectResolve(home, resolve);
+  if (pathInside(home, cwd) !== undefined) return found;
+  const packages = nodeModulesFrom(home)
+    .map(slashes)
+    .flatMap((dir) => [`${dir}/*`, `${dir}/@types/*`]);
+  return { ...found, paths: { ...found.paths, '*': [...(found.paths['*'] ?? []), ...packages] } };
+}
+
 export function createTscChecker({ roots }: { roots: string[] }): TypeChecker {
   return {
     async check({ workingDir, entry, kitEntry, project, resolve }) {
@@ -73,14 +84,19 @@ export function createTscChecker({ roots }: { roots: string[] }): TypeChecker {
         reactTypes: slashes(real(reactTypesDir(roots, home))),
         assets: slashes(real(ASSETS)),
         // A built-in kit has no project, so nothing of one is merged.
-        project: home === undefined ? undefined : readProjectResolve(home, resolve),
+        project: home === undefined ? undefined : projectOf(home, cwd, resolve),
       });
       writeFileSync(config, `${JSON.stringify(settings, null, 2)}\n`);
 
       const { code, output } = await run([tsc, '-p', config, '--pretty', 'false'], cwd);
       const messages = parseTscOutput(output);
       if (code !== 0 && messages.length === 0) {
-        throw new KitvasError('INTERNAL', { detail: output.trim() || `tsc exited with ${code}` });
+        // No code: the timer stopped it.
+        const detail =
+          code === null
+            ? `tsc ran past ${TIMEOUT_MS / 60_000} minutes and was stopped`
+            : output.trim() || `tsc exited with ${code}`;
+        throw new KitvasError('INTERNAL', { detail });
       }
       return messages;
     },

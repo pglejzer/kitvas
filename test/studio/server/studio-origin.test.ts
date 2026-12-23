@@ -318,7 +318,7 @@ test('status and the generated OpenAPI document', async () => {
       (await call(studio.port, { path: '/api/v1/status', headers })).text,
     ) as { name: string; version: string; framePort: number };
     assert.equal(status.name, 'kitvas');
-    assert.equal(status.version, '1.6.0');
+    assert.equal(status.version, '1.7.0');
     assert.equal(status.framePort, studio.framePort);
     const answer = await call(studio.port, { path: '/api/v1/openapi.json', headers });
     const doc = JSON.parse(answer.text) as { paths: Record<string, unknown> };
@@ -357,6 +357,9 @@ test('status and the generated OpenAPI document', async () => {
       '/api/v1/drafts/{slug}/why',
       '/api/v1/events',
       '/api/v1/flows',
+      '/api/v1/flows/{id}',
+      '/api/v1/flows/{id}/remove',
+      '/api/v1/flows/{id}/routes',
       '/api/v1/inbox',
       '/api/v1/inbox/take',
       '/api/v1/jobs',
@@ -366,10 +369,18 @@ test('status and the generated OpenAPI document', async () => {
       '/api/v1/links',
       '/api/v1/listening',
       '/api/v1/openapi.json',
+      '/api/v1/requests/next',
       '/api/v1/requests/{id}',
+      '/api/v1/requests/{id}/activity',
       '/api/v1/requests/{id}/answer',
+      '/api/v1/requests/{id}/change',
+      '/api/v1/requests/{id}/decide',
       '/api/v1/requests/{id}/done',
       '/api/v1/requests/{id}/fail',
+      '/api/v1/requests/{id}/kit',
+      '/api/v1/requests/{id}/measured',
+      '/api/v1/requests/{id}/part',
+      '/api/v1/requests/{id}/split',
       '/api/v1/settings/view',
       '/api/v1/shutdown',
       '/api/v1/status',

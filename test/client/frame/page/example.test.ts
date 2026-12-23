@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { MAX_SIZE, parseFrameMessage } from '../../../../client/channel/protocol.ts';
 import {
   chosenExample,
+  type ExampleInput,
+  type ExampleThemes,
   exampleHeight,
   exampleMark,
   startExample,
@@ -16,25 +18,20 @@ const KEYS = ['Button.1', 'Button.2', 'Dialog.1'];
  * what it left on `<html data-example>` and the keys it rendered.
  */
 function startOn(search: string, renders: boolean): { mark: string | undefined; asked: string[] } {
-  const scope = globalThis as unknown as Record<string, unknown>;
-  const before = { location: scope.location, document: scope.document };
-  const dataset: Record<string, string> = {};
+  const page = fakePage({}, {});
   const asked: string[] = [];
-  scope.location = { search, hash: '' };
-  scope.document = { documentElement: { dataset } };
-  try {
-    startExample({
-      keys: KEYS,
+  onPage(
+    page,
+    search,
+    {
       render(key) {
         asked.push(key);
         return renders;
       },
-    });
-  } finally {
-    scope.location = before.location;
-    scope.document = before.document;
-  }
-  return { mark: dataset.example, asked };
+    },
+    () => {},
+  );
+  return { mark: page.html.dataset.example, asked };
 }
 
 test('the page is marked with what happened to its example, without a studio around it', () => {
@@ -51,26 +48,315 @@ test('the class probe is on when the example renders only when the address asks 
   const scope = globalThis as unknown as Record<string, unknown>;
   const probed = (search: string): unknown => {
     let seen: unknown;
-    const before = { location: scope.location, document: scope.document };
-    scope.location = { search, hash: '' };
-    scope.document = { documentElement: { dataset: {} } };
     try {
-      startExample({
-        keys: KEYS,
-        render() {
-          seen = scope.__KITVAS_CLASS_PROBE__;
-          return true;
+      onPage(
+        fakePage({}, {}),
+        search,
+        {
+          render() {
+            seen = scope.__KITVAS_CLASS_PROBE__;
+            return true;
+          },
         },
-      });
+        () => {},
+      );
     } finally {
-      scope.location = before.location;
-      scope.document = before.document;
       scope.__KITVAS_CLASS_PROBE__ = undefined;
     }
     return seen;
   };
   assert.equal(probed(`?example=Button.1&${CLASS_PROBE}`), true);
   assert.equal(probed('?example=Button.1'), undefined);
+});
+
+/** The part of an element the page kept loaded touches, as plain data. */
+type FakeElement = {
+  getAttributeNames(): string[];
+  getAttribute(name: string): string | null;
+  hasAttribute(name: string): boolean;
+  setAttribute(name: string, value: string): void;
+  removeAttribute(name: string): void;
+  readonly attributes: { name: string; value: string }[];
+  readonly dataset: Record<string, string | undefined>;
+  remove(): void;
+  focus(): void;
+  blur(): void;
+};
+
+/** A page with its root, body, the body's children, both storages, focus and scroll, as plain data. */
+type FakePage = {
+  html: FakeElement;
+  /** The body, with its children live as the DOM's are. */
+  body: FakeElement & { readonly children: FakeElement[] };
+  local: Map<string, string>;
+  session: Map<string, string>;
+  focused: FakeElement | undefined;
+  scroll: { x: number; y: number };
+  /** A new element, not yet on the page. */
+  element(attributes?: Record<string, string>): FakeElement;
+};
+
+function fakePage(html: Record<string, string>, body: Record<string, string>): FakePage {
+  const children: FakeElement[] = [];
+  // Its methods read `page` only when called, once it stands.
+  const element = (attributes: Record<string, string> = {}): FakeElement => {
+    const own = new Map(Object.entries(attributes));
+    const data = (key: string | symbol): string => `data-${String(key)}`;
+    const self: FakeElement = {
+      getAttributeNames: () => [...own.keys()],
+      getAttribute: (name) => own.get(name) ?? null,
+      hasAttribute: (name) => own.has(name),
+      setAttribute: (name, value) => {
+        own.set(name, String(value));
+      },
+      removeAttribute: (name) => {
+        own.delete(name);
+      },
+      get attributes() {
+        return [...own].map(([name, value]) => ({ name, value }));
+      },
+      dataset: new Proxy<Record<string, string | undefined>>(
+        {},
+        {
+          get: (_, key) => own.get(data(key)),
+          has: (_, key) => own.has(data(key)),
+          set: (_, key, value) => {
+            own.set(data(key), String(value));
+            return true;
+          },
+          deleteProperty: (_, key) => {
+            own.delete(data(key));
+            return true;
+          },
+        },
+      ),
+      remove() {
+        const at = children.indexOf(self);
+        if (at >= 0) children.splice(at, 1);
+      },
+      focus() {
+        page.focused = self;
+      },
+      blur() {
+        if (page.focused === self) page.focused = undefined;
+      },
+    };
+    return self;
+  };
+  const page: FakePage = {
+    html: element(html),
+    body: Object.assign(element(body), { children }),
+    local: new Map(),
+    session: new Map(),
+    focused: undefined,
+    scroll: { x: 0, y: 0 },
+    element,
+  };
+  return page;
+}
+
+/** A storage over a map, as `localStorage` and `sessionStorage` are. */
+const storage = (items: Map<string, string>) => ({
+  getItem: (key: string) => items.get(key) ?? null,
+  setItem: (key: string, value: string) => items.set(key, String(value)),
+  removeItem: (key: string) => items.delete(key),
+  key: (index: number) => [...items.keys()][index] ?? null,
+  clear: () => items.clear(),
+  get length() {
+    return items.size;
+  },
+});
+
+/** Puts `value` on `globalThis` under `name`; gives back what puts the old one back. */
+function swapGlobal(name: string, value: unknown): () => void {
+  const before = Object.getOwnPropertyDescriptor(globalThis, name);
+  Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  return () => {
+    if (before === undefined) Reflect.deleteProperty(globalThis, name);
+    else Object.defineProperty(globalThis, name, before);
+  };
+}
+
+type Draw = (key: string) => 'shown' | 'failed';
+
+/**
+ * Starts the example runtime on `page` at `search` and hands `use` the page's `__KITVAS_DRAW__`
+ * while the fakes stand; every global is put back after.
+ */
+function onPage(
+  page: FakePage,
+  search: string,
+  input: Omit<ExampleInput, 'keys'>,
+  use: (draw: unknown) => void,
+): void {
+  const document = {
+    documentElement: page.html,
+    body: page.body,
+    get activeElement() {
+      return page.focused ?? page.body;
+    },
+    getElementById: (id: string) =>
+      page.body.children.find((child) => child.getAttribute('id') === id) ?? null,
+  };
+  const scrollTo = (x: unknown, y?: unknown): void => {
+    if (typeof x === 'number' && typeof y === 'number') page.scroll = { x, y };
+    else if (typeof x === 'object' && x !== null) {
+      const to = x as { left?: number; top?: number };
+      page.scroll = { x: to.left ?? page.scroll.x, y: to.top ?? page.scroll.y };
+    }
+  };
+  const restore = [
+    swapGlobal('location', { search, hash: '' }),
+    swapGlobal('document', document),
+    swapGlobal('window', globalThis),
+    swapGlobal('scrollTo', scrollTo),
+    swapGlobal('localStorage', storage(page.local)),
+    swapGlobal('sessionStorage', storage(page.session)),
+    swapGlobal('__KITVAS_DRAW__', undefined),
+  ];
+  try {
+    startExample({ keys: KEYS, ...input });
+    use((globalThis as { __KITVAS_DRAW__?: unknown }).__KITVAS_DRAW__);
+  } finally {
+    for (const put of restore.reverse()) put();
+  }
+}
+
+/** What a render sees of the page: what a draw must have put back by then. */
+function seen(page: FakePage) {
+  const attributes = (element: FakeElement) =>
+    Object.fromEntries(
+      element.getAttributeNames().map((name) => [name, element.getAttribute(name)]),
+    );
+  return {
+    html: attributes(page.html),
+    body: attributes(page.body),
+    children: [...page.body.children],
+    local: page.local.size,
+    session: page.session.size,
+    focused: page.focused,
+    scroll: { ...page.scroll },
+  };
+}
+
+/** What an example leaves behind on the page: attributes, a portal with focus, storage, a scroll. */
+function mess(page: FakePage): void {
+  page.html.setAttribute('style', 'overflow: hidden');
+  page.html.setAttribute('lang', 'fr');
+  page.body.removeAttribute('class');
+  page.body.setAttribute('data-locked', 'true');
+  const portal = page.element({ class: 'portal' });
+  page.body.children.push(portal);
+  portal.focus();
+  page.local.set('picked', 'pear');
+  page.session.set('open', 'yes');
+  page.scroll = { x: 0, y: 300 };
+}
+
+test('a draw puts the page back as start left it, then renders the next example in place', () => {
+  const page = fakePage({ lang: 'en' }, { class: 'catalog' });
+  page.body.children.push(page.element({ id: 'root' }));
+  const views: Record<string, ReturnType<typeof seen>> = {};
+  const cleared: Record<string, number> = {};
+  let clears = 0;
+  const restoreClear = swapGlobal('__KITVAS_CONTEXTS_CLEAR__', () => {
+    clears += 1;
+  });
+  try {
+    onPage(
+      page,
+      '?example=Button.1',
+      {
+        render(key) {
+          views[key] = seen(page);
+          cleared[key] = clears;
+          mess(page);
+          return key !== 'Dialog.1';
+        },
+      },
+      (draw) => {
+        assert.equal(typeof draw, 'function');
+        const start = views['Button.1'];
+        assert.equal(page.html.dataset.example, 'shown');
+        assert.equal((draw as Draw)('Button.2'), 'shown');
+        assert.equal(page.html.dataset.example, 'shown');
+        assert.equal((draw as Draw)('Dialog.1'), 'failed');
+        assert.equal(page.html.dataset.example, 'failed');
+        // Each later example renders on the page as the first one found it.
+        assert.deepEqual(views['Button.2'], start);
+        assert.deepEqual(views['Dialog.1'], start);
+        // The contexts' reads of the example before are gone before the next one renders.
+        assert.deepEqual(cleared, { 'Button.1': 0, 'Button.2': 1, 'Dialog.1': 2 });
+      },
+    );
+  } finally {
+    restoreClear();
+  }
+});
+
+test('a page opened with no example draws each one it is asked for; one the bundle lacks fails', () => {
+  const page = fakePage({}, {});
+  const asked: string[] = [];
+  onPage(
+    page,
+    '',
+    {
+      render(key) {
+        asked.push(key);
+        return true;
+      },
+    },
+    (draw) => {
+      // Nothing to draw at load, and no contexts' reader on the page: a draw needs neither.
+      assert.equal(page.html.dataset.example, 'failed');
+      assert.equal((draw as Draw)('Dialog.1'), 'shown');
+      assert.equal(page.html.dataset.example, 'shown');
+      assert.equal((draw as Draw)('Nope.1'), 'failed');
+      assert.equal(page.html.dataset.example, 'failed');
+      // A key the bundle does not hold is never rendered.
+      assert.deepEqual(asked, ['Dialog.1']);
+    },
+  );
+});
+
+test("a draw renders in the theme start chose and keeps that theme's attributes", () => {
+  const themes: ExampleThemes = {
+    option: {
+      id: 'theme',
+      label: 'theme',
+      default: 'light',
+      values: [
+        { id: 'light', label: 'Light' },
+        { id: 'dark', label: 'Dark' },
+      ],
+    },
+    attributes: { dark: { 'data-acme-scheme': 'dark' } },
+  };
+  const page = fakePage({}, {});
+  const themed: { theme: string | undefined; scheme: string | null }[] = [];
+  onPage(
+    page,
+    '?opt-theme=dark',
+    {
+      themes,
+      render(_, theme) {
+        themed.push({ theme, scheme: page.html.getAttribute('data-acme-scheme') });
+        // A provider that takes the theme's attribute off the root as it mounts.
+        page.html.removeAttribute('data-acme-scheme');
+        return true;
+      },
+    },
+    (draw) => {
+      assert.equal((draw as Draw)('Button.1'), 'shown');
+      assert.equal((draw as Draw)('Button.2'), 'shown');
+      // The second render finds the attribute the first one took off put back.
+      assert.deepEqual(themed, [
+        { theme: 'dark', scheme: 'dark' },
+        { theme: 'dark', scheme: 'dark' },
+      ]);
+      assert.equal(page.html.getAttribute('data-opt-theme'), 'dark');
+    },
+  );
 });
 
 test('the example in the address is chosen when the bundle holds it', () => {

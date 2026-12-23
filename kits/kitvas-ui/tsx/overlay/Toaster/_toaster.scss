@@ -1,0 +1,35 @@
+// The one place messages come up: fixed at the bottom end, above a bottom bar of navigation when
+// the page has one. Its toasts stand in its column instead of each being fixed.
+.kit-toaster {
+  position: fixed;
+  inset-block-end: var(--kit-space-16);
+  inset-inline-end: var(--kit-space-16);
+  z-index: 60;
+  display: grid;
+  gap: var(--kit-space-8);
+  justify-items: end;
+  max-width: calc(100vw - 2 * var(--kit-space-16));
+  pointer-events: none;
+
+  .kit-toast {
+    position: static;
+    translate: none;
+    pointer-events: auto;
+  }
+}
+
+@media (max-width: 768px) {
+  .kit-toaster {
+    inset-inline-start: var(--kit-space-16);
+    justify-items: stretch;
+
+    .kit-toast {
+      width: auto;
+      max-width: none;
+    }
+  }
+
+  :root:has(.kit-nav--bar) .kit-toaster {
+    inset-block-end: calc(var(--kit-size-control-xl) + var(--kit-space-16));
+  }
+}

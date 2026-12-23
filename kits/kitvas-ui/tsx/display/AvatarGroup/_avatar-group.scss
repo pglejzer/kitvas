@@ -1,0 +1,28 @@
+@use "../../../scss/core/mixins";
+
+// Parts for showing: the people of a thing, before and after, a number that runs, what somebody said.
+
+// The ring around each person is the ground they stand on: a surface that is not the panel sets
+// `--_ground`, as `mixins.on-panel` and `mixins.on-raised` do.
+.kit-avatar-group {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &__item {
+    display: flex;
+    border: var(--kit-space-2) solid var(--_ground, var(--kit-color-panel));
+    border-radius: var(--kit-radius-full);
+    background: var(--_ground, var(--kit-color-panel));
+
+    & + & {
+      margin-inline-start: calc(var(--kit-space-8) * -1);
+    }
+
+    .kit-avatar:focus-visible {
+      @include mixins.focus-ring;
+    }
+  }
+}

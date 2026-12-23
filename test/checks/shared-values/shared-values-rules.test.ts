@@ -36,6 +36,19 @@ test('a value that one section sets and another reads gives nothing', () => {
   assert.deepEqual(found, []);
 });
 
+test('a value set through a function of the section gives nothing', () => {
+  const found = sharedUnusedFindings(
+    [
+      file(
+        'Day',
+        'const change = (values: Partial<Shared>) => { clear(); setShared(values); }; change({ day: id }); <p>{shared.day}</p>',
+      ),
+    ],
+    [pick('day')],
+  );
+  assert.deepEqual(found, []);
+});
+
 test('each value names the files that set it and the files that read it', () => {
   const uses = sharedUses(
     [

@@ -1,0 +1,61 @@
+// A price: the amount in large figures and the period beside it on the same baseline.
+.kit-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--kit-space-8);
+  margin: 0;
+  color: var(--kit-color-ink);
+  font-family: var(--kit-font-body);
+
+  &__amount {
+    font-size: var(--_amount-size);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--kit-font-weight-regular);
+    line-height: var(--kit-line-height-display);
+    white-space: nowrap;
+  }
+
+  &__period {
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-lg);
+  }
+
+  // A line of its own each, under the amount.
+  &__was {
+    flex-basis: 100%;
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-sm);
+    font-variant-numeric: tabular-nums;
+
+    // The first of them stands off the amount.
+    :not(.kit-price__was) + & {
+      margin-top: var(--kit-space-4);
+    }
+  }
+
+  &__saved {
+    color: var(--kit-color-fix);
+    font-weight: var(--kit-font-weight-medium);
+  }
+
+  &--sm {
+    --_amount-size: var(--kit-font-size-2xl);
+  }
+
+  &--sm &__amount {
+    font-weight: var(--kit-font-weight-bold);
+  }
+
+  &--md {
+    --_amount-size: var(--kit-font-size-3xl);
+  }
+
+  &--lg {
+    --_amount-size: var(--kit-font-size-4xl);
+  }
+
+  &--xl {
+    --_amount-size: var(--kit-font-size-5xl);
+  }
+}

@@ -1,0 +1,41 @@
+@use "../../../scss/core/mixins";
+
+.kit-grid {
+  --_now: var(--_columns, 1);
+
+  display: grid;
+  grid-template-columns: repeat(var(--_now), minmax(0, 1fr));
+  gap: var(--_gap, var(--kit-space-12));
+}
+
+.kit-grid--parts {
+  grid-template-columns: var(--_template);
+}
+
+// In a Band the grid reaches the lines of the column.
+.kit-grid--lines {
+  margin-inline: calc(var(--_inset, 0px) * -1);
+
+  @include mixins.lines;
+}
+
+// Three columns or more are two on a tablet (ADR 0074); columns of parts are one.
+@media (max-width: 1024px) {
+  .kit-grid--wide {
+    --_now: 2;
+  }
+
+  .kit-grid--collapse.kit-grid--parts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .kit-grid--collapse {
+    --_now: 1;
+  }
+
+  .kit-grid--collapse.kit-grid--phone-2 {
+    --_now: 2;
+  }
+}

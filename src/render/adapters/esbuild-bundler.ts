@@ -5,26 +5,31 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import type { Loader, Message, Plugin } from 'esbuild';
+import type { BuildContext, BuildOptions, BuildResult, Loader, Message, Plugin } from 'esbuild';
 import {
   type DeclaredResolve,
   loadDep,
   type ProjectResolve,
   packageDirFrom,
+  pathInside,
   readProjectResolve,
   readPublicEnv,
   resolveDep,
 } from '../../shared/index.ts';
 import type { BuildError } from '../domain/report.ts';
-import type { BundleInput, BundleOutput, Bundler } from '../ports/bundler.ts';
+import type { BundleInput, BundleOutput, BundleSession, SessionBundler } from '../ports/bundler.ts';
 import { exportedNames, exportsProbe, probeEntries } from './exports-probe.ts';
-import { missingPackagePlugin, missingPackages } from './missing-package.ts';
+import { escapeRegExp, missingPackagePlugin, missingPackages } from './missing-package.ts';
+import { projectPackagesPlugin } from './project-packages.ts';
 import { realPath } from './real-path.ts';
 import type { ScssCompile, ScssLookup } from './sass-pipeline.ts';
 import { SCSS_PLUGIN, scssLookup, scssPlugin } from './scss-plugin.ts';
 import { draftPartPlugin, vendorSource } from './vendor-part.ts';
 
 type Esbuild = typeof import('esbuild');
+
+/** The options of a page's bundle, answered in memory. */
+type PageOptions = BuildOptions & { write: false };
 
 export type EsbuildBundlerOptions = {
   /** Where packages are looked up, first match wins. */
@@ -40,6 +45,9 @@ const JSX_SOURCE = 'kitvas-jsx';
 
 /** The name of the vendor part's entry in esbuild's messages. */
 const VENDOR_ENTRY = 'kitvas-vendor.tsx';
+
+/** What a session names as its entry; `sessionEntry` answers it. */
+const SESSION_ENTRY = 'kitvas-session-entry';
 
 /** Fonts and images that styles refer to, inlined: the frame's CSP allows `data:` for both. */
 const ASSETS = [
@@ -81,6 +89,45 @@ function defineFor(project: string | undefined): Record<string, string> {
   };
 }
 
+/**
+ * The entry of a session: the options of a kept build are fixed, so the text is asked for at each
+ * build. It has the name and the folder it has as `stdin`, so the bytes are the same.
+ */
+function sessionEntry({ workingDir, entry }: BundleInput, source: () => string): Plugin {
+  const resolveDir = realPath(workingDir);
+  const path = join(resolveDir, entry.name);
+  return {
+    name: SESSION_ENTRY,
+    setup(build) {
+      build.onResolve({ filter: new RegExp(`^${SESSION_ENTRY}$`) }, () => ({ path }));
+      build.onLoad({ filter: new RegExp(`^${escapeRegExp(path)}$`) }, () => ({
+        contents: source(),
+        loader: 'tsx',
+        resolveDir,
+      }));
+    },
+  };
+}
+
+/** The packages a bundle that failed did not find; a failure of any other kind is thrown again. */
+function missingOf(cause: unknown): string[] {
+  const missing = missingPackages((cause as { errors?: Message[] }).errors ?? []);
+  if (missing.length === 0) throw cause;
+  return missing;
+}
+
+/** The script and the CSS of a bundle, or its errors. */
+async function outputOf(bundled: Promise<BuildResult<PageOptions>>): Promise<BundleOutput> {
+  try {
+    const result = await bundled;
+    const output = (extension: string): string =>
+      result.outputFiles.find((file) => file.path.endsWith(extension))?.text ?? '';
+    return { js: output('.js'), css: output('.css'), errors: [] };
+  } catch (cause) {
+    return { js: '', css: '', errors: toErrors(cause) };
+  }
+}
+
 /** esbuild rejects with an error that carries `errors`. Anything else is a real failure. */
 function toErrors(cause: unknown): BuildError[] {
   const messages = (cause as { errors?: Message[] }).errors;
@@ -96,7 +143,11 @@ function toErrors(cause: unknown): BuildError[] {
   );
 }
 
-export function createEsbuildBundler({ roots, jsxRuntime, scss }: EsbuildBundlerOptions): Bundler {
+export function createEsbuildBundler({
+  roots,
+  jsxRuntime,
+  scss,
+}: EsbuildBundlerOptions): SessionBundler {
   let loaded: Promise<Esbuild> | undefined;
   const esbuild = (): Promise<Esbuild> => {
     loaded ??= loadDep<Esbuild>('esbuild', roots);
@@ -158,67 +209,104 @@ export function createEsbuildBundler({ roots, jsxRuntime, scss }: EsbuildBundler
   };
 
   /**
-   * One classic script of `entry` and what it imports; `plugins` run before the Sass one, which
-   * compiles with `sass`.
+   * How a page is bundled into one classic script, all but its entry, for the packages known to be
+   * missing; `plugins` run before the Sass one, which compiles with `sass`.
    */
-  const run = async (
-    { workingDir, entry, alias, project, resolve, script }: BundleInput,
+  const optionsOf = (
+    { workingDir, alias, project, resolve, script }: BundleInput,
     plugins: Plugin[],
-    sass: ScssCompile | undefined = scss,
-  ): Promise<BundleOutput> => {
-    const { build } = await esbuild();
+    sass: ScssCompile | undefined,
+  ): ((missing: readonly string[]) => PageOptions) => {
     const { found, lookup } = projectLookup(project, resolve);
     const tsconfig = writeTsconfig(
       found,
       join(workingDir, 'build', 'json', 'tsconfig.esbuild.json'),
     );
-    const bundle = (missing: readonly string[]) =>
-      build({
-        ...(tsconfig === undefined ? {} : { tsconfig }),
-        absWorkingDir: workingDir,
-        stdin: {
-          contents: entry.source,
-          sourcefile: entry.name,
-          // In the system's own spelling, as esbuild takes the working folder: from a linked one
-          // the entry's name would climb out of it and match no element id.
-          resolveDir: realPath(workingDir),
-          loader: 'tsx',
-        },
-        bundle: true,
-        format: 'iife',
-        write: false,
-        outfile: 'index.js',
-        jsx: 'automatic',
-        jsxDev: true,
-        jsxImportSource: JSX_SOURCE,
-        alias: {
-          ...alias,
-          ...jsxAlias(),
-          ...reactDirs(project),
-        },
-        loader: LOADERS,
-        plugins: [
-          ...plugins,
-          ...(sass ? [scssPlugin({ compile: sass, lookup, workingDir })] : []),
-          ...(missing.length > 0 ? [missingPackagePlugin(missing)] : []),
-        ],
-        define: defineFor(project),
-        ...(script === undefined ? {} : { globalName: script.globalName, minify: true }),
-        logLevel: 'silent',
-      });
-    try {
-      // The plugin is asked about the packages the first build did not find, and only those.
-      const result = await bundle([]).catch((cause: unknown) => {
-        const missing = missingPackages((cause as { errors?: Message[] }).errors ?? []);
-        if (missing.length === 0) throw cause;
-        return bundle(missing);
-      });
-      const output = (extension: string): string =>
-        result.outputFiles.find((file) => file.path.endsWith(extension))?.text ?? '';
-      return { js: output('.js'), css: output('.css'), errors: [] };
-    } catch (cause) {
-      return { js: '', css: '', errors: toErrors(cause) };
-    }
+    const elsewhere =
+      project !== undefined && pathInside(realPath(project), realPath(workingDir)) === undefined;
+    return (missing) => ({
+      ...(tsconfig === undefined ? {} : { tsconfig }),
+      absWorkingDir: workingDir,
+      bundle: true,
+      format: 'iife',
+      write: false,
+      outfile: 'index.js',
+      jsx: 'automatic',
+      jsxDev: true,
+      jsxImportSource: JSX_SOURCE,
+      alias: {
+        ...alias,
+        ...jsxAlias(),
+        ...reactDirs(project),
+      },
+      loader: LOADERS,
+      plugins: [
+        ...plugins,
+        ...(sass ? [scssPlugin({ compile: sass, lookup, workingDir })] : []),
+        ...(elsewhere ? [projectPackagesPlugin(project)] : []),
+        ...(missing.length > 0 ? [missingPackagePlugin(missing)] : []),
+      ],
+      define: defineFor(project),
+      ...(script === undefined ? {} : { globalName: script.globalName, minify: true }),
+      logLevel: 'silent',
+    });
+  };
+
+  /** One classic script of `entry` and what it imports, in a build of its own. */
+  const run = async (
+    input: BundleInput,
+    plugins: Plugin[],
+    sass: ScssCompile | undefined = scss,
+  ): Promise<BundleOutput> => {
+    const { build } = await esbuild();
+    const options = optionsOf(input, plugins, sass);
+    const stdin = {
+      contents: input.entry.source,
+      sourcefile: input.entry.name,
+      // In the system's own spelling, as esbuild takes the working folder: from a linked one
+      // the entry's name would climb out of it and match no element id.
+      resolveDir: realPath(input.workingDir),
+      loader: 'tsx' as const,
+    };
+    const bundle = (missing: readonly string[]): Promise<BuildResult<PageOptions>> =>
+      build({ ...options(missing), stdin });
+    // The plugin is asked about the packages the first build did not find, and only those.
+    return outputOf(bundle([]).catch((cause: unknown) => bundle(missingOf(cause))));
+  };
+
+  /**
+   * One build kept between bundles whose pages differ in the entry's text alone: what did not change
+   * on disk is not parsed again. A package found missing stays known, in a build made again with it.
+   */
+  const session = (): BundleSession => {
+    let source = '';
+    let missing: string[] = [];
+    let kept: BuildContext<PageOptions> | undefined;
+    const close = async (): Promise<void> => {
+      await kept?.dispose();
+      kept = undefined;
+    };
+    const rebuild = async (input: BundleInput): Promise<BuildResult<PageOptions>> => {
+      if (kept === undefined) {
+        const { context } = await esbuild();
+        const options = optionsOf(input, [sessionEntry(input, () => source)], scss);
+        kept = await context({ ...options(missing), entryPoints: [SESSION_ENTRY] });
+      }
+      return kept.rebuild();
+    };
+    return {
+      bundle(input) {
+        source = input.entry.source;
+        return outputOf(
+          rebuild(input).catch(async (cause: unknown) => {
+            missing = [...missing, ...missingOf(cause)];
+            await close();
+            return rebuild(input);
+          }),
+        );
+      },
+      close,
+    };
   };
 
   return {
@@ -240,6 +328,8 @@ export function createEsbuildBundler({ roots, jsxRuntime, scss }: EsbuildBundler
     },
 
     bundle: (input) => run(input, []),
+
+    session,
 
     async draftPart({ own, ...input }) {
       const outside = new Set<string>();

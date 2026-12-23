@@ -1,0 +1,13 @@
+@media (prefers-reduced-motion: no-preference) {
+  .kit-tour__spot--glide {
+    transition:
+      left var(--kit-motion-slow) var(--_ease-out),
+      top var(--kit-motion-slow) var(--_ease-out),
+      width var(--kit-motion-slow) var(--_ease-out),
+      height var(--kit-motion-slow) var(--_ease-out);
+  }
+
+  .kit-confirm__busy {
+    animation: kit-spin var(--kit-motion-drift) linear infinite;
+  }
+}

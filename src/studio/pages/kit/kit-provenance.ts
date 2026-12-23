@@ -1,13 +1,22 @@
-// The kit page's source line, its verification line and the problems the last verification found.
+// The kit page's head (the name and one line of facts) and the card of a verification that has not
+// passed: what it says, the command that checks the kit and the problems it found.
 
+import type { KitSource } from '../../../kit/index.ts';
 import type { Translate } from '../../../shared/index.ts';
-import type { CompareLevel, VerifyView } from '../../views/kit-status.ts';
+import { type CompareLevel, sourceLine, type VerifyView } from '../../views/kit-status.ts';
 import { type Html, html } from '../html.ts';
+import { icon } from '../icons/icon.ts';
+import { BY_HAND } from '../info/layout.ts';
+import { commandBox } from '../states/command.ts';
 
-export type Provenance = {
-  /** The translated source line, from `sourceLine`. */
-  source: string;
-  kitId: string;
+export type Head = {
+  id: string;
+  name: string;
+  version: string;
+  source: KitSource;
+  /** How many the kit has. */
+  components: number;
+  tokens: number;
   verify: VerifyView;
   /** A `code` kit verified as it is now: its components at each level (`CodeView.counts`). */
   counts?: Record<CompareLevel, number> | undefined;
@@ -21,24 +30,40 @@ function verifyNote(t: Translate, view: VerifyView): string {
     : t(`studio.kit.verifyNote.${view.state}`, params);
 }
 
-/** The block's lead: where the kit comes from, then whether it is verified; two calm lines. */
-export function kitLead(t: Translate, input: Provenance): Html {
-  const { verify } = input;
-  const cls = verify.state === 'failed' ? 'k-fix' : 'k-quiet';
-  const counts = input.counts;
+export function kitHead(t: Translate, kit: Head): Html {
+  const { id, name, verify, counts } = kit;
+  const line = sourceLine(kit.source);
+  const components = kit.components === 1 ? 'one' : 'many';
+  const tokens = kit.tokens === 1 ? 'one' : 'many';
+  const facts = [
+    html`<span data-kit-source>${t(line.key, line.params)}</span>`,
+    // A package's source line already names its version.
+    line.params.version
+      ? ''
+      : html`<span>${t('studio.kit.fact.version', { version: kit.version })}</span>`,
+    html`<span>${t(`studio.kit.fact.components.${components}`, { count: kit.components })}</span>`,
+    html`<span>${t(`studio.kit.fact.tokens.${tokens}`, { count: kit.tokens })}</span>`,
+    id === name ? '' : html`<span><code>${id}</code></span>`,
+    verify.state === 'passed'
+      ? html`<span data-verify="passed">${verifyNote(t, verify)}</span>`
+      : '',
+  ];
   const compared =
     counts === undefined
       ? ''
-      : html`<span class="kit-lead-line k-quiet" data-compared-counts>${t('studio.kit.comparedCounts', counts)}</span>`;
-  return html`<span class="kit-lead-line" data-kit-source>${input.source}</span><span class="kit-lead-line ${cls}" data-verify="${verify.state}">${verifyNote(t, verify)}</span>${compared}`;
+      : html`<p class="k-quiet" data-compared-counts>${t('studio.kit.comparedCounts', counts)}</p>`;
+  return html`<header class="lib-head kit-head"><a class="info-back" href="/kit">${icon('arrow-left')}<span>${t('studio.kit.back')}</span></a><h1>${name}</h1><p class="kit-lib-meta k-meta">${facts}</p>${compared}</header>`;
 }
 
-/** The problems of the last verification, as a card; nothing when there are none. */
-export function verifyIssuesCard(t: Translate, view: VerifyView): Html | '' {
-  if (view.issues.length === 0) return '';
+/** The card of a verification that failed, is stale or was never made; nothing once it passed. */
+export function verifyCard(t: Translate, id: string, view: VerifyView): Html | '' {
+  if (view.state === 'passed') return '';
+  const cls = view.state === 'failed' ? 'k-fix' : 'k-quiet';
   const items = view.issues.map(
     (issue) =>
       html`<li data-verify-step="${issue.step}">${t(issue.key, issue.params)} <code>${issue.path}</code></li>`,
   );
-  return html`<section class="kit-part kit-card kit-provenance" data-kit-provenance aria-labelledby="kit-verify"><h2 id="kit-verify">${t('studio.kit.verifyTitle')}</h2><ul class="kit-list">${items}</ul></section>`;
+  const list = items.length === 0 ? '' : html`<ul class="kit-list">${items}</ul>`;
+  const command = commandBox(t, `${BY_HAND} kit verify ${id}`, { copy: true });
+  return html`<section class="kit-part kit-card kit-provenance" data-kit-provenance aria-labelledby="kit-verify"><h2 id="kit-verify">${t('studio.kit.verifyTitle')}</h2><p class="${cls}" data-verify="${view.state}">${verifyNote(t, view)}</p><div class="kit-cmd">${command}</div>${list}</section>`;
 }

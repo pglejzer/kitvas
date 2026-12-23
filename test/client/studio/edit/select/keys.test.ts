@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { EditKey } from '../../../../../client/channel/edit-protocol.ts';
+import type { EditorContext } from '../../../../../client/studio/edit/context.ts';
 import {
   actionOfKey,
   boardShortcutOf,
@@ -9,11 +10,15 @@ import {
   historyKeyOf,
   isTextTarget,
   type KeyLike,
+  mountKeys,
   offReason,
   resolveKey,
 } from '../../../../../client/studio/edit/select/keys.ts';
+import { createStore } from '../../../../../client/studio/edit/store.ts';
 import type { ActionState } from '../../../../../client/studio/edit/structure/actions.ts';
 import { SHORTCUT_ROWS } from '../../../../../src/studio/views/shortcuts.ts';
+import { standing } from '../../../frame/fake-page.ts';
+import { heard, message } from '../ai/talk/message-setup.ts';
 
 const press = (key: string, extra: Partial<KeyLike> = {}): KeyLike => ({
   key,
@@ -142,6 +147,45 @@ test('the new keys run no element action: the ask bar and the variant pill answe
     assert.equal(resolveKey(key, []), null);
     assert.equal(offReason(key, []), null);
   }
+});
+
+test('while a message is at work the page takes the editor keys and does nothing with them', () => {
+  const store = createStore('shop');
+  store.set({ on: true, listening: heard, requests: [message()] });
+  const listeners: ((event: unknown) => void)[] = [];
+  let undone = 0;
+  const history = {
+    undo: () => {
+      undone += 1;
+      return Promise.resolve();
+    },
+  };
+  const document = {
+    addEventListener: (_type: string, listener: (event: unknown) => void) =>
+      listeners.push(listener),
+  };
+  /** Presses a key on the page; whether the browser's own answer to it was prevented. */
+  const fire = (event: KeyLike): boolean => {
+    let prevented = false;
+    const preventDefault = (): void => {
+      prevented = true;
+    };
+    for (const listener of listeners) listener({ ...event, target: null, preventDefault });
+    return prevented;
+  };
+  standing({ document, HTMLElement: class {} }, () => {
+    mountKeys({ store, history, bridge: { on: () => undefined } } as unknown as EditorContext);
+    const undo = press('z', { ctrlKey: true });
+    for (const event of [undo, press('Delete'), press('d', { ctrlKey: true })]) {
+      assert.equal(fire(event), true, event.key);
+    }
+    assert.equal(fire(press('c', { ctrlKey: true })), false, "copy is the browser's");
+    assert.equal(fire(press('?')), false, "the screen's own keys go on");
+    assert.equal(undone, 0);
+    store.set({ requests: [] });
+    assert.equal(fire(undo), true);
+    assert.equal(undone, 1);
+  });
 });
 
 const code = (value: string, extra: Partial<KeyLike> = {}): CodeLike => ({

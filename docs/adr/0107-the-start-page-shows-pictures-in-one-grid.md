@@ -1,6 +1,6 @@
 # 0107. The start page shows pictures in one grid
 
-Date: 2026-12-01. Status: accepted. Spec: `docs/specs/2026-12-01-kitvas-start-page-drafts-design.md`. Plan 34.
+Date: 2026-12-01. Status: accepted, changed in part by ADR 0171. Spec: `docs/specs/2026-12-01-kitvas-start-page-drafts-design.md`. Plan 34.
 
 ## Context
 

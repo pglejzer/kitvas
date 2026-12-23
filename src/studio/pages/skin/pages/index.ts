@@ -3,6 +3,7 @@
 import { SKIN_GALLERY } from './gallery.ts';
 import { SKIN_INFO } from './info.ts';
 import { SKIN_KIT } from './kit.ts';
+import { SKIN_LIBRARY } from './library.ts';
 import { SKIN_PLAY } from './play.ts';
 import { SKIN_START } from './start.ts';
 import { SKIN_STATES } from './states.ts';
@@ -17,6 +18,8 @@ export const PAGE_PARTS = {
   start: SKIN_START,
   states: SKIN_STATES,
   trash: SKIN_TRASH,
+  // After `gallery` and `kit`: the library's rules stand over theirs where both say something.
+  library: SKIN_LIBRARY,
 };
 
 export const PAGE_RULES = Object.values(PAGE_PARTS).join('');

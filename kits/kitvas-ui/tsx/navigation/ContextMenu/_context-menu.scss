@@ -1,0 +1,16 @@
+// The area of a ContextMenu; the list is the one of `_menu.scss`. The empty mark stands where the
+// menu was asked for, and the list is placed by it.
+.kit-context {
+  position: relative;
+
+  &__at {
+    position: absolute;
+    pointer-events: none;
+  }
+
+  // A long press opens the menu, so it neither selects the text nor opens the browser's own.
+  @media (pointer: coarse) {
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+}

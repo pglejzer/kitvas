@@ -5,6 +5,8 @@
 // focus to show the choice For me / For Claude. A pinned note's number selects its element.
 // Drawing only; `notes.ts` acts.
 
+import type { Work } from '../ai/talk/at-work.ts';
+import { gateAsk } from '../ask/model.ts';
 import { el } from '../props/controls/controls.ts';
 import { text } from '../texts.ts';
 import { MAX_NOTE_TEXT, type NoteRow, type NoteStatus } from './model.ts';
@@ -98,6 +100,8 @@ export type NotesPane = {
   ): void;
   /** The name the foot's field says it adds to; `null` for the draft as a whole. */
   target(name: string | null): void;
+  /** "For Claude" is off while nothing can be sent, and the note is for me again. */
+  gate(state: Work): void;
 };
 
 /**
@@ -134,20 +138,23 @@ export function createNotesPane(
   const pick = el('div', 'k-seg');
   pick.setAttribute('role', 'group');
   pick.setAttribute('aria-label', text('notes.for'));
-  let who: 'me' | 'claude' = 'me';
-  for (const value of ['me', 'claude'] as const) {
+  let who: NoteDraft['for'] = 'me';
+  const choose = (value: NoteDraft['for']): void => {
+    who = value;
+    for (const one of pick.querySelectorAll('button')) {
+      one.setAttribute('aria-pressed', String(one.dataset.for === who));
+    }
+  };
+  const forButton = (value: NoteDraft['for']): HTMLButtonElement => {
     const one = el('button', undefined, text(`notes.for.${value}`));
     one.type = 'button';
     one.dataset.for = value;
-    one.setAttribute('aria-pressed', String(value === who));
-    one.addEventListener('click', () => {
-      who = value;
-      for (const other of pick.querySelectorAll('button')) {
-        other.setAttribute('aria-pressed', String(other.dataset.for === who));
-      }
-    });
-    pick.append(one);
-  }
+    one.addEventListener('click', () => choose(value));
+    return one;
+  };
+  const claude = forButton('claude');
+  pick.append(forButton('me'), claude);
+  choose(who);
   more.append(pick, el('p', 'k-meta notes-hint', text('notes.hint')));
   foot.append(main, more);
   host.append(head, scroll, foot);
@@ -162,7 +169,7 @@ export function createNotesPane(
   foot.addEventListener('focusin', open);
   // After focus has left the form: the choice folds again unless words wait in the field.
   foot.addEventListener('focusout', () => queueMicrotask(open));
-  // Ctrl+Enter (Cmd+Enter) adds the note, as it sends in the Claude tab; Enter is a new line.
+  // Ctrl+Enter (Cmd+Enter) adds the note, as it sends in the Chat tab; Enter is a new line.
   field.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
@@ -188,6 +195,11 @@ export function createNotesPane(
     target(name) {
       const words = name === null ? text('notes.addDraft') : text('notes.addTo', { name });
       field.placeholder = words;
+    },
+    gate(state) {
+      claude.title = '';
+      gateAsk(claude, state);
+      if (claude.disabled) choose('me');
     },
     draw(rows, handlers, selected, animate, statusOf) {
       const openNotes = rows.filter((row) => !row.note.done).length;

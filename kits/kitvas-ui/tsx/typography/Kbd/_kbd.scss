@@ -1,0 +1,14 @@
+@use "../../../scss/core/mixins";
+
+// A key of a shortcut: a white box with a thin line in a light theme, a quiet one in a dark theme,
+// `inkMid` text, which reads on every step of fill.
+.kit-kbd {
+  padding: 0 var(--kit-space-4);
+  border: 1px solid var(--_hairline, transparent);
+  border-radius: var(--kit-radius-sm);
+  background: mixins.rest(mixins.quiet());
+  color: var(--kit-color-ink-mid);
+  font-family: var(--kit-font-body);
+  font-size: var(--kit-font-size-sm);
+  white-space: nowrap;
+}

@@ -73,6 +73,22 @@ export type CodeBrief = {
    * part of the design system, so the project creates each one; absent when the draft uses none.
    */
   added?: { var: string; path: string; css: string; uses: number }[];
+  /**
+   * The colours of a theme the project designed that the draft's option `theme` offers: not part of
+   * the design system, which needs these changes. `selectors` (at most three) are the kit's own
+   * rules that paint the colour. Absent when the draft offers no such theme.
+   */
+  proposal?: {
+    themes: string[];
+    swaps: {
+      var: string;
+      color: string;
+      role: string;
+      at?: string;
+      values: Record<string, string>;
+      selectors: string[];
+    }[];
+  };
   write: WriteSet;
   /** The version's options with the value handed off (the default); absent when it has none. */
   options?: { id: string; default: string }[];
@@ -88,6 +104,25 @@ export type CodeBrief = {
     values: { id: string; label: string }[] | null;
     setIn: string[];
     readIn: string[];
+  }[];
+  /** The flows that hold the draft: the address of each screen and what this one leads to. */
+  flows?: {
+    id: string;
+    name: string;
+    screens: {
+      draft: string;
+      title: string;
+      paths: string[];
+      start: boolean;
+      current: boolean;
+    }[];
+    /**
+     * `at`: an element's id (`by: 'link'`) or the address in the code (`by: 'address'`); `path`:
+     * the first address of the screen it leads to, null when it has none.
+     */
+    leads: { by: 'link' | 'address'; at: string; to: string; path: string | null }[];
+    /** Addresses this draft links to that no screen has. */
+    missing: string[];
   }[];
   /**
    * The project's Tailwind, when the kit has it: the draft's classes are of this version and start

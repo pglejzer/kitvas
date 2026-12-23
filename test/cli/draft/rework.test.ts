@@ -4,11 +4,16 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import {
   type InventoryItem,
+  type PageModule,
+  type PictureFetch,
   type ProtectedItem,
   type Survey,
   type SurveyReport,
+  savePattern,
+  savePictures,
   startRework,
 } from '../../../src/checks/index.ts';
+import type { Browser } from '../../../src/checks/ports/browser.ts';
 import { createDraftCommand, createReworkCommand, runCli } from '../../../src/cli/index.ts';
 import { createFsDraftStore } from '../../../src/drafts/adapters/fs-draft-store.ts';
 import { createFolderKitStore } from '../../../src/kit/adapters/folder-store.ts';
@@ -16,10 +21,12 @@ import { initWorkspace, PLUGIN_ROOT, workspaceDir } from '../../../src/shared/in
 import { node, page, text } from '../../checks/rules/facts.ts';
 import { fakeBrowser, t } from '../../helpers/draft/checks.ts';
 import { NOW } from '../../helpers/draft/drafts.ts';
+import { CARD_MODULE } from '../../helpers/draft/module.ts';
 import { FIXTURE_KITS } from '../../helpers/kit/kits.ts';
 import { tempDir } from '../../helpers/tmp.ts';
 
 const PAGE = 'https://example.com/pricing';
+const PICTURE = 'https://example.com/media/Hero-Plans.png';
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 
 const inventoryAt = (width: number): InventoryItem[] =>
@@ -34,26 +41,106 @@ const inventoryAt = (width: number): InventoryItem[] =>
     ] as const
   ).map((item) => ({ ...item, width, read: 'measured' as const }));
 
+const actionNode = (name: string, kind: 'button' | 'link') =>
+  node({
+    tag: kind === 'link' ? 'a' : 'button',
+    action: {
+      kind,
+      name,
+      text: name,
+      href: kind === 'link' ? '/docs' : null,
+      submit: false,
+      disabled: false,
+      menu: false,
+      lines: 1,
+    },
+  });
+
+const fieldNode = (label: string) =>
+  node({
+    tag: 'input',
+    field: {
+      control: 'input',
+      type: 'text',
+      name: 'email',
+      value: '',
+      placeholder: '',
+      required: false,
+      invalid: false,
+      autocomplete: '',
+      label: 'visible',
+      labelText: label,
+      labelBox: null,
+      described: [],
+      group: -1,
+      groupName: '',
+      form: -1,
+      mark: null,
+      unreachable: false,
+      inRow: false,
+      groupLabelBox: null,
+    },
+  });
+
+/** What `inventoryAt` lists, on the page: its brand, link, action, price and field. */
+const shownAt = (width: number) => [
+  node({ tag: 'img', image: { natural: [40, 40], sized: true, alt: 'Acme', vector: false } }),
+  actionNode('Docs', 'link'),
+  actionNode(width === 1280 ? 'Start free trial' : 'Try it', 'button'),
+  node({ tag: 'p', text: text('Only $49') }),
+  fieldNode('Work email'),
+];
+
+/** One module with its picture in the folder asked for; none when the survey asks for none. */
+function modulesOf(folder: string | undefined): PageModule[] {
+  if (folder === undefined) return [];
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, `${CARD_MODULE.id}.png`), PNG);
+  return [CARD_MODULE];
+}
+
 /** A live page with one paragraph of template copy, its shot written as the adapter does. */
-const surveyed = (input: Survey): SurveyReport => {
-  mkdirSync(dirname(input.shot), { recursive: true });
-  writeFileSync(input.shot, PNG);
-  return {
-    state: 'surveyed',
-    facts: page([node({ tag: 'p', text: text('Lorem ipsum dolor') })], {
-      viewport: [input.width, input.height],
-      scrollWidth: input.width,
-    }),
-    inventory: inventoryAt(input.width),
-    viewportMeta: true,
+const surveyedWith =
+  (shown: (width: number) => ReturnType<typeof node>[]) =>
+  (input: Survey): SurveyReport => {
+    mkdirSync(dirname(input.shot), { recursive: true });
+    writeFileSync(input.shot, PNG);
+    return {
+      state: 'surveyed',
+      facts: page([node({ tag: 'p', text: text('Lorem ipsum dolor') }), ...shown(input.width)], {
+        viewport: [input.width, input.height],
+        scrollWidth: input.width,
+      }),
+      inventory: inventoryAt(input.width),
+      pictures: [
+        {
+          src: PICTURE,
+          natural: [800, 600],
+          drawn: [input.width === 1280 ? 600 : 300, 200],
+          alt: 'Plans',
+          near: 'Pricing',
+          widths: [input.width],
+        },
+      ],
+      counts: { spacing: [], radii: [], shadows: [] },
+      modules: modulesOf(input.modules),
+      viewportMeta: true,
+    };
   };
-};
+
+const surveyed = surveyedWith(shownAt);
 
 type NewData = {
   view: string;
   draft: { slug: string; kind: string; rework: { source: string } };
   path: string;
-  before: { measured: boolean; problems: number; inventory: number };
+  before: {
+    measured: boolean;
+    problems: number;
+    inventory: number;
+    pictures: number;
+    modules: number;
+  };
 };
 
 function harness(survey: (input: Survey) => SurveyReport = surveyed) {
@@ -73,6 +160,31 @@ function harness(survey: (input: Survey) => SurveyReport = surveyed) {
     kits: createFolderKitStore(FIXTURE_KITS),
   };
   const fake = fakeBrowser(undefined, survey);
+  /** The fake browser's session, which also answers each wanted picture with a PNG. */
+  const fetches: PictureFetch[] = [];
+  const browser: Browser = {
+    open: async () => ({
+      ...(await fake.browser.open()),
+      fetchPictures: async (input) => {
+        fetches.push(input);
+        return {
+          state: 'fetched',
+          pictures: input.wanted.map((src) => ({ src, bytes: PNG })),
+        };
+      },
+    }),
+  };
+  const writeFile = (path: string, bytes: Uint8Array) => {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, bytes);
+  };
+  const readFile = (path: string): Uint8Array | undefined => {
+    try {
+      return readFileSync(path);
+    } catch {
+      return undefined;
+    }
+  };
   const commands = [
     createDraftCommand(deps),
     createReworkCommand({
@@ -82,23 +194,30 @@ function harness(survey: (input: Survey) => SurveyReport = surveyed) {
           {
             drafts: deps.draftsAt(project),
             kits: deps.kits,
-            browser: fake.browser,
+            browser,
             lookup: () => Promise.resolve(['93.184.216.34']),
-            readFile: (path) => {
-              try {
-                return readFileSync(path);
-              } catch {
-                return undefined;
-              }
-            },
-            writeFile: (path, bytes) => {
-              mkdirSync(dirname(path), { recursive: true });
-              writeFileSync(path, bytes);
-            },
+            readFile,
+            writeFile,
             remove: (path) => rmSync(path, { recursive: true, force: true }),
             now: () => NOW,
             t: translate,
           },
+          input,
+        ),
+      images: (project, input, translate) =>
+        savePictures(
+          {
+            drafts: deps.draftsAt(project),
+            browser,
+            lookup: () => Promise.resolve(['93.184.216.34']),
+            writeFile,
+            t: translate,
+          },
+          input,
+        ),
+      pattern: (input, translate) =>
+        savePattern(
+          { drafts: deps.draftsAt(input.project), readFile, writeFile, t: translate },
           input,
         ),
     }),
@@ -113,7 +232,7 @@ function harness(survey: (input: Survey) => SurveyReport = surveyed) {
     writeFileSync(join(io.cwd, name), bytes);
     return name;
   };
-  return { out, err, io, run, data, error, draftDir, file, fake };
+  return { out, err, io, run, data, error, draftDir, file, fake, fetches };
 }
 
 test('rework new --url captures the page and propose lists what it must keep', async () => {
@@ -141,22 +260,108 @@ test('rework new --url captures the page and propose lists what it must keep', a
   assert.equal(problems.counts['ux/placeholder-text'], 2);
 
   assert.equal(await h.run('rework', 'propose', 'pricing', '--json'), 0);
+  // "Start free trial" is on the page at 1280 only, and "Try it" at 390 does not stand for it.
   assert.deepEqual(h.data<{ view: string; slug: string; items: ProtectedItem[] }>(), {
     view: 'propose',
     slug: 'pricing',
     items: [
       { id: 'brand', kind: 'brand', find: 'Acme' },
-      { id: 'cta', kind: 'action', find: 'Start free trial' },
+      { id: 'cta', kind: 'action', find: 'Start free trial', widths: [1280] },
       { id: 'price-1', kind: 'price', find: '$49' },
       { id: 'field-1', kind: 'field', find: 'Work email' },
       { id: 'nav-1', kind: 'link', find: 'Docs' },
     ],
+    unfound: [],
   });
   await h.run('rework', 'propose', 'pricing');
+  const lines = h.out.at(-1)?.split('\n') ?? [];
+  assert.equal(lines[0], t('rework.propose.head', { slug: 'pricing', count: 5 }));
+  assert.ok(lines[2]?.endsWith(t('rework.propose.widths', { widths: '1280' })));
+  assert.equal(lines.length, 6);
+});
+
+test('rework new tells how many pictures and modules the original shows', async () => {
+  const h = harness();
+  await h.run('rework', 'new', 'pricing', '--url', PAGE, '--json');
+  assert.equal(h.data<NewData>().before.pictures, 1);
+  assert.equal(h.data<NewData>().before.modules, 1);
+  const plain = harness();
+  await plain.run('rework', 'new', 'pricing', '--url', PAGE);
+  assert.match(plain.out.at(-1) ?? '', /Pictures shown: 1\. Modules found: 1\./);
+});
+
+test('rework pattern keeps a module under a name and answers where', async () => {
+  const h = harness();
+  await h.run('rework', 'new', 'pricing', '--url', PAGE, '--json');
+  const folder = join(h.io.cwd, '.kitvas', 'additions', 'tiny', 'patterns');
+  const pattern = (...argv: string[]) => h.run('rework', 'pattern', 'pricing', ...argv);
+  assert.equal(await pattern('module-1', '--name', 'plan-card', '--json'), 0, h.err.join('\n'));
+  const path = join(folder, 'plan-card.json');
+  assert.deepEqual(h.data(), { view: 'pattern', slug: 'pricing', name: 'plan-card', path });
+  assert.ok(existsSync(path) && existsSync(join(folder, 'plan-card.png')));
+
+  await pattern('module-1', '--name', 'plan-row');
   assert.equal(
-    h.out.at(-1)?.split('\n')[0],
-    t('rework.propose.head', { slug: 'pricing', count: 5 }),
+    h.out.at(-1),
+    t('rework.pattern.saved', { name: 'plan-row', path: join(folder, 'plan-row.json') }),
   );
+
+  assert.equal(await pattern('module-7', '--name', 'other', '--json'), 2);
+  assert.match(h.error().message, /module-1/);
+  for (const argv of [['module-1'], ['--name', 'other']]) {
+    assert.equal(await pattern(...argv, '--json'), 2);
+    const usage = t('error.USAGE', { detail: t('rework.usage.pattern') });
+    assert.equal(h.error().message, usage);
+  }
+});
+
+test('rework images saves what the page shows once, under a safe name, and says what it left', async () => {
+  const h = harness();
+  await h.run('rework', 'new', 'pricing', '--url', PAGE, '--json');
+  assert.equal(await h.run('rework', 'images', 'pricing', '--json'), 0, h.err.join('\n'));
+  assert.deepEqual(h.data(), {
+    view: 'images',
+    slug: 'pricing',
+    version: 1,
+    saved: [{ file: 'hero-plans.png', src: PICTURE }],
+    left: [],
+  });
+  const saved = join(h.draftDir('pricing'), 'v1', 'src', 'img', 'hero-plans.png');
+  assert.deepEqual([...readFileSync(saved)], [...PNG]);
+  const inventory = JSON.parse(
+    readFileSync(join(h.draftDir('pricing'), 'before', 'inventory.json'), 'utf8'),
+  ) as { pictures: { file?: string }[] };
+  assert.equal(inventory.pictures[0]?.file, 'hero-plans.png');
+
+  // A second run has nothing new to save and opens no page.
+  const asked = h.fetches.length;
+  assert.equal(await h.run('rework', 'images', 'pricing', '--json'), 0);
+  assert.deepEqual(h.data<{ saved: unknown[]; left: unknown[] }>().saved, []);
+  assert.equal(h.fetches.length, asked);
+});
+
+test('rework images needs a rework made from a page address that listed pictures', async () => {
+  const h = harness();
+  await h.run('rework', 'new', 'shots', '--image', h.file('home.png', PNG), '--json');
+  assert.equal(await h.run('rework', 'images', 'shots', '--json'), 2);
+  assert.equal(h.error().code, 'USAGE');
+  assert.equal(h.fetches.length, 0);
+});
+
+test('what the check finds nowhere on the original is listed apart, and not proposed', async () => {
+  const h = harness(surveyedWith(() => []));
+  assert.equal(await h.run('rework', 'new', 'bare', '--url', PAGE, '--json'), 0, h.err.join('\n'));
+  assert.equal(await h.run('rework', 'propose', 'bare', '--json'), 0);
+  const { items, unfound } = h.data<{ items: ProtectedItem[]; unfound: ProtectedItem[] }>();
+  assert.deepEqual(items, []);
+  assert.deepEqual(
+    unfound.map((entry) => entry.id),
+    ['brand', 'cta', 'price-1', 'field-1', 'nav-1'],
+  );
+  await h.run('rework', 'propose', 'bare');
+  const lines = h.out.at(-1)?.split('\n') ?? [];
+  assert.equal(lines[0], t('rework.propose.unfound', { count: 5 }));
+  assert.equal(lines.length, 6);
 });
 
 test('rework new --image copies the images and is not measured; its proposal is empty', async () => {

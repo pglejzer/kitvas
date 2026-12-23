@@ -31,6 +31,9 @@ test('a card that can be tried says whether the canvas shows it now', () => {
   assert.equal(stateKeyOf(card(), true), 'ai.variant.onCanvas');
   assert.equal(stateKeyOf(card(), false), 'ai.variant.hover');
   assert.equal(stateKeyOf(card({ blocked: 'ai.blocked.edit' }), false), null);
+  assert.equal(stateKeyOf(card({ outdated: true }), true), null);
+  assert.equal(stateKeyOf(card({ applied: true }), true), null);
+  assert.equal(stateKeyOf(card({ built: { kind: 'loading', ids: [ID] } }), true), null);
 });
 
 test('a ready card has no reason; every other one says why it cannot be applied', () => {

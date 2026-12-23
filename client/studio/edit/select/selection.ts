@@ -48,18 +48,45 @@ export function mergeTree(
 }
 
 /**
+ * The element that stands for `id` now: itself while it is `present`, else the nearest element
+ * around it that is. An id is a path, so no tree of before is needed. `null`: its section left too.
+ */
+export function standInOf(id: string, present: (id: string) => boolean): string | null {
+  for (let at = id; ; at = at.slice(0, at.lastIndexOf('/'))) {
+    if (present(at)) return at;
+    // The `/` before the `:` is the file's, not a step of the path.
+    if (at.lastIndexOf('/') <= at.indexOf(':')) return null;
+  }
+}
+
+/**
+ * `selection` less the elements that are not `present`; with `around` (an AI tool took them) the
+ * elements around them stand for them instead. The same array when all are present.
+ */
+export function stillIn(
+  selection: string[],
+  present: (id: string) => boolean,
+  around: boolean,
+): string[] {
+  if (selection.every(present)) return selection;
+  if (!around) return selection.filter(present);
+  return [...new Set(selection.flatMap((id) => standInOf(id, present) ?? []))];
+}
+
+/**
  * The selection after a frame told its tree. An element of that frame's document the tree does
- * not hold is gone after a build and leaves; an element of another document is not this frame's
- * to drop. A frame that drew nothing drops nothing.
+ * not hold is gone after a build and leaves (`stillIn`); an element of another document is not
+ * this frame's to drop. A frame that drew nothing drops nothing.
  */
 export function keptSelection(
   selection: string[],
   nodes: TreeNode[],
   thing: string | null,
+  around = false,
 ): string[] {
   if (nodes.length === 0) return selection;
   const known = new Set(nodes.map((node) => node.id));
-  return selection.filter((id) => thingOfId(id) !== thing || known.has(id));
+  return stillIn(selection, (id) => thingOfId(id) !== thing || known.has(id), around);
 }
 
 /** The tag part of an id: the last path segment after the file stem (`a/B:section/Stack` → `Stack`). */

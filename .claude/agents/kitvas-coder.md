@@ -32,6 +32,7 @@ You write tests and code for one task in the kitvas repo. The main session runs 
 - No over-engineering: the least code that solves the case in front of you. No option, flag, parameter, setting or generic helper for one caller or for a case that does not occur; no check for a state the types or the callers already rule out; no special case where the rule can simply cover it. When a change grows past the part that misbehaves, stop and look for the smaller one.
 - Dead code leaves in the same change: the code, tests, texts (locales/en.json keys) and styles your change makes unneeded; no second copy, no compatibility layer. Your report lists what you deleted as well as what you added.
 - In String.replace, use a replacer function, never a replacement string.
+- Write only a file that does not exist yet (Glob its path first); change an existing file with Edit. A file of the branch may be untracked, so git holds no copy of what a Write over it loses.
 
 ## Report
 

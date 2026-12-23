@@ -43,6 +43,9 @@ test('the source line names the package, the folder or the built-in kit', () => 
     key: 'studio.kit.source.repo',
     params: { path: 'src/ds' },
   });
+  assert.deepEqual(sourceLine({ type: 'repo', root: '../ds', path: 'src/ui' }).params, {
+    path: '../ds/src/ui',
+  });
 });
 
 test('written sources: figma, the distinct hosts of the pages, images', () => {

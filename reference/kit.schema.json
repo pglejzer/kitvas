@@ -64,6 +64,10 @@
               "type": "string",
               "const": "repo"
             },
+            "root": {
+              "type": "string",
+              "pattern": "^(?:[A-Za-z]:|\\.\\.(?:\\/\\.\\.)*)(?:\\/(?!\\.{1,2}(?:\\/|$))[^/\\\\:*?\"<>|]+)*$"
+            },
             "path": {
               "type": "string",
               "pattern": "^(?!\\/)(?!\\.\\/)(?!.*(?:^|\\/)\\.\\.(?:\\/|$))(?!.*:)(?!(?:.*\\/)?node_modules(?:\\/|$))[A-Za-z0-9_@.\\-/[\\]()]+$"
@@ -135,6 +139,10 @@
             "type": {
               "type": "string",
               "const": "code"
+            },
+            "root": {
+              "type": "string",
+              "pattern": "^(?:[A-Za-z]:|\\.\\.(?:\\/\\.\\.)*)(?:\\/(?!\\.{1,2}(?:\\/|$))[^/\\\\:*?\"<>|]+)*$"
             },
             "path": {
               "type": "string",
@@ -744,24 +752,51 @@
           "minLength": 1
         },
         "import": {
-          "type": "object",
-          "properties": {
-            "from": {
-              "type": "string",
-              "minLength": 1
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "default": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "from"
+              ],
+              "additionalProperties": false
             },
-            "name": {
-              "type": "string",
-              "minLength": 1
-            },
-            "default": {
-              "type": "boolean"
+            {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_$][A-Za-z0-9_$]*$"
+                },
+                "member": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_$][A-Za-z0-9_$]*$"
+                }
+              },
+              "required": [
+                "from",
+                "name",
+                "member"
+              ],
+              "additionalProperties": false
             }
-          },
-          "required": [
-            "from"
-          ],
-          "additionalProperties": false
+          ]
         },
         "parts": {
           "default": [],
@@ -823,6 +858,9 @@
         },
         "deprecated": {
           "default": false,
+          "type": "boolean"
+        },
+        "unmarked": {
           "type": "boolean"
         },
         "project": {
@@ -1003,6 +1041,14 @@
             },
             "additionalProperties": false
           }
+        },
+        "opens": {
+          "type": "boolean",
+          "const": true
+        },
+        "server": {
+          "type": "boolean",
+          "const": true
         }
       },
       "required": [

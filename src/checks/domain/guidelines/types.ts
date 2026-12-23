@@ -46,6 +46,11 @@ export type Guideline = {
   sources: readonly GuidelineSource[];
   /** Screen kinds (the drafts module's SCREEN_KINDS) it applies to; null: every screen. */
   screens: readonly string[] | null;
+  /**
+   * Taste in arrangement, not something a person cannot read, reach or use. A rework's score
+   * (`reworkScore`) and its `ux/before-problems` leave these rules out.
+   */
+  composition?: true;
   /** camelCase of `<check>-<name>`: `ui/line-length` → `uiLineLength`. Stem of its locale keys. */
   key: string;
 };

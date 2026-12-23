@@ -1,5 +1,6 @@
 // The tools on the selection (redesign spec, goals 11 and 12; plan 19, task 4): the action bar
-// and, in its place while the selected element has an answered request, the variant pill. Page
+// and, in its place while the selected element has an answered request with no newer open talk
+// about it, the variant pill, else while the AI has an open talk about it, the talk pill. Page
 // markup in `div[data-sel-tools]` over the stage, placed from where the edit card says the element
 // is (`anchor.ts`, `place.ts`). Edit only, the Design lens only, never on an older version, and
 // not while the context menu is open. The host is placed absolutely over the stage, so showing,
@@ -12,7 +13,9 @@ import { type Frame, frameMessage } from '../../frames.ts';
 import { lens } from '../../lens/lens.ts';
 import { isMac } from '../../shell/shortcuts.ts';
 import { aiControl } from '../ai/control.ts';
+import { talkAt } from '../ai/marks.ts';
 import { variantKey } from '../ai/requests.ts';
+import { isHeld } from '../ai/talk/hold.ts';
 import { boardView } from '../board/board-access.ts';
 import { boardEditing } from '../board/board-edit.ts';
 import { thingOfId } from '../board/board-ops.ts';
@@ -23,6 +26,7 @@ import { barModel, createActionBar } from './action-bar.ts';
 import { type AnchorTarget, anchorTargets, createAnchor, type HoldReason } from './anchor.ts';
 import { clipBox, type PageBox, placeBar } from './place.ts';
 import { setVariantStep } from './step.ts';
+import { createTalkPill, talkSince } from './talk-pill.ts';
 import {
   createVariantPill,
   PILL_START,
@@ -165,9 +169,16 @@ export function mountSelTools(ctx: EditorContext): void {
       if (pillView !== null) void aiControl()?.layOut(pillView.ref.request);
     },
   });
+  const talkPill = createTalkPill({
+    stop: (id) => aiControl()?.stop(id),
+    keep: (id) => aiControl()?.keep(id),
+    undo: (id) => aiControl()?.undo(id),
+    fix: (id) => aiControl()?.fix(id),
+  });
   bar.element.hidden = true;
   pill.element.hidden = true;
-  host.append(bar.element, pill.element);
+  talkPill.element.hidden = true;
+  host.append(bar.element, pill.element, talkPill.element);
 
   let memory = PILL_START;
   let pillView: PillView | null = null;
@@ -207,19 +218,28 @@ export function mountSelTools(ctx: EditorContext): void {
   }
 
   function once(): void {
-    // The Claude tab sets its control when it mounts; it may come after this.
+    // The Chat tab sets its control when it mounts; it may come after this.
     const control = aiControl();
     if (unhear === null && control) unhear = control.onChange(update);
     const state = store.get();
     const open = gate(state);
-    const refs = open && control ? control.variantsFor(state.selection) : [];
+    const found = open && control ? control.variantsFor(state.selection) : [];
+    const [offered] = found;
+    const overtaken =
+      offered !== undefined &&
+      talkSince(state.requests, offered.request, state.selection, state.tree);
+    const refs = overtaken ? [] : found;
     const selection = selectionKey(state);
     const out = pillOf(memory, { open, selection, refs, shown: state.variant });
     memory = out.memory;
     pillView = out.view;
     const visible = open && state.menu === null;
-    const showPill = visible && pillView !== null;
-    const showBar = visible && !showPill;
+    // Held, only the talk pill stays, for its Stop.
+    const edits = visible && !isHeld(state);
+    const showPill = edits && pillView !== null;
+    const talk =
+      visible && !showPill && control ? talkAt(control.talks(), state.selection, state.tree) : null;
+    const showBar = edits && !showPill && talk === null;
     // A thing's Put back and Use turn on or off with the page and the request, so a thing's bar is
     // drawn each time (the bar redraws its buttons only when they change).
     const acts = showBar ? boardEditing(ctx).thingActs(state.selection) : [];
@@ -228,10 +248,13 @@ export function mountSelTools(ctx: EditorContext): void {
       barDirty = false;
     }
     if (showPill && pillView) pill.render(pillView, state.busy || applying);
+    if (talk !== null) talkPill.render(talk, state);
     setShown(bar.element, showBar);
     setShown(pill.element, showPill);
+    setShown(talkPill.element, talk !== null);
     if (showBar) place(bar.element);
     if (showPill) place(pill.element);
+    if (talk !== null) place(talkPill.element);
     holdOnCanvas(out.hold);
   }
 
@@ -295,7 +318,9 @@ export function mountSelTools(ctx: EditorContext): void {
       state.hidden !== previous.hidden ||
       state.tree !== previous.tree ||
       state.inspected !== previous.inspected ||
-      state.clipboard !== previous.clipboard;
+      state.clipboard !== previous.clipboard ||
+      // The AI's name comes with it.
+      state.listening !== previous.listening;
     if (words) barDirty = true;
     if (!state.on && previous.on) {
       for (const reason of HOLDS) anchor.hold(reason, false);

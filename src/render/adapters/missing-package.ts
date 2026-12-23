@@ -20,9 +20,12 @@ module.exports = new Proxy(function () {}, {
 });
 `;
 
-const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** `text` as a pattern of itself, for the filter of a plugin. */
+export const escapeRegExp = (text: string): string =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, (found) => `\\${found}`);
 
-const inPackage = (file: string): boolean => /(?:^|[\\/])node_modules[\\/]/.test(file);
+/** The file is one of an installed package. */
+export const inPackage = (file: string): boolean => /(?:^|[\\/])node_modules[\\/]/.test(file);
 
 /** The packages that packages import and esbuild did not find, from the errors of a bundle. */
 export function missingPackages(errors: readonly Message[]): string[] {

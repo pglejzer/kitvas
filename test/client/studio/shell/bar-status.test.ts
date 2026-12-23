@@ -20,9 +20,10 @@ import type { Listening } from '../../../../src/studio/api/requests/request-sche
 import { fakeClock } from '../../../helpers/studio/fake-clock.ts';
 
 const SINCE = '2026-11-25T10:00:00.000Z';
-const LISTENING: Listening = { state: 'listening', since: SINCE };
-const WORKING: Listening = { state: 'working', since: SINCE };
-const OFF: Listening = { state: 'off', since: SINCE };
+const TOOL = { name: 'Painter', picksModel: true };
+const LISTENING: Listening = { state: 'listening', since: SINCE, tool: TOOL };
+const WORKING: Listening = { state: 'working', since: SINCE, tool: TOOL };
+const OFF: Listening = { state: 'off', since: SINCE, tool: null };
 
 const told = (listening: unknown): StreamEvent => ({
   event: 'listening',
@@ -60,16 +61,21 @@ test('the bar shows listening and working, and nothing when off or unknown', () 
   assert.equal(barStateOf(LISTENING), 'listening');
   assert.equal(barStateOf(WORKING), 'working');
   assert.equal(barStateOf(OFF), null);
-  assert.equal(barStateOf({ state: 'off', since: null }), null);
+  assert.equal(barStateOf({ state: 'off', since: null, tool: null }), null);
   assert.equal(barStateOf(null), null);
 });
 
 test('a state is read with care; another shape is no state', () => {
-  assert.deepEqual(readListening({ state: 'working', since: SINCE }), WORKING);
-  assert.deepEqual(readListening({ state: 'off', since: null }), { state: 'off', since: null });
-  assert.equal(readListening({ state: 'sleeping', since: null }), null);
-  assert.equal(readListening({ state: 'working', since: 5 }), null);
-  assert.equal(readListening({ state: 'working' }), null);
+  assert.deepEqual(readListening({ ...WORKING }), WORKING);
+  const off = { state: 'off', since: null, tool: null };
+  assert.deepEqual(readListening({ ...off }), off);
+  assert.equal(readListening({ ...WORKING, state: 'sleeping' }), null);
+  assert.equal(readListening({ ...WORKING, since: 5 }), null);
+  assert.equal(readListening({ state: 'working', since: SINCE }), null);
+  for (const tool of ['Painter', { name: '' }, { ...TOOL, picksModel: 1 }]) {
+    assert.equal(readListening({ ...WORKING, tool }), null);
+  }
+  assert.equal(readListening({ ...WORKING, tool: { ...TOOL, name: 'x'.repeat(41) } }), null);
   assert.equal(readListening('working'), null);
   assert.equal(readListening(null), null);
   assert.deepEqual(listeningOf(told(WORKING)), WORKING);
@@ -163,17 +169,17 @@ test('the tab remembers what it knew last; a storage that throws is ignored', ()
     recallBarState(() => store),
     null,
   );
-  rememberBarState(() => store, 'working');
-  assert.equal(kept.get(BAR_STATE_KEY), 'working');
-  assert.equal(
+  // The tool comes back with the state, so its name does not blink either.
+  rememberBarState(() => store, WORKING);
+  assert.deepEqual(
     recallBarState(() => store),
-    'working',
+    WORKING,
   );
-  rememberBarState(() => store, null);
-  assert.equal(
-    recallBarState(() => store),
-    null,
-  );
+  for (const nothing of [OFF, null]) {
+    rememberBarState(() => store, WORKING);
+    rememberBarState(() => store, nothing);
+    assert.equal(kept.size, 0);
+  }
   kept.set(BAR_STATE_KEY, 'something else');
   assert.equal(
     recallBarState(() => store),
@@ -195,7 +201,7 @@ test('the tab remembers what it knew last; a storage that throws is ignored', ()
     },
   };
   for (const storage of [refused, () => failing]) {
-    assert.doesNotThrow(() => rememberBarState(storage, 'working'));
+    assert.doesNotThrow(() => rememberBarState(storage, WORKING));
     assert.doesNotThrow(() => rememberBarState(storage, null));
     assert.equal(recallBarState(storage), null);
   }

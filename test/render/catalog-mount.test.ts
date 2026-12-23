@@ -13,17 +13,20 @@ const EXAMPLES = [
   { key: 'Icon.1', code: '<Icon name="check" />' },
 ];
 
-test('the entry imports the runtime and the kit, then every example, then starts', () => {
+test('the entry imports the runtime, the context reader before the kit, the kit, then every example, then starts', () => {
   const source = catalogMountSource({
     providers: [],
     components: ['Button', 'Icon'],
     examples: EXAMPLES,
+    unmarked: [],
   });
   const order = [
     "import { flushSync } from 'react-dom';",
     "import { createRoot } from 'react-dom/client';",
     "import { startExample } from 'kitvas-example';",
+    "import 'kitvas-contexts';",
     "import * as Kit from '@kit';",
+    '(globalThis as { __KITVAS_KIT__?: unknown }).__KITVAS_KIT__ = Kit;',
     'const { Button, Icon } = Kit as Record<string, unknown>;',
     'function KitvasExample0() {',
     'function KitvasExample1() {',
@@ -45,16 +48,132 @@ test('the entry imports the runtime and the kit, then every example, then starts
   );
 });
 
+test('the entry lists the unmarked kit components after the kit; with none it has no trace', () => {
+  const kit = '(globalThis as { __KITVAS_KIT__?: unknown }).__KITVAS_KIT__ = Kit;';
+  const list = '__KITVAS_UNMARKED__ = ["Group","Layer"]';
+  const source = catalogMountSource({
+    providers: [],
+    components: ['Button'],
+    examples: EXAMPLES,
+    unmarked: ['Group', 'Layer'],
+  });
+  assert.ok(source.includes(list));
+  assert.ok(source.indexOf(kit) >= 0 && source.indexOf(kit) < source.indexOf(list));
+  assert.ok(source.includes(`${kit}\n(globalThis as`));
+  const none = catalogMountSource({
+    providers: [],
+    components: ['Button'],
+    examples: EXAMPLES,
+    unmarked: [],
+  });
+  assert.ok(!none.includes('__KITVAS_UNMARKED__'));
+});
+
 test('example code is inserted as JSX text inside a fragment', () => {
   const source = catalogMountSource({
     providers: [],
     components: ['Button'],
     examples: [EXAMPLES[0] ?? { key: '', code: '' }],
+    unmarked: [],
   });
   assert.ok(
     source.includes('function KitvasExample0() {\n  return (<>\n<Button>Save</Button>\n</>);\n}'),
   );
   assert.equal(exampleFunction('X', '<a />'), 'function X() {\n  return (<>\n<a />\n</>);\n}');
+});
+
+test('leading const lines of the code are statements before the return; no such line keeps the bytes', () => {
+  assert.equal(
+    exampleFunction('X', 'const dialog = useDialog();\n<Dialog {...dialog} />'),
+    'function X() {\n  const dialog = useDialog();\n  return (<>\n<Dialog {...dialog} />\n</>);\n}',
+  );
+  assert.equal(
+    exampleFunction('X', 'const a = useA();\nconst b = useB(a);\n<Box b={b} />'),
+    'function X() {\n  const a = useA();\n  const b = useB(a);\n  return (<>\n<Box b={b} />\n</>);\n}',
+  );
+  // A const that is not a leading line stays JSX text.
+  assert.equal(
+    exampleFunction('X', '<p />\nconst x = 1;'),
+    'function X() {\n  return (<>\n<p />\nconst x = 1;\n</>);\n}',
+  );
+});
+
+test('with hook lines the marks of the catalog still sit on the right example', () => {
+  const examples = [
+    { key: 'A.1', code: 'const one = useOne();\n<Box one={one} />' },
+    { key: 'B.1', code: '<Box />' },
+  ];
+  const source = examplesSource(examples);
+  const lines = source.split('\n');
+  const firstB = lines.indexOf('function KitvasExample1() {') + 1;
+  assert.ok(firstB > 0);
+  // Each function is its code's lines plus the four lines around them (const lines count as code).
+  assert.equal(firstB, 1 + 2 + 4 + 1);
+});
+
+test('opens writes the click after the first render; without it there is none', () => {
+  const click = 'button[aria-expanded="false"]';
+  const withOpens = catalogMountSource({
+    providers: [],
+    components: ['Box'],
+    examples: [{ key: 'A.1', code: '<Box />', opens: true }],
+    unmarked: [],
+  });
+  assert.ok(withOpens.includes(click), withOpens);
+  assert.ok(withOpens.includes('.click()'));
+  assert.ok(withOpens.indexOf('.click()') > withOpens.indexOf('flushSync(() => root.render('));
+  const without = catalogMountSource({
+    providers: [],
+    components: ['Box'],
+    examples: [{ key: 'A.1', code: '<Box />' }],
+    unmarked: [],
+  });
+  assert.ok(!without.includes('aria-expanded'));
+  assert.ok(!without.includes('.click()'));
+});
+
+test('server imports the server renderer and puts markup in through a contextual fragment; none without', () => {
+  const withServer = catalogMountSource({
+    providers: [],
+    components: ['Box'],
+    examples: [
+      { key: 'A.1', code: '<Box />', server: true },
+      { key: 'B.1', code: '<Box />' },
+    ],
+    unmarked: [],
+  });
+  assert.ok(withServer.includes("from 'react-dom/server.browser'"));
+  assert.ok(withServer.includes('renderToString'));
+  assert.ok(withServer.includes('createContextualFragment'));
+  // The markup goes in under the example's component, so what its scripts do is put down to it.
+  assert.ok(withServer.includes("import { served } from 'kitvas-effects';"));
+  assert.ok(!withServer.includes("import 'kitvas-effects';"));
+  assert.match(
+    withServer,
+    /served\(key\.slice\(0, key\.lastIndexOf\('\.'\)\), \(\) =>\s+element\.replaceChildren\(/,
+  );
+  const without = catalogMountSource({
+    providers: [],
+    components: ['Box'],
+    examples: EXAMPLES,
+    unmarked: [],
+  });
+  assert.ok(!without.includes('react-dom/server'));
+  assert.ok(!without.includes('createContextualFragment'));
+  assert.ok(!without.includes('served'));
+});
+
+test('the entry imports the effects reader right after the context reader', () => {
+  const source = catalogMountSource({
+    providers: [],
+    components: [],
+    examples: EXAMPLES,
+    unmarked: [],
+  });
+  const contexts = source.indexOf("import 'kitvas-contexts';");
+  const effects = source.indexOf("import 'kitvas-effects';");
+  assert.ok(contexts >= 0 && effects > contexts);
+  assert.ok(effects < source.indexOf("import * as Kit from '@kit';"));
 });
 
 test('the examples alone are the functions the entry holds, for class names', () => {
@@ -67,7 +186,12 @@ test('the examples alone are the functions the entry holds, for class names', ()
 });
 
 test('a failure inside an example is caught and reported as not shown', () => {
-  const source = catalogMountSource({ providers: [], components: [], examples: EXAMPLES });
+  const source = catalogMountSource({
+    providers: [],
+    components: [],
+    examples: EXAMPLES,
+    unmarked: [],
+  });
   assert.ok(source.includes('componentDidCatch() {\n    failed = true;'));
   assert.ok(
     source.includes(
@@ -75,11 +199,39 @@ test('a failure inside an example is caught and reported as not shown', () => {
     ),
   );
   assert.ok(source.includes('  return !failed;'));
-  assert.ok(source.includes('if (!root || !entry) return false;'));
+  // A key the bundle does not hold renders nothing.
+  assert.match(source, /if \([^)]*!entry[^)]*\) return false;/);
+});
+
+test('each render makes its own root, after the root of the render before is unmounted', () => {
+  const source = catalogMountSource({
+    providers: [],
+    components: [],
+    examples: EXAMPLES,
+    unmarked: [],
+  });
+  // No root made once at load: a page kept loaded draws one example after another.
+  assert.ok(!source.includes('const root = element ? createRoot(element) : undefined;'));
+  const render = source.slice(source.indexOf('const render ='), source.indexOf('startExample('));
+  assert.ok(render.includes("document.getElementById('root')"), render);
+  const order = ['.unmount()', 'createRoot(', 'flushSync('].map((part) => render.indexOf(part));
+  assert.ok(
+    order.every((at) => at >= 0),
+    String(order),
+  );
+  assert.deepEqual(
+    order,
+    [...order].sort((a, b) => a - b),
+  );
 });
 
 test('no components and no examples still gives a valid entry without a destructuring', () => {
-  const source = catalogMountSource({ providers: [], components: [], examples: [] });
+  const source = catalogMountSource({
+    providers: [],
+    components: [],
+    examples: [],
+    unmarked: [],
+  });
   assert.ok(!source.includes('Kit as Record'));
   assert.ok(source.includes('const EXAMPLES: [string, () => unknown][] = [];'));
   assert.ok(source.includes('startExample({ keys: [], render });'));
@@ -93,6 +245,7 @@ test('the providers wrap the boundary, the first outermost', () => {
     ],
     components: ['Button'],
     examples: [EXAMPLES[0] ?? { key: '', code: '' }],
+    unmarked: [],
   });
   assert.match(source, /^import \{ Theme as Provider0 \} from "@kit";$/m);
   assert.match(source, /^import Provider1 from "some-lib";$/m);
@@ -129,6 +282,7 @@ test("the entry hands on the kit's themes, and its providers take the shown them
     components: ['Button'],
     examples: [EXAMPLES[0] ?? { key: '', code: '' }],
     themes,
+    unmarked: [],
   });
   assert.ok(source.includes(`const THEMES = ${JSON.stringify(themes)};`));
   assert.ok(source.includes('startExample({ keys: ["Button.1"], render, themes: THEMES });'));
@@ -139,6 +293,7 @@ test("the entry hands on the kit's themes, and its providers take the shown them
     providers: [{ from: '@kit', name: 'Theme', isDefault: false, props: { mode: 'light' } }],
     components: ['Button'],
     examples: [EXAMPLES[0] ?? { key: '', code: '' }],
+    unmarked: [],
   });
   assert.ok(!plain.includes('THEMES'));
   assert.ok(plain.includes('<Provider0 mode={"light"}>'));

@@ -1,4 +1,4 @@
-// Sending a request to Claude through the Claude tab's control (redesign spec, goal 10; plan 19,
+// Sending a request to Claude through the Chat tab's control (redesign spec, goal 10; plan 19,
 // task 4): a `say` with the words or an `improve`, about the selection, never about an older
 // version; each says whether it went, and a sent one has the tab read the requests again.
 
@@ -14,10 +14,14 @@ const ID = 'sections/Hero:section/Stack/Button';
 const CONTEXT = { width: 768, state: null, option: { id: 'theme', value: 'dark' } };
 
 function harness(answer = true) {
-  const state: Pick<EditorState, 'selection' | 'context' | 'viewing'> = {
+  type About = 'selection' | 'tree' | 'context' | 'viewing' | 'requests' | 'team';
+  const state: Pick<EditorState, About> = {
     selection: [ID],
+    tree: [],
     context: CONTEXT,
     viewing: null,
+    requests: [],
+    team: false,
   };
   const posted: NewRequest[] = [];
   let reads = 0;
@@ -41,6 +45,64 @@ test('words go as a `say` request about the selection, with the edit context', a
     { kind: 'say', elements: [ID], context: CONTEXT, text: 'Make it bolder' },
   ]);
   assert.equal(h.reads(), 1);
+});
+
+test('words about a change that waits for a decision go on from its message, on its elements', async () => {
+  const h = harness();
+  h.state.requests = [
+    {
+      id: 'm1',
+      kind: 'say',
+      elements: ['sections/Hero:section/Stack', ID],
+      context: CONTEXT,
+      text: 'Make it calmer',
+      version: 1,
+      at: '2026-12-22T10:00:00.000Z',
+      status: 'answered',
+      note: null,
+      stale: false,
+      answer: { kind: 'done', message: '' },
+      ai: { model: 'sonnet', effort: 'medium' },
+      follows: null,
+      images: [],
+      steps: [],
+      changed: true,
+      decision: null,
+      by: null,
+      team: false,
+      parts: [],
+    },
+  ];
+  await h.sender.send('Not so pale', ['mood.png']);
+  assert.deepEqual(h.posted, [
+    {
+      kind: 'say',
+      elements: ['sections/Hero:section/Stack', ID],
+      context: CONTEXT,
+      text: 'Not so pale',
+      follows: 'm1',
+      images: ['mood.png'],
+    },
+  ]);
+  // The change took the button out: the next words are about the element around it.
+  const stack = 'sections/Hero:section/Stack';
+  h.state.tree = [{ id: stack, parent: null, name: 'Stack', count: 1 }];
+  h.state.selection = [stack];
+  await h.sender.send('Calmer still');
+  assert.deepEqual(h.posted[1]?.elements, [stack]);
+});
+
+test('for several agents the words say so, with a selection and about the whole page', async () => {
+  const h = harness();
+  h.state.team = true;
+  await h.sender.send('Calmer');
+  h.state.selection = [];
+  await h.sender.send('Calmer');
+  const said = { kind: 'say', context: CONTEXT, text: 'Calmer', team: true };
+  assert.deepEqual(h.posted, [
+    { ...said, elements: [ID] },
+    { ...said, elements: [] },
+  ]);
 });
 
 test('Improve goes as an `improve` request with no words', async () => {

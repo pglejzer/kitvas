@@ -56,6 +56,7 @@ export const UI_HEADING_GAP = {
   thresholds: { ratio: 1 },
   sources: PROXIMITY,
   screens: null,
+  composition: true,
   key: 'uiHeadingGap',
 } as const satisfies Guideline;
 
@@ -82,6 +83,7 @@ export const UI_STRAY_EDGE = {
   thresholds: { minColumn: 3, minOffset: 2, maxOffset: 4, maxReported: 5 },
   sources: [],
   screens: null,
+  composition: true,
   key: 'uiStrayEdge',
 } as const satisfies Guideline;
 
@@ -95,6 +97,7 @@ export const UI_CARD_SIZES = {
   thresholds: { rowTolerance: 4, maxHeightDiff: 8 },
   sources: [],
   screens: null,
+  composition: true,
   key: 'uiCardSizes',
 } as const satisfies Guideline;
 
@@ -108,6 +111,7 @@ export const UI_ORPHAN_CARD = {
   thresholds: { rowTolerance: 4, minFullRow: 3 },
   sources: [],
   screens: null,
+  composition: true,
   key: 'uiOrphanCard',
 } as const satisfies Guideline;
 
@@ -132,6 +136,7 @@ export const UI_NESTED_FRAME = {
     { name: 'Laws of UX: common region', url: 'https://lawsofux.com/law-of-common-region/' },
   ],
   screens: null,
+  composition: true,
   key: 'uiNestedFrame',
 } as const satisfies Guideline;
 
@@ -147,6 +152,7 @@ export const UI_TRIPLE_FRAME = {
     { name: 'Atlassian: elevation', url: 'https://atlassian.design/foundations/elevation' },
   ],
   screens: null,
+  composition: true,
   key: 'uiTripleFrame',
 } as const satisfies Guideline;
 
@@ -162,6 +168,7 @@ export const UI_SHADOW_COUNT = {
     { name: 'Atlassian: elevation', url: 'https://atlassian.design/foundations/elevation' },
   ],
   screens: null,
+  composition: true,
   key: 'uiShadowCount',
 } as const satisfies Guideline;
 

@@ -1,6 +1,6 @@
 # kitvas bugs: the backlog in 13 groups
 
-Date: 2026-12-02, rows added up to 2026-12-17. Covers the 87 findings of `kitvas-bugs.md` that are not yet fixed and confirmed (count of 2026-12-17): 11 open, and 76 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 42 of them are in the groups below; `KB-152` and `KB-153` wait under "Reassess after the compiler"; `KB-294` to `KB-317`, `KB-320` to `KB-325`, `KB-328` to `KB-334` and `KB-336` have no row yet. `KB-308`, `KB-318`, `KB-335`, `KB-342`, `KB-343`, `KB-344` and `KB-345` are fixed in code, not committed, and count in neither column. `KB-098` is fixed, in its group. Group 00 holds the 3 known from before.
+Date: 2026-12-02, rows added up to 2026-12-17. Covers the 87 findings of `kitvas-bugs.md` that are not yet fixed and confirmed (count of 2026-12-20): 10 open, and 77 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 37 of them are in the groups below; `KB-152` and `KB-153` wait under "Reassess after the compiler"; `KB-294` to `KB-317`, `KB-320` to `KB-325`, `KB-328` to `KB-334` and `KB-336` have no row yet. `KB-308`, `KB-318`, `KB-335`, `KB-342`, `KB-343`, `KB-344`, `KB-345` and `KB-347` to `KB-353` are fixed in code, not committed, and count in neither column. `KB-098` is fixed, in its group. Group 00 holds the 3 known from before.
 
 Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: what was seen, where, the cause, the code and the wanted fix. A finding that is fixed, committed and confirmed is removed from both files (git keeps it; the 200 removed on 2026-12-06 are in `602158b:docs/design/kitvas-bugs.md`, the 12 removed after `0f83428` in `0f83428:docs/design/kitvas-bugs.md`, the 43 removed after `20647ef` in `20647ef:docs/design/kitvas-bugs.md`). This file adds what that list lacks: the groups, which findings share a cause, what kind each one is, what depends on what, and what must be true before a group is called done.
 
@@ -28,19 +28,19 @@ Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: w
 | 00 Baseline, existing fixes and benchmarks | 0 (3 known) | 0 | | | | |
 | 01 Critical engine and security | 0 | 2 | 2 | 1 | 0 | |
 | 02 Universal component IR and kit contract | 3 | 2 | 1 | 4 | | |
-| 03 Cross-framework compiler and learning engine | 6 | 3 | 4 | 3 | 1 | 1 |
+| 03 Cross-framework compiler and learning engine | 11 | 3 | 6 | 5 | 2 | 1 |
 | 04 Themes, styles and rendering | 0 | 1 | 1 | | | |
 | 05 Component fidelity and verification | 2 | 1 | | 2 | | 1 |
 | 06 Validation accuracy | 1 | 7 | 8 | | | |
-| 07 Validation coverage | 2 | 4 | 0 | 5 | | |
+| 07 Validation coverage | 3 | 4 | 0 | 6 | | |
 | 08 Visual editor and studio | 0 | 4 | 4 | | | |
 | 09 Agent orchestration and workflow | 0 | 3 | | 3 | | |
 | 10 Built-in kitvas UI | 0 | 0 | | | | |
 | 11 Assets, embedding and sandbox | 0 | 1 | | 1 | | |
 | 12 Full regression and release | 1 | 0 | | | 1 | |
-| **All** | **15** | **28** | **20** | **19** | **2** | **2** |
+| **All** | **20** | **28** | **22** | **21** | **3** | **2** |
 
-The kind columns count every finding of the group, open and to confirm together (44). `KB-152` and `KB-153`, the 2 open ones outside the groups, make part of the 11 open of `kitvas-bugs.md`. `KB-312`, `KB-313` and `KB-314` are fixed in code, to confirm, with no row. `KB-098` is fixed and counts in neither column.
+The kind columns count every finding of the group, open and to confirm together (49). `KB-152` and `KB-153`, the 2 open ones outside the groups, make part of the 10 open of `kitvas-bugs.md`. `KB-312`, `KB-313` and `KB-314` are fixed in code, to confirm, with no row. `KB-098` is fixed and counts in neither column.
 
 Findings that share a cause are counted once in the table above. C1 and C9 are fixed with their findings, and of C6 the part `KB-069b` stays in its open finding.
 
@@ -136,7 +136,7 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 | Id | Finding | Kind | Same cause | Notes |
 | --- | --- | --- | --- | --- |
 | KB-044 | `ds/unknown-prop` holds back HTML attributes a root passes on | limitation · to confirm | | fixed in code (2026-12-09): a rest prop of the root element is no unknown prop; not seen in the lab |
-| KB-060 | A kit cannot hold compound parts that exist only as members | limitation | | Primer, Radix Themes, Ark |
+| KB-060 | A kit cannot hold compound parts that exist only as members | limitation · to confirm | | fixed in code (2026-12-18, plan 51): `import.member`, the generated entry and the React compiler write member parts; not seen in a draft in the lab |
 | KB-088 | A written kit cannot take the source's icon package when it is not React | limitation | | reassess after the compiler |
 | KB-092 | A fragment cannot take a gap away | bug · to confirm | | fixed in code (2026-12-08): a component a fragment writes takes its gaps with it; not seen in the lab |
 | KB-099 | A `code` kit's base cannot be checked before the groups build on it | limitation · to confirm | | fixed in code (2026-12-08): a kit with no components is read, and the learn skill checks the base; not seen in the lab |
@@ -170,6 +170,17 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 | KB-291 | The walk keeps the 1280 px states of an example the time cut off at 390 px | bug · to confirm | | read in the code while plan 45 raised the walk's time (ADR 0140); fixed in code (2026-12-08): the walk drops an example the time did not reach in any window |
 | KB-166 | The tab group's bodies draw nothing in the copy | limitation | | found by plan 45's round G; no universal rule known |
 | KB-169 | A part the package draws only inside its parent is compared alone in the catalog | limitation | | found by plan 45's bare compile (the tab link); round P turned down |
+| KB-347 | A required prop whose value a function of the same package makes is left empty in the compiled example | limitation | | fixed in code (2026-12-20, plan 54): the type facts carry the makers; not committed |
+| KB-348 | A component the package deprecates only at run time is not marked in the kit | limitation | | fixed in code (2026-12-20, plan 54): a notice naming the import path marks it; not committed |
+| KB-349 | A holder named for its items is not found by the name family | bug | | fixed in code (2026-12-20, plan 54): the context rule; not committed |
+| KB-350 | The step that keeps a provider for the page's font judges it on the first page only | bug | | fixed in code (2026-12-20, plan 54): the step is deleted; not committed |
+| KB-351 | Single examples of eight React kits still do not draw, cause not read yet | investigation | | fixed in part (2026-12-20, plan 54): 64 left of 141, listed in the entry; not committed |
+| KB-352 | `kit compile` kept a provider the trial had once chosen and never judged it again | bug | | fixed in code (2026-12-20, plan 54): the next compile drops it; not committed |
+| KB-353 | `kit compile` of a large React kit took longer than five minutes | bug | | fixed in code (2026-12-20, plan 54): Chakra 953 s to 141 s; not committed |
+| KB-354 | Installing the plugin warned that eight packages of `package-lock.json` were not installed | bug | | fixed in code (2026-12-21, plan 55): a guard reads every libc list; not committed |
+| KB-355 | A repo kit whose example needs a helper of another package did not draw | bug | | fixed in code (2026-12-21, plan 55): shadcn-ui 24 to 5 components that do not draw; not committed |
+| KB-356 | `kit exports` listed the icons of a kit as components still to learn | bug | | fixed in code (2026-12-21, plan 55); not committed |
+| KB-357 | `kit new` refused a design system that lies outside the folder kitvas runs in | bug | | fixed in code (2026-12-21, plan 55, ADR 0162); not committed |
 
 **Acceptance.**
 - The compiler's bar, as the owner set it: Angular Material 22.3.0 learned again in kitvas-lab, at least half of its 103 components pass `original` with no agent, and the whole learn costs at most a fifth of today's tokens.
@@ -244,6 +255,14 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 | KB-339 | `ux/current-page` looks only at links, one navigation landmark at a time | bug · to confirm | | fixed in code (2026-12-14): any item marked current counts, and a marked nav silences the page; not seen in the lab |
 | KB-340 | `ds/unknown-prop` flags real props of an npm kit that its catalog does not list | bug · to confirm | | fixed in code (2026-12-14): a prop the types check accepted is dropped; not seen in the lab |
 | KB-341 | `a11y/graphic-contrast` on a picture that fills its box clears only with a hidden background colour | bug · to confirm | | fixed in code (2026-12-14): a picture that fills its box is out of the rule's scope; not seen in the lab |
+| KB-358 | An element with `display: contents` hid everything in it | bug | | fixed in code (2026-12-21, plan 55); not committed |
+| KB-359 | A logo drawn as an inline svg never matched the brand on the protected list | bug | | protected; fixed in code (2026-12-21, plan 55); not committed |
+| KB-360 | A page that shows different things on a phone and on a laptop failed its own protected list | bug | | protected; fixed in code (2026-12-21, plan 55); not committed |
+| KB-361 | A grey box with a small icon in it was no placeholder | bug | | fixed in code (2026-12-21, plan 58); not committed |
+| KB-362 | The original's screenshot of a tall page was only its first screen | bug | | fixed in code (2026-12-21, plan 58); not committed |
+| KB-363 | A rework's proposal took the theme switch for the main call to action, and the text beside a picture ran words together | bug · to confirm | | fixed in code (2026-12-21): the main action is the first filled control with words, the text beside a picture is read as drawn; not seen in the lab |
+| KB-364 | A false note on the last panel of almost every page whose ground is not white | bug · to confirm | | fixed in code (2026-12-21): a node with no fill of its own is no ground; not seen in the lab |
+| KB-368 | A shared value set through a small function of its section was reported as one no control sets | bug · to confirm | | fixed in code (2026-12-22): a file that hands `setShared` a value from elsewhere sets each shared value it names as a key; not seen in the lab |
 
 **Acceptance.**
 - Each rule change has a fixture built from the case it was seen in, and the paired test of "Narrowing a rule" above.
@@ -268,6 +287,7 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 | KB-059 | No rule notices sixty menu buttons all named "Options" | limitation · to confirm | all parts fixed; parts b, c have the eval case `learn/prop-notes`, the owner runs it |
 | KB-061 | A form the browser refuses to send passes every check | limitation · to confirm | part b has the eval case `learn/prop-notes`, the owner runs it; part a fixed in code, not seen in the lab |
 | KB-086 | A popup panel can paint under the fields after it | limitation · to confirm | part a fixed in code by plan 36; part b fixed in code (2026-12-08, rule text W11 allows `createPortal`); both wait for the lab |
+| KB-365 | No check sees a hover fill that does not fit the lines beside it | limitation · to confirm | fixed in code (2026-12-21): the `states` pass also reads the fill under the pointer, `ui/hover-past-lines`; not seen in the lab |
 
 **Acceptance.**
 - `KB-061` and `KB-086a` are one design: what a "visit" is, which controls open one, and how many are followed. Each new pass has a cap, and the report says what the cap left out.

@@ -40,6 +40,7 @@ const loadedOf = (raw: Json): LoadedKit => {
     issues: [],
     hash: 'hash',
     project: 'project',
+    workspace: 'project',
     cssVarMap: {},
     additions: [],
     additionsDir: undefined,
@@ -47,6 +48,7 @@ const loadedOf = (raw: Json): LoadedKit => {
     themes: { default: 'default', list: [] },
     themeTokens: {},
     addedTokens: [],
+    swaps: {},
   };
 };
 
@@ -73,6 +75,14 @@ test('a built-in kit has no project checks', () => {
 test('a project kit whose paths and packages are all there passes', () => {
   assert.deepEqual(projectIssues(fakeFiles(NPM_DISK), loadedOf(npmKitJson())), []);
   assert.deepEqual(projectIssues(fakeFiles(REPO_DISK), loadedOf(repoKitJson())), []);
+});
+
+test('a missing source folder is named with the root it is looked for in', () => {
+  const { 'src/ds': _, ...paths } = REPO_DISK.paths ?? {};
+  const raw = { ...repoKitJson(), source: { type: 'repo', root: '../ds', path: 'src/ds' } };
+  assert.deepEqual(projectIssues(fakeFiles({ ...REPO_DISK, paths }), loadedOf(raw)), [
+    { path: 'source.path', key: 'kitIssue.fileMissing', params: { file: '../ds/src/ds' } },
+  ]);
 });
 
 test('a missing package is reported once, at the first place that names it', () => {

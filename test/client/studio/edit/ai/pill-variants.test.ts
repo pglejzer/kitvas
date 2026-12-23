@@ -38,6 +38,15 @@ function request(id: string, overrides: Partial<RequestView> = {}): RequestView 
     note: null,
     stale: false,
     answer: answer('Bolder', 'Quieter'),
+    ai: null,
+    follows: null,
+    images: [],
+    steps: [],
+    changed: false,
+    decision: null,
+    by: null,
+    team: false,
+    parts: [],
     ...overrides,
   };
 }

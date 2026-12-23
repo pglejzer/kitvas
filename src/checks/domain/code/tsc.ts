@@ -1,65 +1,8 @@
-// The types check: the tsconfig kitvas writes for a draft, and what tsc prints.
+// The types check: what tsc prints, and the findings it makes. The tsconfig it reads is
+// `typesConfig` of the shared module.
 
-import type { ProjectResolve } from '../../../shared/index.ts';
 import { type RawFinding, toolText } from '../findings/finding.ts';
 import type { IdEntry } from './ids.ts';
-
-export type TypesConfigInput = {
-  /** Absolute path of the draft's src/tsx/index.tsx. */
-  entry: string;
-  /** Absolute path of the kit's entry file. */
-  kitEntry: string;
-  /** Absolute folder of the @types/react package. */
-  reactTypes: string;
-  /** Absolute path of `client/types/assets.d.ts`: style and asset imports as modules. */
-  assets: string;
-  /** How the project of a project kit finds its files and types (ADR 0092). */
-  project?: ProjectResolve | undefined;
-};
-
-/** Names kitvas points at its own files; a project's entries for them are dropped. */
-const OWN_NAMES = /^(?:@kit|react)(?:\/|$)/;
-
-/**
- * The entry and the asset types are listed, and the sections and the kit come in by imports. A
- * project adds its import patterns and the type files its own check reads without an import (a
- * module it widens, a global it declares), so its components mean here what they mean there.
- */
-export function typesConfig({ entry, kitEntry, reactTypes, assets, project }: TypesConfigInput) {
-  const react = (file: string): string[] => [`${reactTypes}/${file}`];
-  const paths = Object.entries(project?.paths ?? {}).filter(([name]) => !OWN_NAMES.test(name));
-  const types = project?.types;
-  return {
-    compilerOptions: {
-      noEmit: true,
-      strict: true,
-      target: 'ES2024',
-      lib: ['ES2024', 'DOM', 'DOM.Iterable'],
-      module: 'preserve',
-      moduleResolution: 'bundler',
-      jsx: 'react-jsx',
-      allowImportingTsExtensions: true,
-      resolveJsonModule: true,
-      skipLibCheck: true,
-      // Style sheets imported for their effect are the bundler's business, not tsc's.
-      noUncheckedSideEffectImports: false,
-      types: [],
-      paths: {
-        // The project's first, so `@/lib/utils` in its components resolves as in the project.
-        ...Object.fromEntries(paths),
-        '@kit': [kitEntry],
-        react: react('index.d.ts'),
-        'react/jsx-runtime': react('jsx-runtime.d.ts'),
-        'react/jsx-dev-runtime': react('jsx-dev-runtime.d.ts'),
-      },
-    },
-    files: [entry, assets, ...(types?.files ?? [])],
-    // Patterns, so tsc finds the files; a project without type files of its own adds none.
-    ...(types === undefined || types.include.length === 0
-      ? {}
-      : { include: types.include, exclude: types.exclude }),
-  };
-}
 
 export type ToolMessage = {
   /** As tsc prints it, relative to where it ran, with forward slashes. */

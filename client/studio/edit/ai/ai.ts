@@ -1,66 +1,48 @@
-// The Claude tab (spec 4d, goals 1 and 2; plan 17, task B): the listening status, the draft's
-// requests and their variants (preview on hover, checks, apply as one gesture). Fills
-// `store.requests` and `store.listening`: read on start, on each `requests` event of this draft,
-// after a change of its files (a request goes out of date) and, while a session is seen, now and
-// then (`status.ts`). The decisions are in the pure files beside it: `requests.ts` (data and
-// order), `variants.ts` (changes to ops), `preview.ts` (preview and checks), `names.ts`,
-// `status.ts`, `tab.ts` and `foot.ts` (what is drawn). Plan 18, task D: the pane scrolls between
-// its content and the foot, where Apply and Discard act on the chosen card.
-//
-// Plan 19, task 4 (redesign spec, goals 10 and 11): the tab has no field of its own; the ask bar
-// under the canvas sends through the tab's control (`control.ts`, sending in `send.ts`), and the
-// variant pill on the selection shows, holds and applies the variants through it.
+// The Chat tab (spec 4d, goals 1 and 2; plan 17, task B): the listening status, the talk with the
+// tool and the composer. This file is the wiring: it fills `store.requests` and `store.listening`
+// (read on start, on each `requests` event of this draft, after a change of its files, and, while a
+// session is seen, now and then), draws the talk (`talk/message.ts`, from the models of
+// `talk/models.ts`), runs the previews of the variants, and offers the control (`control.ts`) that
+// the ask bar, the pills and the marks on the canvas work through.
 
 import type { EditOp } from '../../../../src/edit/index.ts';
-import type {
-  NewRequest,
-  RequestView,
-} from '../../../../src/studio/api/requests/request-schemas.ts';
+import type { NewRequest } from '../../../../src/studio/api/requests/request-schemas.ts';
+import type { Opening } from '../../draft/opening.ts';
 import type { Frame } from '../../frames.ts';
 import { sourceOf } from '../../live/job-events.ts';
 import { onStudioEvent } from '../../live/live.ts';
-import { isMac, shortcutHint } from '../../shell/shortcuts.ts';
-import { inspect } from '../api.ts';
+import { confirmDialog } from '../../trash/confirm.ts';
+import { focusAsk } from '../ask/focus.ts';
 import type { EditorContext } from '../context.ts';
-import { changeChips, opChips } from '../history/chips.ts';
+import { leadAddress } from '../insert/images/image-grid.ts';
 import { el } from '../props/controls/controls.ts';
-import type { EditorState } from '../store.ts';
-import { text } from '../texts.ts';
+import { stillIn } from '../select/selection.ts';
+import { setAiName, text } from '../texts.ts';
 import { toast } from '../toast.ts';
-import { dropRequest, getRequests, postRequest } from './api.ts';
+import { clearRequests, dropRequest, getRequests, postRequest } from './api.ts';
 import { type AiControl, setAiControl } from './control.ts';
-import { isEarlier } from './earlier.ts';
-import { chosenOf, createFoot } from './foot.ts';
+import { chosenOf, type Foot } from './foot.ts';
 import { layOutRequest, refOfCard } from './lay-out-run.ts';
 import { mountMarks } from './marks.ts';
-import { blockedOf, missing, namesOf, presenceOf } from './names.ts';
+import { presenceOf } from './names.ts';
 import {
   createVariantPreview,
   measuringFrame,
   type Previewable,
-  showsLater,
   type VariantPreview,
 } from './preview.ts';
-import {
-  againRequest,
-  orderRequests,
-  requestsSlugOf,
-  variantKey,
-  variantRefs,
-  variantsOf,
-} from './requests.ts';
+import { requestsSlugOf, variantRefs } from './requests.ts';
 import { createSender } from './send.ts';
-import { createStatus, LISTEN_RECHECK_MS, openCount, recheckLater } from './status.ts';
-import {
-  type CardModel,
-  type CardParts,
-  drawCheck,
-  type RequestModel,
-  reasonWords,
-  renderRequests,
-  stateKeyOf,
-} from './tab.ts';
-import { type BuiltVariant, buildVariant, type ElementView, variantIds } from './variants.ts';
+import { createStatus, LISTEN_RECHECK_MS, recheckLater } from './status.ts';
+import { type CardModel, type CardParts, drawCheck, reasonWords, stateKeyOf } from './tab.ts';
+import { createTalkActions } from './talk/actions.ts';
+import { decide } from './talk/change-api.ts';
+import { createComposer } from './talk/composer.ts';
+import { type MessageHandlers, renderTalk, wordsOf } from './talk/message.ts';
+import { createModels } from './talk/models.ts';
+import { stickToEnd } from './talk/stick.ts';
+import { followingOf, talksNow } from './talk/talk.ts';
+import { createWorkView } from './work/work.ts';
 
 export { blockedOf, namesOf, presenceOf } from './names.ts';
 
@@ -69,41 +51,35 @@ const DRAW_MS = 16;
 
 type Drawn = { model: CardModel; parts: CardParts; request: string; index: number };
 
-export function mountAi(ctx: EditorContext): void {
+/** `opening`: the screen waits for the first read, so the ask bar is never seen shut by mistake. */
+export function mountAi(ctx: EditorContext, opening: Opening): void {
   const section = ctx.panel.querySelector('section[data-edit="ai"]');
   if (!(section instanceof HTMLElement)) return;
   const { store, bridge, slug, main, history } = ctx;
+  const heard = opening.hold();
 
-  /** Each element a variant names, as the server described it since the files last changed. */
-  const views = new Map<string, ElementView>();
-  const reading = new Set<string>();
-  let generation = 0;
-  /** The variant applied from this page, by request: its card says Applied, the others not. */
+  /** The variant applied from this page, by request: its card says Applied, the others go. */
   const applied = new Map<string, number>();
   let applying: string | null = null;
-  /** The card the foot acts on: the last one clicked, or chosen with Enter or Space. */
+  /** The card a foot acts on: the last one clicked, or chosen with Enter or Space. */
   let chosen: string | null = null;
   let dragging = false;
   let cards = new Map<string, Drawn>();
+  /** The row with Discard and Apply under each message with variants to apply. */
+  const feet = new Map<string, Foot>();
   let drawTimer: ReturnType<typeof setTimeout> | null = null;
   /** The tools on the canvas that hear the control (`onChange`). */
   const listeners = new Set<() => void>();
-  /** The key that puts the cursor in the ask bar, for the line shown with no requests. */
-  const askHint = shortcutHint('ask', isMac(navigator.platform), (key) => text(key));
+  const models = createModels(slug, applied, drawSoon);
+  const workView = createWorkView(ctx);
 
-  // No `k-pad`: the cards are inset by their own margin (`.k-card`), the status by the skin.
-  const root = el('div', 'claude');
-  const status = createStatus(slug, main);
+  const status = createStatus(() => void clearChat());
   const list = el('div', 'claude-list');
-  root.append(status.element, list);
   const scroll = el('div', 'k-scroll');
-  scroll.append(root);
-  const foot = createFoot({
-    apply: (key) => void apply(key),
-    discard: () => choose(null),
-  });
-  // C8: the part that scrolls, then the foot that stays in view.
-  section.append(scroll, foot.element);
+  scroll.append(list);
+  // The newest step or choice, read out once: the list itself is drawn again too often for it.
+  const news = el('p', 'k-sr');
+  news.setAttribute('role', 'status');
 
   const preview: VariantPreview = createVariantPreview({
     show: (changes, width) => {
@@ -161,7 +137,14 @@ export function mountAi(ctx: EditorContext): void {
     readingRequests = true;
     void getRequests(slug).then((answer) => {
       readingRequests = false;
-      if (answer) store.set({ requests: answer.requests, listening: answer.listening });
+      if (answer) {
+        // Before the store: everything that hears it words the tool's name.
+        setAiName(answer.listening.tool?.name ?? null);
+        store.set({ requests: answer.requests, listening: answer.listening });
+        // A tool that works with its own model has one agent, and no switch to turn off.
+        if (answer.listening.tool?.picksModel === false) store.set({ team: false });
+      }
+      heard();
       if (recheck !== null) clearTimeout(recheck);
       const later = answer !== null && recheckLater(answer.listening);
       recheck = later ? setTimeout(read, LISTEN_RECHECK_MS) : null;
@@ -175,15 +158,35 @@ export function mountAi(ctx: EditorContext): void {
   const sender = createSender({
     state: () => store.get(),
     post: (body) => postRequest(slug, body),
-    sent: read,
+    sent: () => {
+      // The next message goes to one agent again.
+      store.set({ team: false });
+      read();
+    },
   });
 
-  // The variants' elements, read as the server has them now.
-  function forget(): void {
-    generation += 1;
-    views.clear();
-    reading.clear();
-    preview.reset();
+  const actions = createTalkActions({
+    decide,
+    drop: (id) => dropRequest(slug, id),
+    read,
+    say: (key) => toast(main, text(key)),
+  });
+
+  async function clearChat(): Promise<void> {
+    const yes = await confirmDialog({
+      title: text('ai.clear.title'),
+      body: text('ai.clear.body'),
+      confirm: text('ai.clear'),
+      cancel: text('ai.clear.cancel'),
+    });
+    if (!yes) return;
+    if (!(await clearRequests(slug))) {
+      toast(main, text('ai.clear.failed'));
+      return;
+    }
+    read();
+    // The button goes with the last message, so the focus goes where the next one is written.
+    composer.focus();
   }
 
   function drawSoon(): void {
@@ -194,82 +197,13 @@ export function mountAi(ctx: EditorContext): void {
     }, DRAW_MS);
   }
 
-  function want(ids: readonly string[]): void {
-    const mine = generation;
-    for (const id of ids) {
-      if (views.has(id) || reading.has(id)) continue;
-      reading.add(id);
-      void inspect(slug, id).then((answer) => {
-        // The files changed meanwhile: the answer describes an element that is not so now.
-        if (mine !== generation) return;
-        reading.delete(id);
-        views.set(id, answer.ok ? answer.body : missing(answer.status));
-        drawSoon();
-      });
-    }
-  }
-
-  function buildOf(request: RequestView, index: number, state: EditorState): BuiltVariant {
-    const variant = variantsOf(request)[index];
-    if (!variant) return { kind: 'loading', ids: [] };
-    if (state.edit === null) return { kind: 'loading', ids: variantIds(variant) };
-    return buildVariant(variant, {
-      views,
-      format: state.edit.format,
-      context: request.context,
-      tokens: state.edit.tokens,
-      locked: state.locked,
-    });
-  }
-
-  function modelOf(
-    request: RequestView,
-    state: EditorState,
-    nameOf: (id: string) => string,
-  ): RequestModel {
-    const variants = variantsOf(request);
-    const done = applied.get(request.id);
-    const outdated = request.stale || done !== undefined;
-    // Only variants that may still be applied need their elements read.
-    if (!outdated) want(variants.flatMap(variantIds));
-    const blocked = blockedOf(state);
-    const models = variants.map((variant, index): CardModel => {
-      const made = buildOf(request, index, state);
-      return {
-        key: variantKey(request.id, index),
-        label: variant.label,
-        number: index + 1,
-        changes: variant.changes.length,
-        chips: made.kind === 'ready' ? opChips(made.ops) : changeChips(variant.changes),
-        built: made,
-        outdated: outdated && done !== index,
-        applied: done === index,
-        blocked,
-        later: made.kind === 'ready' && showsLater(made.ops),
-        nameOf,
-      };
-    });
-    // Ask again once nothing of it was applied here.
-    const again =
-      request.stale && done === undefined && variants.length > 0
-        ? againRequest(request, presenceOf(state.tree))
-        : undefined;
-    return {
-      request,
-      names: request.elements.map(nameOf).join(', '),
-      cards: models,
-      again,
-      applied: done !== undefined,
-    };
-  }
-
   /** The tools on the canvas read the control again (plan 19): something they show changed. */
   function changed(): void {
     for (const listener of [...listeners]) listener();
   }
 
   /**
-   * The foot and the chosen card's ring follow the store's `busy` without drawing the cards; each
+   * The feet and the chosen card's ring follow the store's `busy` without drawing the cards; each
    * card's state line says whether the canvas shows it now.
    */
   function syncButtons(): void {
@@ -280,8 +214,9 @@ export function mountAi(ctx: EditorContext): void {
       const words = stateKeyOf(model, onCanvas);
       parts.state.textContent = words === null ? '' : text(words);
     }
-    const some = cards.size > 0;
-    foot.render({ chosen: chosenOf(chosen, cards), busy: busy || applying !== null, some });
+    const now = chosenOf(chosen, cards);
+    const mine = now === null ? undefined : cards.get(now.key)?.request;
+    for (const [id, foot] of feet) foot.render(id === mine ? now : null, busy || applying !== null);
     changed();
   }
 
@@ -290,52 +225,62 @@ export function mountAi(ctx: EditorContext): void {
     syncButtons();
   }
 
-  /** What has focus in the list, so the same control has it again after a redraw. */
-  function focusMark(): string | null {
+  /**
+   * Takes the focus off the list before a redraw and says what had it, and in which message. A view
+   * of the work that moves to the new list with the focus would lose it on the way: the browser then
+   * lays out the old list without the views that left it already, and the talk scrolls away.
+   */
+  function takeFocus(): { control: string | undefined; message: string | undefined } | null {
     const active = document.activeElement;
     if (!(active instanceof HTMLElement) || !list.contains(active)) return null;
-    return active.dataset.aiFocus ?? null;
+    active.blur();
+    const message = active.closest<HTMLElement>('[data-message]')?.dataset.message;
+    return { control: active.dataset.aiFocus, message };
+  }
+
+  /** The same control has the focus again; its message, when the control is gone. */
+  function focusAgain({ control, message }: NonNullable<ReturnType<typeof takeFocus>>): void {
+    const all = [...list.querySelectorAll<HTMLElement>('[data-ai-focus], [data-message]')];
+    const same =
+      all.find((one) => control !== undefined && one.dataset.aiFocus === control) ??
+      all.find((one) => one.dataset.message === message);
+    same?.focus({ preventScroll: true });
   }
 
   function draw(): void {
     const state = store.get();
-    const mark = focusMark();
-    const nameOf = namesOf(state.tree);
-    const { selected, others } = orderRequests(state.requests, state.selection);
-    const models = {
-      selected: selected.map((request) => modelOf(request, state, nameOf)),
-      others: others.map((request) => modelOf(request, state, nameOf)),
-      latest: state.edit?.version ?? null,
-      hint: askHint,
-    };
+    const had = takeFocus();
+    const shown = models.of(state);
     const byKey = new Map<string, Omit<Drawn, 'parts'>>();
-    for (const model of [...models.selected, ...models.others]) {
-      // Only an open request draws its cards: a finished one is a row under "Earlier".
-      if (isEarlier(model.request, model.applied)) continue;
-      model.cards.forEach((card, index) => {
-        byKey.set(card.key, { model: card, request: model.request.id, index });
-      });
+    for (const model of shown) {
+      for (const card of model.cards) {
+        byKey.set(card.key, { model: card, request: model.request.id, index: card.number - 1 });
+      }
     }
     const next = new Map<string, Drawn>();
+    feet.clear();
+    const view = { models: shown, work: state, address: leadAddress(main), steps: workView };
     list.replaceChildren(
-      ...renderRequests(models, handlers, (key, parts) => {
-        const known = byKey.get(key);
-        if (known) next.set(key, { ...known, parts });
+      ...renderTalk(view, handlers, {
+        card(key, parts) {
+          const known = byKey.get(key);
+          if (known) next.set(key, { ...known, parts });
+        },
+        foot: (id, foot) => feet.set(id, foot),
       }),
     );
     cards = next;
+    const newest = talksNow(state).find((talk) => talk.state !== 'waiting');
+    const words = newest === undefined ? '' : wordsOf(newest);
+    // The same words are not set again: they would be read out once more.
+    if (news.textContent !== words) news.textContent = words;
     // A chosen card that is gone, or can no longer be applied, is chosen no more.
     if (chosenOf(chosen, cards) === null) chosen = null;
     for (const [key, drawn] of cards) {
       drawCheck(drawn.parts.check, drawn.model, preview.check(key));
     }
     syncButtons();
-    if (mark !== null) {
-      const same = [...list.querySelectorAll<HTMLElement>('[data-ai-focus]')].find(
-        (one) => one.dataset.aiFocus === mark,
-      );
-      same?.focus();
-    }
+    if (had !== null) focusAgain(had);
     // The card shown may be gone, or not ready any more.
     preview.refresh();
   }
@@ -354,10 +299,7 @@ export function mountAi(ctx: EditorContext): void {
     const outcome = await history.apply({ ops, label, flash: true });
     applying = null;
     const done = outcome?.outcome === 'applied';
-    if (done) {
-      applied.set(request, index);
-      foot.applied();
-    }
+    if (done) applied.set(request, index);
     draw();
     return done;
   }
@@ -373,13 +315,23 @@ export function mountAi(ctx: EditorContext): void {
     if (previewableOf(key) !== null) preview.hold(key);
   }
 
-  const handlers = {
-    choose: (key: string): void => choose(key),
-    drop: (id: string): void => {
-      void dropRequest(slug, id).then((dropped) => {
-        if (dropped) read();
-        else toast(main, text('ai.drop.failed'));
-      });
+  /** Selects the elements of a talk; one that left the page is stood for by the one around it. */
+  function selectTalk(id: string): void {
+    const talk = control.talks().find((one) => one.id === id);
+    if (!talk) return;
+    store.set({ selection: stillIn([...talk.elements], presenceOf(store.get().tree), true) });
+  }
+
+  const handlers: MessageHandlers = {
+    choose,
+    apply: (key) => void apply(key),
+    discard: () => choose(null),
+    stop: (id) => void actions.stop(id),
+    keep: (id) => void actions.keep(id),
+    undo: (id) => void actions.undo(id),
+    fix: (id) => {
+      selectTalk(id);
+      composer.focus();
     },
     again: (body: NewRequest): void => {
       void sender.post(body).then((sent) => {
@@ -397,8 +349,18 @@ export function mountAi(ctx: EditorContext): void {
   };
 
   const control: AiControl = {
-    send: (words) => sender.send(words),
+    ...actions,
+    send: (words, images) => sender.send(words, images),
     improve: () => sender.improve(),
+    talks: () => talksNow(store.get()),
+    following: () => {
+      const { requests, selection, tree } = store.get();
+      return followingOf(requests, selection, tree)?.id ?? null;
+    },
+    fix: (id) => {
+      selectTalk(id);
+      focusAsk();
+    },
     variantsFor: (selection) =>
       variantRefs(store.get().requests, selection, applied, (key) => {
         const drawn = cards.get(key);
@@ -418,6 +380,16 @@ export function mountAi(ctx: EditorContext): void {
     },
   };
   setAiControl(control);
+
+  const composer = createComposer(ctx, {
+    send: control.send,
+    from: () => {
+      const id = control.following();
+      const request = store.get().requests.find((one) => one.id === id);
+      if (request === undefined) return null;
+      return request.text.trim() || text(`ai.kind.${request.kind}`);
+    },
+  });
 
   function setDragging(on: boolean): void {
     if (dragging === on) return;
@@ -451,26 +423,30 @@ export function mountAi(ctx: EditorContext): void {
   });
 
   store.subscribe((state, previous) => {
-    if (state.listening !== previous.listening || state.requests !== previous.requests) {
-      status.render(state.listening, openCount(state.requests));
-    }
+    const told = state.listening !== previous.listening || state.requests !== previous.requests;
+    if (told) status.render(state);
+    composer.render();
     // The pill holds a variant for one selection (goal 11): another selection lets it go.
     if (state.selection !== previous.selection) preview.hold(null);
     const files = state.etags !== previous.etags || state.edit?.version !== previous.edit?.version;
-    if (files) forget();
+    if (files) {
+      models.forget();
+      preview.reset();
+    }
     // A new build in the cards has no preview in it.
     if (state.builds !== previous.builds) preview.lost();
     const redraw =
       files ||
-      state.requests !== previous.requests ||
-      state.selection !== previous.selection ||
+      told ||
       state.on !== previous.on ||
       state.viewing !== previous.viewing ||
       state.locked !== previous.locked ||
       state.tree !== previous.tree ||
+      // The names of the selected are read from it too, and it may come after the tree.
+      state.structure !== previous.structure ||
       state.edit !== previous.edit;
     if (redraw) draw();
-    else if (state.busy !== previous.busy) {
+    else if (state.busy !== previous.busy || state.selection !== previous.selection) {
       syncButtons();
       preview.refresh();
     } else if (state.variant !== previous.variant) {
@@ -479,10 +455,13 @@ export function mountAi(ctx: EditorContext): void {
     }
   });
 
-  // Claude's mark on the canvas: what the tab looks at, and what a request is about (marks.ts).
-  mountMarks(section, store, bridge);
+  // The AI's mark on the canvas: what each open talk is about (marks.ts).
+  mountMarks(store, bridge);
 
-  status.render(store.get().listening, openCount(store.get().requests));
+  // The status, the talk that scrolls between, then the composer that stays in view.
+  section.append(status.element, scroll, news, composer.element);
+  status.render(store.get());
   draw();
+  stickToEnd(scroll, list);
   read();
 }

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fills that appear under the pointer</title>
+    <style>
+      body { margin: 0; font: 16px/40px Arial, Helvetica, sans-serif; color: #1a1a1a; }
+      /* A list 300 px wide at 40 px, its padding 16 px: a row with a negative margin is 332 px wide at 40 px. */
+      #list { margin: 0 0 0 40px; width: 300px; padding: 0 16px; }
+      #row { display: block; margin: 0 -16px; height: 40px; padding: 0 16px; color: #1a1a1a; }
+      #row:hover { background: #dbeafe; }
+      /* Hover recolours the text and leaves the background as it is. */
+      #ink { appearance: none; display: block; margin: 12px 0; font: inherit; color: #111111; background: #ffffff; border: 0; }
+      #ink:hover { color: #ff0000; }
+      /* The list item is filled while the pointer is over the link inside it. */
+      #items { margin: 0; padding: 0; list-style: none; width: 300px; }
+      #item:hover { background: #eeeeee; }
+      #item a { display: block; color: #1a1a1a; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <main data-ks="sections/Fills:main">
+        <div id="list"><a id="row" href="#row" data-ks="sections/Fills:main/row">Row</a></div>
+        <button id="ink" type="button" data-ks="sections/Fills:main/ink">Ink</button>
+        <ul id="items"><li id="item"><a href="#item" data-ks="sections/Fills:main/item">Item</a></li></ul>
+      </main>
+    </div>
+  </body>
+</html>

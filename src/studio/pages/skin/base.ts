@@ -10,7 +10,7 @@ html { height: 100%; }
 body {
   margin: 0;
   min-height: 100%;
-  background: var(--st-color-canvas);
+  background: var(--st-color-ground);
   color: var(--st-color-ink);
   font-family: var(--st-font-body);
   font-size: var(--st-font-size-md);

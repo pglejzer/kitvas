@@ -1,0 +1,99 @@
+// What the line chart and the bar chart share: the readout under the pointer, the labels of a narrow
+// chart, a text held over a bar, and the tones and sizes.
+
+// What a chart shows under the pointer: the place's label and value, kept inside the plot.
+@mixin readout {
+  position: absolute;
+  top: 0;
+  left: var(--_x);
+  z-index: 1;
+  display: flex;
+  gap: var(--kit-space-6);
+  padding: var(--kit-space-2) var(--kit-space-8);
+  border: 1px solid var(--kit-color-line-strong);
+  border-radius: var(--kit-radius-sm);
+  background: var(--kit-color-pop);
+  color: var(--kit-color-ink);
+  font-size: var(--kit-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+
+  &--start {
+    transform: none;
+  }
+
+  &--end {
+    transform: translateX(-100%);
+  }
+
+  &-label {
+    color: var(--kit-color-ink-mid);
+  }
+}
+
+// In a chart narrower than about 24rem only the first and the last label show.
+@mixin narrow-labels {
+  @container (max-width: 24rem) {
+    visibility: hidden;
+  }
+}
+
+// A text over or under a bar: its box is at least as wide as the bar's room, the text centred, so a
+// long one grows sideways. At the first bar it is held at the left edge and grows right; at the
+// last it is held at the right edge and grows left: it never leaves the chart.
+@mixin held {
+  position: absolute;
+  left: 50%;
+  width: max-content;
+  min-width: 100%;
+  text-align: center;
+  white-space: nowrap;
+  transform: translateX(-50%);
+
+  &--start {
+    left: 0;
+    transform: none;
+  }
+
+  &--end {
+    right: 0;
+    left: auto;
+    transform: none;
+  }
+}
+
+@mixin chart-tones {
+  --_tone: var(--kit-color-accent);
+
+  &--neutral {
+    --_tone: var(--kit-color-ink-mid);
+  }
+
+  &--good {
+    --_tone: var(--kit-color-good);
+  }
+
+  &--review {
+    --_tone: var(--kit-color-review);
+  }
+
+  &--fix {
+    --_tone: var(--kit-color-fix);
+  }
+}
+
+@mixin chart-sizes {
+  &--sm {
+    --_height: var(--kit-space-32);
+  }
+
+  &--md {
+    --_height: var(--kit-space-160);
+  }
+
+  &--lg {
+    --_height: calc(var(--kit-space-160) + var(--kit-space-96) + var(--kit-space-24));
+  }
+}

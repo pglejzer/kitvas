@@ -67,6 +67,14 @@ export function moveOps(
   });
 }
 
+/**
+ * The nodes the pane lists. None until the structure is read: their rows would be named by class
+ * words and then all renamed.
+ */
+export function pageRows(state: Pick<EditorState, 'tree' | 'structure'>): TreeNode[] {
+  return state.structure === null ? [] : pageNodes(state.tree);
+}
+
 type Press = { id: string; section: string | null; x: number; y: number; active: boolean };
 type Target = { el: HTMLElement; zone: Zone; fraction: number };
 
@@ -162,6 +170,8 @@ export function mountLayers(ctx: EditorContext): void {
       swallowClick: () => swallowClick,
       select(id, add) {
         store.set({ selection: nextSelection(store.get().selection, { id, add }) });
+        // Picked here, the element may be far down the page: the canvas goes to it.
+        bridge.reveal?.(id);
       },
       press(node, sectionId, event) {
         if (event.button !== 0 || store.get().busy) return;
@@ -203,7 +213,7 @@ export function mountLayers(ctx: EditorContext): void {
   function render(): void {
     const state = store.get();
     // The page's own nodes: what a thing of the board holds is told by its row in the Board group.
-    const page = pageNodes(state.tree);
+    const page = pageRows(state);
     const nodes: TreeNode[] = filterTree(page, query);
     /** The Board group, after the sections: one row a thing (plan 30). */
     const board = (): void => {
@@ -447,9 +457,12 @@ export function mountLayers(ctx: EditorContext): void {
 
   store.subscribe((state, previous) => {
     const learned = state.inspected !== previous.inspected && learn(state);
-    // A new selection (here or on the canvas) opens its ancestors and scrolls to its row.
+    // A new selection (here or on the canvas) opens its ancestors and scrolls to its row; so does
+    // the first read of the structure, as the rows appear only then.
     const picked =
-      state.selection !== previous.selection || (revealPending && state.tree !== previous.tree);
+      state.selection !== previous.selection ||
+      (previous.structure === null && state.structure !== null) ||
+      (revealPending && state.tree !== previous.tree);
     if (picked && !press?.active) {
       reveal();
       return;

@@ -14,7 +14,7 @@ import {
   versionFolder,
   versionInfo,
 } from '../../../drafts/index.ts';
-import { DEFAULT_BREAKPOINTS, type KitStore, kitBreakpoints, loadKit } from '../../../kit/index.ts';
+import { DEFAULT_BREAKPOINTS, type KitStore, kitBreakpoints, readKit } from '../../../kit/index.ts';
 import { KitvasError, type Translate } from '../../../shared/index.ts';
 import {
   type DraftChoice,
@@ -32,6 +32,7 @@ import {
   findingsFor,
   nextStep,
   type Place,
+  partlyChecked,
   passedCount,
   versionStatus,
 } from '../../views/status.ts';
@@ -45,13 +46,14 @@ import type { PageRequest } from '../gallery.ts';
 import { type Html, html } from '../html.ts';
 import { page } from '../shell.ts';
 import type { Skin } from '../skin.ts';
-import { kitLabel } from '../start/block.ts';
+import { kitName } from '../start/kit-name.ts';
 import { trashTexts } from '../trash/trash-texts.ts';
 import { craftPick } from './craft-board.ts';
 import { choiceLink } from './draft-links.ts';
 import { canvasTools, pills, stage } from './draft-stage.ts';
 import { type FrameOrigin, frameSrc } from './frame-src.ts';
 import { notesSection, type RunInput } from './notes.ts';
+import type { OptionsInput } from './options-menu.ts';
 import { originalPane } from './original-pane.ts';
 
 export type DraftPageDeps = {
@@ -70,14 +72,21 @@ function additionsOf(
   t: Translate,
   kits: KitStore,
   id: string,
-): { themes: string[]; note: string; source: string } {
+): NonNullable<OptionsInput['added']> & { source: string } {
   try {
-    const loaded = loadKit(kits, id);
+    const loaded = readKit(kits, id);
     const source = sourceNoun(t, loaded.kit.source);
     const themes = loaded.themes.list.filter((theme) => theme.added).map((theme) => theme.id);
-    return { themes, note: addedNote(t, source), source };
+    return {
+      themes,
+      note: addedNote(t, source),
+      proposed: themes.filter((theme) => (loaded.swaps[theme]?.length ?? 0) > 0),
+      proposalNote: t('studio.edit.props.proposal', { source }),
+      source,
+    };
   } catch (error) {
-    if (error instanceof KitvasError) return { themes: [], note: '', source: '' };
+    if (error instanceof KitvasError)
+      return { themes: [], note: '', proposed: [], proposalNote: '', source: '' };
     throw error;
   }
 }
@@ -85,7 +94,7 @@ function additionsOf(
 /** The kit's breakpoints for the sizes menu; the default ones when the kit is gone or unreadable. */
 function breakpointsOf(kits: KitStore, id: string): readonly number[] {
   try {
-    return kitBreakpoints(loadKit(kits, id).kit);
+    return kitBreakpoints(readKit(kits, id).kit);
   } catch (error) {
     if (error instanceof KitvasError) return DEFAULT_BREAKPOINTS;
     throw error;
@@ -188,7 +197,12 @@ function shownStatus(
   if (!checks) return { kind: 'notChecked' };
   const fix = shown.filter((finding) => finding.severity === 'fix').length;
   const away = elsewhere.some((place) => place.fix > 0) ? 'fix' : 'review';
-  const status = { kind: 'checked', fix, review: shown.length - fix } as const;
+  const status = {
+    kind: 'checked',
+    fix,
+    review: shown.length - fix,
+    ...(partlyChecked(checks) && { partly: true as const }),
+  } as const;
   return elsewhere.length === 0 ? status : { ...status, away };
 }
 
@@ -260,7 +274,7 @@ export function draftPage(deps: DraftPageDeps, slug: string, request: PageReques
   const link = choiceLink(draft, choice);
   const block = editBlock({ built: info.built, version, latest, compare });
   const editable = block === null;
-  const kit = kitLabel(deps.kits, draft.kit.id);
+  const kit = kitName(deps.kits, draft.kit.id).name;
   const additions = additionsOf(t, deps.kits, draft.kit.id);
 
   const status = shownStatus(info.built, checks, shown, places);
@@ -268,14 +282,12 @@ export function draftPage(deps: DraftPageDeps, slug: string, request: PageReques
   const sides = {
     t,
     locked: block === null ? null : lockedNote({ t, block, link, latest, slug }),
-    checks: html`${checksLines(t, kit, info.built, checks)}${notesSection({ t, shown, elsewhere, link, next, waived: checks?.waived ?? [], run: runInput(deps, slug, version, checks, editable) })}`,
-    drafts: draftsPane(t, draftRows(deps.drafts), slug),
+    checks: html`${checksLines(t, kit, info.built, checks)}${notesSection({ t, shown, elsewhere, link, next, waived: checks?.waived ?? [], total: checks?.summary, run: runInput(deps, slug, version, checks, editable) })}`,
+    drafts: draftsPane(t, draftRows(deps, request.host), slug, new Date()),
     sketches: craftPick(t, draft),
     timeline: info.built && compare === null,
   };
-  // The row is open until the script, which keeps it open or folded per browser, says otherwise.
-  const optioned = options.length > 0 && compare === null ? html` data-options="open"` : '';
-  const canvas = html`<section class="stage-canvas" data-shell="canvas"${optioned} aria-label="${t('studio.edit.shell.canvas')}">${cards(view, editable)}${pills({ t, choice, states: info.states, link, breakpoints: breakpointsOf(deps.kits, draft.kit.id), options, added: { themes: additions.themes, note: additions.note } })}${canvasTools(t)}</section>`;
+  const canvas = html`<section class="stage-canvas" data-shell="canvas" aria-label="${t('studio.edit.shell.canvas')}">${cards(view, editable)}${pills({ t, choice, states: info.states, link, breakpoints: breakpointsOf(deps.kits, draft.kit.id), options, added: additions })}${canvasTools(t)}</section>`;
   const body = html`<main class="draft-page side-screen"${mainAttrs(view, editable)}>${openingMark(request.nonce)}${bar}<div class="side-body">${rail(t)}${leftSide(sides)}${grip(t, 'left')}${canvas}${grip(t, 'right')}${rightSide(sides)}${openingLayout(request.nonce)}</div>${editMenu(editable)}${editTexts({ t, nonce: request.nonce, kit, source: additions.source })}${trashTexts({ t, nonce: request.nonce })}<script type="module" src="/assets/draft.js"></script></main>`;
   return page({
     title: draft.title,

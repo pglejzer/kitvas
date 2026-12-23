@@ -2,32 +2,20 @@
 // "Undo save" (plan 15) and the off-kit values. The rules are in the edit and drafts modules; a handler checks the input
 // and calls them. An edit answers 200 with an `outcome` for every well-formed request.
 
-import { type IdEntry, liveCodeFindings, translateFinding } from '../../../checks/index.ts';
+import { type DraftStore, endEditSession, reopenEditSession } from '../../../drafts/index.ts';
 import {
-  type DraftStore,
-  endEditSession,
-  loadDraft,
-  reopenEditSession,
-  versionFolder,
-} from '../../../drafts/index.ts';
-import {
-  applyEdits,
   type EditCompiler,
   type EditOp,
-  editKit,
   editState,
   fileOfId,
   type ImageFiles,
   idsOf,
   inspectElement,
   offKitValues,
-  sectionScss,
-  sourceFiles,
   textSourceOf,
 } from '../../../edit/index.ts';
-import { cssVarName, iconPackageOf, type KitStore } from '../../../kit/index.ts';
-import { elementIds, readSites } from '../../../render/index.ts';
-import { BOARD_FILE, KitvasError, type Translate } from '../../../shared/index.ts';
+import type { KitStore } from '../../../kit/index.ts';
+import { KitvasError, type Translate } from '../../../shared/index.ts';
 import { etagOf } from '../../http/etag.ts';
 import { issueEntries, RequestError } from '../../http/problem.ts';
 import { type ApiRoute, apiRoute } from '../../http/router.ts';
@@ -44,7 +32,7 @@ import {
   TextSourceQuerySchema,
   TextSourceSchema,
 } from './edit-schemas.ts';
-import type { LiveCodeFinding } from './live-schemas.ts';
+import { editorOf, inTurn, liveOf, writeEdits } from './edit-write.ts';
 import { SessionReopenRequestSchema, SessionReopenSchema } from './session-schemas.ts';
 
 /** A version's source files and their ETags, by path. */
@@ -91,11 +79,6 @@ const pathOf = (raw: string | null): number[] | null =>
     : raw.split(',').flatMap((part) => (part === '' ? [] : [Number(part)]));
 
 export function editRoutes(deps: EditRouteDeps): ApiRoute[] {
-  const editor = (): EditDeps => {
-    if (deps.edit) return deps.edit;
-    throw new KitvasError('INTERNAL', { detail: deps.t('studio.edit.noEditor') });
-  };
-
   /** Every op names an element of a source file; the pointer says which one does not. */
   const checkOps = (ops: EditOp[]): void => {
     const errors = ops.flatMap((op, index) =>
@@ -109,99 +92,6 @@ export function editRoutes(deps: EditRouteDeps): ApiRoute[] {
           ],
     );
     if (errors.length > 0) throw new RequestError('BODY_INVALID', {}, { errors });
-  };
-
-  const sectionScssOf = (slug: string, version: number, tsxFile: string): string | null =>
-    sectionScss(deps.drafts, slug, version, tsxFile);
-
-  /**
-   * The ETags of every source file of a version, as they are on disk now, and of its board file
-   * (plan 30): the board knows an undo that brings that file back by its ETag.
-   */
-  const versionEtags = (slug: string, version: number): Etags => {
-    const base = versionFolder(version);
-    const etags: Etags = {};
-    for (const file of [...sourceFiles(deps.drafts, slug, version), BOARD_FILE]) {
-      const text = deps.drafts.readText(slug, `${base}/${file}`);
-      if (text !== undefined) etags[file] = etagOf(text);
-    }
-    return etags;
-  };
-
-  /**
-   * The hook for `applyEdits`. The first edit of a session copied the whole version just before
-   * (a version other than the request's), so the watcher must expect every copied file too, not
-   * only the written ones, or it reports the copies as someone else's. A later edit names only
-   * its own files: a file Claude changed a moment ago is never taken for the editor's.
-   */
-  const expectWrite =
-    (hook: NonNullable<EditDeps['beforeWrite']>, asked: number, tab: string | undefined) =>
-    (slug: string, version: number, etags: Etags): void => {
-      const copied = version === asked ? {} : versionEtags(slug, version);
-      hook(slug, version, { ...copied, ...etags }, tab);
-    };
-
-  /** Where the elements of a written TSX file are now, compiled as the build compiles it. */
-  const idsNow = async (compiler: EditCompiler, file: string, text: string): Promise<IdEntry[]> => {
-    if (!file.endsWith('.tsx')) return [];
-    const code = await compiler.jsxDev(text, file);
-    const sites = code === null ? undefined : readSites(code);
-    return sites === undefined ? [] : elementIds(file, sites);
-  };
-
-  /**
-   * Spec 4c, goal 5: the code findings of the files an applied request wrote, worded. The edit is
-   * written by then, so a check that cannot run answers none rather than failing the edit.
-   */
-  const liveOf = async (
-    slug: string,
-    ops: readonly EditOp[],
-    outcome: { version: number; etags: Etags; renames: Record<string, string> },
-    compiler: EditCompiler,
-  ): Promise<LiveCodeFinding[]> => {
-    try {
-      const kit = editKit(deps.kits, loadDraft(deps.drafts, slug).kit.id);
-      if (kit === null) return [];
-      const base = versionFolder(outcome.version);
-      const files = Object.keys(outcome.etags).flatMap((file) => {
-        const text = deps.drafts.readText(slug, `${base}/${file}`);
-        return text === undefined ? [] : [{ file, text }];
-      });
-      const found = await Promise.all(files.map(({ file, text }) => idsNow(compiler, file, text)));
-      const ids = found.flat();
-      const owners = ops.flatMap((op) =>
-        op.op === 'setStyle' || op.op === 'removeStyle'
-          ? [{ className: op.className, element: outcome.renames[op.id] ?? op.id }]
-          : [],
-      );
-      const raw = liveCodeFindings({
-        files,
-        catalog: kit.kit.components,
-        helpers: new Set(kit.kit.helpers.map((helper) => helper.name)),
-        iconPackage: iconPackageOf(kit.kit),
-        tokens: new Set(kit.tokens.map((token) => cssVarName(token.path))),
-        sizes: kit.tokens.flatMap((token) =>
-          token.type === 'dimension'
-            ? [{ name: cssVarName(token.path), value: token.value.value, unit: token.value.unit }]
-            : [],
-        ),
-        ids,
-        owners,
-      });
-      return raw.map((finding) => {
-        const worded = translateFinding(finding, deps.t);
-        return {
-          rule: worded.rule.slice(0, 80),
-          severity: worded.severity,
-          file: (worded.file ?? '').slice(0, 200),
-          line: Math.max(0, worded.line),
-          element: worded.element === null ? null : worded.element.slice(0, 200),
-          message: worded.message.slice(0, 1_000),
-        };
-      });
-    } catch {
-      return [];
-    }
   };
 
   return [
@@ -261,9 +151,9 @@ export function editRoutes(deps: EditRouteDeps): ApiRoute[] {
           {
             drafts: deps.drafts,
             kits: deps.kits,
-            compiler: editor().compiler,
+            compiler: editorOf(deps).compiler,
             etag: etagOf,
-            images: editor().images,
+            images: editorOf(deps).images,
           },
           params.slug,
           parsed.data.id,
@@ -299,7 +189,7 @@ export function editRoutes(deps: EditRouteDeps): ApiRoute[] {
         }
         const { id, text, path } = parsed.data;
         const reason = await textSourceOf(
-          { drafts: deps.drafts, compiler: editor().compiler },
+          { drafts: deps.drafts, compiler: editorOf(deps).compiler },
           params.slug,
           id,
           text,
@@ -320,32 +210,13 @@ export function editRoutes(deps: EditRouteDeps): ApiRoute[] {
       response: { status: 200, schema: EditOutcomeSchema },
       handle: async ({ params, body }) => {
         checkOps(body.ops);
-        const edit = editor();
         const { slug } = params;
-        const outcome = await applyEdits(
-          {
-            drafts: deps.drafts,
-            kits: deps.kits,
-            compiler: edit.compiler,
-            now: () => deps.now(),
-            etag: etagOf,
-            sectionScss: sectionScssOf,
-            ...(edit.beforeWrite
-              ? { beforeWrite: expectWrite(edit.beforeWrite, body.version, body.tab) }
-              : {}),
-          },
-          {
-            slug,
-            version: body.version,
-            ops: body.ops,
-            etags: body.etags,
-            ...(body.force === undefined ? {} : { force: body.force }),
-            ...(body.anyway === undefined ? {} : { anyway: body.anyway }),
-          },
+        const { tab, ...input } = body;
+        const outcome = await inTurn(deps.drafts, slug, () =>
+          writeEdits(deps, { slug, ...input }, tab),
         );
         if (outcome.outcome !== 'applied') return { status: 200, body: outcome };
-        edit.afterWrite?.(slug, outcome.version, outcome.etags);
-        const live = await liveOf(slug, body.ops, outcome, edit.compiler);
+        const live = await liveOf(deps, slug, body.ops, outcome);
         return { status: 200, body: { ...outcome, live } };
       },
     }),

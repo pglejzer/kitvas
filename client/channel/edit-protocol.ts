@@ -10,6 +10,7 @@ import { PROP_NAME } from '../../src/edit/domain/op-limits.ts';
 import { isRecord as isObject } from '../../src/shared/values/guards.ts';
 import { MAX_LIST_DEPTH, MAX_LIST_PLACE } from '../../src/shared/values/paths.ts';
 import type { RowEvidence } from '../../src/shared/values/reads.ts';
+import { MAX_PARTS } from '../../src/studio/api/requests/request-limits.ts';
 import { isCount, isId, isText, itemUpTo } from './guards.ts';
 import { rowEvidence } from './read-guards.ts';
 import {
@@ -104,8 +105,11 @@ export type PreviewChange = { id: string; item?: number } & (
   | { kind: 'prop'; name: string; value: string }
 );
 
-/** One element Claude's mark goes on: every copy of `id`, or copy `item` only. */
-export type ClaudeMark = { id: string; item?: number; motion: boolean };
+/**
+ * One element Claude's mark goes on: every copy of `id`. `label`: the words on the mark's tag, the
+ * studio's, never the frame's; empty for a mark without a tag.
+ */
+export type ClaudeMark = { id: string; motion: boolean; label: string; tone: number };
 /** The most marks one message names. */
 export const MAX_CLAUDE_MARKS = 200;
 
@@ -182,6 +186,8 @@ export type EditStudioMessage =
   | (Head &
       (
         | { type: 'edit'; on: boolean }
+        /** A message is at work: nothing is picked, dragged or outlined, and the page scrolls. */
+        | { type: 'held'; on: boolean }
         /**
          * `copies` (ADR 0065): an id with entries is outlined only on those rendered copies of it
          * (`item`: the copy's place among the elements that carry the id); an id without one is
@@ -212,11 +218,8 @@ export type EditStudioMessage =
         | { type: 'preview'; changes: PreviewChange[] }
         /** Takes every preview back: a refused edit, or a build that replaced the page. */
         | { type: 'unpreview' }
-        /**
-         * What Claude looks at or works on, marked on the canvas (spec 18e, D). `label`: the word
-         * on the mark's tag, a text of the studio's, never one of the frame's.
-         */
-        | { type: 'claude-marks'; label: string; marks: ClaudeMark[] }
+        /** The elements of Claude's open talks, marked on the canvas (spec 18e, D). */
+        | { type: 'claude-marks'; marks: ClaudeMark[] }
       ));
 
 export const EDIT_FRAME_TYPES = new Set([
@@ -232,6 +235,7 @@ export const EDIT_FRAME_TYPES = new Set([
 ]);
 export const EDIT_STUDIO_TYPES = new Set([
   'edit',
+  'held',
   'select',
   'hover',
   'tree',
@@ -311,13 +315,15 @@ function change(value: unknown): PreviewChange | undefined {
   return isItem(value.item) ? { ...body, item: value.item } : undefined;
 }
 
-/** One mark of `claude-marks`: an element id, the copy when it is one, and whether it moves. */
+/** One mark of `claude-marks`: an element id, its motion and words. */
 function claudeMark(value: unknown): ClaudeMark | undefined {
   if (!isObject(value)) return undefined;
-  const { id, item, motion } = value;
-  if (!isId(id) || typeof motion !== 'boolean') return undefined;
-  if (item === undefined) return { id, motion };
-  return isItem(item) ? { id, item, motion } : undefined;
+  const { id, motion, label, tone } = value;
+  if (!isId(id) || typeof motion !== 'boolean' || !isText(label, MAX_NAME)) return undefined;
+  if (typeof tone !== 'number' || !Number.isInteger(tone) || tone < 0 || tone > MAX_PARTS) {
+    return undefined;
+  }
+  return { id, motion, label, tone };
 }
 
 /** An edit message from the frame, already known to be on `channel`; `undefined` for a bad one. */
@@ -392,8 +398,9 @@ export function parseEditStudio(message: Loose, channel: string): EditStudioMess
   const head: Head = { kitvas: 1, channel };
   switch (message.type) {
     case 'edit':
+    case 'held':
       return typeof message.on === 'boolean'
-        ? { ...head, type: 'edit', on: message.on }
+        ? { ...head, type: message.type, on: message.on }
         : undefined;
     case 'select': {
       const { ids } = message;
@@ -453,12 +460,11 @@ export function parseEditStudio(message: Loose, channel: string): EditStudioMess
     case 'unpreview':
       return { ...head, type: 'unpreview' };
     case 'claude-marks': {
-      const { label, marks } = message;
-      if (!isText(label, MAX_NAME) || !Array.isArray(marks)) return undefined;
-      if (marks.length > MAX_CLAUDE_MARKS) return undefined;
+      const { marks } = message;
+      if (!Array.isArray(marks) || marks.length > MAX_CLAUDE_MARKS) return undefined;
       const parsed = marks.map(claudeMark);
       if (parsed.some((mark) => mark === undefined)) return undefined;
-      return { ...head, type: 'claude-marks', label, marks: parsed as ClaudeMark[] };
+      return { ...head, type: 'claude-marks', marks: parsed as ClaudeMark[] };
     }
     default:
       return parseStructureStudio(message, channel);

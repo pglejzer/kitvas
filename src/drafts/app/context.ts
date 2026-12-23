@@ -34,6 +34,39 @@ export type ContextToken = {
   group: string;
 };
 
+/** What a rework's makers see of the original; the checks module builds it from `before/`. */
+export type SectionOriginal = {
+  /** Absolute paths: `before/shots/<width>.png` for a page, `before/images/<file>` for images. */
+  shots: string[];
+  /** The parts of a tall shot, `before/shots/parts/<width>.partNN.png`, top first; [] when none. */
+  parts: string[];
+  /** The original's pictures that are saved in this version: what a section may show. */
+  pictures: {
+    file: string;
+    near: string;
+    alt?: string;
+    natural: [number, number] | null;
+    drawn: [number, number];
+  }[];
+};
+
+/** A module of an earlier rework the project kept for this kit: how its card, row or panel is built. */
+export type SectionPattern = {
+  name: string;
+  kind: 'repeated' | 'single';
+  /** Absolute path of its picture. */
+  picture: string;
+  measures: object;
+};
+
+/** What the command hands in from the checks module, which this module does not read. */
+export type SectionGiven = {
+  original?: SectionOriginal | undefined;
+  patterns?: SectionPattern[];
+  /** The absolute path of each kit component's fresh preview, by the component's name. */
+  previews?: ReadonlyMap<string, string>;
+};
+
 export type SectionContext = {
   draft: { slug: string; title: string; version: number };
   section: {
@@ -57,8 +90,11 @@ export type SectionContext = {
   scenes: Scene[];
   kit: {
     id: string;
-    /** Catalog entries of the components this section may use. */
-    components: KitComponent[];
+    /**
+     * Catalog entries of the components this section may use; one with no reference image has the
+     * absolute path of its `preview`, when a fresh one is on disk.
+     */
+    components: (KitComponent & { preview?: string })[];
     /** The custom properties styles may use, with the value each one has. */
     tokens: ContextToken[];
     /** Reference images of the section's components that exist in the kit, absolute paths. */
@@ -93,6 +129,10 @@ export type SectionContext = {
    * them. The agent never changes a locked element.
    */
   locked: string[];
+  /** A rework only: the original's shots, their parts and its saved pictures. */
+  original?: SectionOriginal;
+  /** The project's patterns for this kit; absent when it has none. */
+  patterns?: SectionPattern[];
 };
 
 /** The kit's tokens as a context gives them: the CSS name, the value CSS reads, the group. */
@@ -115,8 +155,9 @@ export function saveSectionContext(
   slug: string,
   sectionId: string,
   files: TailwindFiles,
+  given?: SectionGiven,
 ): { section: string; path: string } {
-  const context = sectionContext(store, kits, slug, sectionId, files);
+  const context = sectionContext(store, kits, slug, sectionId, files, given);
   // The id passed `sectionContext`, so it is a section id and cannot leave the folder.
   const rel = `${versionFolder(context.draft.version)}/build/context/${sectionId}.json`;
   store.writeText(slug, rel, `${JSON.stringify(context, null, 2)}\n`);
@@ -129,6 +170,7 @@ export function sectionContext(
   slug: string,
   sectionId: string,
   files: TailwindFiles,
+  { original, patterns = [], previews }: SectionGiven = {},
 ): SectionContext {
   const { draft, version, base, kit, layout, issues } = inspectLayout(store, kits, slug);
   const first = issues[0];
@@ -159,6 +201,11 @@ export function sectionContext(
         : [],
     ),
   );
+  const pictured = new Set(references.map(({ component }) => component));
+  const shown = components.map((component) => {
+    const preview = pictured.has(component.name) ? undefined : previews?.get(component.name);
+    return preview === undefined ? component : { ...component, preview };
+  });
   return {
     draft: { slug, title: draft.title, version },
     section: {
@@ -176,7 +223,7 @@ export function sectionContext(
     scenes: stage?.section === section.id ? stage.scenes : [],
     kit: {
       id: kit.kit.id,
-      components,
+      components: shown,
       tokens: contextTokens(kit),
       references,
       icons,
@@ -189,6 +236,8 @@ export function sectionContext(
       id.startsWith(`sections/${pascalCase(section.id)}:`),
     ),
     shared: layout.shared,
+    ...(original === undefined ? {} : { original }),
+    ...(patterns.length === 0 ? {} : { patterns }),
     styling,
     ...(tailwind
       ? {

@@ -19,6 +19,7 @@ export const UI_MANY_LARGE = {
   thresholds: { largeFactor: 1.75, maxLarge: 2 },
   sources: HIERARCHY_SOURCE,
   screens: null,
+  composition: true,
   key: 'uiManyLarge',
 } as const satisfies Guideline;
 
@@ -32,6 +33,7 @@ export const UI_FLAT_HIERARCHY = {
   thresholds: { minBlocks: 3, maxShare: 0.85 },
   sources: HIERARCHY_SOURCE,
   screens: null,
+  composition: true,
   key: 'uiFlatHierarchy',
 } as const satisfies Guideline;
 
@@ -45,6 +47,7 @@ export const UI_HUE_COUNT = {
   thresholds: { maxHues: 4 },
   sources: HIERARCHY_SOURCE,
   screens: null,
+  composition: true,
   key: 'uiHueCount',
 } as const satisfies Guideline;
 
@@ -79,6 +82,8 @@ export const UI_PLACEHOLDER_MEDIA = {
     // and differ along it is a chart's bars, not placeholders.
     barRun: 3,
     barTolerance: 2,
+    // An svg that takes this share of a box's width or height is its picture; a smaller one is an icon.
+    iconShare: 0.4,
   },
   sources: [],
   screens: null,

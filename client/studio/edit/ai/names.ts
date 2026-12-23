@@ -1,21 +1,36 @@
-// The Claude tab's small rules (spec 4d, goal 2; plan 17, task B; moved out of `ai.ts` in plan
+// The Chat tab's small rules (spec 4d, goal 2; plan 17, task B; moved out of `ai.ts` in plan
 // 18): how a request names its elements, which elements Ask again keeps, and when a variant can
 // be tried. Pure.
 
+import type { StructureEntry } from '../../../../src/studio/api/edit/structure-schemas.ts';
 import type { TreeNode } from '../../../channel/edit-protocol.ts';
 import { elementName } from '../history/changes.ts';
+import { layerName, sectionLabel } from '../layers/names.ts';
 import type { EditorState } from '../store.ts';
 import type { ElementView } from './variants.ts';
 
 /** The longest layer name a request's line shows. */
 const MAX_NAME = 40;
 
-/** Names by the layers tree, else by the id's own parts (`Hero / Button`). */
-export function namesOf(tree: readonly TreeNode[]): (id: string) => string {
-  const names = new Map(tree.map((node) => [node.id, node.name]));
+/**
+ * A section's root is named by its section; an element by the text written in it, else as its Layers
+ * row, never by the page's text of it, which glues every text it draws (a chart's axis labels); one
+ * the tree lacks by the id's parts (`Hero / Button`).
+ */
+export function namesOf(state: Pick<EditorState, 'tree' | 'structure'>): (id: string) => string {
+  const nodes = new Map(state.tree.map((node) => [node.id, node]));
+  const entries = new Map(
+    state.structure?.elements.map((entry): [string, StructureEntry] => [entry.id, entry]),
+  );
+  const sections = new Map(
+    state.structure?.sections.map((section) => [section.element, section.id]),
+  );
   return (id) => {
-    const name = names.get(id)?.trim() ?? '';
-    if (name === '') return elementName(id);
+    const node = nodes.get(id);
+    const section = sections.get(id);
+    const entry = entries.get(id);
+    const name = section ? sectionLabel(section) : node && (entry?.text ?? layerName(entry, node));
+    if (!name) return elementName(id);
     return name.length > MAX_NAME ? `${name.slice(0, MAX_NAME - 1)}…` : name;
   };
 }

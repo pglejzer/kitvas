@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { rmSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { addVersion, createDraft, draftChangedAt } from '../../../src/drafts/index.ts';
+import {
+  addVersion,
+  createDraft,
+  type DraftStore,
+  draftChangedAt,
+  loadDraft,
+} from '../../../src/drafts/index.ts';
 import { TINY, tempDrafts } from '../../helpers/draft/drafts.ts';
 
 /** Far ahead of any file written while the tests run, so a date given to a draft wins over it. */
@@ -15,12 +21,15 @@ function touch(root: string, relPath: string, time: Date): void {
   utimesSync(join(root, 'shop', relPath), time, time);
 }
 
+const changedAt = (store: DraftStore): Date =>
+  draftChangedAt(store, 'shop', loadDraft(store, 'shop'));
+
 test('a draft is changed when its latest version was made, if nothing was saved after that', () => {
   const { store } = tempDrafts();
   createDraft(store, { slug: 'shop', title: 'Shop', kit: TINY, now: FUTURE });
-  assert.equal(draftChangedAt(store, 'shop').getTime(), FUTURE.getTime());
+  assert.equal(changedAt(store).getTime(), FUTURE.getTime());
   addVersion(store, 'shop', LATER);
-  assert.equal(draftChangedAt(store, 'shop').getTime(), LATER.getTime());
+  assert.equal(changedAt(store).getTime(), LATER.getTime());
 });
 
 test('a file under v2/src written later than the version wins', () => {
@@ -29,7 +38,7 @@ test('a file under v2/src written later than the version wins', () => {
   addVersion(store, 'shop', PAST);
   store.writeText('shop', 'v2/src/tsx/sections/Hero.tsx', 'hero\n');
   touch(root, 'v2/src/tsx/sections/Hero.tsx', FUTURE);
-  const changed = draftChangedAt(store, 'shop');
+  const changed = changedAt(store);
   assert.ok(Math.abs(changed.getTime() - FUTURE.getTime()) < 5);
 });
 
@@ -40,7 +49,7 @@ test('a file of an older version does not count', () => {
   touch(root, 'v1/src/tsx/sections/Hero.tsx', FUTURE);
   addVersion(store, 'shop', PAST);
   touch(root, 'v2/src/tsx/sections/Hero.tsx', PAST);
-  assert.ok(draftChangedAt(store, 'shop').getTime() < FUTURE.getTime());
+  assert.ok(changedAt(store).getTime() < FUTURE.getTime());
 });
 
 test('a draft with no src folder falls back to the version time', () => {
@@ -48,7 +57,7 @@ test('a draft with no src folder falls back to the version time', () => {
   createDraft(store, { slug: 'shop', title: 'Shop', kit: TINY, now: FUTURE });
   rmSync(join(root, 'shop', 'v1', 'src'), { recursive: true, force: true });
   assert.equal(store.modifiedAt('shop', 'v1/src'), undefined);
-  assert.equal(draftChangedAt(store, 'shop').getTime(), FUTURE.getTime());
+  assert.equal(changedAt(store).getTime(), FUTURE.getTime());
 });
 
 test('the store reads the newest file at any depth, and nothing for a missing folder', () => {
@@ -62,4 +71,7 @@ test('the store reads the newest file at any depth, and nothing for a missing fo
   assert.ok(newest !== undefined && Math.abs(newest.getTime() - FUTURE.getTime()) < 5);
   assert.equal(store.modifiedAt('shop', 'v9/src'), undefined);
   assert.equal(store.modifiedAt('../outside', 'v1'), undefined);
+  const one = store.modifiedAt('shop', 'v1/src/a.txt');
+  assert.ok(one !== undefined && Math.abs(one.getTime() - PAST.getTime()) < 5, 'a file: its own');
+  assert.equal(store.modifiedAt('shop', 'v1/src/none.txt'), undefined);
 });

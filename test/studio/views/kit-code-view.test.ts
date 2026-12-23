@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createFolderKitStore } from '../../../src/kit/adapters/folder-store.ts';
 import { type KitSource, loadKit } from '../../../src/kit/index.ts';
-import { kitLead } from '../../../src/studio/pages/kit/kit-provenance.ts';
+import { kitHead } from '../../../src/studio/pages/kit/kit-provenance.ts';
 import { componentParts } from '../../../src/studio/pages/kit/kit-sections.ts';
 import { type CodeView, codeView, type VerifyView } from '../../../src/studio/views/kit-status.ts';
 import { groupComponents } from '../../../src/studio/views/kit-view.ts';
@@ -37,6 +37,18 @@ function view(source: KitSource, verify: VerifyView): CodeView | undefined {
     outdated: [{ name: 'Button', reason: 'changed' }],
   });
 }
+
+const headOf = (verify: VerifyView, counts?: CodeView['counts']): string =>
+  kitHead(t, {
+    id: 'tiny',
+    name: 'Tiny',
+    version: '1.0.0',
+    source: CODE,
+    components: names.length,
+    tokens: 1,
+    verify,
+    counts,
+  }).text;
 
 const rows = (code: CodeView | undefined) =>
   groupComponents(kit.components, code).flatMap((group) => group.components);
@@ -89,8 +101,7 @@ test("a component compared with the package's own drawing carries that level, it
     .join('');
   assert.ok(html.includes('data-tone="good" data-compared="package"'));
   assert.ok(html.includes('>Compared with the package</span>'));
-  const lead = kitLead(t, { source: 's', kitId: 'tiny', verify: PASSED, counts: code?.counts });
-  assert.ok(lead.text.includes('1 compared with the package'));
+  assert.ok(headOf(PASSED, code?.counts).includes('1 compared with the package'));
 });
 
 test('a read component says why, and one the list does not name has nothing to compare with', () => {
@@ -144,12 +155,7 @@ test('the page prints each mark text once per component, and the lead its counts
   assert.ok(html.includes('data-tone="good" data-compared="app"'));
   assert.ok(html.includes('title="Its files in the project changed after it was written."'));
   assert.ok(html.includes('Against the original at 1280 px: 2 differences, score 99.4'));
-  const lead = kitLead(t, {
-    source: 's',
-    kitId: 'tiny',
-    verify: PASSED,
-    counts: code?.counts,
-  }).text;
+  const lead = headOf(PASSED, code?.counts);
   assert.ok(lead.includes('data-compared-counts'));
   assert.ok(lead.includes('1 compared with the app'));
 });
@@ -166,6 +172,5 @@ test('a kit without levels looks as today', () => {
     .join('');
   assert.ok(!html.includes('data-compared'));
   assert.ok(!html.includes('data-outdated'));
-  const lead = kitLead(t, { source: 's', kitId: 'tiny', verify: NEVER }).text;
-  assert.ok(!lead.includes('data-compared-counts'));
+  assert.ok(!headOf(NEVER).includes('data-compared-counts'));
 });

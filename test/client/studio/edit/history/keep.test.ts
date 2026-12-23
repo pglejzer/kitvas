@@ -383,18 +383,19 @@ test('every change is written; Save version removes the entry and Undo save writ
   const storage = memory();
   const store = createStore(SLUG);
   mountKeep({ slug: SLUG, store }, storage);
-  store.set({ edit: editState(SESSION) });
+  // A line from before the session, of a file changed outside, is not the session's.
+  store.set({ edit: editState(null), changes: [claude] });
   await tick();
-  store.set({ undo: [typed], changes: [line] });
+  store.set({ edit: editState(SESSION), undo: [typed], changes: [claude, line] });
   await tick();
   const read = (): Kept | null => readKept(storage.data.get(keepKey(SLUG)) ?? null, SLUG, SESSION);
   assert.deepEqual(read(), { undo: [typed], redo: [], changes: [line] });
-  // Save version: the session ends, and the stacks with it.
-  store.set({ edit: editState(null), undo: [], redo: [] });
+  // Save version: the session ends, and the stacks and the list with it.
+  store.set({ edit: editState(null), undo: [], redo: [], changes: [] });
   await tick();
   assert.equal(storage.data.has(keepKey(SLUG)), false);
   // Undo save: the same session, with its stacks and its lines.
-  store.set({ edit: editState(SESSION), undo: [typed] });
+  store.set({ edit: editState(SESSION), undo: [typed], changes: [claude, line] });
   await tick();
   assert.deepEqual(read(), { undo: [typed], redo: [], changes: [line] });
 });

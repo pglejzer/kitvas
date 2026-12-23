@@ -7,13 +7,14 @@ import type { IdEntry } from '../domain/code/ids.ts';
 import type { SourceFile } from '../domain/code/source-rules.ts';
 import type { RawFinding, Shot } from '../domain/findings/finding.ts';
 import { MAX_FINDINGS_PER_RULE } from '../domain/guidelines/index.ts';
-import { DEEP_VIEWPORTS, TABLET_VIEWPORT } from '../domain/page/facts.ts';
+import { DEEP_VIEWPORTS, TABLET_VIEWPORT, WIDE_VIEWPORT } from '../domain/page/facts.ts';
 import {
   a11yFindings,
   CARD_PICTURE,
   componentsOf,
   type PageReport,
   runtimeFindings,
+  SECTION_PICTURE,
   type Seen,
   VIEWPORTS,
 } from '../domain/page/page.ts';
@@ -49,7 +50,7 @@ export type BrowserInput = {
   screen: string | null;
   /** The state the others are compared with: `filled` when the draft has it, else its default. */
   baseline: string;
-  /** The version's default state: the one whose visit at 1280 px writes the start page's picture. */
+  /** The version's default state: its visit at 1280 px writes the pictures of the card and the sections. */
   defaultState: string;
   /** The draft's kind; `'screen'` when not given. A craft board is visited with the `craft` pass. */
   kind?: 'screen' | 'rework' | 'craft';
@@ -102,9 +103,9 @@ const USES: readonly Pass[] = ['press', 'forms', 'views'];
 
 /**
  * A phone and a laptop with their passes (both `states`, `reveal` and `graphics`, only the laptop
- * the uses: `press` and `forms`, and `views` with `deep`), a tablet measured only (ADR 0074), and
- * with `deep` the deep widths, measured only. A craft board gets the phone and the laptop with the `craft` pass
- * alone, `deep` or not: it is a board of sketches, not a screen to stress.
+ * the uses: `press` and `forms`, and `views` with `deep`), a tablet measured only (ADR 0074), a wide
+ * screen with a shot and no passes, and with `deep` the deep widths, measured only. A craft board
+ * gets the phone and the laptop with the `craft` pass alone, `deep` or not: it is a board of sketches, not a screen to stress.
  */
 export function visitPlan(deep: boolean, kind: BrowserInput['kind'] = 'screen'): VisitPlan[] {
   const extra: Pass[] = deep ? ['deep'] : [];
@@ -138,6 +139,7 @@ export function visitPlan(deep: boolean, kind: BrowserInput['kind'] = 'screen'):
       shot: true,
     },
     { ...TABLET_VIEWPORT, passes: [], shot: false },
+    { ...WIDE_VIEWPORT, passes: [], shot: true },
   ];
   if (!deep) return plan;
   return [...plan, ...DEEP_VIEWPORTS.map((size) => ({ ...size, passes: [], shot: false }))];
@@ -246,6 +248,9 @@ function plannedVisits(input: BrowserInput): PlannedVisit[] {
     for (const { width, height, passes, shot } of plan) {
       const file = `build/shots/${state}-${width}.png`;
       const picture = state === input.defaultState && width === CARD_PICTURE.width && shot;
+      // A rework's makers compare each section with the original, in the state the page opens in.
+      const crops =
+        input.kind === 'rework' && state === input.defaultState && shot && isMainWidth(width);
       planned.push({
         file,
         option: null,
@@ -256,6 +261,11 @@ function plannedVisits(input: BrowserInput): PlannedVisit[] {
           height,
           screenshot: shot ? join(input.versionDir, ...file.split('/')) : null,
           card: picture ? join(input.versionDir, 'build', 'shots', CARD_PICTURE.file) : null,
+          // A craft board has no sections.
+          ...(picture && input.kind !== 'craft'
+            ? { cards: join(input.versionDir, 'build', 'shots', SECTION_PICTURE.folder) }
+            : {}),
+          ...(crops ? { sections: join(input.versionDir, 'build', 'shots', 'sections') } : {}),
           passes,
           options: {},
         },
@@ -266,7 +276,7 @@ function plannedVisits(input: BrowserInput): PlannedVisit[] {
   const combos = [...otherValues(options).map((other) => [other]), ...otherPairs(options)];
   for (const others of combos) {
     for (const { width, height, passes, shot } of plan) {
-      if (!shot) continue;
+      if (!shot || !isMainWidth(width)) continue;
       const stem = `build/shots/${input.baseline}-${width}`;
       const file = `${stem}${others.map((other) => `.${other.id}-${other.value}`).join('')}.png`;
       planned.push({

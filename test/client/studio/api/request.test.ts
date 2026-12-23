@@ -51,6 +51,13 @@ test('a body goes as JSON, an empty object too', async () => {
 test('a refusal answers with its status and the problem details code', async () => {
   fake(json({ code: 'DRAFT_LOCKED' }, 423));
   assert.deepEqual(await call('POST', '/x', {}), { ok: false, status: 423, code: 'DRAFT_LOCKED' });
+  fake(json({ code: 'FLOW_INVALID', detail: 'That flow is not valid: x' }, 400));
+  assert.deepEqual(await call('POST', '/x', {}), {
+    ok: false,
+    status: 400,
+    code: 'FLOW_INVALID',
+    detail: 'That flow is not valid: x',
+  });
   fake(json({ title: 'no code' }, 400));
   assert.deepEqual(await call('GET', '/x'), { ok: false, status: 400, code: null });
   fake(new Response('not json', { status: 500 }));

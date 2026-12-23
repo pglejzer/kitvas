@@ -60,7 +60,7 @@ export function createInboxCommand(deps: InboxCommandDeps): Command {
         throw new KitvasError('WORKSPACE_MISSING');
       }
       const lifecycle = deps.lifecycle(realpathSync.native(ctx.cwd));
-      return takeInbox({ lifecycle, call: deps.call }, seconds);
+      return takeInbox({ lifecycle, call: deps.call }, seconds, ctx.flags.tool);
     },
     render: (view, t) => {
       if (!view.running) return t('studio.cli.notRunning');

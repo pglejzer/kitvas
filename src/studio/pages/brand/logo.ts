@@ -7,7 +7,7 @@
 // `transform` attribute, so a part a rule moves never carries its place: the place is on the group
 // around it (the loose parts, the icon) or on a letter's inner path (the letter's group moves).
 
-import { ACCENT_COLORS } from '../../theme/tokens.ts';
+import { ACCENT_COLORS, THEME_COLORS } from '../../theme/tokens.ts';
 import { type Html, html, trusted } from '../html.ts';
 import { PART_D } from './part.ts';
 
@@ -70,11 +70,11 @@ const WORD = `<g transform="${WORD_PLACE}">${LETTERS.map(
 )}${dot('k-logo-dot-i', 'translate(28 10.2)')}${dot('k-logo-stop', 'translate(127.3 36.2)')}</g>`;
 
 /**
- * The browser tab's icon, as a data address: the icon alone in the copper accent, the light one on
- * a light tab bar and the dark one on a dark bar. The pages' policy lets `img-src` take `data:`.
+ * The browser tab's icon, as a data address: `docs/brand/kitvas-icon.svg`, the one kitvas.com shows,
+ * with the same colours in both themes. The pages' policy lets `img-src` take `data:`.
  */
 export const FAVICON = `data:image/svg+xml,${encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 34"><style>path{fill:${ACCENT_COLORS.copper.light.accent}}@media (prefers-color-scheme:dark){path{fill:${ACCENT_COLORS.copper.dark.accent}}}</style><path d="${ICON_LEFT}"/><path d="${ICON_RIGHT}"/></svg>`,
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="${THEME_COLORS.light.ink}"/><g transform="translate(72 72) scale(10.8235)" fill="${ACCENT_COLORS.copper.light.accent}"><path d="${ICON_LEFT}"/><path d="${ICON_RIGHT}"/></g></svg>`,
 )}`;
 
 /** `full`: the icon and the word, viewBox `0 0 180 46`. `mark`: the icon alone, `0 0 34 34`. */

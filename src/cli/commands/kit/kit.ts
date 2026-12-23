@@ -1,38 +1,36 @@
 // `kitvas kit …`: list kits, show one, check it, read one component, print its token sheet, build
 // its rendered examples; for project kits also start one, verify it and use it in this project,
-// list what its source exports and merge its fragments (`kit-exports.ts`, `kit-merge.ts`), copy
-// screenshots into one (`kit-images.ts`), and say what changed in the project (`kit-detect.ts`).
+// list what its source exports and merge its fragments (`kit-exports.ts`, `kit-merge.ts`), start one
+// (`kit-new.ts`), copy screenshots into one (`kit-images.ts`), and say what changed in the project (`kit-detect.ts`).
 
 import { join } from 'node:path';
 import type {
   CropResult,
+  KitColors,
+  KitScale,
   PreviewsResult,
   ScanResult,
   VerifyFile,
   VerifyProgress,
 } from '../../../checks/index.ts';
 import {
-  type CompileReport,
+  type DrawExamples,
   findComponent,
   type KitCompiler,
   type KitComponent,
   type KitIssue,
   type KitListItem,
-  type KitSource,
   type KitStore,
   type KitSummary,
   type KitWriter,
   type LoadedKit,
   listKits,
   loadKit,
-  type NewBase,
-  newCompiledKit,
-  newKit,
   outdatedComponents,
   type PackageReference,
   type ProjectSetup,
-  parseSourceFlag,
   projectIssues,
+  type ReadProjectRoot,
   summarizeKit,
   syncGeneratedEntry,
   tokenSheet,
@@ -54,11 +52,20 @@ import {
 } from '../../registry.ts';
 import type { RenderTools } from '../draft/build.ts';
 import { briefView, type KitBriefView, renderBrief } from './kit-brief.ts';
-import { compileView, type KitCompileView, renderCompile } from './kit-compile.ts';
+import { colorsView, type KitColorsView, renderColors } from './kit-colors.ts';
+import {
+  compileView,
+  type KitCompileDescribedView,
+  type KitCompileView,
+  renderCompile,
+  renderDescribed,
+} from './kit-compile.ts';
 import { detectView, type KitDetectView, renderDetect } from './kit-detect.ts';
 import { exportsView, type KitExportsView, renderExports } from './kit-exports.ts';
 import { imagesView, type KitImagesView, renderImages } from './kit-images.ts';
 import { type KitMergeView, mergeView, renderMerge } from './kit-merge.ts';
+import { type KitNewView, newView, renderNew } from './kit-new.ts';
+import { type KitScaleView, renderScale, scaleView } from './kit-scale.ts';
 import { type KitVerifyView, renderVerify, verifyView } from './kit-verify.ts';
 import { projectKitId } from './project-kit.ts';
 
@@ -79,18 +86,7 @@ export type KitView =
   | { view: 'css'; id: string; css: string }
   | ({ view: 'build' } & CatalogReport)
   | ({ view: 'previews' } & PreviewsResult)
-  | {
-      view: 'new';
-      id: string;
-      path: string;
-      source: KitSource;
-      /** Files of an images folder that were not copied, with the reason. */
-      skipped: { file: string; reason: string }[];
-      /** `code:npm:<package>`: the compile that wrote the kit at once. */
-      compiled?: CompileReport;
-      /** `code:npm:<package>`: the theme sheet the base took (null: the package has none) and its tokens. */
-      base?: NewBase;
-    }
+  | KitNewView
   | ({ view: 'scan' } & ScanResult)
   | ({ view: 'crop' } & CropResult)
   | { view: 'use'; id: string }
@@ -98,48 +94,17 @@ export type KitView =
   | KitImagesView
   | KitVerifyView
   | KitExportsView
+  | KitScaleView
+  | KitColorsView
   | KitMergeView
   | KitCompileView
+  | KitCompileDescribedView
   | KitBriefView;
 
 const problems = (title: string, issues: IssueLine[]): string[] => [
   title,
   ...issues.map((issue) => `  ${issue.path}: ${issue.message}`),
 ];
-
-const sourceLabel = (source: KitSource): string => {
-  switch (source.type) {
-    case 'npm':
-      return `${source.package} ${source.version}`;
-    case 'repo':
-      return source.path;
-    case 'figma':
-      return source.url;
-    case 'web':
-      return source.urls.map(hostOf).join(', ');
-    case 'images':
-      return 'images';
-    case 'code':
-      return source.path ?? [source.package, source.version].filter(Boolean).join(' ');
-    case 'builtin':
-      return source.type;
-  }
-};
-
-/** The host of a page URL; the text as written when it does not parse. */
-function hostOf(url: string): string {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
-}
-
-/** What the base took from the package, or that the package has no theme sheet. */
-function renderBase(base: NewBase, t: Translate): string {
-  if (base.theme === null) return t('kits.new.noTheme');
-  return t('kits.new.base', { theme: base.theme, tokens: base.tokens });
-}
 
 function renderView(data: KitView, t: Translate): string {
   switch (data.view) {
@@ -169,7 +134,9 @@ function renderView(data: KitView, t: Translate): string {
           const attributes = Object.entries(theme.attributes)
             .map(([name, value]) => `${name}="${value}"`)
             .join(' ');
-          const rest = [attributes, theme.added ? t('kits.show.themeAdded') : ''].filter(Boolean);
+          const added = theme.added ? t('kits.show.themeAdded') : '';
+          const origin = kit.proposed.includes(theme.id) ? t('kits.show.themeProposal') : added;
+          const rest = [attributes, origin].filter(Boolean);
           return [`  ${theme.id}`, theme.label, ...(rest.length > 0 ? [rest.join('  ')] : [])];
         });
         lines.push(...columns(rows));
@@ -229,16 +196,11 @@ function renderView(data: KitView, t: Translate): string {
       ].join('\n');
     }
     case 'new':
-      return [
-        t('kits.new.ok', { id: data.id, source: sourceLabel(data.source), path: data.path }),
-        ...data.skipped.map((item) =>
-          t('kits.new.skipped', { file: item.file, reason: t(item.reason) }),
-        ),
-        ...(data.base === undefined ? [] : [renderBase(data.base, t)]),
-        ...(data.compiled === undefined ? [] : [renderCompile(data.id, data.compiled, t)]),
-      ].join('\n');
+      return renderNew(data, t);
     case 'compile':
       return renderCompile(data.id, data, t);
+    case 'compile-described':
+      return renderDescribed(data.id, data, t);
     case 'brief':
       return renderBrief(data, t);
     case 'scan':
@@ -261,6 +223,10 @@ function renderView(data: KitView, t: Translate): string {
       return renderImages(data, t);
     case 'exports':
       return renderExports(data, t);
+    case 'scale':
+      return renderScale(data, t);
+    case 'colors':
+      return renderColors(data, t);
     case 'merge':
       return renderMerge(data, t);
   }
@@ -294,8 +260,16 @@ export type KitDeps = {
   previews(project: string, id: string): Promise<PreviewsResult>;
   /** `kit compile`, `kit brief` and `kit new --from code:npm:`: the compiler (ADR 0112). */
   compiler: KitCompiler;
+  /** `kit scale`: the checks module's kitScale, with its tools and browser; `draft` adds the counts of its original. */
+  scale(project: string, id: string, draft: string | undefined, t: Translate): Promise<KitScale>;
+  /** `kit colors`: the checks module's kitColors, with its tools and browser. */
+  colors(project: string, id: string, theme: string | undefined, t: Translate): Promise<KitColors>;
   /** `kit compile` and `kit new --from code:npm:`: the package's own render in the check's browser. */
   reference?: PackageReference | undefined;
+  /** `kit compile` of an `npm` or `repo` kit: the project's root file, for its providers and styles. */
+  root: ReadProjectRoot;
+  /** `kit compile` of an `npm` or `repo` kit: the checks module's drawExamples, with its browser. */
+  draw: DrawExamples;
 };
 
 export function createKitCommand(deps: KitDeps): Command {
@@ -325,13 +299,7 @@ export function createKitCommand(deps: KitDeps): Command {
         case 'show': {
           const id = idAt(ctx, 1);
           const loaded = loadKit(deps.kits, id);
-          const outdated =
-            loaded.project === undefined
-              ? []
-              : outdatedComponents(
-                  { kits: deps.kits, kitWriter: deps.kitWriter, files: deps.projectFiles(ctx.cwd) },
-                  id,
-                );
+          const outdated = loaded.project === undefined ? [] : outdatedComponents(deps, id);
           return { view: 'show', kit: summarizeKit(loaded, outdated) };
         }
         case 'check': {
@@ -387,31 +355,8 @@ export function createKitCommand(deps: KitDeps): Command {
           requireWorkspace(ctx);
           return { view: 'previews', ...(await deps.previews(ctx.cwd, id)) };
         }
-        case 'new': {
-          const id = requiredId(ctx, 'new');
-          const from = parseSourceFlag(ctx.flags.from);
-          if (!from) throw new KitvasError('USAGE', { detail: ctx.t('kits.usage.from') });
-          requireWorkspace(ctx);
-          const newDeps = {
-            kits: deps.kits,
-            kitWriter: deps.kitWriter,
-            files: deps.projectFiles(ctx.cwd),
-            kitsDir: projectKitsDir(ctx.cwd),
-          };
-          const created = from.package
-            ? await newCompiledKit(
-                {
-                  ...newDeps,
-                  compiler: deps.compiler,
-                  reference: deps.reference,
-                  project: ctx.cwd,
-                },
-                id,
-                from,
-              )
-            : newKit(newDeps, id, from);
-          return { view: 'new', ...created };
-        }
+        case 'new':
+          return newView(deps, ctx, requiredId(ctx, 'new'));
         case 'compile': {
           const id = requiredId(ctx, 'compile');
           requireWorkspace(ctx);
@@ -457,6 +402,16 @@ export function createKitCommand(deps: KitDeps): Command {
         }
         case 'exports':
           return exportsView(deps, idAt(ctx, 1));
+        case 'scale': {
+          const id = requiredId(ctx, 'scale');
+          requireWorkspace(ctx);
+          return scaleView(deps, ctx, id);
+        }
+        case 'colors': {
+          const id = requiredId(ctx, 'colors');
+          requireWorkspace(ctx);
+          return colorsView(deps, ctx, id);
+        }
         case 'merge':
           return mergeView(deps, ctx, requiredId(ctx, 'merge'));
         default:

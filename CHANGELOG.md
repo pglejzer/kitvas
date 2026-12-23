@@ -4,6 +4,84 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-23
+
+### Highlights
+
+- **React components with no agent:** kitvas now writes the components of a React design system by itself, and tries each one in a browser. An agent is needed only for the colours, sizes, themes and icons.
+- **Sketches before the whole page:** For a new screen you first see two or three quick directions in your own design system. The page is made only after you pick one.
+- **Say it on the page:** Select something in the editor and write what to change. Claude changes it while you watch, and you keep it, undo it or say what to fix. A bigger change can be shared out among several agents at once.
+
+### Added
+
+- **Editor, talk to Claude:** Select an element or a section and write what you want: another colour, an icon, a picture behind it, other words. The part Claude works on is marked on the page, the editor holds still until it is done or you stop it, and the change shows as soon as it is made.
+  - **Keep, undo or go on:** One press keeps the change or takes it back, and your next message can correct it. Ask for three looks and pick the one you like. Clear the chat when you want to start fresh.
+  - **Nothing to start:** Claude Code only has to be open, in any folder. The work runs beside your main chat, within your Claude plan, and you need no API key.
+  - **The model is yours to pick:** Choose from Haiku to Fable, and how hard it thinks. It starts at Sonnet with medium effort.
+  - **Other AI tools:** Codex, Cursor and Gemini can answer the editor too, once you start them for it. This is experimental.
+  - **Several agents at once:** Turn on the switch and one message can change the whole page, with several agents each taking a part and a lead checking the result. You keep, undo or stop it all together. It uses more of your Claude plan, and it needs Claude Code.
+  - **See how they work:** While Claude works, and after, open the view under your message to see who does what, what changed, how long it took and each agent's share of the tokens. It works for one agent too, and it stays while the studio runs.
+- **Flows, an address for every screen:** Menus, breadcrumbs and rows of a list now open the right screen when you click through a flow, because each screen has its own address, such as "/orders". A new Screens list in the editor shows every address and the links that lead nowhere yet. When you hand the screens off, your project gets the same addresses.
+- **Compose, quick sketches:** Compose shows the directions in the studio, with your words and your design system's components, and you switch between them. Pick one, a mix or none. Forms, sign-in, checkout and settings go straight to the page, and so does a request that says not to ask.
+- **Compose, pages you like:** Show compose a page you like, as a link or a picture. It learns how that page is built, and never takes its words or pictures.
+- **Themes your design system lacks:** You see each old colour beside its new one, and what is hard to read in the new theme. The design system itself stays as it was. When you hand a page off, your project is told which colours change.
+- **Kits, missing steps:** When a design system has too few spacings, corner sizes or shadows, kitvas proposes the missing ones, measured from its own components. They are added only with your yes.
+- **Kits, React with no agent:** Learning a React design system used to take an agent for every component. Now kitvas writes them itself and spends no tokens on it.
+  - **Examples that work:** In the 18 design systems measured, 4,105 of 4,110 components come with an example you can see.
+  - **Your own components:** A folder of your own components works too, and they look as they do in your app.
+  - **What it cannot read:** kitvas names it, and an agent fills it in only when you ask.
+  - **Only some components:** You can have chosen components written again, and the rest stays as it was.
+- **The built-in design system, charts and more:** It now has a line chart, a bar chart, a bar that splits a total into parts, a timeline and a message of a conversation. It also has a grid of the free places of a day, to pick an hour from, and a picture box that stands in for a picture not yet made. They read well in light and dark, and a screen reader hears every value. A chart can also show a dashed line for a level to compare with. On a phone, the menu opens as a panel from the side.
+- **The built-in design system, 27 more parts:** It now has 108 parts, so more kinds of screens can be made with no parts of your own.
+  - **Shops:** A card for one product, with room for a button, and a row of many that you scroll sideways, with the arrows beside its title. A filled tile shows one offer with its discount in large figures, or with a cut-out picture that runs past its edge. Labels such as a sale or an app-only price each have a strong colour, so you tell them apart at a glance. What you save shows in red, free delivery in green, the stars of a rating are gold, and a price always stays on one line.
+  - **A festive theme:** Red, fir green and gold for the holidays, light and dark. A page can offer it beside its usual colours.
+  - **Forms:** Drop a file, type a code from a text message, add tags, pick a time, a colour or a star rating, or choose between large cards. A password can be shown, with its rules ticked off as you type.
+  - **Work screens:** Move cards between columns of a board, open a tree of folders, drag the line between two panes, right-click for a menu, or search every command from the keyboard.
+  - **Numbers and stories:** A ring chart, a map of busy days, a progress ring, a figure that counts up, a before and after picture and a quote.
+  - **Guidance:** A tour that lights up one thing at a time, a card that opens under the pointer, and a question before something is deleted.
+- **The built-in design system, bolder pages:** Pages can now have a large headline, one large chart in four colours, large figures, and thin lines in place of boxes. A light page can hold one dark part.
+  - **A wide screen:** Pages now use the most common desktop screen, 1920 px wide, where they had empty sides before. A dashboard or a list takes the whole width of the window, and a page that is read keeps a narrower column.
+  - **A picture at 1920 px:** Every check of a screen now also takes a picture at 1920 px, so empty sides and long lines are seen before you open the page.
+- **Compose and rework, light and dark:** When your design system has a light and a dark theme, every new page comes in both, and nobody has to ask for it. The first screen of a page now has one thing that clearly leads, and thin lines are used before boxes.
+- **Kits, a design system in another folder:** You can learn a design system from a repository beside your working folder, so one folder can hold them all. kitvas writes nothing into that repository.
+- **Rework, cards and panels you keep:** kitvas shows you the cards, panels and rows that repeat on the original page. The ones you keep are built the same way on later pages.
+- **Craft, a logo's name in a typeface:** The name in a logo can now be set in a typeface you choose, where every letter used to be drawn from nothing. The letters become shapes, so the logo looks the same where the font is not installed. kitvas tells you the font's licence, and warns you when it cannot tell whether the font may be used in a logo.
+- **Checks, a highlight that sticks out:** The check now sees when the highlight of a row under the pointer sticks out past the lines around it.
+- **Rework, the original's pictures:** Rework asks whether to use the pictures of the original page. With your yes they stand where a grey box stood before.
+
+### Changed
+
+- **The studio, Drafts and Kits pages:** Your drafts and design systems are now easy to find, however many you have.
+  - **Filters on the left:** Search and narrow the list beside the cards. The big dark welcome block shows only before your first draft.
+  - **Drafts by day:** Today's work comes first, then yesterday's and older. A card marks only what is wrong.
+  - **Kits you can recognise:** A design system shows pictures of the pages made with it, and its own page opens straight on what it holds.
+  - **Faster:** With 126 drafts the page took over 3 seconds to open, and now takes under one.
+- **The studio, the page of a draft:** Trying a page's choices and reusing what you already made take less hunting.
+  - **Options in one menu:** A theme, a number of columns and the like are picked in one menu on the canvas, where a row of buttons used to sit. Its button shows a dot when you are not looking at the default.
+  - **A wide screen:** You can look at the page at 1920 px, beside the phone, tablet and desktop widths. Pages side by side stay at those three.
+  - **Drafts at a glance:** The Drafts panel lists your drafts by the day they changed, each with a small picture of its page.
+  - **Sections you can see:** Insert shows the sections of your other drafts as pictures, grouped by draft, so you no longer choose one by its name. A section gets its picture when its draft is checked.
+- **Compose, less of the same page:** Before the layout, compose settles what leads the page and what a person will remember of it. A large figure or cards of different sizes stay when they carry that idea, where a rule used to remove them. Compose then looks at the finished page, and builds again what misses the idea.
+- **Critic, what is remembered:** The critic says first what it remembers of the page, also when that is nothing. When you showed pages you like, it says how close yours comes to them.
+- **Rework, closer to the original:** The agents that write the new page now see the original, where they used to get only its text. What people remember of it, such as its art, gets a place on the new page. A dark page starts dark when your design system has a dark theme.
+- **Rework, a verdict on the look:** The critic now compares every rework with the original, on six points, and says better, same or worse for each. What came out worse is fixed in one more round, and you see what is left.
+- **Rework, the score:** Only what is broken counts as a problem of the original, such as cut text or low contrast. An emptier page no longer scores better.
+- **The built-in design system, a lighter page:** Light pages now have a nearly white ground, and panels have a thin line, where the page used to be grey. Fields, menus, labels and avatars are white with a thin line where they were grey, and grey shows only under the pointer. The dark themes stay as they were. A page you already have changes the next time it is built. A dialog and a side panel also close with a short motion now, and their close button is bigger on a phone.
+- **Small details:** No word stands alone on the last line of a heading, and a field for an email address or a code has no spelling check.
+
+### Fixed
+
+- **Rework, the original read right:** Links in a scrolling header, and parts shown only on a phone or only on a laptop, are no longer reported missing. A logo drawn in the page is recognised, and the picture of a tall page holds all of it.
+- **Checks:** A framed picture, a button or a field is no longer taken for a card inside a card. A grey box with only a small icon is now reported as a placeholder. A panel is no longer said to touch the edge of a band when the page has no band.
+- **Checks that could not run:** A draft no longer says "All good" when some of its checks were skipped, for example because no browser was found. It says "Partly checked".
+- **Counts of findings:** The Checks tab now says how many of all findings you see at this width and state, for example "163 of 166". The number matches the one on the draft's card.
+- **Kits, fewer false errors:** A closed dialog, a folded accordion, a value the component does allow or a colour written another way no longer counts as an error.
+- **Kits, what is left to learn:** The list no longer counts icons your kit already has, or parts you never use on their own.
+- **Kits, from a folder:** Learning no longer fails when a component uses another package, such as one that shows messages.
+- **Kits, large ones:** The check of a large kit is no longer stopped after a minute with an unclear error.
+- **Editor, a value you pick:** The page keeps showing it while the change is saved. It used to fall back to the old look for about two seconds.
+- **Install:** Installing kitvas no longer warns that some of its packages were not installed.
+
 ## [1.6.0] - 2026-12-18
 
 ### Added

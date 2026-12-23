@@ -40,14 +40,14 @@ test('the rail ends at the last saved version: the one before an open session', 
   assert.equal(savedVersion({ version: 1, session: { version: 1, startedAt: 'now' } }), null);
 });
 
-test('the foot counts the steps not in a version yet, while a session is open', () => {
+test('the foot counts the changes not in a version yet, while a session is open', () => {
   assert.equal(footNote([], true), null);
-  assert.equal(footNote([gesture('a')], false), null);
-  assert.deepEqual(footNote([gesture('a')], true), {
+  assert.equal(footNote([line('a')], false), null);
+  assert.deepEqual(footNote([line('a')], true), {
     key: 'changes.unsavedOne',
     params: { count: 1 },
   });
-  assert.deepEqual(footNote([gesture('a'), gesture('b')], true), {
+  assert.deepEqual(footNote([line('a'), line('b')], true), {
     key: 'changes.unsaved',
     params: { count: 2 },
   });

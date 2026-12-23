@@ -13,6 +13,7 @@ import {
   splitExports,
 } from '../../src/checks/index.ts';
 import { createProjectFiles } from '../../src/kit/adapters/project-files.ts';
+import type { Bundler } from '../../src/render/index.ts';
 import { catalogDir, KitvasError, projectKitsDir } from '../../src/shared/index.ts';
 import { closeRenderTools, renderTools } from '../helpers/draft/render.ts';
 import { fixtureProject, removeFixture } from '../helpers/kit/projects.ts';
@@ -20,6 +21,7 @@ import {
   type Json,
   layeredStore,
   npmKitJson,
+  repoKitJson,
   tempProject,
   webKitJson,
   writeProjectKit,
@@ -56,6 +58,7 @@ test('an npm kit: the names its package exports, the ones it has and the ones op
       total: 4,
       covered: ['Badge', 'Button', 'TextField'],
       open: ['AcmeProvider'],
+      icons: [],
     });
     // Nothing is written: no catalog folder, no tsconfig of kitvas.
     assert.equal(existsSync(catalogDir(dir, kitId)), false);
@@ -214,18 +217,115 @@ test('the bundler reads the exports of a module without running it', async () =>
 test('splitExports counts component names only, each once, sorted', () => {
   const kitJson = {
     components: [{ name: 'Card', parts: ['CardBody'] }, { name: 'Button' }, 'junk'],
+    helpers: [{ name: 'Palette' }, 'junk'],
     gaps: [
       { path: 'Grid', reason: 'unsupported' },
       { path: 'Alert', reason: 'missing' },
+      { path: 'Theme', reason: 'part' },
+      { path: 'Menu', reason: 'unverified' },
     ],
   };
   const names = ['useTheme', 'Card', 'Alert', 'THEME_ID', 'CardBody', 'Grid', 'Card', 'Button'];
-  assert.deepEqual(splitExports(names, kitJson), {
-    total: 4,
-    covered: ['Button', 'Card', 'CardBody'],
-    open: ['Alert'],
+  names.push('Palette', 'Theme', 'Menu', 'HeartIcon', 'StarIcon', 'Button');
+  const icons = ['HeartIcon', 'StarIcon', 'Button', 'Grid'];
+  assert.deepEqual(splitExports(names, kitJson, icons), {
+    total: 6,
+    covered: ['Button', 'Card', 'CardBody', 'Palette'],
+    open: ['Alert', 'Menu'],
+    icons: ['HeartIcon', 'StarIcon'],
   });
-  assert.deepEqual(splitExports(['Zed'], null), { total: 1, covered: [], open: ['Zed'] });
+  assert.deepEqual(splitExports(['Zed'], null, []), {
+    total: 1,
+    covered: [],
+    open: ['Zed'],
+    icons: [],
+  });
+});
+
+/** A repo kit over `src/ds`, which re-exports two icons of the package `acme-icons`. */
+function iconsProject(importPath: string, covered: string[] = ['Button']): string {
+  const project = tempProject(
+    {
+      'src/ds/Button.tsx': 'export function Button() {\n  return <button />;\n}\n',
+      'src/ds/icons.ts': 'export { HeartIcon, StarIcon } from "acme-icons";\n',
+      'src/ds/Help.tsx': 'export function Help() {\n  return <i />;\n}\n',
+      'node_modules/acme-icons/index.js':
+        'export const HeartIcon = () => null;\nexport const StarIcon = () => null;\n',
+    },
+    { 'acme-icons': { version: '1.0.0' } },
+  );
+  writeProjectKit(project, {
+    ...repoKitJson(),
+    components: covered.map((name) => ({ name })),
+    helpers: [{ name: 'Help' }],
+    icons: {
+      source: 'package',
+      package: 'acme-icons',
+      pattern: 'named-import',
+      importPath,
+      searchable: true,
+    },
+  });
+  return project;
+}
+
+test('the icons of the icons entry are a list of their own, outside covered and open', async () => {
+  const project = iconsProject('acme-icons');
+  const found = await kitExports(deps(project), 'firma');
+  assert.deepEqual(found.covered, ['Button', 'Help']);
+  assert.deepEqual(found.open, []);
+  assert.deepEqual(found.icons, ['HeartIcon', 'StarIcon']);
+  assert.equal(found.total, 2);
+});
+
+/** The deps with a bundler that counts its `exportNames` calls. */
+function counting(project: string): { deps: ExportsDeps; calls: () => number } {
+  let calls = 0;
+  const bundler: Bundler = {
+    ...tools.bundler,
+    exportNames(input) {
+      calls += 1;
+      return tools.bundler.exportNames(input);
+    },
+  };
+  return { deps: { ...deps(project), bundler }, calls: () => calls };
+}
+
+test('the icons module is not read when no name is left open without it', async () => {
+  const project = iconsProject('acme-icons', ['Button', 'HeartIcon', 'StarIcon']);
+  const counted = counting(project);
+  const found = await kitExports(counted.deps, 'firma');
+  assert.deepEqual(found.open, []);
+  assert.deepEqual(found.icons, []);
+  assert.equal(counted.calls(), 1);
+});
+
+test('an npm source is not asked for the icons of a package it does not depend on', async () => {
+  const { dir, kitId } = fixtureProject('acme-npm');
+  try {
+    editKit(dir, kitId, (json) => {
+      json.icons = {
+        source: 'package',
+        package: 'acme-icons',
+        pattern: 'named-import',
+        importPath: 'acme-icons',
+        searchable: true,
+      };
+    });
+    const counted = counting(dir);
+    const found = await kitExports(counted.deps, kitId);
+    assert.deepEqual(found.open, ['AcmeProvider']);
+    assert.equal(counted.calls(), 1);
+  } finally {
+    removeFixture(dir);
+  }
+});
+
+test('an icons module that does not bundle gives no icons: they stay open', async () => {
+  const project = iconsProject('no-such-icons');
+  const found = await kitExports(deps(project), 'firma');
+  assert.deepEqual(found.open, ['HeartIcon', 'StarIcon']);
+  assert.deepEqual(found.icons, []);
 });
 
 test('a repo folder is read through its scripts, not its tests, stories or types', () => {

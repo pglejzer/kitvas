@@ -12,6 +12,7 @@
 // with the editor's store when the version can be edited.
 
 import type { LensPin } from '../../channel/lens-protocol.ts';
+import { isHeld } from '../edit/ai/talk/hold.ts';
 import { liveGroups } from '../edit/live/items.ts';
 import type { EditorState, Store } from '../edit/store.ts';
 import { getWhy } from '../edit/why/api.ts';
@@ -179,7 +180,9 @@ export function mountLens(store: Store | null, page: LensPage): void {
     const click = lensMessage(frames, event);
     if (click) {
       const pin = shown.get(click.message.key);
-      if (pin) openPin(page.main, store, pin);
+      // A pin selects its element and opens a pane: while the editor is held it does neither.
+      const held = store !== null && isHeld(store.get());
+      if (pin && !held) openPin(page.main, store, pin);
       return;
     }
     // A card that loaded, or took a build in place, is told its pins again.

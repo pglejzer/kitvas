@@ -72,6 +72,35 @@ test('a text drawn with no opacity is not read, and one that fades with focus is
   );
 });
 
+test('the fill under the pointer is the outermost box whose background changed, in page coordinates', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const result = await withFixture('states-fill.html', async (page, facts) => {
+    const reads = await statesPass(page);
+    return { reads, facts };
+  });
+  if (result === undefined) return t.skip(NO_BROWSER);
+  const { reads, facts } = result;
+  const of = (id: string) => reads.find((read) => facts.nodes[read.node]?.domId === id);
+  // A row with a negative margin: its fill is the row's own box, 16 px past the list on each side.
+  const row = of('row');
+  assert.equal(row?.state, 'hover');
+  const rowNode = facts.nodes[row?.fill?.node ?? -1];
+  assert.equal(rowNode?.domId, 'row');
+  assert.deepEqual(row?.fill?.box, rowNode?.box);
+  assert.equal(row?.fill?.box[0], 40);
+  assert.equal(row?.fill?.box[2], 332);
+  assert.equal(row?.fill?.box[3], 40);
+  // Only the text changed colour: a read with texts and no fill.
+  const ink = of('ink');
+  assert.equal(ink?.texts.length, 1);
+  assert.equal(ink?.fill, null);
+  // The list item is filled while the pointer is over the link inside it.
+  const item = reads.find((read) => facts.nodes[read.fill?.node ?? -1]?.domId === 'item');
+  assert.notEqual(item, undefined);
+  assert.notEqual(item?.node, item?.fill?.node);
+});
+
 test('the states pass gives nothing on a page with no control', { timeout: TEST_MS }, async (t) => {
   const reads = await withFixture('text.html', (page) => statesPass(page));
   if (reads === undefined) return t.skip(NO_BROWSER);

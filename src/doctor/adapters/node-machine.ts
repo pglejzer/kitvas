@@ -13,6 +13,7 @@ const LOADED = [
   'zod',
   'esbuild',
   'sass-embedded',
+  'fontkit',
   'playwright-core',
   'axe-core/axe.min.js',
   'typescript/package.json',

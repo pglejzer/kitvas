@@ -2,7 +2,9 @@
 // it is for, opened by "Note…" in the context menu and by Edit in the Notes list. Escape and
 // Cancel close it; Save sends it and closes it when the studio took it.
 
+import { askShut } from '../ask/model.ts';
 import { el } from '../props/controls/controls.ts';
+import type { Store } from '../store.ts';
 import { text } from '../texts.ts';
 import { MAX_NOTE_TEXT, noteText } from './model.ts';
 import { type Box, placeBeside, placeBesidePanel, savesNote } from './place.ts';
@@ -27,7 +29,9 @@ export type NoteForm = {
   save(values: { text: string; for: 'me' | 'claude' }): Promise<boolean>;
 };
 
-function choice(name: string, value: 'me' | 'claude', checked: boolean): HTMLLabelElement {
+type Choice = { label: HTMLLabelElement; input: HTMLInputElement };
+
+function choice(name: string, value: 'me' | 'claude', checked: boolean): Choice {
   const label = el('label', 'notes-form-for');
   const input = el('input');
   input.type = 'radio';
@@ -35,10 +39,10 @@ function choice(name: string, value: 'me' | 'claude', checked: boolean): HTMLLab
   input.value = value;
   input.checked = checked;
   label.append(input, el('span', undefined, text(`notes.for.${value}`)));
-  return label;
+  return { label, input };
 }
 
-export function openNoteForm(main: HTMLElement, form: NoteForm): void {
+export function openNoteForm(main: HTMLElement, store: Store, form: NoteForm): void {
   // One form at a time: a second one replaces the first.
   for (const open of main.querySelectorAll<HTMLDialogElement>(DIALOG)) open.remove();
   const dialog = el('dialog', 'k-pop k-dialog notes-form');
@@ -62,15 +66,22 @@ export function openNoteForm(main: HTMLElement, form: NoteForm): void {
   const hint = el('p', 'k-meta notes-hint', text('notes.hint'));
   shape.append(title, place, field, hint);
   const name = 'edit-note-for';
+  const me = choice(name, 'me', form.for === 'me');
+  const claude = choice(name, 'claude', form.for === 'claude');
   if (form.for !== null) {
     const group = el('fieldset', 'notes-form-fors');
-    group.append(
-      el('legend', undefined, text('notes.for')),
-      choice(name, 'me', form.for === 'me'),
-      choice(name, 'claude', form.for === 'claude'),
-    );
+    group.append(el('legend', undefined, text('notes.for')), me.label, claude.label);
     shape.append(group);
   }
+  /** "For Claude" is off while nothing can be sent, and the note is for me again. */
+  const gate = (): void => {
+    const shut = askShut(store.get());
+    claude.input.disabled = shut !== null;
+    claude.label.title = shut === null ? '' : text(shut);
+    if (shut !== null && claude.input.checked) me.input.checked = true;
+  };
+  gate();
+  const unfollow = store.subscribe(gate);
   const said = el('p', 'notes-form-said k-fix');
   said.setAttribute('role', 'status');
   const foot = el('div', 'notes-form-foot');
@@ -84,6 +95,7 @@ export function openNoteForm(main: HTMLElement, form: NoteForm): void {
   dialog.append(shape);
 
   const close = (): void => {
+    unfollow();
     dialog.close();
     dialog.remove();
   };

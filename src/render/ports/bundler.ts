@@ -106,3 +106,16 @@ export interface Bundler {
   /** Stops whatever the bundler keeps running. Safe to call when nothing was started. */
   dispose(): Promise<void>;
 }
+
+/** Bundles of one page built again and again, as `kit compile` draws a kit round after round. */
+export type BundleSession = {
+  /** The same script and CSS as `Bundler.bundle`; what did not change since the last one is kept. */
+  bundle(input: BundleInput): Promise<BundleOutput>;
+  /** Lets go of what is kept, also after a bundle that failed. */
+  close(): Promise<void>;
+};
+
+/** A bundler that can keep a build between bundles. */
+export interface SessionBundler extends Bundler {
+  session(): BundleSession;
+}

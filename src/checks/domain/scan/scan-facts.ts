@@ -50,7 +50,7 @@ export const ROLE_TAGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'button', 'a'
 const PageTextSchema = z.strictObject({ pageText: z.string().max(TEXT_MAX) });
 
 const count = z.number().int().min(1);
-const counted = (max: number) =>
+export const counted = (max: number) =>
   z.array(z.strictObject({ value: z.string().max(200), count })).max(max);
 const cssValue = z.string().max(200);
 

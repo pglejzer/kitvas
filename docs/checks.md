@@ -25,6 +25,7 @@ A check has seven parts. In `checks.json` each is marked `ran` or `skipped`.
 - Build and types: a build error is a finding of the rule `build/<source>`, with the text the tool wrote. A type error is a finding of a rule starting with `types/`. Only a type error under `src/` is `fix`; for a project kit, errors outside `src/` are dropped because `kit verify` checks them.
 - Kit rules: these read the sources, not the page: imports only from the kit, plain controls where the kit has a component, colours and sizes written by hand instead of tokens, and, for a Tailwind kit, arbitrary or unknown classes. In the page, kit components are held to the kit's catalog: unknown props, bad values, missing props.
 - The browser visit: the page is opened in a real browser at 390 by 844 px and 1280 by 900 px, in every state of the draft, and a screenshot is written for each state and width. It reads accessibility (axe), blank states, console errors and failed requests, and measures the layout for the `ui` and `ux` rules.
+- The wide visit at 1920 by 1080 px: every check of a screen visits it, runs only the rules that look at width (see [Rules that run at other widths](#rules-that-run-at-other-widths)) and writes a screenshot for each state (`build/shots/<state>-1920.png`).
 - The measured visit at 768 px: every check also measures the page at 768 by 1024 px. It takes no screenshot and runs only the rules that look at width (see [Rules that run at other widths](#rules-that-run-at-other-widths)).
 - The reflow pass at 320 by 568 px: it runs in the 390 px visit and reads whether the page still fits a narrow screen.
 - The text spacing pass: in the main visits the page is read again with line height 1.5, letter spacing 0.12em, word spacing 0.16em and paragraph spacing 2em, to measure `a11y/text-spacing`.
@@ -37,7 +38,7 @@ A check has seven parts. In `checks.json` each is marked `ran` or `skipped`.
 
 `kitvas check <draft> --deep` does everything above, and adds:
 
-- measured visits at 1024 by 768, 1440 by 900, 1920 by 1080 and 2560 by 1440 px, where only the width rules run;
+- measured visits at 1024 by 768, 1440 by 900 and 2560 by 1440 px, where only the width rules run;
 - stress passes in both main visits: the page held sideways at 844 by 390 px (`a11y/orientation`), short texts made much longer (`ui/long-text`), a long number such as `-1,234,567,890.12` put in each price and count (`ui/long-number`), motion that starts by itself (`a11y/motion`) and text over images (`a11y/contrast-on-image`);
 - the followed links described under [Controls](#controls).
 
@@ -49,11 +50,11 @@ The browser checks are skipped with a note, and the build, types and kit rules s
 
 ### A craft board
 
-A craft board is visited at 390 and 1280 px only. Besides the build, types, `ds`, `runtime` and axe, only the craft rules run (`ui/icon-*` and `ui/logo-*`).
+A craft board is visited at 390 and 1280 px only, never at 1920. Besides the build, types, `ds`, `runtime` and axe, only the craft rules run (`ui/icon-*` and `ui/logo-*`).
 
 ## Controls
 
-- Under the pointer and with focus: at both widths every control is put under the real pointer and given keyboard focus, and its text is read in each state. At most 60 controls are tried. `a11y/state-contrast` reports a text under 4.5:1 (large text 3:1) when the pointer is over the control or it has focus.
+- Under the pointer and with focus: at both widths every control is put under the real pointer and given keyboard focus, and its text is read in each state. At most 60 controls are tried. `a11y/state-contrast` reports a text under 4.5:1 (large text 3:1) when the pointer is over the control or it has focus. Under the pointer the fill that appears behind a row is read too, and `ui/hover-past-lines` reports one that sticks out past the lines beside it.
 - Closed things opened: at both widths, at most 20 buttons that open something (a menu, a panel, a closed "details") are opened, read, and closed again. Text they show counts as on the page.
 - Each control used once: at 1280 px, after everything that only reads the page, each button, group of toggles, select and search field is used once. At most 40 controls are used. `ux/dead-control` reports one that changes nothing a person can see. `ui/covered-popup` reports a menu, a list or a panel a press opened that is painted under other content. `ux/press-stopped` reports a button that left the page, and says how many controls after it were not used. Links and form submit buttons are never pressed.
 - Forms filled: then at most 5 forms of the page (30 fields in all) are filled the way their fields ask: a field whose placeholder shows a format (`yyyy-mm-dd`, `12345`) gets a value in that format. `ux/form-refused` reports a field the browser refuses once filled that way, so a form that cannot be sent is found without sending it. The values are put back and nothing is typed or sent. A field whose placeholder shows no format, or one with a name in it (`d mmm yyyy`), is left alone. A note says how many forms were left out.
@@ -148,13 +149,14 @@ All `review` unless noted.
 | `ui/stray-edge` | review | A block a few pixels off its column's left edge looks like a mistake. |
 | `ui/card-sizes` | review | Cards in one row have the same height (within 8 px). |
 | `ui/orphan-card` | review | Avoid a card grid whose last row holds a single card. |
-| `ui/nested-frame` | review | Do not put a card inside a card. |
+| `ui/nested-frame` | review | Do not put a card inside a card. A frame that holds only a picture (an image, a background picture, `svg`, video, canvas), the frame of a control, and a small mark such as an avatar or a chip are not cards. |
 | `ui/triple-frame` | review | Mark a box with one cue, not a border, a shadow and a fill together. |
 | `ui/shadow-count` | review | At most four different shadows on a page. |
 | `ui/sticky-chrome` | review | Fixed and sticky bars take no more than a fifth of the screen height. |
 | `ui/section-edges` | review | The sections of a page start their content at one shared left edge (needs 3 sections). |
 | `ui/sticky-gap` | review | Bars that stick to the top meet each other, with no gap of 1 to 64 px. |
 | `ui/frame-on-edge` | review | A framed box does not start or end on the line where the ground changes (within 8 px). |
+| `ui/hover-past-lines` | review | What a row is filled with under the pointer ends where the lines beside it end (1 px of slack). |
 | `ui/faint-divider` | review | A 1 px dividing line has contrast of at least 1.1:1 with its ground. |
 | `ui/font-missing` | review | Every font the page's text asks for first is available. |
 | `ui/line-length` | review | A paragraph holds at most 80 characters per line (45 to 90 is comfortable). |
@@ -184,7 +186,7 @@ All `review` unless noted.
 | `ui/transition-all` | review | A transition names its properties, never `all`. |
 | `ui/image-size` | review | Images carry their size (width and height, or an aspect ratio). |
 
-`ui/transition-all` and `ui/image-size` read the sources. The ten manual entries are read by the skill in its look step and no tool runs them: `ui/squint`, `ui/few-sizes`, `ui/one-boundary`, `ui/real-media`, `ui/ground-colour`, `ui/mobile-text` (body text at least 16 px on a phone), `ui/real-copy`, `ui/brand-visible`, `ui/thumb-reach` and `ui/row-same-anatomy` (cards side by side in one row share one build).
+`ui/transition-all` and `ui/image-size` read the sources. The eleven manual entries are read by the skill in its look step and no tool runs them: `ui/squint`, `ui/few-sizes`, `ui/one-boundary`, `ui/real-media`, `ui/ground-colour`, `ui/mobile-text` (body text at least 16 px on a phone), `ui/real-copy`, `ui/brand-visible`, `ui/thumb-reach`, `ui/wide-screen` (dashboard and list screens use the window's width at 1920 px) and `ui/row-same-anatomy` (cards side by side in one row share one build).
 
 A page captured for a rework gets `ui/no-viewport` (`fix`): the page sets a viewport meta tag.
 
@@ -243,8 +245,10 @@ A rework draft adds two rules:
 
 | Rule | Severity | What it asks for |
 | --- | --- | --- |
-| `ux/protected` | fix | An item you asked to keep is missing. An item that shows once you open a menu or a disclosure counts as on the page. Put it back, or take it off the protected list. |
+| `ux/protected` | fix | An item you asked to keep is missing. An item that shows once you open a menu or a disclosure counts as on the page. An item that names widths is asked for at those widths only. Put it back, or take it off the protected list. |
 | `ux/before-problems` | review | A problem of the original is not gone. The hint says how many times it was on the original and is on the version. |
+
+The score counts broken output only: text that is cut, overflows or cannot be read, pictures that are distorted, targets too small, names. A rule about taste in arrangement (frames in frames, centred text, the number of sizes, hues or shadows, card sizes, section edges and the like) is marked `composition` in the book. It counts neither as fixed nor as left, `ux/before-problems` does not ask about it, and "Problems in the original" does not count it. `problems.json` still holds every finding, so a draft made before is scored the same when it is computed again.
 
 ### Options and locks
 
@@ -256,7 +260,7 @@ A rework draft adds two rules:
 
 ### Rules that run at other widths
 
-At 768 px and at the deep widths only these 13 rules run: `ui/page-overflow`, `ui/clipped-text`, `ui/line-length`, `ui/card-sizes`, `ui/upscaled-image`, `ui/stretched-field`, `ui/wrapped-action`, `ui/narrow-column`, `ui/section-edges`, `ui/frame-on-edge`, `ui/sticky-gap`, `ui/broken-word` and `ui/squeezed-column`.
+At 768 px, at 1920 px and at the deep widths only these 13 rules run: `ui/page-overflow`, `ui/clipped-text`, `ui/line-length`, `ui/card-sizes`, `ui/upscaled-image`, `ui/stretched-field`, `ui/wrapped-action`, `ui/narrow-column`, `ui/section-edges`, `ui/frame-on-edge`, `ui/sticky-gap`, `ui/broken-word` and `ui/squeezed-column`.
 
 ## `checks.json`
 
@@ -282,7 +286,7 @@ A finding holds `check`, `rule`, `severity`, `file`, `line`, `column`, `element`
 
 In the studio the Checks tab of a draft holds the findings of the last check. Marks on the canvas show where each one is; the Checks lens in the editor shows a pin for each finding ([editor.md](editor.md)). Live findings while you edit are also in [editor.md](editor.md).
 
-At the top, "Show findings" has four choices, each with a count: All, To fix, To review and Dismissed. The count on the tab is the count to fix. Below, the findings sit in groups: "N to fix", "N to review", "Dismissed (N)" and "Passed". Under the counts, "Also in other states" lines point to findings in other states and widths ("<state> at <width> px: N to fix, M to review", at most three links, then "and N more places").
+At the top, "Show findings" has four choices, each with a count: All, To fix, To review and Dismissed. The count on the tab is the count to fix. Below, the findings sit in groups: "N to fix", "N to review", "Dismissed (N)" and "Passed". Under the counts, "Also at other widths and states" lines point to findings in other states and widths ("<state> at <width> px: N to fix, M to review", at most three links, then "and N more places").
 
 ### Run again
 
@@ -296,7 +300,7 @@ The foot has two buttons: **Use <token>** when a kit colour is near (then **Ask 
 
 - **Show on canvas** selects the element, scrolls to it and flashes it. For a finding seen with option values, it first sets those options.
 - **Use <token>** appears in Edit on the latest version, when the finding has an element and a kit colour is near. It sets the colour to the token as one undo step. If it cannot, it says "Could not read the element. Try again." or "The studio cannot find where this colour is written. Ask Claude."
-- **Ask Claude** sends a request about the element and says "Sent to Claude. The answer shows in the Claude tab." The button is off for that finding afterwards. See [ask-claude.md](ask-claude.md).
+- **Ask Claude** sends a message about the element. The toast starts "Sent to Claude." and the answer shows in the Chat tab. The button is off for that finding afterwards. See [ask-claude.md](ask-claude.md).
 
 ### Dismiss a finding
 

@@ -26,7 +26,7 @@ function pages(store: DraftStore) {
     t,
     skin: '/* skin */',
     frame: { port: 5001, key: 'k3y' },
-    version: '1.6.0',
+    version: '1.7.0',
     projectKit: () => 'kitvas-ui',
   });
   return async (id: string, ask: Ask = {}): Promise<string> => {
@@ -195,9 +195,15 @@ test('the original picture is the shot nearest to the width, or the first image'
     measured: true,
   };
   const inventory = { items: [] };
-  const url = originalView({ source, inventory, problems: null, protected: null }, 768);
+  const url = originalView(
+    { source, inventory, problems: null, protected: null, counts: null, modules: [] },
+    768,
+  );
   assert.deepEqual(url, { problems: null, image: 'before/shots/390.png' });
-  const wide = originalView({ source, inventory, problems: null, protected: null }, 900);
+  const wide = originalView(
+    { source, inventory, problems: null, protected: null, counts: null, modules: [] },
+    900,
+  );
   assert.deepEqual(wide, { problems: null, image: 'before/shots/1280.png' });
   const figma = originalView(
     {
@@ -205,12 +211,21 @@ test('the original picture is the shot nearest to the width, or the first image'
       inventory,
       problems: { counts: {}, findings: [] },
       protected: null,
+      counts: null,
+      modules: [],
     },
     390,
   );
   assert.deepEqual(figma, { problems: 0, image: 'before/images/home.png' });
   const none = originalView(
-    { source: { ...source, widths: [] }, inventory, problems: null, protected: null },
+    {
+      source: { ...source, widths: [] },
+      inventory,
+      problems: null,
+      protected: null,
+      counts: null,
+      modules: [],
+    },
     390,
   );
   assert.equal(none.image, null);
@@ -287,19 +302,19 @@ test('a picked sketch is named and marked', async () => {
   assert.ok(!text.includes(escapeHtml(t('studio.craft.pickHint'))));
 });
 
-test('the gallery labels every draft with its kind', async () => {
+test('a card names its kind only when it is not a screen', async () => {
   const { store, root } = tempDrafts();
   createDraft(store, { slug: 'shop', title: 'Shop', kit: TINY, now: NOW });
   reworkDraft(root, store, true);
   craftDraft(store);
   store.writeText('bad', 'draft.json', '{ "schemaVersion": 2 }');
   const text = await pages(store)('home');
-  assert.ok(text.includes('<span data-kind="screen">Screen</span>'));
+  assert.ok(!text.includes('data-kind="screen"'));
   assert.ok(text.includes('<span data-kind="rework">Rework</span>'));
   assert.ok(text.includes('<span data-kind="craft">Craft</span>'));
   assert.equal(
     text.match(/<span data-kind="[a-z]+">/g)?.length,
-    3,
+    2,
     'an unreadable draft has no kind',
   );
 });

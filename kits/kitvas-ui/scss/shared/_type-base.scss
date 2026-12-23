@@ -1,0 +1,7 @@
+// Text and Heading share the steps of the font size scale.
+.kit-text,
+.kit-heading {
+  margin: 0;
+  font-family: var(--kit-font-body);
+  color: var(--kit-color-ink);
+}

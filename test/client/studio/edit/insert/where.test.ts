@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { groupByCategory, groupTitle } from '../../../../../client/studio/edit/insert/groups.ts';
+import {
+  groupByCategory,
+  groupTitle,
+  sectionName,
+} from '../../../../../client/studio/edit/insert/groups.ts';
 import {
   clickTarget,
   opFor,
@@ -126,4 +130,10 @@ test('a group is named like the pane’s other headings: its first letter is a c
   assert.equal(groupTitle(' data display '), 'Data display');
   assert.equal(groupTitle('Components'), 'Components');
   assert.equal(groupTitle(''), '');
+});
+
+test('a section is named for people, from its id', () => {
+  assert.equal(sectionName('top-bar'), 'Top bar');
+  assert.equal(sectionName('how-it-works'), 'How it works');
+  assert.equal(sectionName('hero'), 'Hero');
 });

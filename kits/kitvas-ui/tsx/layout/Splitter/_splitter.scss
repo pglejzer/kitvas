@@ -1,0 +1,131 @@
+@use "../../../scss/core/mixins";
+
+// Two panes and the line between them. `--_size`, the first pane's share, is set by the component.
+// The handle is as wide as a target but takes the room of its 1 px line alone: it reaches 4 px over
+// the first pane, so that pane's scroll bar stays free, and the rest over the second.
+.kit-splitter {
+  --_before: var(--kit-space-4);
+  --_after: calc(var(--kit-size-target) - var(--_before) - 1px);
+
+  display: flex;
+  min-width: 0;
+  color: var(--kit-color-ink);
+  font-family: var(--kit-font-body);
+
+  &--column {
+    flex-direction: column;
+  }
+
+  &__pane {
+    flex: 1 1 0;
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+
+    &:first-child {
+      flex: 0 0 var(--_size);
+    }
+  }
+
+  &__handle {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    touch-action: none;
+    user-select: none;
+
+    // The line.
+    &::before {
+      content: "";
+      position: absolute;
+      background: var(--kit-color-line);
+      transition: background-color var(--kit-motion-fast) var(--_ease-out);
+    }
+
+    // The grip in its middle.
+    &::after {
+      content: "";
+      position: absolute;
+      border-radius: var(--kit-radius-full);
+      background: #{mixins.rim()};
+      transition: background-color var(--kit-motion-fast) var(--_ease-out);
+    }
+
+    &:hover::before,
+    &:hover::after {
+      background: var(--kit-color-ink);
+    }
+
+    &:active::before,
+    &:active::after {
+      background: var(--kit-color-accent);
+    }
+
+    &:focus-visible {
+      outline: none;
+
+      &::before {
+        @include mixins.focus-ring;
+      }
+    }
+  }
+
+  &--row > &__handle {
+    width: var(--kit-size-target);
+    margin-inline: calc(var(--_before) * -1) calc(var(--_after) * -1);
+    cursor: col-resize;
+
+    &::before {
+      inset-block: 0;
+      inset-inline-start: var(--_before);
+      width: 1px;
+    }
+
+    &::after {
+      inset-block-start: calc(50% - var(--kit-space-12));
+      inset-inline-start: calc(var(--_before) - 1px);
+      width: 3px;
+      height: var(--kit-space-24);
+    }
+  }
+
+  &--column > &__handle {
+    height: var(--kit-size-target);
+    margin-block: calc(var(--_before) * -1) calc(var(--_after) * -1);
+    cursor: row-resize;
+
+    &::before {
+      inset-inline: 0;
+      inset-block-start: var(--_before);
+      height: 1px;
+    }
+
+    &::after {
+      inset-inline-start: calc(50% - var(--kit-space-12));
+      inset-block-start: calc(var(--_before) - 1px);
+      width: var(--kit-space-24);
+      height: 3px;
+    }
+  }
+
+  // On a phone a row stands as one column, as high as its content, with a plain line between.
+  @media (max-width: 768px) {
+    &--row {
+      flex-direction: column;
+    }
+
+    &--row > &__pane,
+    &--row > &__pane:first-child {
+      flex: none;
+    }
+
+    &--row > &__pane:last-child {
+      border-block-start: 1px solid var(--kit-color-line);
+    }
+
+    &--row > &__handle {
+      display: none;
+    }
+  }
+}

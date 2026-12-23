@@ -4,6 +4,7 @@
 
 import type { EditKey } from '../../../channel/edit-protocol.ts';
 import type { Align } from '../../board/arrange/align.ts';
+import { isHeld } from '../ai/talk/hold.ts';
 import { focusAsk } from '../ask/focus.ts';
 import { boardEditing } from '../board/board-edit.ts';
 import { type ArrangeHow, allThingRoots } from '../board/board-ops.ts';
@@ -207,6 +208,13 @@ export function mountKeys(ctx: EditorContext): void {
       return;
     }
     if (isTextTarget(target)) return;
+    // Held, the editor's keys do nothing, and the browser's own answer to them does not come
+    // instead; copy stays the browser's.
+    if (isHeld(store.get())) {
+      const key = historyKeyOf(event) ?? editKeyOf(event);
+      if (key !== null && key !== 'copy') event.preventDefault();
+      return;
+    }
     const back = store.get().on ? historyKeyOf(event) : null;
     if (back !== null) {
       event.preventDefault();

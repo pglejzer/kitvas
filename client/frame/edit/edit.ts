@@ -15,6 +15,7 @@ import {
   type EditStudioMessage,
   type PreviewChange,
 } from '../../channel/edit-protocol.ts';
+import { createCursor } from '../drag/gesture/cursor.ts';
 import { overlayHostStyle } from '../page/overlay-host.ts';
 import { placeRing } from '../page/place.ts';
 import { pageRect } from '../page/rect.ts';
@@ -114,6 +115,12 @@ export function createEdit({ channel, post, preview }: EditDeps): Edit {
   let entries: ReadonlyMap<string, Listed> = new Map();
   /** A drag runs: nothing is drawn here until it ends. */
   let hushed = false;
+  /**
+   * A message is at work: nothing is outlined, picked or hovered and no key goes to the studio. The
+   * selection is kept, and shows again when the hold ends.
+   */
+  let held = false;
+  const cursor = createCursor();
   /** What the pointer is over in the frame. */
   let overElement: Element | null = null;
   let overId: string | null = null;
@@ -137,7 +144,7 @@ export function createEdit({ channel, post, preview }: EditDeps): Edit {
     typeof MutationObserver === 'function' ? new MutationObserver(() => schedule()) : undefined;
 
   function targets(): { element: Element; kind: 'hover' | 'select' }[] {
-    if (hushed) return [];
+    if (hushed || held) return [];
     const picked = chosenElements(selected, chosen);
     const hovered = new Set<Element>();
     if (overElement?.isConnected) hovered.add(overElement);
@@ -233,6 +240,7 @@ export function createEdit({ channel, post, preview }: EditDeps): Edit {
       window.focus();
       return;
     }
+    if (held) return;
     // A double click comes as two clicks and a `dblclick`: the second click picks nothing more.
     const double = event.type === 'dblclick';
     if (!double && !(event.type === 'click' && event.detail <= 1)) return;
@@ -258,15 +266,17 @@ export function createEdit({ channel, post, preview }: EditDeps): Edit {
     }
     const key = keyOf(event);
     if (!key) return;
-    event.preventDefault();
     event.stopPropagation();
-    post({ ...head, type: 'key', key });
+    // Held, the plain arrows scroll the page, and the editor's other keys do nothing.
+    if (held && event.key.startsWith('Arrow') && !event.altKey) return;
+    event.preventDefault();
+    if (!held) post({ ...head, type: 'key', key });
   }
 
   function flushHover(): void {
     hoverFrame = 0;
     // The hover shows what a plain click would take.
-    const element = taken(pointerAt, PLAIN);
+    const element = held ? null : taken(pointerAt, PLAIN);
     const id = idOf(element);
     const moved = element !== overElement;
     overElement = id === null ? null : element;
@@ -356,6 +366,13 @@ export function createEdit({ channel, post, preview }: EditDeps): Edit {
           if (message.on) turnOn();
           else turnOff();
           break;
+        case 'held':
+          inline.end(true);
+          held = message.on;
+          cursor.set(held ? 'progress' : null);
+          draw();
+          rehover();
+          break;
         case 'select':
           // Outside edit mode nothing is drawn; the studio sends the selection again with `edit`.
           if (!on) break;
@@ -412,7 +429,7 @@ export function createEdit({ channel, post, preview }: EditDeps): Edit {
           schedule();
           break;
         case 'claude-marks':
-          claude.set(message.label, message.marks);
+          claude.set(message.marks);
           break;
       }
     },

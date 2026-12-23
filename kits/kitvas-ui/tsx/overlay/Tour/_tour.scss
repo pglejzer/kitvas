@@ -1,0 +1,76 @@
+@use "../../../scss/core/mixins";
+
+// The tour is one popover over the whole window. The dark is one element with a spread as wide as
+// the window around the target, so the target stays clear; the shield keeps presses off the page.
+.kit-tour {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--kit-font-body);
+  overflow: visible;
+
+  &__shield {
+    position: absolute;
+    inset: 0;
+  }
+
+  &__spot {
+    position: absolute;
+    left: calc(var(--_x) - var(--kit-space-4));
+    top: calc(var(--_y) - var(--kit-space-4));
+    width: calc(var(--_w) + 2 * var(--kit-space-4));
+    height: calc(var(--_h) + 2 * var(--kit-space-4));
+    border-radius: var(--kit-radius-md);
+    box-shadow: 0 0 0 100vmax var(--kit-color-veil);
+    pointer-events: none;
+  }
+
+  &__panel {
+    @include mixins.pop;
+
+    position: absolute;
+    box-sizing: border-box;
+    width: min(var(--kit-size-measure), calc(100vw - 2 * var(--kit-space-32)));
+    padding: var(--kit-space-16);
+    overflow: auto;
+    font-size: var(--kit-font-size-md);
+
+    &:focus {
+      outline: none;
+    }
+  }
+
+  &__count {
+    margin: 0 0 var(--kit-space-4);
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-sm);
+  }
+
+  &__title {
+    margin: 0 0 var(--kit-space-8);
+    font-size: var(--kit-font-size-lg);
+    font-weight: var(--kit-font-weight-bold);
+    line-height: var(--kit-line-height-tight);
+  }
+
+  &__text {
+    margin-bottom: var(--kit-space-16);
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--kit-space-8);
+
+    > :first-child {
+      margin-inline-end: auto;
+    }
+  }
+}

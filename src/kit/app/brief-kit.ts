@@ -126,7 +126,7 @@ export async function briefKit(
   names?: readonly string[],
 ): Promise<BriefReport> {
   const { files, project, compiled } = await compilePackageKit(deps, id);
-  if (names !== undefined) assertNames(compiled, id, names);
+  if (names !== undefined) assertNames([...compiled.components, ...compiled.failed], id, names);
   const kitFolder = kitFolderOf(files, project);
   const compiledText = new Map(compiled.files.map((file) => [file.path, file.text]));
   /** A kit file as an agent left it, or as the compiler would write it. */

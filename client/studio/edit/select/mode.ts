@@ -227,10 +227,9 @@ export function mountMode(ctx: EditorContext): void {
   function onTree(nodes: EditorState['tree'], thing: string | null): void {
     const state = store.get();
     // Ids that are gone after a build leave the selection.
-    const kept = keptSelection(state.selection, nodes, thing);
+    const kept = keptSelection(state.selection, nodes, thing, state.applied?.tool);
     // What stays selected stays on its copies.
-    const pruned =
-      kept.length === state.selection.length ? {} : { selection: kept, copies: state.copies };
+    const pruned = kept === state.selection ? {} : { selection: kept, copies: state.copies };
     store.set({ tree: mergeTree(state.tree, nodes, thing, thingIn(bridge.frame)), ...pruned });
     // A tree after a build: the computed values of the selection are from the old page.
     const after = store.get();

@@ -30,6 +30,7 @@ import {
   type ReferenceRequest,
   type ReferenceRun,
 } from '../../../src/kit/index.ts';
+import type { DrawExamples } from '../../../src/kit/ports/draw.ts';
 import type { KitCompiler } from '../../../src/kit/ports/kit-compiler.ts';
 import { PLUGIN_ROOT, projectKitsDir } from '../../../src/shared/index.ts';
 import { renderTools } from '../../helpers/draft/render.ts';
@@ -413,6 +414,7 @@ export function fakeCompiler(
       const dir = join(project, 'node_modules', ...pkg.split('/'));
       return Promise.resolve(answer === undefined ? undefined : { failed: [], dir, ...answer });
     },
+    describe: () => Promise.resolve(undefined),
   };
 }
 
@@ -564,8 +566,16 @@ export function recording(writer: KitWriter): {
   };
 }
 
-/** The `kitvas kit` command over the project `cwd`, with this compiler and package reference. */
-export function kitCli(cwd: string, compiler: KitCompiler, reference?: PackageReference) {
+/**
+ * The `kitvas kit` command over the project `cwd`, with this compiler and package reference, and a
+ * browser that draws the examples of `kit compile` as `draw` says (none by default).
+ */
+export function kitCli(
+  cwd: string,
+  compiler: KitCompiler,
+  reference?: PackageReference,
+  draw: DrawExamples = () => Promise.resolve(undefined),
+) {
   const out: string[] = [];
   const err: string[] = [];
   const io = {
@@ -584,8 +594,12 @@ export function kitCli(cwd: string, compiler: KitCompiler, reference?: PackageRe
     scan: () => Promise.reject(new Error('scan is not used here')),
     crop: () => Promise.reject(new Error('crop is not used here')),
     previews: () => Promise.reject(new Error('previews is not used here')),
+    scale: () => Promise.reject(new Error('scale is not used here')),
+    colors: () => Promise.reject(new Error('colors is not used here')),
     compiler,
     reference,
+    root: () => Promise.resolve(undefined),
+    draw,
   });
   return {
     out,

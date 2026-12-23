@@ -1,0 +1,91 @@
+.kit-text--xs,
+.kit-heading--xs {
+  font-size: var(--kit-font-size-xs);
+}
+
+.kit-text--sm,
+.kit-heading--sm {
+  font-size: var(--kit-font-size-sm);
+}
+
+.kit-text--label,
+.kit-heading--label {
+  font-size: var(--kit-font-size-label);
+}
+
+.kit-text--md,
+.kit-heading--md {
+  font-size: var(--kit-font-size-md);
+}
+
+.kit-text--lg,
+.kit-heading--lg {
+  font-size: var(--kit-font-size-lg);
+}
+
+.kit-text--xl,
+.kit-heading--xl {
+  font-size: var(--kit-font-size-xl);
+}
+
+.kit-text--2xl,
+.kit-heading--2xl {
+  font-size: var(--kit-font-size-2xl);
+}
+
+.kit-text--3xl,
+.kit-heading--3xl {
+  font-size: var(--kit-font-size-3xl);
+}
+
+.kit-text--4xl,
+.kit-heading--4xl {
+  font-size: var(--kit-font-size-4xl);
+}
+
+.kit-text--5xl,
+.kit-heading--5xl {
+  font-size: var(--kit-font-size-5xl);
+}
+
+.kit-text--6xl,
+.kit-heading--6xl {
+  font-size: var(--kit-font-size-6xl);
+}
+
+.kit-text--7xl,
+.kit-heading--7xl {
+  font-size: var(--kit-font-size-7xl);
+}
+
+.kit-text--8xl,
+.kit-heading--8xl {
+  font-size: var(--kit-font-size-8xl);
+}
+
+.kit-text--9xl,
+.kit-heading--9xl {
+  font-size: var(--kit-font-size-9xl);
+}
+
+// The display sizes sit tighter: the display line height and a small negative tracking.
+.kit-text--5xl,
+.kit-heading--5xl,
+.kit-text--6xl,
+.kit-heading--6xl,
+.kit-text--7xl,
+.kit-heading--7xl,
+.kit-text--8xl,
+.kit-heading--8xl,
+.kit-text--9xl,
+.kit-heading--9xl {
+  line-height: var(--kit-line-height-display);
+  letter-spacing: -0.02em;
+}
+
+// `phoneSize` of a Heading: another step of the scale, up to 768px wide.
+@media (max-width: 768px) {
+  .kit-heading--phone {
+    font-size: var(--_phone-size);
+  }
+}

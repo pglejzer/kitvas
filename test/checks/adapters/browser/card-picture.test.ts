@@ -1,15 +1,18 @@
 // The start page's picture of a version, written by a real visit: the top 1280 × 1050 of the page
-// at half size, as WebP. Skips when this machine has no browser.
+// at half size, as WebP, and a small one of each section beside it. Skips when this machine has no
+// browser.
 
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
+import { sectionPictures } from '../../../../src/checks/adapters/browser/card-picture.ts';
 import { CANDIDATES } from '../../../../src/checks/adapters/browser/playwright-browser.ts';
-import { CARD_PICTURE } from '../../../../src/checks/index.ts';
+import { CARD_PICTURE, SECTION_PICTURE } from '../../../../src/checks/index.ts';
 import type { BrowserSession } from '../../../../src/checks/ports/browser.ts';
 import { loadDep, PLUGIN_ROOT } from '../../../../src/shared/index.ts';
 import { tempDir } from '../../../helpers/tmp.ts';
+import { node } from '../../rules/facts.ts';
 import { NO_BROWSER, openSession } from '../site.ts';
 
 const TEST_MS = 120_000;
@@ -49,7 +52,7 @@ function pageFile(name: string, height: number): string {
   return file;
 }
 
-async function visitCard(page: string, card: string | null) {
+async function visitCard(page: string, card: string | null, cards?: string) {
   assert.ok(session);
   return session.visit({
     page,
@@ -58,6 +61,7 @@ async function visitCard(page: string, card: string | null) {
     height: 900,
     screenshot: null,
     card,
+    ...(cards === undefined ? {} : { cards }),
     passes: [],
     options: {},
   });
@@ -100,6 +104,49 @@ test('a page shorter than 1050 px still gives a 640 × 525 picture', {
   const card = join(dir, 'short', 'build', 'shots', CARD_PICTURE.file);
   await visitCard(pageFile('short.html', 400), card);
   assert.deepEqual(await sizeOf(card), { width: 640, height: 525 });
+});
+
+test('a section picture is cut from the top of the outermost element, never scaled up', () => {
+  const nodes = [
+    node({ ks: 'sections/Hero:section', box: [0, 100, 1280, 2000] }),
+    node({ ks: 'sections/Hero:section/div', box: [40, 140, 600, 300] }),
+    node({ ks: 'sections/Side:aside', box: [1040, 0, 240, 400] }),
+    node({ ks: 'sections/hero/Badge:span', box: [0, 0, 80, 80] }),
+    node({ ks: 'sections/Rule:hr', box: [0, 90, 1280, 23] }),
+    node({ ks: 'sections/Drawer:div', box: [-400, 0, 400, 800], hidden: true }),
+  ];
+  assert.deepEqual(sectionPictures(nodes, 'cards'), [
+    {
+      file: join('cards', 'Hero.webp'),
+      clip: { x: 0, y: 100, width: 1280, height: 640, scale: 0.35 },
+    },
+    {
+      file: join('cards', 'Side.webp'),
+      clip: { x: 1040, y: 0, width: 240, height: 400, scale: 1 },
+    },
+  ]);
+});
+
+test('a visit with cards writes a picture of each section beside the card', {
+  timeout: TEST_MS,
+}, async (t) => {
+  if (session === undefined || reader === undefined) return t.skip(NO_BROWSER);
+  const file = join(dir, 'sections.html');
+  writeFileSync(
+    file,
+    `<!doctype html><html><body style="margin:0"><div id="root">
+<section data-ks="sections/Hero:section" style="height:400px;background:#f00"></section>
+<section data-ks="sections/Pricing:section" style="height:2000px;background:#0f0"></section>
+<section data-ks="sections/Rule:section" style="height:10px;background:#00f"></section>
+</div></body></html>`,
+  );
+  const shots = join(dir, 'sections', 'build', 'shots');
+  const cards = join(shots, SECTION_PICTURE.folder);
+  await visitCard(file, join(shots, CARD_PICTURE.file), cards);
+  assert.deepEqual(await sizeOf(join(shots, CARD_PICTURE.file)), { width: 640, height: 525 });
+  assert.deepEqual(await sizeOf(join(cards, 'Hero.webp')), { width: 448, height: 140 });
+  assert.deepEqual(await sizeOf(join(cards, 'Pricing.webp')), { width: 448, height: 224 });
+  assert.equal(existsSync(join(cards, 'Rule.webp')), false);
 });
 
 test('a visit with card null writes no picture', { timeout: TEST_MS }, async (t) => {

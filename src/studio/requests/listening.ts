@@ -1,15 +1,15 @@
-// Whether a Claude Code session answers the editor's requests now (spec 4d, goal 1): the status
-// line of the AI tab. `listening` while a take of `kitvas inbox` waits, or for `LISTEN_GRACE_MS`
-// after Claude's session last did something (a take ended, an answer came), which covers the
-// moment between one take and the next; `working` while a request is taken; else `off`. A
-// waiting take wins over a taken request: that session is free again.
+// Whether an AI tool answers the editor's requests now (spec 4d, goal 1), and which: the status
+// line of the Chat tab. `listening` while a free tool waits (`kitvas inbox`, `next`), or for
+// `LISTEN_GRACE_MS` after the tool last did something (a take ended, an answer came), which covers
+// the moment between one take and the next; `working` while a request is taken; else `off`. A
+// waiting tool wins over a taken request: it is free again.
 
 import { LISTEN_GRACE_MS, type Listening } from '../api/requests/request-schemas.ts';
 
 type State = Listening['state'];
 
 export type SessionFacts = {
-  /** A take waits now. */
+  /** A free tool waits now. */
   waiting: boolean;
   /** A request of some draft is taken now. */
   taken: boolean;
@@ -47,9 +47,9 @@ export const REAL_TIMERS: Timers = {
 
 export type ListeningDeps = {
   now(): Date;
-  /** Whether a take waits and whether a request is taken, as they are now. */
-  facts(): { waiting: boolean; taken: boolean };
-  /** Hears each new state. */
+  /** Whether a free tool waits, whether a request is taken, and the last tool that asked, as now. */
+  facts(): { waiting: boolean; taken: boolean; tool: Listening['tool'] };
+  /** Hears each new state, and another tool in the same state. */
   onChange(listening: Listening): void;
   timers: Timers;
 };
@@ -57,7 +57,7 @@ export type ListeningDeps = {
 export type ListeningTracker = {
   /** The state now; a change found on the way is told as `refresh` tells it. */
   current(): Listening;
-  /** The facts may have changed. True when the state did, and `onChange` heard it. */
+  /** The facts may have changed. True when the state or the tool did, and `onChange` heard it. */
   refresh(): boolean;
   /** Claude's session did something now; then as `refresh`. */
   seen(): boolean;
@@ -68,7 +68,7 @@ export function createListening(deps: ListeningDeps): ListeningTracker {
   let seen: Date | null = null;
   let closed = false;
   let cancelGrace: (() => void) | undefined;
-  const factsNow = (): SessionFacts => ({ ...deps.facts(), seen });
+  const factsNow = () => ({ ...deps.facts(), seen });
   // The first look is a state the studio found, not one it saw begin: it has no `since`. It runs
   // while the studio starts, so a store that cannot be read then counts as no session, never as a
   // studio that does not start; the next look reads it again.
@@ -79,7 +79,7 @@ export function createListening(deps: ListeningDeps): ListeningTracker {
       return 'off';
     }
   };
-  let known: Listening = { state: firstState(), since: null };
+  let known: Listening = { state: firstState(), since: null, tool: null };
 
   /** Run by a timer: a failure there must not end the studio; the next change looks again. */
   const later = (): void => {
@@ -100,8 +100,13 @@ export function createListening(deps: ListeningDeps): ListeningTracker {
     const left = graceLeft(facts, now);
     // When the grace ends the state changes with no other event: a timer tells it then.
     if (left !== null) cancelGrace = deps.timers.set(later, left + 1);
-    if (known.state === state) return false;
-    known = { state, since: now.toISOString() };
+    const { tool } = facts;
+    const same = known.state === state;
+    const { tool: was } = known;
+    const sameTool = was?.name === tool?.name && was?.picksModel === tool?.picksModel;
+    // While nobody listens, which tool asked last is no news.
+    if (same && (state === 'off' || sameTool)) return false;
+    known = { state, since: same ? known.since : now.toISOString(), tool };
     deps.onChange(known);
     return true;
   };

@@ -2,6 +2,7 @@
 
 import type { EditOp } from '../../../src/edit/index.ts';
 import type { EditOutcome } from '../../../src/studio/api/edit/edit-schemas.ts';
+import type { ChangeEvent } from '../../../src/studio/api/requests/change-schemas.ts';
 import type { Bridge } from './bridge.ts';
 import type { Gesture, Store } from './store.ts';
 
@@ -10,7 +11,8 @@ export type History = {
   /**
    * Sends the gesture's ops with the editor's ETags. Applied: the gesture goes on the undo stack,
    * redo is cleared, the ETags and `edit.session` are updated. Conflict: `conflict` is set.
-   * Refused: `refused` is set. `null` when the request did not get an answer.
+   * Refused: `refused` is set. `null` when the request did not get an answer, or was not sent as a
+   * message is at work.
    */
   apply(gesture: Gesture): Promise<EditOutcome | null>;
   /**
@@ -19,6 +21,8 @@ export type History = {
    */
   undo(only?: readonly EditOp[]): Promise<boolean>;
   redo(): Promise<boolean>;
+  /** Takes a change the studio wrote for a message of this page as a step of this page. */
+  adopt(change: ChangeEvent): Promise<void>;
   /**
    * Runs before an undo or a redo is queued: what is not written yet (a run of nudges) is written
    * first.

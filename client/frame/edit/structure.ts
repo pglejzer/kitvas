@@ -174,6 +174,8 @@ export function createStructure(deps: StructureDeps): FrameStructure {
   /** Locked while editing; Preview takes the pointer as the page would. */
   let locked: string[] = [];
   let handlesOn = false;
+  /** A message is at work: no drag, no handles, no menu. */
+  let held = false;
   /** A drag runs: the handles are off the page until it ends. */
   let dragging = false;
   // The drag before the handles: their listeners on the window run in the order they were made.
@@ -194,7 +196,7 @@ export function createStructure(deps: StructureDeps): FrameStructure {
    * and no drag runs.
    */
   function placeHandles(): void {
-    const wanted = editing && handlesOn;
+    const wanted = editing && handlesOn && !held;
     handles.enable(wanted);
     const copy = wanted && !dragging ? soleCopy(selection, chosen) : null;
     handles.show(copy?.id ?? null, copy?.item);
@@ -202,6 +204,7 @@ export function createStructure(deps: StructureDeps): FrameStructure {
 
   const onMenu = (event: MenuEvent): void => {
     event.preventDefault();
+    if (held) return;
     deps.post({
       ...head,
       type: 'menu',
@@ -239,6 +242,12 @@ export function createStructure(deps: StructureDeps): FrameStructure {
         case 'edit':
           if (message.on) turnOn();
           else turnOff();
+          break;
+        case 'held':
+          held = message.on;
+          if (!editing) break;
+          drag.enable(!held);
+          placeHandles();
           break;
         case 'select':
           selection = message.ids;

@@ -1,7 +1,7 @@
 // Where a kit comes from and whether `kitvas kit verify` still vouches for it, as data.
 
 import type { LookEntry, VerifyFile, VerifyIssue } from '../../checks/index.ts';
-import type { KitSource } from '../../kit/index.ts';
+import { type KitSource, sourceFolder } from '../../kit/index.ts';
 import type { Translate } from '../../shared/index.ts';
 
 /** The `studio.kit.source.*` key and its parameters for a kit's source. */
@@ -15,7 +15,7 @@ export function sourceLine(source: KitSource): { key: string; params: Record<str
         params: { name: source.package, version: source.version },
       };
     case 'repo':
-      return { key: 'studio.kit.source.repo', params: { path: source.path } };
+      return { key: 'studio.kit.source.repo', params: { path: sourceFolder(source) } };
     case 'figma':
       return { key: 'studio.kit.source.figma', params: {} };
     case 'web':
@@ -25,7 +25,7 @@ export function sourceLine(source: KitSource): { key: string; params: Record<str
     case 'code':
       // A compiled package reads as the package it came from.
       return source.package === undefined
-        ? { key: 'studio.kit.source.code', params: { path: source.path ?? '' } }
+        ? { key: 'studio.kit.source.code', params: { path: codeFolder(source) } }
         : {
             key: 'studio.kit.source.npm',
             params: { name: source.package, version: source.version ?? '' },
@@ -41,7 +41,7 @@ export function sourceNoun(t: Translate, source: KitSource): string {
     case 'npm':
       return source.package;
     case 'repo':
-      return source.path;
+      return sourceFolder(source);
     case 'figma':
       return t('studio.added.source.figma');
     case 'web':
@@ -49,9 +49,13 @@ export function sourceNoun(t: Translate, source: KitSource): string {
     case 'images':
       return t('studio.added.source.images');
     case 'code':
-      return source.package ?? source.path ?? '';
+      return source.package ?? codeFolder(source);
   }
 }
+
+/** The folder of a `code` source with no package: the contract then holds a path. */
+const codeFolder = ({ root, path = '' }: Extract<KitSource, { type: 'code' }>): string =>
+  sourceFolder({ root, path });
 
 /** The distinct hosts of the scanned pages, in order; the contract guarantees valid addresses. */
 function hostsOf(urls: string[]): string {

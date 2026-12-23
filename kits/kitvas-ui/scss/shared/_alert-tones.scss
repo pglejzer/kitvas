@@ -1,0 +1,26 @@
+@use "../core/mixins";
+
+// The tone of a message, shared with the toast: `--_tone` is the colour of the bar and of the icon
+// (a mark, 3 to 1), `--_fill` the ground of an alert. The title and the text are `ink` on every
+// tone: a tone is never the colour of text.
+@mixin tones {
+  &--neutral {
+    --_tone: var(--kit-color-ink-mid);
+    --_fill: #{mixins.quiet()};
+  }
+
+  &--good {
+    --_tone: var(--kit-color-good);
+    --_fill: var(--kit-color-good-soft);
+  }
+
+  &--review {
+    --_tone: var(--kit-color-review);
+    --_fill: var(--kit-color-review-soft);
+  }
+
+  &--fix {
+    --_tone: var(--kit-color-fix);
+    --_fill: var(--kit-color-fix-soft);
+  }
+}

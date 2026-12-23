@@ -1,0 +1,11 @@
+{
+  "name": "shapes-ui",
+  "version": "3.1.0",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "peerDependencies": { "react": "*" },
+  "exports": {
+    ".": { "types": "./index.d.ts", "default": "./index.js" },
+    "./extra": { "types": "./extra.d.ts" }
+  }
+}

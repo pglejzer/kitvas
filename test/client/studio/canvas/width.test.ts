@@ -33,8 +33,9 @@ test('a menu row stands for a size of the list and nothing else', () => {
 });
 
 test('a size from the menu sets the width in place', () => {
-  assert.deepEqual(chooseWidth(PHONE, 1920), { width: 390, view: 1920 });
-  assert.deepEqual(chooseWidth({ width: 390, view: 1920 }, 768), { width: 768, view: null });
+  assert.deepEqual(chooseWidth(PHONE, 1440), { width: 390, view: 1440 });
+  assert.deepEqual(chooseWidth({ width: 390, view: 1440 }, 768), { width: 768, view: null });
+  assert.deepEqual(chooseWidth(PHONE, 1920), { width: 1920, view: null });
   assert.deepEqual(chooseWidth(PHONE, 2560), { width: 390, view: 2560 });
 });
 
@@ -56,7 +57,7 @@ test('a typed width is digits only, cut to the range', () => {
   }
 });
 
-test('the three presets are presets and nothing else is', () => {
+test('the four presets are presets and nothing else is', () => {
   for (const width of WIDTHS) assert.equal(presetOf(width), width);
   for (const width of [320, 391, 1024, 2560, Number.NaN]) assert.equal(presetOf(width), null);
 });

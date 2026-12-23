@@ -14,6 +14,7 @@ import type {
 import type { DraftOption, OptionChoice } from '../../../../../src/shared/values/options.ts';
 import type { Inspect } from '../../../../../src/studio/api/edit/edit-schemas.ts';
 import { focusAsk } from '../../ask/focus.ts';
+import { gateAsk } from '../../ask/model.ts';
 import {
   applyToAllOptions,
   applyToAllWidths,
@@ -233,8 +234,9 @@ export function coveredNote(env: Env, property: StyleProperty): HTMLElement {
     actionButton(edit, edit, () => env.toBase(`prop:${prop}`)),
     actionButton(text('context.toBase'), text('context.toBase'), () => env.toBase(null)),
   );
-  const ask = text('ask.button');
-  acts.append(actionButton(ask, ask, () => focusAsk()));
+  const ask = actionButton(text('ask.button'), text('ask.button'), () => focusAsk());
+  gateAsk(ask, env.state);
+  acts.append(ask);
   note.append(acts);
   return note;
 }

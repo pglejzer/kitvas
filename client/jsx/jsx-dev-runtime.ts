@@ -3,9 +3,11 @@
 // The ids are read at each call from the map of the draft script the page shows (`__KITVAS_IDS__`):
 // one runtime in a draft's vendor part serves every build the page takes in place (ADR 0102), and
 // the frame sets the map of each script it takes (ADR 0103). On a catalog page `kit verify` opens
-// with the class probe, a component also gets its id as a class.
+// with the class probe, a component also gets its id as a class. A kit component the entry lists
+// as unmarked (`__KITVAS_UNMARKED__`) gets none of these, and its use is still recorded.
 
 import { Fragment, jsxDEV as reactJsxDEV } from 'react/jsx-dev-runtime';
+import { kitName } from './kit-name.ts';
 
 type Source = { fileName?: string; lineNumber?: number; columnNumber?: number };
 type Props = Record<string, unknown>;
@@ -26,12 +28,13 @@ type Usage = { id: string; component: string; props: Record<string, Primitive> }
 type Scope = {
   /** "<file>:<line>:<column>" of a JSX element in the draft, to its id (`idsLine`, src/render). */
   __KITVAS_IDS__?: Record<string, string>;
-  __KITVAS_KIT__?: Record<string, unknown>;
   __KITVAS_USAGE__?: Map<string, Usage>;
   /** Set by a catalog page `kit verify` opens with the class probe (`client/frame/page/example.ts`). */
   __KITVAS_CLASS_PROBE__?: boolean;
   /** Element id to the props a preview shows over the draft's (`client/frame/edit/preview.ts`). */
   __KITVAS_PROPS__?: Map<string, Record<string, string>>;
+  /** Kit component names that get no id, class or preview (`unmarked` of kit.json), set by the entry. */
+  __KITVAS_UNMARKED__?: string[];
 };
 
 /** Props that React or kitvas set, not the draft. */
@@ -39,31 +42,6 @@ const NOT_PROPS = new Set(['key', 'ref', ATTRIBUTE]);
 /** Enough for any screen; a loop that runs away does not fill the page's memory. */
 const USAGE_LIMIT = 5000;
 const scope = globalThis as Scope;
-let kitNames: Map<unknown, string> | undefined;
-
-/** The export name of a kit component, once the entry has put the kit on `globalThis`. */
-function kitName(type: unknown): string | undefined {
-  if (!kitNames) {
-    const kit = scope.__KITVAS_KIT__;
-    if (!kit) return undefined;
-    const exports = Object.entries(kit);
-    kitNames = new Map();
-    // A part of an export (`Menu.Item`) is named after it; a value that is an export keeps its name.
-    for (const [name, value] of exports) {
-      if (typeof value !== 'function' && (typeof value !== 'object' || value === null)) continue;
-      // Data properties only: a design system may define an accessor (a warning) on a component.
-      for (const [part, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(value))) {
-        if (!descriptor.enumerable || !('value' in descriptor)) continue;
-        const inner: unknown = descriptor.value;
-        const isComponent =
-          typeof inner === 'function' || (typeof inner === 'object' && inner !== null);
-        if (/^[A-Z]/.test(part) && isComponent) kitNames.set(inner, `${name}.${part}`);
-      }
-    }
-    for (const [name, value] of exports) kitNames.set(value, name);
-  }
-  return kitNames.get(type);
-}
 
 /** Notes which kit component the draft rendered where, with which props, for the ds check. */
 function recordUsage(id: string, type: unknown, props: Props): void {
@@ -106,12 +84,15 @@ export const jsxDEV: DevCall = (type, props, key, isStatic, source, self) => {
     const file = source.fileName.split('\\').join('/');
     const id = scope.__KITVAS_IDS__?.[`${file}:${source.lineNumber}:${source.columnNumber}`];
     if (id !== undefined) {
-      marked = {
-        ...props,
-        ...scope.__KITVAS_PROPS__?.get(id),
-        [ATTRIBUTE]: id,
-        ...probeClass(type, props.className, id),
-      };
+      // A kit component the trial listed fails when given the mark: its children carry theirs.
+      if (!scope.__KITVAS_UNMARKED__?.includes(kitName(type) ?? '')) {
+        marked = {
+          ...props,
+          ...scope.__KITVAS_PROPS__?.get(id),
+          [ATTRIBUTE]: id,
+          ...probeClass(type, props.className, id),
+        };
+      }
       recordUsage(id, type, props);
     }
   }

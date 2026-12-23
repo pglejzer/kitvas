@@ -2,7 +2,7 @@
 // project's tsconfig.json and from what its kit declares, that the bundler, Sass and the types
 // check all follow. Every path in it is absolute with forward slashes.
 
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { type ReadText, readTsconfig, tsconfigReferences } from './tsconfig.ts';
 
@@ -55,6 +55,34 @@ function typeFilesIn(pattern: string): string[] {
   return SCRIPT.test(last) ? [] : [`${path}/**/*.d.ts`];
 }
 
+/** The folder an `include` pattern starts in: its parts before the first wildcard; none for a file. */
+function folderOf(pattern: string): string | undefined {
+  const parts = pattern.replace(/\/+$/, '').split('/');
+  if (SCRIPT.test(parts[parts.length - 1] ?? '')) return undefined;
+  const wild = parts.findIndex((part) => /[*?]/.test(part));
+  return (wild === -1 ? parts : parts.slice(0, wild)).join('/');
+}
+
+/** A script that holds `declare module '<name>'`. */
+const DECLARE_MODULE = /declare\s+module\s+['"][^'"]+['"]/;
+const TS_SCRIPT = /\.tsx?$/;
+
+/** The `.ts` and `.tsx` files (never `.d.ts`) under `folder` that declare a module. */
+function declaringIn(folder: string): string[] {
+  let entries: { name: string; isFile(): boolean; isDirectory(): boolean }[];
+  try {
+    entries = readdirSync(folder, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  return entries.flatMap((entry) => {
+    const path = `${folder}/${entry.name}`;
+    if (entry.isDirectory()) return entry.name === 'node_modules' ? [] : declaringIn(path);
+    if (!entry.isFile() || !TS_SCRIPT.test(entry.name) || TYPE_FILE.test(entry.name)) return [];
+    return DECLARE_MODULE.test(readText(path) ?? '') ? [path] : [];
+  });
+}
+
 /**
  * The record of the project at `project` (absolute, forward slashes). Its tsconfig gives `paths`,
  * `baseUrl` (a folder imports start from) and the type files of `include` and `files`; the configs
@@ -66,6 +94,7 @@ export function projectResolve(
   project: string,
   declared: DeclaredResolve | undefined,
   read: ReadText,
+  declaring: (folder: string) => string[] = () => [],
 ): ProjectResolve {
   const config = CONFIGS.map((name) => `${project}/${name}`).find(
     (file) => read(file) !== undefined,
@@ -99,6 +128,15 @@ export function projectResolve(
       files: [
         ...declaredTypes.filter(isFile),
         ...configs.flatMap((found) => (found.files ?? []).filter((file) => TYPE_FILE.test(file))),
+        // A script that declares a module changes types as a type file does.
+        ...new Set(
+          configs.flatMap((found) =>
+            (found.include ?? (found.files === undefined ? [found.dir] : []))
+              .map(folderOf)
+              .filter((folder) => folder !== undefined)
+              .flatMap(declaring),
+          ),
+        ),
       ],
       include: [
         ...declaredTypes.filter((path) => !isFile(path)).map((path) => `${path}/**/*.d.ts`),
@@ -127,7 +165,7 @@ const readText: ReadText = (file) => {
 export const readProjectResolve = (
   project: string,
   declared: DeclaredResolve | undefined,
-): ProjectResolve => projectResolve(project.split('\\').join('/'), declared, readText);
+): ProjectResolve => projectResolve(project.split('\\').join('/'), declared, readText, declaringIn);
 
 /**
  * Where `specifier` leads by `patterns` (the form of tsconfig `paths`), as tsc picks: every target

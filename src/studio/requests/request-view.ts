@@ -57,6 +57,19 @@ function carriedAnswer(request: StoredRequest, carry: Carry): RequestAnswer | nu
   };
 }
 
+/** A part that has not ended reads as stopped once nobody works on the message. */
+function viewedParts(request: StoredRequest, carry: Carry): RequestView['parts'] {
+  return request.parts.map(({ title, elements, state, step }) => {
+    const stopped = request.status !== 'taken' && (state === 'waiting' || state === 'working');
+    return {
+      title,
+      elements: currentElements({ ...request, elements }, carry),
+      state: stopped ? 'stopped' : state,
+      step: stopped ? null : step,
+    };
+  });
+}
+
 export function viewOf(request: StoredRequest, carry: Carry, stale: boolean): RequestView {
   return {
     id: request.id,
@@ -70,5 +83,14 @@ export function viewOf(request: StoredRequest, carry: Carry, stale: boolean): Re
     note: request.note,
     stale,
     answer: carriedAnswer(request, carry),
+    ai: request.ai,
+    follows: request.follows,
+    images: request.images,
+    steps: request.steps,
+    changed: request.changes.length > 0,
+    decision: request.decision,
+    by: request.by,
+    team: request.team,
+    parts: viewedParts(request, carry),
   };
 }

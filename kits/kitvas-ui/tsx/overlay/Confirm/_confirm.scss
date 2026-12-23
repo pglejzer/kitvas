@@ -1,0 +1,16 @@
+.kit-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kit-space-12);
+
+  &__text {
+    color: var(--kit-color-ink);
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--kit-space-8);
+  }
+}

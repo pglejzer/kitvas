@@ -32,6 +32,7 @@ async function render(tokens: FlatToken[], fonts: InspectReport['fonts']) {
     inspect: inspector.inspect,
     bundler,
     forwards: [],
+    compiled: false,
     components: [],
     tokens,
     limit: 1,
@@ -111,6 +112,7 @@ async function classes(
   answers: Record<string, Partial<InspectReport>>,
   forwards: { name: string; path: string }[] = [],
   heldWhole: ReadonlySet<string> = new Set(),
+  compiled = false,
 ) {
   const { kit } = acmeLoaded();
   const bundler = fakeBundler();
@@ -124,6 +126,7 @@ async function classes(
     inspect: inspector.inspect,
     bundler,
     forwards,
+    compiled,
     components,
     tokens: [],
     limit: 1,
@@ -142,6 +145,7 @@ test('a component takes a class when one of its shown examples shows it on the p
     {
       // Button's class reaches the page in its second example only: enough.
       '?example=Button.1': { classes: [] },
+      '?example=Button.2': { marks: ['Button.2:Button'] },
       // TextField's class never does, and its entry does not claim it.
       '?example=TextField.1': { classes: [] },
     },
@@ -170,8 +174,8 @@ test('a component whose entry lists className and whose class reaches no page is
       { name: 'Bad', path: 'components.3', listed: true },
     ],
     {
-      '?example=Button.1': { classes: [] },
-      '?example=Button.2': { classes: [] },
+      '?example=Button.1': { classes: [], marks: ['Button.1:Button'] },
+      '?example=Button.2': { classes: [], marks: ['Button.2:Button'] },
       '?example=Badge.1': { example: 'failed', classes: [] },
     },
   );
@@ -207,6 +211,99 @@ test('a part the package drew only whole, with the parts that hold it, says noth
   );
 });
 
+const BUTTON = [{ name: 'Button', path: 'components.0', listed: true }];
+const classNotTaken = (issues: { key: string }[]) =>
+  issues.filter((issue) => issue.key === 'kitIssue.classNotTaken');
+
+test('a component none of whose examples leaves its element id on the page drew nothing to judge', async () => {
+  const { result } = await classes(BUTTON, {
+    '?example=Button.1': { marks: [], classes: [] },
+    '?example=Button.2': { marks: [], classes: [] },
+  });
+  assert.deepEqual(classNotTaken(result.issues), []);
+});
+
+test('a component whose example leaves its mark and not its class is reported', async () => {
+  const { result } = await classes(BUTTON, {
+    '?example=Button.1': { marks: ['Button.1:Button'], classes: [] },
+    // Button is written in two shown examples; the fake's default page shows every class asked.
+    '?example=Button.2': { marks: ['Button.2:Button'], classes: [] },
+  });
+  assert.equal(classNotTaken(result.issues).length, 1);
+});
+
+test('one example with no mark and one with the mark but no class is still reported', async () => {
+  const { result } = await classes(BUTTON, {
+    '?example=Button.1': { marks: [], classes: [] },
+    '?example=Button.2': { marks: ['Button.2:Button'], classes: [] },
+  });
+  assert.equal(classNotTaken(result.issues).length, 1);
+});
+
+test('an element id the page holds but does not draw has no class to judge', async () => {
+  const { result } = await classes(BUTTON, {
+    '?example=Button.1': { marks: ['Button.1:Button'], drawn: [], classes: [] },
+    '?example=Button.2': { marks: ['Button.2:Button'], drawn: [], classes: [] },
+  });
+  assert.deepEqual(classNotTaken(result.issues), []);
+});
+
+test('an element id the page draws and no class with it is reported, whatever the other examples hold', async () => {
+  const { result } = await classes(BUTTON, {
+    '?example=Button.1': { marks: ['Button.1:Button'], drawn: [], classes: [] },
+    '?example=Button.2': { marks: ['Button.2:Button'], drawn: ['Button.2:Button'], classes: [] },
+  });
+  assert.equal(classNotTaken(result.issues).length, 1);
+});
+
+const SHOWN_NO_CLASS = {
+  '?example=Button.1': { marks: ['Button.1:Button'], classes: [] },
+  '?example=Button.2': { marks: ['Button.2:Button'], classes: [] },
+};
+
+test('a compiled kit: a listed className that a drawn element never shows is named to be dropped, with no issue', async () => {
+  const { result } = await classes(BUTTON, SHOWN_NO_CLASS, [], new Set(), true);
+  assert.deepEqual(classNotTaken(result.issues), []);
+  assert.equal(result.state, 'passed');
+  assert.deepEqual(result.dropsClass, ['Button']);
+});
+
+test('a compiled kit: an element id the page does not draw names nothing to drop', async () => {
+  const { result } = await classes(
+    BUTTON,
+    {
+      '?example=Button.1': { marks: ['Button.1:Button'], drawn: [], classes: [] },
+      '?example=Button.2': { marks: ['Button.2:Button'], drawn: [], classes: [] },
+    },
+    [],
+    new Set(),
+    true,
+  );
+  assert.equal(result.dropsClass, undefined);
+});
+
+test("a written kit's listed className that a drawn element never shows stays an issue, and drops nothing", async () => {
+  const forwards = [{ name: 'Button', path: 'components.0' }];
+  const { result } = await classes(BUTTON, SHOWN_NO_CLASS, forwards);
+  assert.equal(classNotTaken(result.issues).length, 1);
+  assert.equal(result.dropsClass, undefined);
+});
+
+test('a class on the page counts as taken though the element id is not there', async () => {
+  const { result } = await classes([{ name: 'Button', path: 'components.0', listed: false }], {
+    '?example=Button.1': { marks: [] },
+  });
+  assert.deepEqual(result.takesClass, ['Button']);
+});
+
+test('a component whose example leaves its mark and its class takes the class', async () => {
+  const { result } = await classes([{ name: 'Button', path: 'components.0', listed: false }], {
+    '?example=Button.1': { marks: ['Button.1:Button'] },
+  });
+  assert.deepEqual(classNotTaken(result.issues), []);
+  assert.deepEqual(result.takesClass, ['Button']);
+});
+
 test("a written kit's component whose class reaches no page is reported though its entry lists none", async () => {
   const { result } = await classes(
     [
@@ -215,8 +312,9 @@ test("a written kit's component whose class reaches no page is reported though i
     ],
     {
       // Button writes its own class over the one it is given.
-      '?example=Button.1': { classes: [] },
-      '?example=Button.2': { classes: [] },
+      '?example=Button.1': { classes: [], marks: ['Button.1:Button'] },
+      '?example=Button.2': { classes: [], marks: ['Button.2:Button'] },
+      '?example=TextField.1': { marks: ['TextField.1:TextField'] },
     },
     [
       { name: 'Button', path: 'components.0' },

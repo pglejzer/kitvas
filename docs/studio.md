@@ -2,6 +2,10 @@
 
 The studio is kitvas's local web app: your drafts, their checks, your kits and a player, in the browser. Run `kitvas studio --open` in your project to open it. Editing a draft by hand is in [The studio editor](editor.md); this page is everything around it.
 
+![The studio's start page with the drafts of the project](readme/start.png)
+
+![Version 1 and version 2 of the dashboard side by side, with the one change marked on the page and counted](readme/versions.png)
+
 ## Opening the studio
 
 | Command | What it does |
@@ -34,7 +38,7 @@ A link carries a code that works once, until the studio stops. A good code sets 
 
 ### When the studio stops by itself
 
-The studio stops after `studioIdleMinutes` without use. The default is 240 minutes, `0` never stops it, and the largest value is 10 080. Use is any request to the studio or a running job; an open page that only waits does not count. The setting is in `~/.kitvas/config.json` (see [files](files.md)).
+The studio stops after `studioIdleMinutes` without use. The default is 240 minutes, `0` never stops it, and the largest value is 10 080. Use is any request to the studio or a running job; an open page that only waits does not count, and neither does an open Claude Code session that waits for your messages. The setting is in `~/.kitvas/config.json` (see [files](files.md)).
 
 ## The frame of every page
 
@@ -43,15 +47,15 @@ The studio stops after `studioIdleMinutes` without use. The default is 240 minut
 - **View.** The View button opens a popover with Theme (System, Light, Dark), Panels (Cards, Flush) and Accent (Copper, Teal, Coral, Rose). A choice shows at once and is saved for you on this computer in `~/.kitvas/config.json`; the note says "Saved for you on this computer." or, when the studio did not answer, "Not saved: the studio did not answer. The look stays until you leave this page." System follows your operating system and changes live. Escape, a click outside or the window losing focus closes it.
 - **Foot line.** On the start, kit and info pages: "kitvas `<version>`", "Studio at `<host>`" and the links Guide, Shortcuts and Doctor report.
 - **Commands to copy.** A command shown in a box has a copy button; the button says "Copied" for a moment.
-- **Reloading by itself.** The start page reloads when a build or a check ends or the flows change. A draft page in Preview reloads when its own build or check ends, and never while Edit is on. The player reloads as described in [The player](#the-player-and-flows).
+- **Reloading by itself.** The start page takes the new list and filters in place when a build or a check ends, the flows change, or after a delete or an undo. Your search, the scroll and an open menu stay. A draft page in Preview reloads when its own build or check ends, and never while Edit is on. The player reloads as described in [The player](#the-player-and-flows).
 
 ## The start page
 
-The start page (`/`) opens with the kitvas block, then your drafts, then your flows.
+The start page (`/`) is the library of your drafts: search and filters on the left, the cards on the right. The page is at most 1560 px wide. From 1024 px the left side stays in view as you scroll.
 
 ### The block
 
-The block says "UI prototypes from your design system, checked and edited in a local studio." Under it a switch of five buttons, one pressed at a time: Compose, Rework, Craft, Learn and Edit. Each shows its line and a command to copy into Claude Code:
+In a project with no drafts, and none in Deleted, the page opens with the kitvas block instead. It says "UI prototypes from your design system, checked and edited in a local studio." Under it a switch of four buttons, one pressed at a time: Compose, Rework, Craft and Learn. Each shows its line and a command to copy into Claude Code. "New draft", at the top right of the library, opens the same switch.
 
 | Button | Command shown |
 | --- | --- |
@@ -59,62 +63,61 @@ The block says "UI prototypes from your design system, checked and edited in a l
 | Rework | `/kitvas:rework https://your-app.example/billing` |
 | Craft | `/kitvas:craft a date range picker` |
 | Learn | `/kitvas:learn` |
-| Edit | `/kitvas:edit <slug of the draft changed last>`, left out when no draft can be read |
 
 Without the script the commands show one under another. What each skill asks and writes is in [skills](skills.md).
 
-A facts line follows: "Kit `<name>`" (a link to the kit page), "N drafts" and "N need attention" (a link to the drafts that need attention, shown only above 0), or "No drafts yet".
+A facts line follows: "Kit `<name>`" (a link to the kits) and "No drafts yet". Under the block is "How it goes": "Ask for a screen", "See what is off", "Change it here".
 
 ### Drafts
 
-The heading "Drafts" has the number of drafts in the view you are looking at. Before your first draft it is replaced by "How it goes": "Ask for a screen", "See what is off", "Change it here".
+At the top right are the order, "Last changed" or "Name", and "New draft". By last change the cards stand in the groups "Today", "Yesterday", "Previous 7 days", "Previous 30 days" and "Earlier". A group shows 12 cards and "Show N more"; the pictures of the rest load when it opens. By name they stand in one grid.
 
 Each draft is a card:
 
 - the picture of the latest version, made by the full check ("No picture yet: it comes with the next check." without one; an unreadable draft has an empty box);
 - the name, a link to the draft (plain text when the draft cannot be read);
-- the kit's name, a link that narrows the grid to that kit;
-- the kind (Screen, Rework or Craft), "Version N" and the time since the last change, with the exact UTC time in the tooltip;
-- a status line;
-- a delete button.
+- the kit's name, a link that narrows the cards to that kit;
+- the kind when it is not a screen (Rework or Craft), the version and the time since the last change, with the exact UTC time in the tooltip;
+- a menu on the picture's corner, with "Copy edit command" and "Delete…".
 
-Cards are ordered newest change first; a draft whose time cannot be read goes last, by name. Times read "Just now", "N minutes ago", "N hours ago", "Yesterday", "N days ago" (up to 6), "Last week", "N weeks ago" (up to 8) and, after 60 days, the date.
+A draft whose time cannot be read goes under "Earlier", last. Times read "Just now", "N minutes ago", "N hours ago", "Yesterday", "N days ago" (up to 6), "Last week", "N weeks ago" (up to 8) and, after 60 days, the date.
 
 #### Status words
 
-| Status | Dot | Means |
-| --- | --- | --- |
-| "N to fix" | red | The latest version has findings to fix. |
-| "Cannot be read" | red | The draft's files cannot be read. |
-| "N to review" | amber | Only findings to review. |
-| "All good" | green | Checked, nothing found. |
-| "Not checked" | grey | Built, never checked. |
-| "Not built" | grey | The version has no build yet. |
+Only what is wrong is written on a card's picture:
+
+| Status | Means |
+| --- | --- |
+| "N to fix" | The latest version has findings to fix. |
+| "Cannot be read" | The draft's files cannot be read. |
 
 A draft **needs attention** when its latest version has at least one finding to fix, is not built, or cannot be read. A draft with only things to review does not, and neither does a built draft that was never checked.
 
 #### Filter, search and kits
 
-- **Filter.** "All N", "Needs attention N" and "Deleted N". "Deleted" shows only while some draft is deleted. With no draft and nothing deleted there is no filter. A view with no card says "Nothing needs attention."
-- **Search drafts.** Filters the cards as you type. Every word you type must be in the card's words (title, slug, kit name and id, kind); case and accents are ignored. Escape in the field clears it. "No draft matches your search." shows when none does. The search is not on the Deleted list or on the first-run page.
-- **Kit menu.** "Kit: `<name>`" appears when your drafts use two or more kits. It lists "All kits" and each kit with its count, the project's kit first. A choice narrows the grid and keeps the filter. A kit that is no longer in the project is listed by its id with the note "Not in this project".
-- **Show all.** In the All view the grid is cut to two rows, with "Show all N drafts" and "Show fewer" under it. The choice lasts for the browser tab. Needs attention, Deleted and a search are never cut.
+- **Views.** "All drafts", "Needs attention", "Flows" and "Deleted", each with its count. "Flows" shows only when the project has flows, "Deleted" only while some draft is deleted.
+- **Type.** "Screens", "Reworks" and "Crafts", when your drafts have two or more kinds.
+- **Kits.** Each kit your drafts use, when there are two or more, the project's kit first. A kit that is no longer in the project is listed by its id with the note "Not in this project".
+- **Narrowing.** A type and a kit work together, also with "Needs attention". Press the chosen one again to drop it. A view link drops both. With nothing to show the page says "Nothing needs attention." or "No draft has this type and kit."
+- **Search drafts.** Filters the cards as you type. Every word you type must be in the card's words (title, slug, kit name and id, kind); case and accents are ignored. Escape in the field clears it. "No draft matches your search." shows when none does.
+
+The address keeps the view: `?show=attention|flows|deleted`, `?kind=`, `?kit=` and `?sort=name`.
 
 ### Flows
 
-A "Flows" section appears under the drafts when the project has flows. Each flow is a card with the start screen's picture, its name (a link to the player at the flow's start, always the latest version), "Play", "Screens: N" and, when links break, "Broken links: N". See [The player](#the-player-and-flows).
+The "Flows" view has a card for each flow, with the start screen's picture, its name (a link to the player at the flow's start, always the latest version), "Play", "Screens: N" and, when links break, "Broken links: N". See [The player](#the-player-and-flows).
 
 ### Width
 
-The grid has columns at least 240 px wide and one column below 640 px. The block, steps and foot adjust at 1023, 768 and 640 px.
+The cards have columns at least 240 px wide, and two columns below 640 px, where a card leaves out its kit and version. Below 1024 px the search is on top and the filters are one line that scrolls sideways.
 
 ## Deleted drafts
 
-A draft is deleted from its card (the button "Delete "`<title>`"…"), from the draft page's More menu ("Delete draft…") or with `kitvas draft delete`.
+A draft is deleted from its card ("Delete…" in the card's menu), from the draft page's More menu ("Delete draft…") or with `kitvas draft delete`.
 
 1. A dialog asks "Delete "`<title>`"?" and says "It leaves Drafts, and you can bring it back from Deleted, or with kitvas draft restore `<slug>`." Cancel has the focus; Esc or a click outside cancels.
 2. The draft moves to `.kitvas/trash/`. A message "Deleted "`<title>`"." with Undo stays for 8 seconds; a keyboard user on Undo is not hurried. Undo says "Brought back "`<title>`"."
-3. The draft is listed under the filter "Deleted", newest first, with "Deleted `<time>`", **Restore** and **Delete forever…**.
+3. The draft is listed in the view "Deleted", newest first, with "Deleted `<time>`", **Restore** and **Delete forever…**.
 
 Delete forever asks "Delete "`<title>`" forever?", says "This cannot be undone. Its versions are removed from disk." and then says "Deleted "`<title>`" forever." Nothing purges the trash by itself.
 
@@ -141,12 +144,13 @@ These pages reflow at 640 and 1024 px.
 
 The Kit link opens `/kit`, the kits of the project. How kits are learned and checked is in [kits](kits.md).
 
-- **The list.** "Kits" with the count and "This project uses `<name>`". A tile per kit: name, id, "Version X, N components", the source line, "Valid" or "Problems: N" and the chip "Used by this project". An unreadable kit shows its id and "Cannot be read". "Add your own kit" has the commands `/kitvas:learn` and `kit use <id>`.
+- **The list.** On the left: "Search kits", the views "All kits", "With drafts" and, when a kit has problems, "To check", then "Learned from": "Packages", "Project code", "Designs and sites" (a Figma file, a website or screenshots) and "Built in". On the right: "Learn a kit", a menu with the commands `/kitvas:learn` and `kit use <id>`, and the groups "With drafts" and "Without drafts". The project's kit comes first, then the kits with the most drafts.
+- **A card.** Pictures of the drafts made with the kit, its name, the chip "Used by this project" or else up to five of its colours as dots, the number of components and drafts, and the version. A kit with no drafts is a small card without a picture. A kit with problems says "Problems: N". An unreadable kit shows its id and "Cannot be read".
 - **Source line.** "Built in", "Package `<name> <version>`", "Folder `<path>`", "Figma file", "Website `<host>`", "Screenshots" or "Code in `<path>`".
 
-A kit's page (`/kit/<id>`) shows its name, source, id, version, number of components and tokens, and a verification line: "Verified on `<date>`.", "Not verified yet.", "The kit changed since it was verified." or "Verification found N problems." The last three come with the command `kit verify <id>`. For a kit read from code a line counts the components compared with the app, with the package, with the code, and read only. Problems found when loading the kit show in a card above the parts.
+A kit's page (`/kit/<id>`) opens with "All kits" (back to the list), the name and one line of facts: the source, the version, the number of components and tokens, the id and, when it is verified as it is now, "Verified on `<date>`". Otherwise a card "Verification" says "Not verified yet.", "The kit changed since it was verified." or "Verification found N problem(s).", with the command `kit verify <id>` and the problems it found. For a kit read from code a line counts the components compared with the app, with the package, with the code, and read only. Problems found when loading the kit show in a card above the parts.
 
-On the left: a search field "Search this kit", the list of kits, and the parts the kit has. One part shows at a time (`?view=<id>` picks it).
+On the left: the menu of all kits, a search field "Search this kit" and the parts the kit has. One part shows at a time (`?view=<id>` picks it).
 
 | Part | Shows |
 | --- | --- |
@@ -164,7 +168,7 @@ A component is a fold, closed at first so its examples load only when you open i
 
 While examples build, the page says "The examples are being built." and reloads once. If the build fails: "The examples could not be built. Run "kitvas kit build `<id>`" to see why." Icon pictures show "The pictures of the icons are being made." first.
 
-A kit that cannot be read shows the reason, what to do and `kit check <id>`. An id the project does not have is a 404 that says so and offers `kit list`. Below 960 px the left side stacks above the content.
+A kit that cannot be read shows the reason, what to do and `kit check <id>`. An id the project does not have is a 404 that says so and offers `kit list`. Below 1024 px the left side is on top and the parts are one line that scrolls sideways.
 
 ## The draft page
 
@@ -178,7 +182,7 @@ Everything you see is in the address, so a link shows what you see.
 | --- | --- |
 | `?version=N` | A version the draft has; otherwise the latest. |
 | `?state=<id>` | A state of that version; otherwise its default. |
-| `?width=390`, `768` or `1280` | A preset width; otherwise 390. |
+| `?width=390`, `768`, `1280` or `1920` | A preset width; otherwise 390. |
 | `?view=<320 to 2560>` | Any other width. A preset here is ignored. |
 | `?compare=<N>` | Another version to compare with; `0` is a rework's original. |
 | `?cards=1`, `2` or `3` | How many widths show; ignored while comparing. |
@@ -188,7 +192,7 @@ Everything you see is in the address, so a link shows what you see.
 
 - The logo mark and "Drafts / `<title>`" link home. The version menu lists every version, newest first, "latest" on the newest and a tick on the one you see. A warning on it means the studio refuses a build of an editable version.
 - **Preview / Edit.** Edit is off, with the reason in its tooltip: "Stop comparing to edit.", "Only the latest version can be edited." or "This version is not built yet, so it cannot be edited."
-- **Findings.** A dot and the status of the state and width you see: "N to fix", "N to review", "All good", "Not checked", "Not built", "To fix elsewhere" or "To review elsewhere". Pressing it opens the Checks tab.
+- **Findings.** A dot and the status of the state and width you see: "N to fix", "N to review", "All good", "Partly checked", "Not checked", "Not built", "To fix elsewhere" or "To review elsewhere". "Partly checked" means that some checks did not run, for example because no browser was found; the Checks tab names them. Pressing it opens the Checks tab.
 - **Notes.** The count of open notes, hidden while there is none (a phone always shows it).
 - **Compare.** See [Compare](#compare).
 - **Play from here.** Opens the player on this screen. See [The player](#the-player-and-flows).
@@ -199,17 +203,17 @@ A version that is not built shows "Version N is not built yet." and the command 
 
 ### Widths
 
-The width pill (top right of the canvas) has the presets 390 (Phone), 768 (Tablet) and 1280 (Desktop). A press changes the width in place, without reloading, and swaps the findings and marks to that width. The checks run at these three widths, and only there do their marks show.
+The width pill (top right of the canvas) has the presets 390 (Phone), 768 (Tablet), 1280 (Desktop) and 1920 (Wide). A press changes the width in place, without reloading, and swaps the findings and marks to that width. The checks run at these four widths, and only there do their marks show.
 
 The pill's **More** menu holds:
 
 - sizes by device: Phone 320, 390, 430; Tablet 768, 1024; Desktop 1280, 1440, 1920, 2560. A tick marks a width that is a breakpoint of the kit ("A breakpoint of the kit: an edit at this width starts here.");
 - **Custom width**: a number from 320 to 2560 px. Enter applies; the arrow keys step 1 px, with `Shift` 10 px. A preset typed becomes that preset;
-- **Cards**: 1, 2 or 3. One card shows the width you chose; two add the next preset up (or the one below when there is none); three show every preset. Cards are off while comparing. The cards keep the state; findings and marks stay with the width you chose;
+- **Cards**: 1, 2 or 3. One card shows the width you chose. The cards added beside it are at 390, 768 or 1280, never 1920: two cards add the next of these up (or the one below when there is none), three add the two others (beside 1920, the phone and the tablet). Cards are off while comparing. The cards keep the state; findings and marks stay with the width you chose;
 - **Every width**: zooms so the selected element shows in each card (Fit without a selection);
 - **Cards scroll together**: on by default with two or more cards; scrolling one puts the others at the same section. Kept in this browser.
 
-A width that is no preset gets its own button on the pill, and the checks' marks are hidden there ("The checks' marks are hidden at this width. They show at 390, 768 and 1280.").
+A width that is no preset gets its own button on the pill, and the checks' marks are hidden there ("The checks' marks are hidden at this width. They show at 390, 768, 1280 and 1920.").
 
 You can also drag the handle on a card's right edge, from 320 to 2560 px (it snaps to a preset within 8 px). At Fit the card grows on both sides so the edge stays under the pointer. With the keyboard the arrow keys move it 1 px, `Shift` 10 px.
 
@@ -219,11 +223,11 @@ A state pill shows the name of the state and lists the draft's states, with a ti
 
 ### Options and themes
 
-A version may have options, such as a light and a dark theme or two or three columns. Without options there is no Options pill and no row.
+A version may have options, such as a light and a dark theme or two or three columns. Without options there is no Options pill.
 
-- The Options pill (before the width pill) shows the number of options and a dot while values differ from the defaults. It opens and folds the row; the row stays as you left it in this browser.
-- Each option is a name with value buttons. A press switches every card in place and rewrites the address. A theme or token the project added carries a small plus.
-- The row ends with "Default" while all values are default, or "Reset", which shows the defaults and writes nothing. "Make default" is an editor step (see [editor](editor.md)).
+- The Options pill (before the width pill) shows the number of options and a dot while values differ from the defaults. It opens a menu.
+- The menu lists each option with its values, the one in use ticked. A pick switches every card in place and rewrites the address, and the menu stays open. A theme or token the project added carries a small plus.
+- While values differ from the defaults, the menu ends with "Reset", which shows the defaults and writes nothing. In Edit, on the latest version, it also has "Make default", which writes these values as the defaults; undo takes it back.
 - Options are not shown while comparing. The player keeps the option values in every address it writes; a screen whose version lacks an option shows its default.
 
 ### Zoom and Fit
@@ -243,7 +247,7 @@ Zooming never changes the prototype's real width.
 
 ### Panels
 
-Left of the canvas are Layers, Insert, Why and Notes; right are Properties, Changes, Checks, Claude, and Sketches for a craft draft. The left panel starts folded and the right starts on Checks. In Preview, Properties says "Switch to Edit and select an element to see its properties." The editing panes are in [editor](editor.md), [properties](properties.md), [history](history.md) and [claude](ask-claude.md).
+Left of the canvas are Drafts, Screens, Layers, Insert, Why and Notes; right are Properties, Changes, Checks, Chat, and Sketches for a craft draft. The left panel starts folded and the right starts on Checks. In Preview, Properties says "Switch to Edit and select an element to see its properties." The editing panes are in [editor](editor.md), [properties](properties.md), [history](history.md) and [claude](ask-claude.md).
 
 | Do | Result |
 | --- | --- |
@@ -258,14 +262,14 @@ Defaults are 248 px on the left and 312 px on the right. The smallest panel is 2
 
 The Checks tab shows, for the state and width you see:
 
-- tiles "To fix N" and "To review N" (a press shows only that tone), "Passed N" and the chip "Dismissed N", and "Full check ran `<time>` ago";
+- tiles "To fix N" and "To review N" (a press shows only that tone; "N of M" where the version has more at other widths or states), "Passed N" and the chip "Dismissed N", and "Full check ran `<time>` ago";
 - a card per finding, numbered like the pin on the canvas: the message, where it is, "Details" with the hint, the guideline and its sources ("Based on published guidance. Read more:" or "A kitvas heuristic: a starting value, not a published rule."), and the rule. The eye button "Dismiss this finding" keeps it in `waivers.json`; dismissed findings are under "Dismissed (N)" with "Reason: …";
-- "Also in other states": up to 3 links to other states and widths with findings, then "and N more places.";
+- "Also at other widths and states": up to 3 links to other states and widths with findings, then "and N more places.";
 - "Built from the `<kit>` kit.", "Not run: `<checks>`." and "Nothing to fix or review." where they apply;
 - "Not checked yet." with "Run the full check", or for a version not built "Next: run "kitvas build `<slug>`"";
 - a next step: run build, run check, ask Claude to fix what is marked, look at what is marked to review, or show it to someone.
 
-The numbered pins on the canvas are in the Checks lens. They show at 390, 768 and 1280 only. Every rule and what it means is in [checks](checks.md).
+The numbered pins on the canvas are in the Checks lens. They show at 390, 768, 1280 and 1920 only. Every rule and what it means is in [checks](checks.md).
 
 ### Notes
 
@@ -281,7 +285,7 @@ A craft draft has a Sketches pane. Before a pick it shows three sketches, each w
 
 Compare puts two versions of a draft on the canvas. The Compare menu in the bar lists the other versions, newest first, and "Version 0, the original" for a rework. While comparing the label reads "Comparing with version N" or "Comparing with the original", and "Stop comparing" is added. With no other version the button is off ("There is no other version to compare with yet."). The same links are in More.
 
-Two cards show: the compared version on the left and the version you were looking at on the right, each with its label and width. Both follow the width pill and the state. The Options pill, its row and the width cards are off while comparing, and so is Edit.
+Two cards show: the compared version on the left and the version you were looking at on the right, each with its label and width. Both follow the width pill and the state. The Options pill and the width cards are off while comparing, and so is Edit.
 
 A pill over the cards has the controls, shown when the compared version is built:
 
@@ -327,7 +331,9 @@ The address is `/play/<slug>?state=<id>&version=<N>&flow=<id>&opt-<id>=<value>`.
 
 One frame fills the window under a slim bar. There are no marks, outlines or panels. A version that is not built says "This screen is still building. It shows here when it is ready." and loads itself when ready.
 
-An element that leads somewhere (set with "Leads to" in the editor, see [properties](properties.md)) goes to its target when you press it, so the browser's Back works. A link to another state of the same draft keeps the version; another draft opens at its latest. A target that is gone shows "This link leads to a screen that is gone." The player reloads when a build of the draft ends or when the flows or the draft's links change.
+An element that leads somewhere (set with "Leads to" in the editor, see [properties](properties.md)) goes to its target when you press it, so the browser's Back works. A link to another state of the same draft keeps the version; another draft opens at its latest. A target that is gone shows "This link leads to a screen that is gone."
+
+In a flow, a link in the page whose address starts with `/` opens the screen that has that address. A fixed part wins over a `:name` part, and an element's own "Leads to" wins over an address. An address with no screen shows "No screen has the address <address>." The player reloads when a build of the draft ends or when the flows or the draft's links change.
 
 ### The bar
 
@@ -344,7 +350,17 @@ Below 768 px the words of the buttons, the step text and the flow name are hidde
 
 ### Flows
 
-A flow is a named walk through several screens, kept in `.kitvas/flows.json` (see [files](files.md)). You create and check flows with `kitvas flow new`, `remove`, `list` and `check`; see [commands](commands.md). The start page lists them.
+A flow is a named walk through several screens, kept in `.kitvas/flows.json` (see [files](files.md)). You make flows in the editor's Screens pane, or create and check them with `kitvas flow new`, `remove`, `list` and `check`; see [commands](commands.md). The start page lists them.
+
+A flow gives its screens addresses such as `/orders/:id`. An address starts with `/` and has no spaces. A new flow gives its first screen `/`.
+
+The Screens pane is the second icon of the left rail. It shows:
+
+- the flow, with **Play** and "New flow" (a name and **Create**);
+- its screens with their pictures and addresses, the start marked "Start"; a screen with no address says "No address", and one that nothing leads to "Nothing leads here";
+- under a screen's "Edit" button, its addresses (with a state where the screen has several), "Add address", "Make it the start" and "Leads to", the screens it links to;
+- "Addresses with no screen", the addresses that links use but no screen has, each with a pick of a screen;
+- "Add a screen", a screen and its address.
 
 ## Phone, tablet and desktop
 
@@ -358,4 +374,4 @@ The draft page changes with the window.
 
 The bar also follows its own width. Below 1320 px Claude's words and the session line go; below 1180 px the button words go in Preview; below 980 px all words go; below 960 px the findings word goes and the dot stays. The pills on the canvas lose parts as it narrows. Editing is in [editor](editor.md).
 
-The start page is one column below 640 px, the player drops its words below 768 px, and the info and kit pages reflow as described above.
+The start and kit pages put their filters on top below 1024 px, the player drops its words below 768 px, and the info pages reflow as described above.

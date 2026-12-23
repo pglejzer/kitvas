@@ -9,6 +9,7 @@
 // redraws the cards when the kit, the mode or a running edit changes what they offer.
 
 import { choiceStoreOf } from '../../options/choice.ts';
+import { askShut } from '../ask/model.ts';
 import type { EditorContext } from '../context.ts';
 import { requestFullCheck } from '../live/check.ts';
 import { el } from '../props/controls/controls.ts';
@@ -23,9 +24,13 @@ const REGION = '[data-shell="checks"]';
 /** The span of a card's own buttons, in front of the waiver's. */
 const OWN = 'checks-card-actions';
 
-/** What a card changes with: the kit, the mode, a running edit, the files, the lock, the version. */
+/**
+ * What a card changes with: the kit, the mode, a running edit, the files, the lock, the version,
+ * and whether the AI can be asked.
+ */
 const touches = (state: EditorState, previous: EditorState): boolean =>
   state.on !== previous.on ||
+  askShut(state) !== askShut(previous) ||
   state.edit !== previous.edit ||
   state.busy !== previous.busy ||
   state.etags !== previous.etags ||

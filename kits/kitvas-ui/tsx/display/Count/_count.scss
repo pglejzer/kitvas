@@ -1,0 +1,24 @@
+@use "../../../scss/core/mixins";
+
+.kit-count {
+  --_fill: #{mixins.rest(mixins.quiet-strong())};
+
+  justify-content: center;
+  min-width: var(--kit-size-chip);
+  padding: 0 var(--kit-space-4);
+  border-radius: var(--kit-radius-full);
+  font-weight: var(--kit-font-weight-medium);
+
+  &--review,
+  &--fix {
+    --_line: transparent;
+  }
+
+  &--review {
+    --_fill: var(--kit-color-review-soft);
+  }
+
+  &--fix {
+    --_fill: var(--kit-color-fix-soft);
+  }
+}

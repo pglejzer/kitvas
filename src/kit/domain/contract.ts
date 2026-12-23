@@ -56,6 +56,13 @@ export const PROJECT_PATH =
   /^(?!\/)(?!\.\/)(?!.*(?:^|\/)\.\.(?:\/|$))(?!.*:)(?!(?:.*\/)?node_modules(?:\/|$))[A-Za-z0-9_@.\-/[\]()]+$/;
 
 /**
+ * The root of a project that lies outside the folder kitvas runs in, from that folder: up and down
+ * again (`../design-system`), or absolute on another Windows drive (`D:/work/ds`).
+ */
+export const OUTSIDE_ROOT =
+  /^(?:[A-Za-z]:|\.\.(?:\/\.\.)*)(?:\/(?!\.{1,2}(?:\/|$))[^/\\:*?"<>|]+)*$/;
+
+/**
  * What a written kit's `import.from` and `runtime.styles.imports` name: a file of its own
  * `components/` folder, `components/Button` or `components/base.css`.
  */
@@ -81,12 +88,22 @@ export const ALIAS_NAME = /^(?![./])[A-Za-z0-9_@~#$.\-/]+(?<!\/)$/;
 
 const packageName = z.string().regex(PACKAGE_SPECIFIER);
 const projectPath = z.string().regex(PROJECT_PATH);
+const outsideRoot = z.string().regex(OUTSIDE_ROOT);
 
 const importSchema = z.strictObject({
   from: text,
   name: text.optional(),
   default: z.boolean().optional(),
 });
+
+/**
+ * A component's import: as any import, or a part the package exports only as a static member
+ * (`List.Item`): `name` is the export, `member` the part. Helpers and providers keep `importSchema`.
+ */
+const ComponentImportSchema = z.union([
+  importSchema,
+  z.strictObject({ from: text, name: jsName, member: jsName }),
+]);
 
 // The parts below are exported by name: `scripts/kit-schema.ts` names them under `$defs` of
 // `reference/kit.schema.json`, and `kit merge` checks a fragment's components and gaps with them.
@@ -153,6 +170,13 @@ export const ExampleSchema = z.strictObject({
    * shell, whose rules reach it (`.article-page .card`); the original is drawn inside them.
    */
   around: wrappersSchema.optional(),
+  /**
+   * The example opens itself at mount: the catalog presses the first closed expander button right
+   * after the first render, so every reader sees it open at rest.
+   */
+  opens: z.literal(true).optional(),
+  /** The example is drawn by the server renderer and put into the page as markup, scripts included. */
+  server: z.literal(true).optional(),
 });
 
 /** Where a `code` kit's component comes from in the project: its files or a library, never both. */
@@ -171,7 +195,7 @@ export const ComponentSchema = z.strictObject({
   name: componentName,
   category: z.enum(CATEGORIES),
   description: text,
-  import: importSchema,
+  import: ComponentImportSchema,
   parts: z.array(componentName).default([]),
   /**
    * The prop that sets the element's type, the boolean prop that hands drawing to the only child,
@@ -184,6 +208,11 @@ export const ComponentSchema = z.strictObject({
   examples: z.array(ExampleSchema).default([]),
   a11y: z.array(text).default([]),
   deprecated: z.boolean().default(false),
+  /**
+   * Draws no element of its own and fails when given a prop it passes on: the JSX runtime gives it
+   * no element id, and the editor picks its children. Written by the trial of `kit compile`.
+   */
+  unmarked: z.boolean().optional(),
   /** `code` kits: where the project has this component. */
   project: projectOriginSchema.optional(),
 });
@@ -328,8 +357,11 @@ export const KitSchema = z.strictObject({
     z.strictObject({ type: z.literal('builtin') }),
     /** A package in the project's `node_modules`, with the version installed when it was learned. */
     z.strictObject({ type: z.literal('npm'), package: packageName, version: text }),
-    /** A folder of the project's own components. */
-    z.strictObject({ type: z.literal('repo'), path: projectPath }),
+    /**
+     * A folder of a project's own components. `root` names that project when it is not the folder
+     * kitvas runs in; every project path of the kit starts there.
+     */
+    z.strictObject({ type: z.literal('repo'), root: outsideRoot.optional(), path: projectPath }),
     /** Written by an agent from a Figma file the person opens through their own Figma MCP. */
     z.strictObject({ type: z.literal('figma'), url: z.string().regex(FIGMA_URL) }),
     /** Written by an agent from pages kitvas scanned. */
@@ -342,10 +374,12 @@ export const KitSchema = z.strictObject({
     /**
      * Written by an agent from the code of a project folder, in any technology (`path`), or
      * compiled from an installed package, with the version installed when it was compiled
-     * (`package`, `version`): exactly one of the two (`kitIssue.codeSourceOneOf`).
+     * (`package`, `version`): exactly one of the two (`kitIssue.codeSourceOneOf`). `root` as in a
+     * `repo` source, only beside `path`.
      */
     z.strictObject({
       type: z.literal('code'),
+      root: outsideRoot.optional(),
       path: projectPath.optional(),
       package: packageName.optional(),
       version: text.optional(),
@@ -419,6 +453,15 @@ export function parseKitSource(raw: unknown, id: string): KitSource {
 export function parseKitResolve(raw: unknown): Kit['resolve'] {
   const parsed = z.object({ resolve: resolveSchema.optional() }).safeParse(raw);
   return parsed.success ? parsed.data.resolve : undefined;
+}
+
+/**
+ * Only the `root` of a kit.json's source, for the store, which reads a kit before it is checked.
+ * `undefined` for a kit without one, and for one the contract refuses.
+ */
+export function kitRoot(kitJson: unknown): string | undefined {
+  const parsed = z.object({ source: z.object({ root: outsideRoot }) }).safeParse(kitJson);
+  return parsed.success ? parsed.data.source.root : undefined;
 }
 
 /** How many of the contract's complaints a refused kit.json names, so one verify run shows most of them. */

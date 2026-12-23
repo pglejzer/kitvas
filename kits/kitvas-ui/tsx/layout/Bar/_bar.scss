@@ -1,0 +1,43 @@
+@use "../../../scss/core/mixins";
+
+// The bar at the top of a page: three slots, the middle one centred while there is room. On a
+// narrow page the slots wrap onto more lines instead of running over each other.
+.kit-bar {
+  @include mixins.on-panel;
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kit-space-4) var(--kit-space-12);
+  box-sizing: border-box;
+  min-height: var(--kit-size-bar);
+  padding: var(--kit-space-6) var(--kit-space-12);
+  border-bottom: 1px solid var(--kit-color-line);
+  background: var(--kit-color-panel);
+  color: var(--kit-color-ink);
+  font-family: var(--kit-font-body);
+
+  // In a Band the Band gives the ground and the line between bands. No weight of its own, so a
+  // page's class wins.
+  &:where(.kit-band *) {
+    border-bottom: 0;
+    background: transparent;
+  }
+
+  &__start,
+  &__middle,
+  &__end {
+    display: flex;
+    align-items: center;
+    gap: var(--kit-space-4);
+  }
+
+  &__start,
+  &__end {
+    flex: 1 1 0;
+  }
+
+  &__end {
+    justify-content: flex-end;
+  }
+}

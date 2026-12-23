@@ -1,5 +1,6 @@
 // The ds check of a draft's style sheets: colours and sizes come from the kit's tokens.
 
+import { NAMED_COLORS } from '../../../shared/index.ts';
 import type { Message, RawFinding, Severity } from '../findings/finding.ts';
 
 export type SizeToken = { name: string; value: number; unit: 'px' | 'rem' };
@@ -14,61 +15,25 @@ export type StyleInput = {
   sizes: SizeToken[];
 };
 
-const NAMED_COLORS = [
-  'aqua',
-  'beige',
-  'black',
-  'blue',
-  'brown',
-  'coral',
-  'crimson',
-  'cyan',
-  'fuchsia',
-  'gold',
-  'gray',
-  'green',
-  'grey',
-  'indigo',
-  'ivory',
-  'khaki',
-  'lavender',
-  'lime',
-  'magenta',
-  'maroon',
-  'navy',
-  'olive',
-  'orange',
-  'pink',
-  'purple',
-  'red',
-  'salmon',
-  'silver',
-  'teal',
-  'tomato',
-  'violet',
-  'white',
-  'yellow',
-];
-
 /** A declaration at the start of a line or after `{` or `;`: property and value. */
 const DECLARATION = /(?:^|[{;])\s*(\$[\w-]+|--?[A-Za-z_][\w-]*|[a-z][a-z-]*)\s*:([^;{}]*)/g;
 const HEX = /#[0-9a-fA-F]{3,8}\b/g;
 const COLOR_FUNCTION = /(?<![\w-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/gi;
-const NAMED = new RegExp(`(?<![\\w-])(?:${NAMED_COLORS.join('|')})(?![\\w-])`, 'gi');
+const NAMED = new RegExp(`(?<![\\w-])(?:${[...NAMED_COLORS.keys()].join('|')})(?![\\w-])`, 'gi');
 /** A whole name: one an SCSS `#{` continues (`--kit-size-#{$role}`) is not read. */
 const TOKEN = /var\(\s*(--kit-[A-Za-z0-9-]+)(?![A-Za-z0-9#-])/g;
 const VAR_CALL = /var\([^()]*\)/g;
 const LENGTH = /(-?\d*\.?\d+)(px|rem)\b/g;
 
 /** Which properties hold which kind of size, and the token names of that kind. */
-const SIZE_KINDS = [
+export const SIZE_KINDS = [
   {
     property: /^(?:margin|padding)(?:-[a-z-]+)?$|^(?:row-|column-)?gap$/,
     token: /space|spacing|gap|gutter/,
   },
   { property: /^border(?:-[a-z-]+)?-radius$/, token: /radius|round|corner/ },
   { property: /^font-size$/, token: /font-size|text-size|type-size/ },
-];
+] as const;
 
 const blank = (text: string): string => ' '.repeat(text.length);
 

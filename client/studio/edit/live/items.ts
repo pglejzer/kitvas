@@ -133,14 +133,6 @@ export function codeItem(finding: LiveCodeFinding): LiveItem {
   };
 }
 
-/** The files whose ETag is new or changed since `before`. */
-export function changedFiles(
-  before: Readonly<Record<string, string>>,
-  after: Readonly<Record<string, string>>,
-): string[] {
-  return Object.keys(after).filter((file) => before[file] !== after[file]);
-}
-
 /**
  * The code items by file after an applied request: every file it wrote, and every file a finding
  * names, gets the request's findings in place of the earlier ones (a file with none drops out).

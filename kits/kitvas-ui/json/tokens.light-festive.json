@@ -1,0 +1,140 @@
+{
+  "color": {
+    "$type": "color",
+    "canvas": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.984,
+          0.965,
+          0.933
+        ]
+      }
+    },
+    "accent": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.722,
+          0.125,
+          0.173
+        ]
+      }
+    },
+    "accentSoft": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.722,
+          0.125,
+          0.173
+        ],
+        "alpha": 0.1
+      }
+    },
+    "select": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.769,
+          0.133,
+          0.184
+        ]
+      }
+    }
+  },
+  "inverse": {
+    "$type": "color",
+    "canvas": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.051,
+          0.141,
+          0.102
+        ]
+      }
+    },
+    "panel": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.098,
+          0.227,
+          0.173
+        ]
+      }
+    },
+    "raised": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.11,
+          0.247,
+          0.188
+        ]
+      }
+    },
+    "raisedStrong": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.145,
+          0.314,
+          0.239
+        ]
+      }
+    },
+    "pressed": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.176,
+          0.373,
+          0.286
+        ]
+      }
+    },
+    "line": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.133,
+          0.294,
+          0.227
+        ]
+      }
+    },
+    "accent": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.957,
+          0.761,
+          0.267
+        ]
+      }
+    },
+    "onAccent": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.137,
+          0.086,
+          0
+        ]
+      }
+    },
+    "accentSoft": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.957,
+          0.761,
+          0.267
+        ],
+        "alpha": 0.16
+      }
+    }
+  }
+}

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { pickShot } from '../../../src/studio/api/version-checks.ts';
+import { serializeJson } from '../../../src/drafts/index.ts';
+import { pickShot, versionChecks } from '../../../src/studio/api/version-checks.ts';
+import { shopDraft } from '../../helpers/draft/drafts.ts';
+import { checksOf } from '../../helpers/studio/findings.ts';
 
 const shot = (state: string, width: number) => ({
   state,
@@ -28,6 +31,14 @@ test('a shot the file lists but the disk lacks is not offered', () => {
     pickShot(shots, () => false),
     null,
   );
+});
+
+test('a version says its counts, and whether a check was skipped', () => {
+  const { store } = shopDraft();
+  const checks = { ...checksOf([]).checks, a11y: 'skipped' } as const;
+  const file = serializeJson(checksOf([], { checks }));
+  store.writeText('shop', 'v1/build/json/checks.json', file);
+  assert.deepEqual(versionChecks(store, 'shop', 1).check, { fix: 0, review: 0, partly: true });
 });
 
 test('a path outside build/shots is never offered', () => {

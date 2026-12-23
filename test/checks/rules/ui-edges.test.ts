@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { UI_EDGES_RULES } from '../../../src/checks/domain/rules/ui-edges.ts';
-import type { FactNode, FixedBar, NodeStyle, RawFinding } from '../../../src/checks/index.ts';
+import type {
+  Box,
+  FactNode,
+  FixedBar,
+  NodeStyle,
+  RawFinding,
+  StateRead,
+} from '../../../src/checks/index.ts';
 import { node, page, text, visit } from './facts.ts';
 
 function run(id: string, nodes: FactNode[], fixed: FixedBar[] = [], width = 1280): RawFinding[] {
@@ -367,6 +374,11 @@ test('frame-on-edge: a band with the ground of its parent and no image or layer 
   assert.deepEqual(run('ui/frame-on-edge', bandAndFrame({}, 400)), []);
 });
 
+test('frame-on-edge: a section with no fill of its own on a grey page is no ground', () => {
+  const page = { ground: '#f6f7f9ff' };
+  assert.deepEqual(run('ui/frame-on-edge', bandAndFrame(page, 100, 300, true)), []);
+});
+
 test('frame-on-edge: a ground no wider than the frame gives nothing', () => {
   const nodes = [
     node({
@@ -473,4 +485,102 @@ test('faint-divider: a thick border is no divider', () => {
     style: { border: [4, 4, 4, 4], ...FAINT },
   });
   assert.deepEqual(run('ui/faint-divider', [card]), []);
+});
+
+const ROW_LINE = {
+  border: [0, 0, 1, 0] as [number, number, number, number],
+  borderColor: '#ccccccff',
+};
+
+/** A list 300 px wide at 40 px; a row holds a control, whose own box is `control`. */
+function list(
+  rows: number,
+  control: Box,
+  ks = (at: number) => `sections/L:ul/li${at}/a`,
+): FactNode[] {
+  return [
+    node({ tag: 'ul', box: [40, 0, 300, rows * 40] }),
+    ...Array.from({ length: rows }, (_, at) => [
+      node({ tag: 'li', parent: 0, box: [40, at * 40, 300, 40], style: ROW_LINE }),
+      node({
+        tag: 'a',
+        parent: 1 + at * 2,
+        ks: ks(at),
+        box: [control[0], at * 40 + control[1], control[2], control[3]],
+      }),
+    ]).flat(),
+  ];
+}
+
+/** The control of row `at` under the pointer, its own box filled. */
+function hovered(at: number, box: Box): StateRead {
+  return {
+    node: 2 + at * 2,
+    state: 'hover',
+    on: false,
+    name: `Row ${at}`,
+    texts: [],
+    fill: { node: 2 + at * 2, box },
+  };
+}
+
+function runHover(nodes: FactNode[], reads: StateRead[]): RawFinding[] {
+  const rule = UI_EDGES_RULES.find((entry) => entry.id === 'ui/hover-past-lines');
+  assert.ok(rule);
+  return rule.run(visit(page(nodes, { viewport: [1280, 800], states: reads })));
+}
+
+test('hover-past-lines: a fill 16 px past the lines on both sides is reported', () => {
+  const found = runHover(list(1, [24, 0, 332, 39]), [hovered(0, [24, 0, 332, 39])]);
+  assert.equal(found.length, 1);
+  assert.equal(found[0]?.rule, 'ui/hover-past-lines');
+  assert.equal(found[0]?.severity, 'review');
+  assert.equal(found[0]?.element, 'sections/L:ul/li0/a');
+  assert.deepEqual(found[0]?.message, {
+    key: 'checkRule.uiHoverPastLines',
+    params: { name: 'Row 0' },
+  });
+  assert.deepEqual(found[0]?.hint.params, { over: 16 });
+});
+
+test('hover-past-lines: a fill as wide as the lines gives nothing', () => {
+  assert.deepEqual(runHover(list(1, [40, 0, 300, 39]), [hovered(0, [40, 0, 300, 39])]), []);
+});
+
+test('hover-past-lines: a fill narrower than its line (a tab on a line) gives nothing', () => {
+  assert.deepEqual(runHover(list(1, [100, 0, 100, 39]), [hovered(0, [100, 0, 100, 39])]), []);
+});
+
+test('hover-past-lines: lines inset in a list whose edge the fill meets give nothing', () => {
+  const nodes = [
+    node({ tag: 'ul', box: [40, 0, 300, 40] }),
+    node({ tag: 'li', parent: 0, box: [56, 0, 268, 40], style: ROW_LINE }),
+    node({ tag: 'a', parent: 0, box: [40, 0, 300, 39] }),
+  ];
+  assert.deepEqual(runHover(nodes, [hovered(0, [40, 0, 300, 39])]), []);
+});
+
+test('hover-past-lines: a card with a border on four sides near by is no line', () => {
+  const nodes = list(1, [24, 0, 332, 39]);
+  nodes[1] = node({ tag: 'li', parent: 0, box: [40, 0, 300, 40], style: { border: [1, 1, 1, 1] } });
+  assert.deepEqual(runHover(nodes, [hovered(0, [24, 0, 332, 39])]), []);
+});
+
+test('hover-past-lines: the line of the filled row itself is no line', () => {
+  const nodes = list(1, [24, 0, 332, 39]);
+  const read: StateRead = {
+    ...hovered(0, [24, 0, 332, 40]),
+    fill: { node: 1, box: [24, 0, 332, 40] },
+  };
+  assert.deepEqual(runHover(nodes, [read]), []);
+});
+
+test('hover-past-lines: four rows of one mapped list are one finding', () => {
+  const box: Box = [24, 0, 332, 39];
+  const reads = [0, 1, 2, 3].map((at) => hovered(at, [24, at * 40, 332, 39]));
+  const found = runHover(
+    list(4, box, () => 'sections/L:ul/li/a'),
+    reads,
+  );
+  assert.equal(found.length, 1);
 });

@@ -35,6 +35,15 @@ function request(overrides: Partial<RequestView> = {}): RequestView {
         changes: [{ kind: 'text', id: ID, value: label }],
       })),
     },
+    ai: null,
+    follows: null,
+    images: [],
+    steps: [],
+    changed: false,
+    decision: null,
+    by: null,
+    team: false,
+    parts: [],
     ...overrides,
   };
 }

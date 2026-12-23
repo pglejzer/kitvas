@@ -1,5 +1,5 @@
 // The width cards on the canvas (spec 4c, goal 4; plan 16, task B): the Cards pill shows one card
-// (the width shown), two (that and the next preset) or all three presets side by side, and
+// (the width shown), two (that and the next card width) or three side by side, and
 // "Every width" shows all three zoomed to the selection. The card of the width shown is the
 // server's `current` frame and follows the width pill; the others are frames of the version at a
 // preset each, on channels of their own. Cards are added and removed, never moved, so no frame

@@ -2,7 +2,14 @@
 // version's `src/img/`. The route checks the size, that the bytes are what the type says, and makes
 // the stored name; the write is the store's (`src/edit/adapters/image-files.ts`).
 
-import { type DraftStore, latestVersion, loadDraft } from '../../../drafts/index.ts';
+import {
+  type DraftStore,
+  latestVersion,
+  loadDraft,
+  MAX_IMAGE_BYTES,
+  safeImageName,
+  sniffImageType,
+} from '../../../drafts/index.ts';
 import { IMAGE_FILE } from '../../../edit/index.ts';
 import { KitvasError, type Translate } from '../../../shared/index.ts';
 import { RequestError } from '../../http/problem.ts';
@@ -14,8 +21,6 @@ import {
   findDuplicate,
   type ImageStore,
   looksLikeMarkup,
-  safeImageName,
-  sniffImageType,
 } from './image-rules.ts';
 import {
   IMAGE_BODY_LIMIT,
@@ -24,7 +29,6 @@ import {
   ImageListSchema,
   ImageUploadRequestSchema,
   ImageUploadSchema,
-  MAX_IMAGE_BYTES,
 } from './image-schemas.ts';
 
 export type ImageRouteDeps = {

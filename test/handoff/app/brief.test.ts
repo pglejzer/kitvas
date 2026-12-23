@@ -1,232 +1,34 @@
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { test } from 'node:test';
-import { createDraft, type DraftStore, pickSketch } from '../../../src/drafts/index.ts';
-import {
-  type BriefDeps,
-  handoffDecisions,
-  writeBrief,
-} from '../../../src/handoff/app/code/brief.ts';
+import { createDraft, pickSketch, setLink } from '../../../src/drafts/index.ts';
+import { handoffDecisions, writeBrief } from '../../../src/handoff/app/code/brief.ts';
 import { splitAddedTokens } from '../../../src/handoff/domain/code/brief.ts';
-import type { ProjectListing } from '../../../src/handoff/domain/code/listing.ts';
-import type { TargetFacts } from '../../../src/handoff/domain/code/target.ts';
-import { createFolderKitStore } from '../../../src/kit/adapters/folder-store.ts';
-import type { KitStore, ProjectSetup } from '../../../src/kit/index.ts';
 import { KitvasError } from '../../../src/shared/index.ts';
+import { NO_FILES, NOW, TINY, tempDrafts, writeVersionFiles } from '../../helpers/draft/drafts.ts';
+import { FIXTURE_KITS } from '../../helpers/kit/kits.ts';
 import {
-  GOOD_LAYOUT,
-  NOW,
-  TINY,
-  tempDrafts,
-  writeVersionFiles,
-} from '../../helpers/draft/drafts.ts';
-import { FIXTURE_KITS, tinyKitJson } from '../../helpers/kit/kits.ts';
-
-const D = '.kitvas/drafts/shop/v1';
-const RULES = '/plugin/reference/handoff-code.md';
-
-const TARGET: TargetFacts = {
-  schemaVersion: 1,
-  base: '',
-  root: ['src/'],
-  packages: [],
-  extensions: [],
-  folders: [],
-  tokens: [],
-  conventions: [],
-  git: true,
-  capped: false,
-};
-
-const HERO = [
-  "import { Button } from '@kit';",
-  "import { Badge } from '../parts/Badge.tsx';",
-  '',
-  'export function Hero() {',
-  '  return (',
-  '    <section className="hero" style={{ gap: \'var(--kit-space-sm)\' }}>',
-  '      <Button>Buy</Button>',
-  '      <Button>Later</Button>',
-  '      <Badge />',
-  '    </section>',
-  '  );',
-  '}',
-].join('\n');
-const ORDER = [
-  "import { Button, Icon } from '@kit';",
-  '',
-  'export function OrderSummary() {',
-  '  return (',
-  '    <aside className="order-summary">',
-  '      <Icon name="check" />',
-  '      <Button>Pay</Button>',
-  '    </aside>',
-  '  );',
-  '}',
-].join('\n');
-const BADGE =
-  "export function Badge() { return <b style={{ color: 'var(--kit-color-ink)' }}>New</b>; }";
-const HERO_SCSS =
-  '.hero { color: var(--kit-color-ink); padding-inline: var(--kit-space-sm); margin: var(--kit-nothing); }';
-const ORDER_SCSS = '.order-summary { padding-inline: var(--kit-space-sm); }';
-
-type Entry = [id: string, file: string, tag: string];
-const HERO_FILE = 'src/tsx/sections/Hero.tsx';
-const ORDER_FILE = 'src/tsx/sections/OrderSummary.tsx';
-const IDS: Entry[] = [
-  ['sections/Hero:section', HERO_FILE, 'section'],
-  ['sections/Hero:section/Button', HERO_FILE, 'Button'],
-  ['sections/Hero:section/Button.2', HERO_FILE, 'Button'],
-  ['sections/Hero:section/Badge', HERO_FILE, 'Badge'],
-  ['sections/OrderSummary:aside', ORDER_FILE, 'aside'],
-  ['sections/OrderSummary:aside/Icon', ORDER_FILE, 'Icon'],
-  ['sections/OrderSummary:aside/Button', ORDER_FILE, 'Button'],
-  ['index:Hero', 'src/tsx/index.tsx', 'Hero'],
-];
-
-const idsFile = (entries: Entry[]): string =>
-  JSON.stringify({
-    schemaVersion: 1,
-    ids: Object.fromEntries(
-      entries.map(([id, file, tag]) => [id, { file, line: 1, column: 1, tag }]),
-    ),
-  });
-
-/** A project as the files port sees it: the paths it holds, nothing on disk. */
-function fakeProject(paths: string[]): ProjectSetup {
-  const set = new Set(paths);
-  const under = (rel: string): string[] =>
-    paths
-      .filter((path) => path.startsWith(`${rel}/`))
-      .map((path) => path.slice(rel.length + 1))
-      .sort();
-  return {
-    exists: (rel) => set.has(rel) || paths.some((path) => path.startsWith(`${rel}/`)),
-    realInside: () => true,
-    packageVersion: () => undefined,
-    packageDependencies: () => [],
-    listFiles: under,
-    walk: (rel) => (rel === '' ? [...paths].sort() : under(rel)),
-    size: () => undefined,
-    readBytes: () => undefined,
-    packageStyles: () => [],
-  };
-}
-
-const PROJECT = [
-  `${D}/build/shots/default-1280.png`,
-  `${D}/build/shots/default-390.png`,
-  `${D}/build/shots/notes.txt`,
-  `${D}/src/json/states.json`,
-  `${D}/src/img/logo.svg`,
-  `${D}/src/tsx/index.tsx`,
-  `${D}/${HERO_FILE}`,
-  `${D}/${ORDER_FILE}`,
-  `${D}/src/tsx/parts/Badge.tsx`,
-  `${D}/src/scss/index.scss`,
-  `${D}/src/scss/sections/hero.scss`,
-  `${D}/src/scss/sections/order-summary.scss`,
-  'src/components/Button.tsx',
-  'src/app/page.tsx',
-  '.env',
-];
-
-const DECISIONS = [
-  '---',
-  'kit: tiny',
-  '---',
-  '# Project decisions',
-  '',
-  '## Kits',
-  '- Use tiny (2026-11-01)',
-  '',
-  '## Handoff',
-  '- Write new screens under src/app (2026-11-25)',
-  '- Scripts: npm run lint',
-  '',
-  '## Other',
-  '- Later (2026-11-26)',
-].join('\n');
-
-type Counter = { listings: number };
-
-function depsFor(
-  store: DraftStore,
-  kits: KitStore,
-  counter: Counter = { listings: 0 },
-  paths: string[] = PROJECT,
-): BriefDeps {
-  return {
-    drafts: store,
-    kits,
-    files: fakeProject(paths),
-    decisions: () => DECISIONS,
-    rules: RULES,
-    target: () => TARGET,
-    listing: (): ProjectListing => {
-      counter.listings += 1;
-      return { schemaVersion: 1, watched: true, files: { [`f${counter.listings}`]: '1:a' } };
-    },
-  };
-}
-
-const tiny = (): KitStore => createFolderKitStore(FIXTURE_KITS);
-
-type KitJson = Record<string, unknown>;
-
-/** The tiny kit with its kit.json changed and extra JSON files and additions on top. */
-function withKit(
-  edit: (json: KitJson) => void,
-  extra: { json?: Record<string, unknown>; additions?: unknown } = {},
-): KitStore {
-  const base = tiny();
-  const json = tinyKitJson();
-  edit(json);
-  return {
-    ...base,
-    read(id) {
-      const files = base.read(id);
-      return files === undefined ? undefined : { ...files, kitJson: json };
-    },
-    readJson: (id, rel) => extra.json?.[rel] ?? base.readJson(id, rel),
-    ...(extra.additions === undefined
-      ? {}
-      : { readAdditions: () => ({ json: extra.additions, dir: '/additions/tiny' }) }),
-  };
-}
-
-function screen(options: {
-  kind?: 'screen' | 'rework';
-  hero?: string;
-  ids?: Entry[];
-  built?: boolean;
-}) {
-  const { store } = tempDrafts();
-  createDraft(store, {
-    slug: 'shop',
-    title: 'Shop',
-    kit: TINY,
-    now: NOW,
-    ...(options.kind === 'rework' ? ({ kind: 'rework', rework: { source: 'url' } } as const) : {}),
-  });
-  writeVersionFiles(store, 'shop', 1, {
-    'md/layout.md': GOOD_LAYOUT,
-    [HERO_FILE]: options.hero ?? HERO,
-    [ORDER_FILE]: ORDER,
-    'src/tsx/parts/Badge.tsx': BADGE,
-    'src/scss/sections/hero.scss': HERO_SCSS,
-    'src/scss/sections/order-summary.scss': ORDER_SCSS,
-    'why/Hero.json': '{}',
-    ...(options.built === false ? {} : { 'build/json/ids.json': idsFile(options.ids ?? IDS) }),
-  });
-  return store;
-}
-
-const WRITE = { to: './src/app/', scope: 'named', files: ['src\\components\\Button.tsx'] } as const;
-
-function failsWith(code: string): (error: unknown) => boolean {
-  return (error) => error instanceof KitvasError && error.code === code;
-}
+  type Counter,
+  D,
+  DECISIONS,
+  depsFor,
+  type Entry,
+  failsWith,
+  fakeProject,
+  HERO,
+  HERO_FILE,
+  IDS,
+  idsFile,
+  ORDER,
+  ORDER_FILE,
+  PROJECT,
+  RULES,
+  screen,
+  TARGET,
+  tiny,
+  WRITE,
+  withKit,
+} from './brief-fixtures.ts';
 
 test('a screen draft: sections, components, tokens, shots and the write set', () => {
   const store = screen({});
@@ -314,27 +116,40 @@ test('a token the project added is listed apart, to create, and a draft with non
 });
 
 test('the brief points at the person own component', () => {
-  const projectOf = (source: Record<string, unknown>, origin: unknown): unknown => {
-    const kits = withKit((json) => {
-      json.source = source;
-      json.runtime = { entry: 'generated/kit.ts', styles: { files: [] } };
-      // The tiny kit's icon component is not among the components below.
-      json.icons = undefined;
-      json.components = [
-        {
-          name: 'Button',
-          category: 'action',
-          description: 'Starts an action.',
-          import: { from: 'components/Button', name: 'Button' },
-          props: [{ name: 'children', type: 'node', required: true }],
-          ...(origin === undefined ? {} : { project: origin }),
-        },
-      ];
-    });
+  const workspace = resolve('/work');
+  /** `project` is what the kit is made from, `to` the project of `--root`. */
+  const projectOf = (
+    source: Record<string, unknown>,
+    origin: unknown,
+    { project = workspace, to }: { project?: string; to?: string } = {},
+  ): unknown => {
+    const kits = withKit(
+      (json) => {
+        json.source = source;
+        json.runtime = { entry: 'generated/kit.ts', styles: { files: [] } };
+        // The tiny kit's icon component is not among the components below.
+        json.icons = undefined;
+        json.components = [
+          {
+            name: 'Button',
+            category: 'action',
+            description: 'Starts an action.',
+            import: {
+              from: source.type === 'repo' ? 'src/ui/Button' : 'components/Button',
+              name: 'Button',
+            },
+            props: [{ name: 'children', type: 'node', required: true }],
+            ...(origin === undefined ? {} : { project: origin }),
+          },
+        ];
+      },
+      { folders: { project, workspace } },
+    );
     const { brief } = writeBrief(depsFor(screen({}), kits), {
       slug: 'shop',
       write: { to: 'src/app', scope: 'new', files: [] },
       base: '',
+      ...(to === undefined ? {} : { root: { path: to, here: workspace } }),
     });
     return brief.components.find((item) => item.name === 'Button')?.project;
   };
@@ -347,6 +162,17 @@ test('the brief points at the person own component', () => {
   assert.equal(projectOf(code, { package: '@acme/ui', name: 'Button' }), '@acme/ui#Button');
   assert.equal(projectOf(code, undefined), null);
   assert.equal(projectOf({ type: 'images' }, undefined), null);
+
+  // The kit's own module is one only in the project the kit is made from.
+  const project = resolve('/ds');
+  const vue = { files: ['src/app/button.vue'] };
+  const outside = { ...code, root: '../ds' };
+  assert.equal(projectOf(outside, vue, { project }), null);
+  assert.equal(projectOf(outside, vue, { project, to: resolve('/shop') }), null);
+  assert.equal(projectOf(outside, vue, { project, to: project }), 'src/app/button.vue');
+  const repo = { type: 'repo', path: 'src/ui' };
+  assert.equal(projectOf(repo, undefined), 'src/ui/Button#Button');
+  assert.equal(projectOf(repo, undefined, { to: resolve('/shop') }), null);
 });
 
 test('a component that is a project addition says so', () => {
@@ -406,17 +232,31 @@ test('a kit from a package names the project module and the project variable beh
           import: { from: '@acme/ui/Icon' },
           props: [{ name: 'name', type: 'string', required: true }],
         },
+        {
+          name: 'ListItem',
+          category: 'display',
+          description: 'One row of a list.',
+          import: { from: '@acme/ui', name: 'List', member: 'Item' },
+          props: [{ name: 'children', type: 'node' }],
+        },
       ];
     },
     { json: { 'json/css-vars.json': { 'color.ink': '--acme-ink' } } },
   );
-  const { brief } = writeBrief(depsFor(screen({}), kits), {
+  const hero = HERO.replace('import { Button }', 'import { Button, ListItem }');
+  const ids: Entry[] = [...IDS, ['sections/Hero:section/ListItem', HERO_FILE, 'ListItem']];
+  const { brief } = writeBrief(depsFor(screen({ hero, ids }), kits), {
     slug: 'shop',
     write: { to: 'src/app', scope: 'new', files: [] },
     base: '',
   });
   const byName = Object.fromEntries(brief.components.map((item) => [item.name, item.project]));
-  assert.deepEqual(byName, { Badge: null, Button: '@acme/ui#Button', Icon: '@acme/ui/Icon' });
+  assert.deepEqual(byName, {
+    Badge: null,
+    Button: '@acme/ui#Button',
+    Icon: '@acme/ui/Icon',
+    ListItem: '@acme/ui#List.Item',
+  });
   const byVar = Object.fromEntries(brief.tokens.map((item) => [item.var, item.project]));
   assert.deepEqual(byVar, { '--kit-color-ink': '--acme-ink', '--kit-space-sm': null });
   // Every kit component is the project's own: the kit's code is not handed on.
@@ -465,6 +305,77 @@ test('a version with options hands off the default of each; one without has no o
   });
   const { brief } = writeBrief(depsFor(store, tiny()), input);
   assert.deepEqual(brief.options, [{ id: 'columns', default: '3' }]);
+});
+
+test('a version whose option theme offers a theme with swaps carries the proposal; one without has none', () => {
+  const input = {
+    slug: 'shop',
+    write: { to: 'src/app', scope: 'new' as const, files: [] },
+    base: '',
+  };
+  const work = resolve('/work');
+  const swaps = [
+    { color: '#fff', role: 'ground', value: '#101820' },
+    { color: '#112233', role: 'text', value: '#eeeeee' },
+  ];
+  const kits = withKit(() => {}, {
+    folders: { project: work, workspace: work },
+    theme: {
+      tokens: { 'tokens.dusk.json': {} },
+      colors: { 'colors.dusk.json': { schemaVersion: 1, swaps } },
+    },
+  });
+  const css =
+    '.a{background:#fff}.b{background:#fff}.c{background:#fff}.d{background:#fff}.btn{color:#112233}';
+  const deps = {
+    ...depsFor(screen({}), kits),
+    projectFiles: () => ({
+      ...NO_FILES(work),
+      readBytes: (file: string) =>
+        file.endsWith('/build/css/kit.css') ? new TextEncoder().encode(css) : undefined,
+    }),
+  };
+  const withTheme = (store: ReturnType<typeof screen>) =>
+    writeVersionFiles(store, 'shop', 1, {
+      'src/json/options.json': JSON.stringify({
+        schemaVersion: 1,
+        options: [
+          {
+            id: 'theme',
+            label: 'Theme',
+            default: 'default',
+            values: [
+              { id: 'default', label: 'Default' },
+              { id: 'dusk', label: 'Dusk' },
+            ],
+          },
+        ],
+      }),
+    });
+  const store = screen({});
+  withTheme(store);
+  const { brief } = writeBrief({ ...deps, drafts: store }, input);
+  assert.deepEqual(brief.proposal, {
+    themes: ['dusk'],
+    swaps: [
+      {
+        var: '--kit-swap-ground-ffffff',
+        color: '#ffffff',
+        role: 'ground',
+        values: { dusk: '#101820' },
+        selectors: ['.a', '.b', '.c'],
+      },
+      {
+        var: '--kit-swap-text-112233',
+        color: '#112233',
+        role: 'text',
+        values: { dusk: '#eeeeee' },
+        selectors: ['.btn'],
+      },
+    ],
+  });
+  // The same kit, a draft with no option theme: no proposal.
+  assert.equal('proposal' in writeBrief({ ...deps, drafts: screen({}) }, input).brief, false);
 });
 
 test('a version with shared values lists each with the files that set and read it', () => {
@@ -771,6 +682,53 @@ test('the board beside the page stays out of the brief: it hands off the page on
     base: '',
   });
   assert.equal(JSON.stringify(brief).includes('board'), false);
+});
+
+test('a flow gives the brief the addresses of its screens and what the draft leads to', () => {
+  const links = "const links = [{ href: '/orders/12' }, { href: '/nowhere' }];";
+  const store = screen({ hero: `${HERO}\n${links}` });
+  createDraft(store, { slug: 'cart', title: 'Cart', kit: TINY, now: NOW });
+  setLink(store, 'shop', 'sections/Hero:section/Button', { draft: 'cart' }, NOW);
+  const flow = {
+    id: 'buy',
+    name: 'Buy',
+    start: { draft: 'shop' },
+    routes: [
+      { path: '/', to: { draft: 'shop' } },
+      { path: '/orders/:id', to: { draft: 'cart' } },
+    ],
+  };
+  const deps = depsFor(store, tiny());
+  const { brief } = writeBrief(
+    { ...deps, flows: () => ({ schemaVersion: 1, flows: [flow] }) },
+    { slug: 'shop', write: { to: 'src/app', scope: 'new', files: [] }, base: '' },
+  );
+  assert.deepEqual(brief.flows, [
+    {
+      id: 'buy',
+      name: 'Buy',
+      screens: [
+        { draft: 'shop', title: 'Shop', paths: ['/'], start: true, current: true },
+        { draft: 'cart', title: 'Cart', paths: ['/orders/:id'], start: false, current: false },
+      ],
+      leads: [
+        { by: 'link', at: 'sections/Hero:section/Button', to: 'cart', path: '/orders/:id' },
+        { by: 'address', at: '/orders/12', to: 'cart', path: '/orders/:id' },
+      ],
+      missing: ['/nowhere'],
+    },
+  ]);
+});
+
+test('a draft that no flow holds has no flows in its brief', () => {
+  const store = screen({});
+  createDraft(store, { slug: 'cart', title: 'Cart', kit: TINY, now: NOW });
+  const other = { id: 'buy', name: 'Buy', start: { draft: 'cart' }, routes: [] };
+  const { brief } = writeBrief(
+    { ...depsFor(store, tiny()), flows: () => ({ schemaVersion: 1, flows: [other] }) },
+    { slug: 'shop', write: { to: 'src/app', scope: 'new', files: [] }, base: '' },
+  );
+  assert.equal('flows' in brief, false);
 });
 
 test('the decisions are the bullets under Handoff, without their dates', () => {

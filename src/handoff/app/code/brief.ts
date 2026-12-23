@@ -3,6 +3,7 @@
 // `target.json` (the facts of the project) and `before.json` (the project's listing before anything
 // is written). Everything is written inside the draft's version folder; nothing in the project.
 
+import { resolve } from 'node:path';
 import { idEntries, sharedUses } from '../../../checks/index.ts';
 import {
   type DraftStore,
@@ -15,6 +16,7 @@ import {
   sectionPaths,
   serializeJson,
   sketchFile,
+  type TailwindFiles,
   tailwindFacts,
 } from '../../../drafts/index.ts';
 import {
@@ -25,13 +27,15 @@ import {
   type ProjectSetup,
 } from '../../../kit/index.ts';
 import type { IdsFile } from '../../../render/index.ts';
-import { KitvasError } from '../../../shared/index.ts';
+import { type FlowsFile, KitvasError, sameFolder } from '../../../shared/index.ts';
 import { absoluteBrief, type CodeBrief, splitAddedTokens } from '../../domain/code/brief.ts';
 import type { ProjectListing, WriteSet } from '../../domain/code/listing.ts';
 import { isInsideProject, isProtectedPath, normalizeFolder } from '../../domain/code/scope.ts';
 import type { TargetFacts } from '../../domain/code/target.ts';
 import { componentUses, tokenUsesOf, type UseSource } from '../../domain/code/uses.ts';
+import { briefFlows } from './flows.ts';
 import { listProject } from './list-project.ts';
+import { proposalOf } from './proposal.ts';
 import { readTarget } from './read-target.ts';
 
 export type BriefDeps = {
@@ -41,8 +45,12 @@ export type BriefDeps = {
   files: ProjectSetup;
   /** The files of the folder kitvas runs in, where the draft is; `files` when the project is that folder. */
   here?: ProjectSetup;
+  /** The files of any folder: the kit's own project may be neither of the two. */
+  projectFiles: TailwindFiles;
   /** The text of `.kitvas/decisions.md`; undefined when there is none. */
   decisions(): string | undefined;
+  /** The flows of the folder kitvas runs in, where the drafts are. */
+  flows(): FlowsFile;
   /** Absolute path of the plugin's `reference/handoff-code.md`; `kitCode` too may point outside the project. */
   rules: string;
   /** The facts and the listing of the project; the real ones unless a test hands in its own. */
@@ -125,11 +133,16 @@ function builtIds(drafts: DraftStore, slug: string, base: string): IdsFile {
 
 /**
  * Where a kit component's module is in the project, for a kit learned from a package or a folder:
- * `@mui/material#Button`, or the module alone when the kit names no export.
+ * `@mui/material#Button`, or the module alone when the kit names no export. A module of the kit's
+ * own project is one only for a hand-off to that project (`target`); a package's is one anywhere.
  */
-function projectModule(loaded: LoadedKit, name: string): string | null {
+function projectModule(loaded: LoadedKit, name: string, target: string | undefined): string | null {
   const { source } = loaded.kit;
   const component = loaded.kit.components.find((candidate) => candidate.name === name);
+  if (source.type === 'code' || source.type === 'repo') {
+    if (loaded.project === undefined || target === undefined) return null;
+    if (!sameFolder(loaded.project, resolve(target))) return null;
+  }
   if (source.type === 'code') {
     // The person's own component: its first file or its library, and the name the project writes.
     const origin = component?.project;
@@ -139,8 +152,10 @@ function projectModule(loaded: LoadedKit, name: string): string | null {
   }
   if (source.type !== 'npm' && source.type !== 'repo') return null;
   if (component === undefined) return null;
-  const { from, name: exported } = component.import;
-  return exported === undefined ? from : `${from}#${exported}`;
+  const imported = component.import;
+  const { from, name: exported } = imported;
+  if (exported === undefined) return from;
+  return 'member' in imported ? `${from}#${exported}.${imported.member}` : `${from}#${exported}`;
 }
 
 /**
@@ -275,7 +290,10 @@ export function writeBrief(
       name: used.name,
       from: used.from,
       origin,
-      project: origin === 'kit' ? projectModule(loaded, used.name) : null,
+      project:
+        origin === 'kit'
+          ? projectModule(loaded, used.name, input.root?.path ?? loaded.workspace)
+          : null,
       uses: used.uses,
     };
   });
@@ -300,6 +318,16 @@ export function writeBrief(
     return match ? [{ state: match[1] ?? '', width: Number(match[2]), path }] : [];
   });
 
+  const proposal = proposalOf(loaded, options, (file) => {
+    const bytes =
+      loaded.workspace === undefined
+        ? undefined
+        : deps.projectFiles(loaded.workspace).readBytes(file);
+    return bytes === undefined ? undefined : new TextDecoder().decode(bytes);
+  });
+
+  const flows = own.kind === 'craft' ? [] : briefFlows(deps.drafts, deps.flows(), slug);
+
   const plain: CodeBrief = {
     schemaVersion: 1,
     slug,
@@ -318,16 +346,18 @@ export function writeBrief(
     ...(components.some((one) => one.origin !== 'draft' && one.project === null)
       ? { kitCode: kitCodeOf(loaded) }
       : {}),
+    ...(proposal === undefined ? {} : { proposal }),
     ...(added.length === 0 ? {} : { added }),
     write,
     ...(options.length === 0
       ? {}
       : { options: options.map((option) => ({ id: option.id, default: option.default })) }),
     ...(shared.length === 0 ? {} : { shared }),
+    ...(flows.length === 0 ? {} : { flows }),
     ...(loaded.kit.runtime.styles.tailwind === undefined
       ? {}
       : {
-          tailwind: tailwindFacts(deps.files, deps.drafts, slug, base, loaded),
+          tailwind: tailwindFacts(deps.projectFiles, deps.drafts, slug, base, loaded),
         }),
     target: `${dir}/target.json`,
     rules: deps.rules,

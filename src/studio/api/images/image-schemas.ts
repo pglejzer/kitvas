@@ -2,22 +2,12 @@
 // `src/img/`. The body is JSON with the file as base64, so the router's JSON body reading stays
 // the only one; the route raises its own body limit (`bodyLimit`).
 
+import { IMAGE_TYPES, type ImageType, MAX_IMAGE_BYTES } from '../../../drafts/index.ts';
 import { IMAGE_FILE } from '../../../edit/index.ts';
 import { SLUG, type Zod, z } from '../../../shared/index.ts';
 
-/** The largest image file, in bytes. */
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 /** The upload route's body limit: the base64 of the largest file and its name. */
 export const IMAGE_BODY_LIMIT = Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 4 * 1024;
-/** Accepted types, by media type: the extension the stored file gets. SVG is refused (script). */
-export const IMAGE_TYPES = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/webp': 'webp',
-  'image/avif': 'avif',
-  'image/gif': 'gif',
-} as const;
-export type ImageType = keyof typeof IMAGE_TYPES;
 
 /** `POST /api/v1/drafts/{slug}/images`. */
 export const ImageUploadRequestSchema = z.strictObject({

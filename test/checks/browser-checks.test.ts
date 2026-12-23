@@ -81,7 +81,7 @@ const placesOf = (findings: RawFinding[], rule: string) =>
     .filter((finding) => finding.rule === rule)
     .map((finding) => [finding.states[0], finding.widths[0]]);
 
-test('every state is visited at 390 with reflow and at 1280 with a screenshot, and at 768 measured only', async () => {
+test('every state is visited at 390 with reflow, at 1280 and 1920 with a screenshot, and at 768 measured only', async () => {
   const fake = fakeBrowser();
   const result = await browserChecks(
     fake.browser,
@@ -94,9 +94,11 @@ test('every state is visited at 390 with reflow and at 1280 with a screenshot, a
       ['filled', 390, 844, ['reflow', 'focus', 'states', 'spacing', 'reveal', 'graphics']],
       ['filled', 1280, 900, ['focus', 'states', 'spacing', 'reveal', 'graphics', 'press', 'forms']],
       ['filled', 768, 1024, []],
+      ['filled', 1920, 1080, []],
       ['empty', 390, 844, ['reflow', 'focus', 'states', 'spacing', 'reveal', 'graphics']],
       ['empty', 1280, 900, ['focus', 'states', 'spacing', 'reveal', 'graphics', 'press', 'forms']],
       ['empty', 768, 1024, []],
+      ['empty', 1920, 1080, []],
     ],
   );
   assert.equal(fake.visits[0]?.page, join(DIR, 'build', 'html', 'index.html'));
@@ -106,12 +108,43 @@ test('every state is visited at 390 with reflow and at 1280 with a screenshot, a
     [
       'build/shots/filled-390.png',
       'build/shots/filled-1280.png',
+      'build/shots/filled-1920.png',
       'build/shots/empty-390.png',
       'build/shots/empty-1280.png',
+      'build/shots/empty-1920.png',
     ],
   );
   assert.equal(result.browser, 'fake');
   assert.equal(result.truncated, false);
+});
+
+test('a craft board is not visited at 1920, and the option values keep to the two main widths', async () => {
+  const craft = fakeBrowser();
+  await browserChecks(craft.browser, input({ kind: 'craft', deep: true }), NO_RULES);
+  assert.ok(craft.visits.every((one) => one.width !== 1920));
+  const options = fakeBrowser();
+  await browserChecks(
+    options.browser,
+    input({
+      options: [
+        {
+          id: 'columns',
+          label: 'Columns',
+          default: '3',
+          values: [
+            { id: '2', label: '2' },
+            { id: '3', label: '3' },
+          ],
+        },
+      ],
+    }),
+    NO_RULES,
+  );
+  const valued = options.visits.filter((one) => Object.keys(one.options).length > 0);
+  assert.deepEqual(
+    valued.map((one) => one.width),
+    [390, 1280],
+  );
 });
 
 test('the card picture is asked only of the default state at 1280', async () => {
@@ -168,9 +201,9 @@ test('deep adds its pass at 390 and 1280, and the deep widths with no pass and n
         true,
       ],
       [768, 1024, [], false],
+      [1920, 1080, [], true],
       [1024, 768, [], false],
       [1440, 900, [], false],
-      [1920, 1080, [], false],
       [2560, 1440, [], false],
     ],
   );
@@ -182,15 +215,15 @@ test('deep adds its pass at 390 and 1280, and the deep widths with no pass and n
       [390, false],
       [1280, false],
       [768, true],
+      [1920, false],
       [1024, true],
       [1440, true],
-      [1920, true],
       [2560, true],
     ],
   );
   assert.deepEqual(
     result.shots.map((shot) => shot.width),
-    [390, 1280],
+    [390, 1280, 1920],
   );
 });
 
@@ -217,16 +250,16 @@ test('each visit with facts gets the rules with its screen, state kind, catalog 
     ['filled', 390],
     ['filled', 1280],
     ['filled', 768],
+    ['filled', 1920],
     ['filled', 1024],
     ['filled', 1440],
-    ['filled', 1920],
     ['filled', 2560],
     ['empty-orders', 390],
     ['empty-orders', 1280],
     ['empty-orders', 768],
+    ['empty-orders', 1920],
     ['empty-orders', 1024],
     ['empty-orders', 1440],
-    ['empty-orders', 1920],
     ['empty-orders', 2560],
   ]);
   assert.deepEqual(

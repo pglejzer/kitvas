@@ -15,6 +15,9 @@ export type VersionInfo = {
   states: States;
 };
 
+export const isBuilt = (store: DraftStore, slug: string, number: number): boolean =>
+  store.exists(slug, `${versionFolder(number)}/build/html/index.html`);
+
 export function versionInfo(store: DraftStore, slug: string, number: number): VersionInfo {
   const draft = loadDraft(store, slug);
   const entry = draft.versions.find((version) => version.number === number);
@@ -25,7 +28,7 @@ export function versionInfo(store: DraftStore, slug: string, number: number): Ve
     slug,
     number,
     createdAt: entry.createdAt,
-    built: store.exists(slug, `${base}/build/html/index.html`),
+    built: isBuilt(store, slug, number),
     states: states.success ? states.data : DEFAULT_STATES,
   };
 }

@@ -44,7 +44,7 @@ test('--mode keeps one mode', async () => {
   const h = harness();
   assert.equal(await h.run('--mode', 'manual', '--json'), 0);
   const views = h.views();
-  assert.equal(views.length, 24);
+  assert.equal(views.length, 25);
   assert.ok(views.every((view) => view.mode === 'manual'));
 });
 

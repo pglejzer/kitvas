@@ -2,7 +2,7 @@
 
 How to edit a draft by hand in the kitvas studio. For what kitvas is and how to install it, see the [README](../README.md).
 
-The studio, the edits, the builds, the checks and the versions work with no network, no account and no model. Asking Claude needs a listening session; see [Claude from the studio](ask-claude.md).
+The studio, the edits, the builds, the checks and the versions work with no network, no account and no model. Asking Claude needs Claude Code open in any folder on your computer; with none, every way to ask is off. While Claude works on a message, the editor holds still until it ends or you press Stop. See [Claude from the studio](ask-claude.md).
 
 Where the details live:
 
@@ -10,14 +10,14 @@ Where the details live:
 | --- | --- |
 | The Properties pane: every control, spacing, layout, lists, Leads to, read-only rows | [properties.md](properties.md) |
 | Saving, undo, the Changes pane, the Versions list, Bring back, conflicts | [history.md](history.md) |
-| The ask bar, the Claude tab, Improve, Notes, the Why pane | [ask-claude.md](ask-claude.md) |
+| The ask bar, the Chat tab, Improve, Notes, the Why pane | [ask-claude.md](ask-claude.md) |
 | The board around the page | [board.md](board.md) |
 | The Checks pane, rules and waivers | [checks.md](checks.md) |
 | The gallery, Preview, Compare, options and the player | [studio.md](studio.md) |
 
 ## Edit mode
 
-A draft opens as one screen that never scrolls: a bar on top, a rail and a panel on the left, the prototype in the middle, and tabs on the right. The right tabs are Properties, Changes, Checks and Claude, and Sketches on a craft draft; Checks shows first. Changes and Checks carry a count.
+A draft opens as one screen that never scrolls: a bar on top, a rail and a panel on the left, the prototype in the middle, and tabs on the right. The right tabs are Properties, Changes, Checks and Chat, and Sketches on a craft draft; Checks shows first. Changes and Checks carry a count.
 
 Press "Edit" in the bar's Preview and Edit switch to change the draft. Going back to Preview clears the selection and hover.
 
@@ -41,7 +41,7 @@ From left to right:
 - The kitvas mark and "Drafts" link to the start page. The draft's title is clipped; its full text is the tooltip.
 - The version menu ("Version N", the newest tagged "latest") lists every version, newest first, and a pick opens that version. It works without a script. An alert mark appears in the button when the studio could not take the last build; its tooltip, "Older build shown.", names what fixes it, and a good build clears it.
 - The Preview and Edit switch.
-- Claude's status (listening, working, not listening). It is in every studio bar.
+- Claude's status (listening or working; nothing when no tool is connected). It is in every studio bar.
 - In Edit: the session line, Undo and Redo. See [history.md](history.md).
 - In Preview: the Checks button (a count such as "N to fix", with a dot: red to fix, amber to review, green all good) and the Notes button. In Edit they live in the right tabs and the left rail.
 - The Compare menu, "Play from here", View, More, "Save version" and, for 8 seconds after a save, "Undo save".
@@ -58,16 +58,16 @@ A short note over the screen (a toast, for example "Copied.") stays 2.5 seconds.
 
 ## The panels
 
-The left rail holds one pane of the left panel at a time: Drafts, Layers, Insert, Why and Notes. A fold button sits at the rail's end. The right panel has the tabs named above; folded, it is a rail with the tab's name and a dot while something is selected.
+The left rail holds one pane of the left panel at a time: Drafts, Screens (see [studio.md](studio.md#flows)), Layers, Insert, Why and Notes. A fold button sits at the rail's end. The right panel has the tabs named above; folded, it is a rail with the tab's name and a dot while something is selected.
 
 - Drag the edge of a panel to resize it. Arrow keys on the edge step 16 px, `Home` makes the panel its narrowest (220 px) and `End` its widest (720 px); a double click resets it. The canvas keeps at least 320 px. The sizes are kept.
 - `[` folds or opens the left panel, `]` the right one, and `Ctrl+\` both.
 
 ### Drafts pane
 
-The first pane of the left rail lists every draft of the project, in the order of the gallery (newest change first; deleted drafts are left out). A row shows the draft's title and, when it has one, "Version N". The row of the open draft is marked. A click on a row opens that draft.
+The first pane of the left rail lists every draft of the project, newest change first, in the same groups by time as the start page (deleted drafts are left out). The number beside the heading counts them. A row shows a small picture of the page, the draft's title and "Version N", with the design system's name when the drafts use more than one. The picture comes from the check of the latest version, and its box stays empty without one. The row of the open draft is marked. A click on a row opens that draft.
 
-The search field at the top hides the rows whose title and slug do not hold the words you type. When no row is left, a line says nothing matches. The pane works in Preview, in Edit and while comparing.
+The search field at the top hides the rows whose title, slug and design system do not hold the words you type. When no row is left, a line says nothing matches. The pane works in Preview, in Edit and while comparing.
 
 ## Selecting
 
@@ -168,7 +168,9 @@ From left to right:
 
 An action that is off keeps its place; its tooltip is the reason, and pressing it says the reason over the canvas. The bar is one tab stop: Left, Right, `Home` and `End` move between its buttons.
 
-The variant pill takes the bar's place when the selected element has an answer from Claude with variants. It has Previous, "Variant n of N", Next, "Lay out on the board", Discard and Apply. `Left` and `Right` flip the variants on the canvas. Apply writes the variant shown as one undo step, and is off with its reason while that variant is not ready. Discard closes the pill until the selection changes or Claude answers again. "Lay out on the board" is described in [board.md](board.md#claudes-variants-on-the-board). The Claude tab is in [ask-claude.md](ask-claude.md).
+While Claude has an open message about the selected element, a pill takes the bar's place: **Stop** or **Take back**, then **Keep**, **Undo** and **What to fix** (see [ask-claude.md](ask-claude.md#a-message)).
+
+The variant pill takes the bar's place when the selected element has an answer from Claude with variants. It has Previous, "Variant n of N", Next, "Lay out on the board", Discard and Apply. `Left` and `Right` flip the variants on the canvas. Apply writes the variant shown as one undo step, and is off with its reason while that variant is not ready. Discard closes the pill until the selection changes or Claude answers again. "Lay out on the board" is described in [board.md](board.md#claudes-variants-on-the-board). The Chat tab is in [ask-claude.md](ask-claude.md#the-chat-tab).
 
 ## Lenses
 
@@ -237,7 +239,7 @@ A search field, "Search components, icons, sections", matches the name and categ
 | Tab | What it holds |
 | --- | --- |
 | Components | The kit's components by category, each with a picture of its first example. Pictures are made in the background; a still skeleton shows meanwhile, and without pictures a tile shows the name. A component that needs props and has no example says "Needs <props>: ask Claude to add it." |
-| Sections | Sections of other drafts that use the same kit ("from <draft>"). |
+| Sections | Sections of other drafts that use the same kit, one a row, in a group per draft with the number of its sections. The first group starts open, and a search opens all of them. Each shows a picture of its top, taken by the draft's check, above its name; without a picture the box shows the name. |
 | Icons | Glyph tiles from the kit's icon sheet; a name with no glyph shows as a text chip. |
 | Images | The draft's images, then the "Upload image" tile. |
 
@@ -263,7 +265,7 @@ It goes into the latest version's `src/img/`. The stored name is lower case, use
 The Layers pane lists the page as a tree. Sections are at level 1, tagged "section" with the section's purpose as the tooltip. Elements stand below with readable names. The selected row shows the kit component's icon, a dot marks an element changed in this session, and a row shows "× N" when its list is drawn N times (the badge says whether the list is data, which is editable, or comes from a prop, an import or code, which is not). Things on the board are listed under "Board" after the sections. The Versions list at the foot of the pane is described in [history.md](history.md).
 
 - "Search layers" shows every matching row open. "No layer matches." and "Nothing to show yet." are the empty states; outside Edit it says "Switch to Edit to see the layers."
-- A click selects, and Shift, Ctrl or Cmd with a click adds. A new selection, on the page or here, opens its ancestors and scrolls to its row.
+- A click selects, and Shift, Ctrl or Cmd with a click adds. A new selection, on the page or here, opens its ancestors and scrolls to its row. A click on a layer also scrolls the page to it.
 - Each row has a twist to fold it; Alt with a click folds or opens the whole subtree. On a focused row, Right opens a folded row, or goes to the first child of an open one; Left folds an open row, or goes to the parent. Fold state is kept.
 - The Lock and Hide buttons on a row work as described in [Locks and hidden elements](#locks-and-hidden-elements).
 - Press and drag a row (more than 4 px) to move an element or a section. The row under the pointer takes a before, inside or after zone, a drag held 600 ms over a folded row opens it, and `Esc` cancels. A drop that does nothing, or is refused, shows a no sign. The drag moves the whole selection in document order.
@@ -277,8 +279,8 @@ The Layers pane lists the page as a tree. Sections are at level 1, tagged "secti
 - A Back button in the pill returns to the view before the last jump (Fit, zoom to the selection, Every width, a press on the minimap, a saved view). It remembers 50 jumps.
 - Drag the empty canvas around the cards, hold `Space` and drag with the left or the right button, or drag with the middle button, to pan. This works in Preview too; there `Space` still presses a button you reached with `Tab`.
 - The minimap, "Overview of the board", shows in Edit where the page has a board. It is at most 200 by 140 px and shows while the view moves and for 1.5 seconds after. A press outside its frame centres the view; a press on the frame carries it.
-- The width pill has the presets Phone 390, Tablet 768 and Desktop 1280, and a "More" menu with the other sizes, a custom width from 320 to 2560 px and the Cards choice. The checks' marks show only at the presets ("The checks' marks are hidden at this width. They show at 390, 768 and 1280."). Zooming never changes the prototype's real width.
-- Cards, in the "More" menu, shows one card (the width shown), two (this width and the next) or three (every preset width). It is off while comparing, because each version has its own card. "Every width" shows the selected element at all three widths in three cards, zoomed to it.
+- The width pill has the presets Phone 390, Tablet 768, Desktop 1280 and Wide 1920, and a "More" menu with the other sizes, a custom width from 320 to 2560 px and the Cards choice. The checks' marks show only at the presets ("The checks' marks are hidden at this width. They show at 390, 768, 1280 and 1920."). Zooming never changes the prototype's real width.
+- Cards, in the "More" menu, shows one card (the width shown), two or three. The cards added beside it are at 390, 768 or 1280, never 1920: two cards add the next of these up (or the one below), three add the two others (beside 1920, the phone and the tablet). It is off while comparing, because each version has its own card. "Every width" shows the selected element in three cards, zoomed to it.
 - With two or more cards, the pill's More menu has "Cards scroll together" and "Cards scroll apart". The cards follow one scroll by section when together. The choice is kept.
 
 A style edit is written for the width of the card you last clicked in: at 390 it applies to all widths, at 768 or 1280 from that width up, as a `@media (min-width: …)` block in the section's SCSS or an `md:` or `xl:` utility in a Tailwind draft. The kit may name its own breakpoints in `kit.json`. The state bar (Default, Hover, Focus, Active) forces a state on the selected element in every card and sends the edit to it, as `&:hover`, `&:focus-visible` or `&:active`, or a `hover:` utility; a forced state is only a preview and ends with Edit or with the selection. Both controls are in the Properties pane; see [properties.md](properties.md).
@@ -291,7 +293,7 @@ Lock and Hide are in the right-click menu, the action bar (Lock) and the Layers 
 - **Hide in the preview** hides the element on the canvas only. "Show all hidden" shows them again.
 - If a file changes a locked element anyway, kitvas shows it (also in `kitvas check`). The banner says "Another writer changed this locked element since it was locked." and offers Restore, which puts its locked source back, and Unlock, which keeps the change. Restore uses the diff dialog from [history.md](history.md). If the element cannot be found after another writer's change, the banner offers "Lock again" (select the element first; it must not be locked yet) and "Forget". Nothing is reverted behind your back.
 - If locks and hidden elements could not be saved, a note says "Locks and hidden elements were not saved. They are saved with the next change."
-- Ask Claude from a lock sends the element to Claude: "Sent to Claude. See the Claude tab." or "The request to Claude was not sent."
+- Ask Claude from a lock sends the element to Claude. The toast starts "Sent to Claude." and the answer shows in the Chat tab; if it was not sent: "The request to Claude was not sent."
 
 ## Live findings
 

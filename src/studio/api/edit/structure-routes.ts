@@ -2,7 +2,7 @@
 // what a move may do to it, what the insert palette offers, and one element's whole source for
 // copy and cut. As in `edit-routes.ts`, a handler checks the input and calls the edit module.
 
-import { loadDraft } from '../../../drafts/index.ts';
+import { loadDraft, pascalCase } from '../../../drafts/index.ts';
 import {
   type EditCompiler,
   fileOfId,
@@ -14,7 +14,9 @@ import { KitvasError } from '../../../shared/index.ts';
 import { etagOf } from '../../http/etag.ts';
 import { issueEntries, RequestError } from '../../http/problem.ts';
 import { type ApiRoute, apiRoute } from '../../http/router.ts';
+import { sectionPicture } from '../../pages/library/picture.ts';
 import { type PalettePreviews, palettePreviews } from '../../previews/answer.ts';
+import { byChange } from '../../views/start.ts';
 import { SlugParams } from '../schemas.ts';
 import type { EditRouteDeps } from './edit-routes.ts';
 import { InspectQuerySchema, SOURCE_PATH } from './edit-schemas.ts';
@@ -24,7 +26,10 @@ import { PaletteSchema, StructureSchema, SubtreeSchema } from './structure-schem
 const namesSourceFile = (id: string): boolean => SOURCE_PATH.test(fileOfId(id));
 
 export type StructureRouteDeps = EditRouteDeps & {
-  /** The kit previews of the Insert pane (ADR 0075); without them the palette says `none`. */
+  /**
+   * The kit previews of the Insert pane (ADR 0075) and the prototype origin, which the sections'
+   * pictures use too; without them the palette says `none` and has no picture.
+   */
   previews?: PalettePreviews | undefined;
 };
 
@@ -68,7 +73,17 @@ export function structureRoutes(deps: StructureRouteDeps): ApiRoute[] {
         // Answered from disk at once; previews that are missing or stale start one job per kit.
         const kitId = loadDraft(deps.drafts, params.slug).kit.id;
         const previews = palettePreviews(deps.previews, kitId, host);
-        return { status: 200, body: { ...palette, previews } };
+        const from = deps.previews && { drafts: deps.drafts, frame: deps.previews.frame };
+        const sections = byChange(palette.sections).map((one) => ({
+          slug: one.slug,
+          title: one.title,
+          section: one.section,
+          purpose: one.purpose,
+          picture: from
+            ? sectionPicture(from, host, one.slug, one.version, pascalCase(one.section))
+            : null,
+        }));
+        return { status: 200, body: { ...palette, sections, previews } };
       },
     }),
     apiRoute({

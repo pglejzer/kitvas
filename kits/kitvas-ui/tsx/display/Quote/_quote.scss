@@ -1,0 +1,70 @@
+@use "../../../scss/core/mixins";
+
+// No box, no stripe, no big mark: the words are large, and the quotation marks are the text's own,
+// set by `quotes`, hanging outside its edge.
+.kit-quote {
+  --_text: var(--kit-font-size-xl);
+  --_text-wide: var(--kit-font-size-2xl);
+
+  margin: 0;
+  color: var(--kit-color-ink);
+  font-family: var(--kit-font-body);
+
+  &--lg {
+    --_text: var(--kit-font-size-2xl);
+    --_text-wide: var(--kit-font-size-4xl);
+  }
+
+  &__text {
+    position: relative;
+    margin: 0;
+    quotes: "\201C" "\201D";
+    font-size: var(--_text);
+    font-weight: var(--kit-font-weight-medium);
+    line-height: var(--kit-line-height-tight);
+
+    &::before {
+      content: open-quote;
+      position: absolute;
+      inset-inline-end: 100%;
+    }
+
+    &::after {
+      content: close-quote;
+    }
+
+    @media (min-width: 768px) {
+      font-size: var(--_text-wide);
+    }
+  }
+
+  &__by {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kit-space-12);
+    align-items: center;
+    margin-top: var(--kit-space-24);
+    font-size: var(--kit-font-size-md);
+  }
+
+  &__who {
+    display: grid;
+  }
+
+  &__name {
+    font-weight: var(--kit-font-weight-medium);
+  }
+
+  &__about {
+    color: var(--kit-color-ink-mid);
+  }
+
+  &__note {
+    padding: var(--kit-space-2) var(--kit-space-8);
+    border: 1px solid var(--_hairline, var(--kit-color-ink-mid));
+    border-radius: var(--kit-radius-sm);
+    background: #{mixins.rest(mixins.quiet())};
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-sm);
+  }
+}

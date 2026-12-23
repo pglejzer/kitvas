@@ -13,7 +13,7 @@ import type {
 } from '../../../src/checks/index.ts';
 import { createCraftCommand, createDraftCommand, runCli } from '../../../src/cli/index.ts';
 import { createFsDraftStore } from '../../../src/drafts/adapters/fs-draft-store.ts';
-import { createDraft } from '../../../src/drafts/index.ts';
+import { createDraft, type FontReader, writeLetters } from '../../../src/drafts/index.ts';
 import { createFolderKitStore } from '../../../src/kit/adapters/folder-store.ts';
 import type { KitComponent, KitWriter } from '../../../src/kit/index.ts';
 import {
@@ -53,6 +53,19 @@ type Addition = {
   files: { path: string; text: string }[];
   replace: boolean;
 };
+
+/** A font with no letters to draw; `open.ttf` alone names an open licence. */
+const fakeFont: FontReader = (font, weight) =>
+  Promise.resolve({
+    family: 'Acme Sans',
+    weight,
+    licenceText: font === 'open.ttf' ? 'SIL Open Font License' : null,
+    ascent: 1000,
+    descent: -250,
+    capHeight: 700,
+    xHeight: 500,
+    glyphs: [],
+  });
 
 function harness(
   options: { survey?: (input: Survey) => SurveyReport; noBrowserForSvg?: boolean } = {},
@@ -102,6 +115,9 @@ function harness(
         state: 'surveyed' as const,
         facts: page([]),
         inventory: [],
+        pictures: [],
+        counts: { spacing: [], radii: [], shadows: [] },
+        modules: [],
         viewportMeta: true,
       };
       if (report.state === 'surveyed') {
@@ -125,6 +141,8 @@ function harness(
       ...deps,
       kitWriter,
       rough: (project, slug, t) => roughSheet({ drafts: deps.draftsAt(project), browser, t }, slug),
+      letters: (project, input, t) =>
+        writeLetters({ drafts: deps.draftsAt(project), read: fakeFont, t }, input),
       svgs: (_project, final) => {
         svgCalls.push(final);
         if (options.noBrowserForSvg) return Promise.reject(new KitvasError('BROWSER_MISSING'));
@@ -475,6 +493,65 @@ test('rough refuses a screen draft', async () => {
   await h.run('draft', 'new', 'plain');
   assert.equal(await h.run('craft', 'rough', 'plain', '--json'), 43);
   assert.equal(h.error().code, 'DRAFT_KIND');
+});
+
+/** A logo draft `badge`, and `craft letters` on it with the given flags. */
+async function lettersOn(h: ReturnType<typeof harness>) {
+  const logo = ['--subject', 'logo', '--name', 'Badge', '--description', 'A mark'];
+  assert.equal(await h.run('craft', 'new', 'badge', ...logo, '--json'), 0, h.err.join('\n'));
+  return (...flags: string[]) => h.run('craft', 'letters', 'badge', ...flags);
+}
+
+test('letters answers the files, the font, its weight and its licence', async () => {
+  const h = harness();
+  const letters = await lettersOn(h);
+  const folder = join(h.draftDir('badge'), 'v1', 'letters');
+  assert.equal(await letters('--text', 'Badge', '--font', 'open.ttf', '--json'), 0);
+  assert.deepEqual(h.data(), {
+    view: 'letters',
+    slug: 'badge',
+    version: 1,
+    json: join(folder, 'acme-sans-700.json'),
+    svg: join(folder, 'acme-sans-700.svg'),
+    font: 'Acme Sans',
+    weight: 700,
+    licence: 'SIL Open Font License',
+    warning: null,
+  });
+  assert.ok(existsSync(join(folder, 'acme-sans-700.svg')));
+  await letters('--text', 'Badge', '--font', 'open.ttf', '--weight', '400');
+  assert.match(h.out.at(-1) ?? '', /Acme Sans, weight 400: .* Licence: SIL Open Font License\.$/);
+});
+
+test('letters in a font with no known licence are written with a warning', async () => {
+  const h = harness();
+  const letters = await lettersOn(h);
+  assert.equal(await letters('--text', 'Badge', '--font', 'house.ttf', '--json'), 0);
+  const { licence, warning } = h.data<{ licence: string | null; warning: string }>();
+  assert.equal(licence, null);
+  assert.match(warning, /cannot tell whether Acme Sans may be used in a logo/);
+});
+
+test('letters needs a name, a font and a real weight', async () => {
+  const h = harness();
+  const letters = await lettersOn(h);
+  assert.equal(await letters('--font', 'open.ttf', '--json'), 2);
+  assert.match(h.error().message, /--text/);
+  assert.equal(await letters('--text', 'Badge', '--json'), 2);
+  assert.match(h.error().message, /--font/);
+  assert.equal(
+    await letters('--text', 'Badge', '--font', 'open.ttf', '--weight', 'bold', '--json'),
+    2,
+  );
+  assert.match(h.error().message, /--weight/);
+});
+
+test('letters refuses a draft that is no logo', async () => {
+  const h = harness();
+  await started(h);
+  const flags = ['--text', 'Badge', '--font', 'open.ttf', '--json'];
+  assert.equal(await h.run('craft', 'letters', 'badge', ...flags), 2);
+  assert.match(h.error().message, /needs a logo/);
 });
 
 test('add --kit writes into that kit and answers it', async () => {

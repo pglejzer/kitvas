@@ -1,0 +1,98 @@
+.kit-badge {
+  padding: 0 var(--kit-space-6);
+  border-radius: var(--kit-radius-sm);
+  font-weight: var(--kit-font-weight-medium);
+
+  &--fix,
+  &--review,
+  &--good,
+  &--accent {
+    --_line: transparent;
+  }
+
+  &--fix {
+    --_fill: var(--kit-color-fix-soft);
+  }
+
+  &--review {
+    --_fill: var(--kit-color-review-soft);
+  }
+
+  &--good {
+    --_fill: var(--kit-color-good-soft);
+  }
+
+  &--accent {
+    --_fill: var(--kit-color-accent-soft);
+  }
+
+  &--quiet {
+    --_fill: transparent;
+    --_line: var(--kit-color-line);
+  }
+
+  // A label that is not a state: the fill of a neutral label and a dot of a swatch colour before the text.
+  &--copper,
+  &--coral,
+  &--rose,
+  &--teal {
+    gap: var(--kit-space-4);
+
+    &::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      flex: none;
+      border-radius: var(--kit-radius-full);
+      background: var(--_tone);
+    }
+  }
+
+  &--copper {
+    --_tone: var(--kit-color-swatch-copper);
+  }
+
+  &--coral {
+    --_tone: var(--kit-color-swatch-coral);
+  }
+
+  &--rose {
+    --_tone: var(--kit-color-swatch-rose);
+  }
+
+  &--teal {
+    --_tone: var(--kit-color-swatch-teal);
+  }
+
+  // Last, so it wins over the fill, the line and the dot of its tone.
+  &--solid {
+    --_fill: var(--kit-color-ink);
+    --_line: transparent;
+
+    color: var(--kit-color-canvas);
+
+    &::before {
+      content: none;
+    }
+
+    &.kit-badge--fix {
+      --_fill: var(--kit-color-fix);
+      color: var(--kit-color-on-tone);
+    }
+
+    &.kit-badge--good {
+      --_fill: var(--kit-color-good);
+      color: var(--kit-color-on-tone);
+    }
+
+    &.kit-badge--accent {
+      --_fill: var(--kit-color-accent);
+      color: var(--kit-color-on-accent);
+    }
+
+    &.kit-badge--review {
+      --_fill: var(--kit-color-swatch-gold);
+      color: var(--kit-color-on-gold);
+    }
+  }
+}

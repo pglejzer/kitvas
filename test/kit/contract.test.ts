@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseKit } from '../../src/kit/domain/contract.ts';
+import { kitRoot, parseKit } from '../../src/kit/domain/contract.ts';
 import { sourceIssues } from '../../src/kit/domain/sources.ts';
 import { KitvasError } from '../../src/shared/index.ts';
 import { tinyKitJson } from '../helpers/kit/kits.ts';
@@ -29,6 +29,55 @@ test('parses the fixture and fills defaults', () => {
   assert.deepEqual(kit.runtime.providers, []);
   assert.equal(kit.runtime.clientOnly, false);
   assert.equal(kit.runtime.styles.generated, 'none');
+});
+
+test('the root of a source is a way out of the working folder, or a folder of another drive', () => {
+  for (const root of ['..', '../..', '../ds', '../../a b/ds', 'D:/work/ds']) {
+    const raw = { ...tinyKitJson(), source: { type: 'repo', root, path: 'src/ui' } };
+    assert.deepEqual(parseKit(raw, 'tiny').source, raw.source);
+    assert.equal(kitRoot(raw), root);
+  }
+  for (const root of ['', '/ds', 'ds', './ds', '../a/../b', '../a\\b', '../a/']) {
+    const source = { type: 'repo', root, path: 'src/ui' };
+    assert.match(
+      invalid((raw) => {
+        raw.source = source;
+      }),
+      /source/,
+      root,
+    );
+    assert.equal(kitRoot({ source }), undefined, root);
+  }
+  assert.equal(kitRoot(tinyKitJson()), undefined);
+});
+
+test('a component may carry unmarked: true; without it the parsed component has no such key', () => {
+  const raw = tinyKitJson();
+  const components = raw.components as Record<string, unknown>[];
+  assert.equal('unmarked' in (parseKit(raw, 'tiny').components[0] ?? {}), false);
+  const first = components[0];
+  assert.ok(first);
+  first.unmarked = true;
+  assert.equal(parseKit(raw, 'tiny').components[0]?.unmarked, true);
+});
+
+test('an example may carry opens: true and server: true; any other value fails', () => {
+  const withExample = (fields: Record<string, unknown>): Record<string, unknown> => {
+    const raw = tinyKitJson();
+    const first = (raw.components as Record<string, unknown>[])[0];
+    assert.ok(first);
+    first.examples = [{ title: 'Open', code: '<Button />', imports: ['Button'], ...fields }];
+    return raw;
+  };
+  const example = (raw: Record<string, unknown>) =>
+    parseKit(raw, 'tiny').components[0]?.examples[0];
+  assert.equal(example(withExample({ opens: true }))?.opens, true);
+  assert.equal(example(withExample({ server: true }))?.server, true);
+  assert.equal('opens' in (example(withExample({})) ?? {}), false);
+  assert.equal('server' in (example(withExample({})) ?? {}), false);
+  for (const bad of [{ opens: false }, { server: 'yes' }, { opens: 1 }]) {
+    assert.throws(() => parseKit(withExample(bad), 'tiny'), KitvasError);
+  }
 });
 
 test('rejects unknown fields and names the place', () => {
@@ -173,6 +222,12 @@ test('a code source with both path and package is an issue', () => {
   assert.deepEqual(codeSourceIssues({ package: '@acme/ng', version: '3.1.0' }), []);
 });
 
+test('a code source has a root only beside a folder', () => {
+  assert.deepEqual(codeSourceIssues({ root: '../ds', path: 'src/ui' }), []);
+  const installed = { package: '@acme/ng', version: '3.1.0' };
+  assert.deepEqual(codeSourceIssues({ root: '../ds', ...installed }), [ONE_OF]);
+});
+
 test('a package without its version is an issue', () => {
   assert.deepEqual(codeSourceIssues({ package: '@acme/ng' }), [ONE_OF]);
   // A version belongs to a package only.
@@ -216,6 +271,42 @@ test('a style path with a colon or a space is still refused', () => {
       path,
     );
   }
+});
+
+const withImport = (imported: Record<string, unknown>) => (raw: Record<string, unknown>) => {
+  const [first] = raw.components as { import: unknown }[];
+  if (first) first.import = imported;
+};
+
+test('a component may be a static member of an export', () => {
+  const raw = tinyKitJson();
+  withImport({ from: 'fixture-ui', name: 'List', member: 'Item' })(raw);
+  const kit = parseKit(raw, 'tiny');
+  assert.deepEqual(kit.components[0]?.import, { from: 'fixture-ui', name: 'List', member: 'Item' });
+});
+
+test('a member import needs a name and no default, and both are identifiers', () => {
+  const refused = (imported: Record<string, unknown>) =>
+    assert.match(invalid(withImport(imported)), /import/);
+  refused({ from: 'fixture-ui', name: 'List', member: 'Item', default: true });
+  refused({ from: 'fixture-ui', name: 'List', member: 'Item-2' });
+  refused({ from: 'fixture-ui', member: 'Item' });
+});
+
+test('a helper has no member import', () => {
+  assert.match(
+    invalid((raw) => {
+      raw.helpers = [
+        {
+          name: 'Footer',
+          kind: 'component',
+          description: 'A footer.',
+          import: { from: 'fixture-ui', name: 'List', member: 'Footer' },
+        },
+      ];
+    }),
+    /helpers|member/,
+  );
 });
 
 test('accepts the package shape of icons and a provider', () => {

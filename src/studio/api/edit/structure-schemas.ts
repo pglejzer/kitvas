@@ -117,8 +117,18 @@ export const PaletteSchema = z.strictObject({
   ),
   /** The kit's icon component and the names it takes; `null` when the kit has no icons. */
   icons: z.strictObject({ component: z.string(), names: z.array(z.string()) }).nullable(),
-  /** Sections of other drafts that use the same kit, their latest version. */
-  sections: z.array(z.strictObject({ slug: z.string(), section: z.string(), purpose: z.string() })),
+  /** Sections of other drafts that use the same kit, their latest version; the newest changed draft first. */
+  sections: z.array(
+    z.strictObject({
+      slug: z.string(),
+      /** The draft's title. */
+      title: z.string(),
+      section: z.string(),
+      purpose: z.string(),
+      /** The address of the section's picture; `null` when the full check has written none. */
+      picture: z.string().nullable(),
+    }),
+  ),
   /** Rendered previews of the kit for the Insert pane (ADR 0075). */
   previews: PreviewsSchema,
 });

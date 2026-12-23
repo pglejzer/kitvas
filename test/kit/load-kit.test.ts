@@ -1,18 +1,21 @@
 import assert from 'node:assert/strict';
-import { rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { createFolderKitStore } from '../../src/kit/adapters/folder-store.ts';
 import {
   findComponent,
+  type KitStore,
   listKits,
   loadKit,
+  readKit,
   requireKit,
   summarizeKit,
   tokenSheet,
 } from '../../src/kit/index.ts';
 import { KitvasError, projectKitsDir } from '../../src/shared/index.ts';
-import { copyKit, FIXTURE_KITS } from '../helpers/kit/kits.ts';
+import { copyKit, FIXTURE_KITS, tinyKitJson } from '../helpers/kit/kits.ts';
 import { tempDir } from '../helpers/tmp.ts';
 import {
   ACME_MAP,
@@ -91,6 +94,40 @@ test('token problems become issues of the kit', () => {
     loaded.issues.map((issue) => issue.key),
     ['kitIssue.tokenNoType'],
   );
+});
+
+test("readKit leaves a written kit's files unread, and loadKit hashes them as before", () => {
+  const root = copyKit('tiny');
+  const json = { ...tinyKitJson(), source: { type: 'code', path: 'src/ui', styles: [], urls: [] } };
+  writeFileSync(join(root, 'tiny', 'kit.json'), JSON.stringify(json));
+  for (const [dir, file] of [
+    ['components', 'A.tsx'],
+    ['originals', 'A.1.html'],
+  ] as const) {
+    mkdirSync(join(root, 'tiny', dir));
+    writeFileSync(join(root, 'tiny', dir, file), 'a\n');
+  }
+  const folder = createFolderKitStore(root);
+  const trees: string[] = [];
+  const store: KitStore = {
+    ...folder,
+    readTree: (id, dir) => {
+      trees.push(dir);
+      return folder.readTree?.(id, dir) ?? {};
+    },
+  };
+
+  assert.equal(readKit(store, 'tiny').kit.name, 'Tiny');
+  assert.deepEqual(trees, []);
+
+  // kit.json, the tokens, then the components and the originals: verify.json files hold this value.
+  const tokens: unknown = JSON.parse(
+    readFileSync(join(root, 'tiny', 'json', 'tokens.json'), 'utf8'),
+  );
+  const hashed = [json, tokens, { 'components/A.tsx': 'a\n' }, { 'originals/A.1.html': 'a\n' }];
+  const expected = createHash('sha256').update(JSON.stringify(hashed)).digest('hex');
+  assert.equal(loadKit(store, 'tiny').hash, expected);
+  assert.deepEqual(trees, ['components', 'originals']);
 });
 
 test('the store never reads outside a kit folder', () => {

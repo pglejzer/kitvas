@@ -18,7 +18,7 @@ function pages(kits: KitStore, projectKit = 'kitvas-ui') {
     t,
     skin: '/* skin */',
     frame: { port: 5001, key: 'k3y' },
-    version: '1.6.0',
+    version: '1.7.0',
     projectKit: () => projectKit,
   });
   return async (id: string, params: Record<string, string> = {}): Promise<string> => {
@@ -61,14 +61,32 @@ test('the kitvas UI kit catalog shows every token and component', async () => {
   assert.ok(text.includes('<h2 id="kit-cat-action">Action components</h2>'));
 });
 
-test('the page links to each of its parts, and the picker marks the current kit', async () => {
+test('the page links to each of its parts', async () => {
   const text = await pages(builtinKits())('kit', { id: 'kitvas-ui' });
   for (const id of ['kit-colors', 'kit-spacing', 'kit-radius', 'kit-type', 'kit-cat-input']) {
     assert.ok(text.includes(`href="?view=${id}" data-view-link="${id}"`), id);
     assert.ok(text.includes(`<h2 id="${id}">`), `${id} has its heading`);
     assert.ok(text.includes(`data-view="${id}"`), `${id} is a part`);
   }
-  assert.ok(text.includes('<a class="kit-pick" href="/kit/kitvas-ui" aria-current="page">'));
+});
+
+test('the menu of kits names the one shown and links each, an unreadable one too', async () => {
+  const text = await pages(createFolderKitStore(FIXTURE_KITS))('kit', { id: 'tiny' });
+  assert.ok(
+    text.includes(
+      '<details class="bar-menu kit-menu"><summary class="k-btn"><span class="k-clip">Tiny</span><svg class="k-icon"',
+    ),
+  );
+  assert.ok(
+    text.includes(
+      '<a class="k-menu-item" href="/kit/tiny" aria-current="page"><span class="k-clip">Tiny</span><span class="k-meta">2</span></a>',
+    ),
+  );
+  assert.ok(
+    text.includes(
+      '<a class="k-menu-item" href="/kit/broken"><span class="k-clip">broken</span><span class="k-meta">Cannot be read</span></a>',
+    ),
+  );
 });
 
 test('a colour shows its contrast on white and on black, and a value with no hex shows none', async () => {
@@ -145,17 +163,6 @@ test('values from the kit are escaped', async () => {
   assert.ok(!list.includes('<script>alert'));
 });
 
-test('the list shows each kit with its component count and its state', async () => {
-  const text = await pages(createFolderKitStore(FIXTURE_KITS))('kits');
-  assert.ok(text.includes('<h1>Kits</h1>'));
-  assert.ok(text.includes('<a class="kit-tile-name" href="/kit/tiny">Tiny</a>'));
-  assert.ok(text.includes('Version 1.0.0, 2 components'));
-  assert.ok(text.includes('<span class="k-quiet">Valid</span>'));
-  assert.ok(text.includes('Cannot be read'), 'the broken fixture is listed, not fatal');
-  const withProblems = await pages(kitWithProblems())('kits');
-  assert.ok(withProblems.includes('<span class="k-fix">Problems: 1</span>'));
-});
-
 test('an unknown kit has a 404 page that says so and links to the kits', async () => {
   const routes = pageRoutes({
     drafts: tempDrafts().store,
@@ -163,7 +170,7 @@ test('an unknown kit has a 404 page that says so and links to the kits', async (
     t,
     skin: '/* skin */',
     frame: { port: 5001, key: 'k3y' },
-    version: '1.6.0',
+    version: '1.7.0',
     projectKit: () => 'kitvas-ui',
   });
   const route = routes.find((candidate) => candidate.id === 'kit');
@@ -212,53 +219,21 @@ test('the nav marks the current page', async () => {
   assert.ok(home.includes('<a class="k-btn" href="/kit">Kit</a>'));
 });
 
-test('the list has the block of the start page, the kits as cards, two ways to add one, and the foot line', async () => {
-  const text = await pages(createFolderKitStore(FIXTURE_KITS), 'tiny')('kits');
-  assert.ok(text.includes('<main class="k-page start kit-page">'));
-  assert.ok(text.includes('<section class="start-block k-inverse info-block">'));
-  assert.ok(text.includes('<a class="info-back" href="/">'));
-  assert.ok(text.includes(t('studio.kit.lead')));
-  assert.ok(/<span>\d+ kits?<\/span>/.test(text), 'the count line');
-  assert.ok(text.includes('This project uses Tiny'));
-  assert.equal(text.split('Used by this project').length - 1, 1, 'the chip is on one kit only');
-  const tiny = /<li class="kit-tile">(?:(?!<\/li>)[\s\S])*href="\/kit\/tiny"[\s\S]*?<\/li>/.exec(
-    text,
-  );
-  assert.ok(tiny?.[0].includes('Used by this project'));
-  assert.ok(tiny?.[0].includes('<span class="k-meta kit-tile-source">'), 'the source line');
-  assert.ok(text.includes('Add your own kit'));
-  const add = text.slice(text.indexOf('id="kit-add"'));
-  assert.equal(
-    add.slice(0, add.indexOf('</section>')).split('data-copy aria-label').length - 1,
-    2,
-    'two command boxes with a copy button',
-  );
-  assert.ok(text.includes('<code>/kitvas:learn</code>'));
-  assert.ok(text.includes('kit use &lt;id&gt;</code>'));
-  assert.ok(text.includes('<footer class="start-foot">'));
-  assert.ok(text.includes('src="/assets/kit.js"'));
-});
-
-test('on the list no kit carries the chip when the kit of the project is not among them', async () => {
-  const text = await pages(createFolderKitStore(FIXTURE_KITS), 'kitvas-ui')('kits');
-  assert.ok(!text.includes('Used by this project'));
-});
-
-test('a kit that is not the built-in one has the block with its facts, a card per section and the foot line', async () => {
+test('a kit that is not the built-in one has its name, facts, a card per section and the foot line', async () => {
   const text = await pages(createFolderKitStore(FIXTURE_KITS))('kit', { id: 'tiny' });
   assert.ok(
-    text.includes('<main class="k-page start kit-page" data-kit="tiny" data-catalog="missing">'),
+    text.includes(
+      '<main class="k-page start library kit-page" data-kit="tiny" data-catalog="missing">',
+    ),
   );
+  assert.ok(!text.includes('info-block'));
   assert.ok(text.includes('<a class="info-back" href="/kit">'));
   assert.ok(text.includes('<span>All kits</span>'));
   assert.ok(text.includes('<h1>Tiny</h1>'));
   assert.ok(text.includes('data-kit-source'));
-  assert.ok(
-    text.includes(
-      '<span><code>tiny</code></span><span>Version 1.0.0</span><span>2 components</span>',
-    ),
-  );
-  assert.ok(/<span>\d+ tokens?<\/span><\/p>/.test(text));
+  assert.ok(text.includes('<span>Version 1.0.0</span><span>2 components</span>'));
+  assert.ok(/<span>\d+ tokens?<\/span>/.test(text));
+  assert.ok(text.includes('<span><code>tiny</code></span>'), 'the id differs from the name');
   // Never verified: the command is a box with a copy button, once.
   assert.equal(text.split('class="kit-cmd"').length - 1, 1);
   assert.ok(text.includes('kit verify tiny</code>'));
@@ -271,7 +246,6 @@ test('a kit that is not the built-in one has the block with its facts, a card pe
     );
   }
   assert.ok(text.includes('<footer class="start-foot">'));
-  assert.ok(!text.includes('kit-verify'), 'no verification card without verify problems');
 });
 
 test('a kit with problems has its problems as a card with a count', async () => {
@@ -291,7 +265,7 @@ test('a kit that cannot be read has a page that says why, with the check command
     t,
     skin: '/* skin */',
     frame: { port: 5001, key: 'k3y' },
-    version: '1.6.0',
+    version: '1.7.0',
     projectKit: () => 'kitvas-ui',
   });
   const route = routes.find((candidate) => candidate.id === 'kit');
@@ -312,7 +286,4 @@ test('a kit that cannot be read has a page that says why, with the check command
   assert.ok(text.includes('data-kit-unreadable>Kit &quot;broken&quot; is not valid:'));
   assert.ok(text.includes('kit check broken</code>'));
   assert.ok(text.includes('<footer class="start-foot">'));
-  // The list links the kit to this page.
-  const list = await pages(kits)('kits');
-  assert.ok(list.includes('<a class="kit-tile-name" href="/kit/broken">broken</a>'));
 });

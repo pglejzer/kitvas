@@ -5,12 +5,12 @@
 // when they match a strict pattern.
 
 import { isAdditionImport } from './additions.ts';
-import { IDENTIFIER, type Kit, type KitComponent } from './contract.ts';
-import { componentKind, styleKind, type TargetKind } from './sources.ts';
+import { IDENTIFIER, type Kit } from './contract.ts';
+import { componentKind, helperKind, styleKind, type TargetKind } from './sources.ts';
 
 export const GENERATED_ENTRY = 'generated/kit.ts';
 
-/** From `<project>/.kitvas/kits/<id>/generated/` back up to the project folder. */
+/** From `<workspace>/.kitvas/kits/<id>/generated/` back up to the folder kitvas runs in. */
 const TO_PROJECT = '../../../../';
 
 const HEADER =
@@ -19,13 +19,20 @@ const HEADER =
 /** From `generated/` up one folder, to the kit's own `components/`. */
 const TO_KIT = '../';
 
-function quoted(from: string, kind: TargetKind): string {
-  if (kind === 'project') return JSON.stringify(`${TO_PROJECT}${from}`);
+/** From `generated/` to the root the kit's project paths start at: `root` of its source, or none. */
+function toRoot({ source }: Kit): string {
+  const root = 'root' in source ? source.root : undefined;
+  if (root === undefined) return TO_PROJECT;
+  return root.startsWith('.') ? `${TO_PROJECT}${root}/` : `${root}/`;
+}
+
+function quoted(kit: Kit, from: string, kind: TargetKind): string {
+  if (kind === 'project') return JSON.stringify(`${toRoot(kit)}${from}`);
   return JSON.stringify(kind === 'kit' ? `${TO_KIT}${from}` : from);
 }
 
 /** The inside of `export { … }` that gives a component or a helper its catalog name. */
-function exportClause({ name, import: imported }: Pick<KitComponent, 'name' | 'import'>): string {
+function exportClause(name: string, imported: Kit['helpers'][number]['import']): string {
   if (imported.default === true) return `default as ${name}`;
   const own = imported.name ?? name;
   if (own === name) return name;
@@ -53,11 +60,13 @@ export type EntryAdditions = {
  * an app's own entry, so the components' styles follow them in the bundle's CSS. Then one
  * `export { <import.name or default as Name> } from "<from>";` per component in catalog order.
  * A package specifier is written as it is; a project path is made relative to the kit's
- * `generated/` folder ("../../../../<path>"). Imports that do not fit the kit's source and repeated
+ * `generated/` folder ("../../../../<path>", or through the `root` of the source). Imports that do not fit the kit's source and repeated
  * component names are left out (the source rules report them). Each helper follows the same way,
  * unless a component or an earlier helper has its name (`kitIssue.helperName`). The additions come
  * last, each from its own file under `additions.dir`, so a package is never touched.
- * `lines[componentName]` is that component's 1-based line; a helper has none.
+ * A static member (`import.member`) follows the flat exports as `export const <Name> =
+ * <Parent>$.<member>;`, after one import of its parent. `lines[componentName]` is that component's
+ * 1-based line; a helper has none.
  */
 export function generatedEntry(
   kit: Kit,
@@ -70,30 +79,54 @@ export function generatedEntry(
   } else {
     for (const from of kit.runtime.styles.imports) {
       const kind = styleKind(kit, from);
-      if (kind !== undefined) out.push(`import ${quoted(from, kind)};`);
+      if (kind !== undefined) out.push(`import ${quoted(kit, from, kind)};`);
     }
   }
   const lines: Record<string, number> = {};
+  type Member = { name: string; parent: string; member: string; from: string; kind: TargetKind };
+  const members: Member[] = [];
   for (const component of kit.components) {
     if (added.has(component.name)) continue;
-    const kind = componentKind(kit, component.import.from);
+    const imported = component.import;
+    const kind = componentKind(kit, imported.from);
     if (kind === undefined || Object.hasOwn(lines, component.name)) continue;
-    out.push(`export { ${exportClause(component)} } from ${quoted(component.import.from, kind)};`);
+    if ('member' in imported) {
+      // Written after the flat exports, where its line is set.
+      members.push({ ...imported, name: component.name, parent: imported.name, kind });
+      continue;
+    }
+    out.push(
+      `export { ${exportClause(component.name, imported)} } from ${quoted(kit, imported.from, kind)};`,
+    );
     lines[component.name] = out.length;
+  }
+  const parents = new Set<string>();
+  for (const { name, parent, member, from, kind } of members) {
+    if (Object.hasOwn(lines, name)) continue;
+    const key = `${from}\0${parent}`;
+    if (!parents.has(key)) {
+      parents.add(key);
+      out.push(`import { ${parent} as ${parent}$ } from ${quoted(kit, from, kind)};`);
+    }
+    out.push(`export const ${name} = ${parent}$.${member};`);
+    lines[name] = out.length;
   }
   const taken = new Set(kit.components.map((component) => component.name));
   for (const helper of kit.helpers) {
-    const kind = componentKind(kit, helper.import.from);
+    const kind = helperKind(kit, helper.import.from);
     if (kind === undefined || taken.has(helper.name)) continue;
     taken.add(helper.name);
-    out.push(`export { ${exportClause(helper)} } from ${quoted(helper.import.from, kind)};`);
+    out.push(
+      `export { ${exportClause(helper.name, helper.import)} } from ${quoted(kit, helper.import.from, kind)};`,
+    );
   }
   for (const component of kit.components) {
-    const { from } = component.import;
+    const imported = component.import;
     if (!added.has(component.name) || Object.hasOwn(lines, component.name)) continue;
-    if (additions === undefined || !isAdditionImport(from)) continue;
+    if (additions === undefined || 'member' in imported || !isAdditionImport(imported.from))
+      continue;
     out.push(
-      `export { ${exportClause(component)} } from ${JSON.stringify(`${additions.dir}${from}`)};`,
+      `export { ${exportClause(component.name, imported)} } from ${JSON.stringify(`${additions.dir}${imported.from}`)};`,
     );
     lines[component.name] = out.length;
   }

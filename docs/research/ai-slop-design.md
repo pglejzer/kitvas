@@ -275,6 +275,7 @@ Notes on the evidence. Most sources are practitioner blogs, not studies. Tell-li
 
 ### 7.2 "AI" badges and AI-styled surfaces
 - Avoid: "AI" pills, glowing AI borders, a special gradient for AI content.
+- Changed 2026-12-22 at the owner's word: the studio's own editor lights the element the AI works on with a glowing, moving border while it works. What the AI made stays unmarked, and a generated design never has such a border.
 - Instead: mark AI-made changes by origin in the Changes list (who proposed, which request), in neutral kit styling.
 - Why: styling that exists only to show "this is AI" becomes decoration. Carbon limits its AI style to identification, "never as decoration".
 - Sources: [IBM Carbon for AI](https://carbondesignsystem.com/guidelines/carbon-for-ai/); [Smashing: design patterns for AI interfaces](https://www.smashingmagazine.com/2025/07/design-patterns-ai-interfaces/).

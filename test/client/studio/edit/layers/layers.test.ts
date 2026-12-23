@@ -8,6 +8,7 @@ import {
   listKindOf,
   moveOps,
   nestTree,
+  pageRows,
   rowFacts,
 } from '../../../../../client/studio/edit/layers/layers.ts';
 
@@ -16,6 +17,13 @@ const node = (id: string, parent: string | null, count = 1): TreeNode => ({
   parent,
   name: id,
   count,
+});
+
+test('no row shows until the structure is read', () => {
+  const tree = [node('a', null)];
+  assert.deepEqual(pageRows({ tree, structure: null }), []);
+  const structure = { version: 1, folder: '/d/shop/v1', etags: {}, elements: [], sections: [] };
+  assert.deepEqual(pageRows({ tree, structure }), tree);
 });
 
 test('the badge shows only for an item of a mapped list', () => {

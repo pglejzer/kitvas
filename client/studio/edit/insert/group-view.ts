@@ -1,6 +1,6 @@
 // Small pieces of the Insert pane's panels: a list of tiles and a category heading. Drawing only.
 
-/** A list; `className` picks the grid (`insert-tiles`, `insert-rows`, `insert-glyphs`). */
+/** A list; `className` picks the grid (`insert-tiles`, `insert-glyphs`). */
 export function listOf(className: string, items: readonly HTMLElement[]): HTMLUListElement {
   const list = document.createElement('ul');
   list.className = className;

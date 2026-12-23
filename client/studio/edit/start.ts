@@ -5,9 +5,12 @@
 
 import type { EditFrameMessage } from '../../channel/edit-protocol.ts';
 import type { LiveFrameMessage } from '../../channel/live-protocol.ts';
+import type { Opening } from '../draft/opening.ts';
 import type { Frame } from '../frames.ts';
 import { PHONE_QUERY } from '../shell/layout.ts';
 import { mountAi } from './ai/ai.ts';
+import { mountAiChanges } from './ai/talk/changes.ts';
+import { mountHold } from './ai/talk/hold.ts';
 import { getEditState } from './api.ts';
 import { mountAskBar } from './ask/bar.ts';
 import { createBridge } from './bridge.ts';
@@ -18,7 +21,7 @@ import { createHistory } from './history/history.ts';
 import { mountKeep } from './history/keep.ts';
 import { mountSession } from './history/session.ts';
 import { mountFrameDrop } from './insert/frame-drop.ts';
-import { mountImages } from './insert/images.ts';
+import { mountImages } from './insert/images/images.ts';
 import { mountPalette } from './insert/palette.ts';
 import { mountLayers } from './layers/layers.ts';
 import { mountLive } from './live/live.ts';
@@ -27,6 +30,7 @@ import { mountNotes } from './notes/notes.ts';
 import { mountContextBar } from './props/context/context-bar.ts';
 import { mountStateHeld } from './props/context/state-held.ts';
 import { mountProps } from './props/panel/panel.ts';
+import { mountScreens } from './screens/screens.ts';
 import { mountGround } from './select/ground.ts';
 import { mountKeys } from './select/keys.ts';
 import { mountMode } from './select/mode.ts';
@@ -59,7 +63,7 @@ export type Editor = {
   ctx: EditorContext;
 };
 
-export function startEditor(main: HTMLElement, frame: Frame): Editor | undefined {
+export function startEditor(main: HTMLElement, frame: Frame, opening: Opening): Editor | undefined {
   // The editor screen (plan 15) marks `main` itself; the older page had an aside.
   const panel = main.hasAttribute('data-edit-panel')
     ? main
@@ -105,7 +109,9 @@ export function startEditor(main: HTMLElement, frame: Frame): Editor | undefined
   mountContextBar(ctx);
   mountStateHeld(ctx);
   // Stage 4d (plan 17).
-  mountAi(ctx);
+  mountAi(ctx, opening);
+  mountAiChanges(ctx);
+  mountHold(ctx);
   // The tools on the canvas (plan 19): the ask bar under it, the action bar and the variant pill
   // on the selection.
   mountAskBar(ctx);
@@ -114,6 +120,7 @@ export function startEditor(main: HTMLElement, frame: Frame): Editor | undefined
   mountView(ctx);
   mountTimeline(ctx);
   mountWhy(ctx);
+  mountScreens(ctx);
   mountLive(ctx);
   mountLists(ctx);
   mountImages(ctx);

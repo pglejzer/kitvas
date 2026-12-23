@@ -1,0 +1,90 @@
+// A row of equal items, several in view, that scrolls sideways. A line over it holds its head at
+// the start and its arrows at the end, each arrow there while there is more that way. The track's
+// padding, taken back by a negative margin, keeps a hover edge and a focus ring of an item from
+// being clipped; the gap is twice the padding, so a step of whole items fills the view.
+.kit-carousel {
+  --_item: calc(var(--kit-space-32) * 7);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--kit-space-16);
+  min-width: 0;
+
+  &--sm {
+    --_item: calc(var(--kit-space-48) * 3);
+  }
+
+  &--lg {
+    --_item: calc(var(--kit-space-48) * 6);
+  }
+
+  &__line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(2, var(--kit-size-control-md));
+    align-items: center;
+    gap: var(--kit-space-8);
+
+    // A finger scrolls a phone: the line is there for its head alone.
+    @media (max-width: 767px) {
+      &:not(:has(> .kit-carousel__head)) {
+        display: none;
+      }
+    }
+  }
+
+  &__head {
+    grid-column: 1;
+    min-width: 0;
+  }
+
+  &__track {
+    position: relative;
+    display: flex;
+    gap: var(--kit-space-16);
+    margin: calc(var(--kit-space-8) * -1);
+    padding: var(--kit-space-8);
+    list-style: none;
+    overflow-x: auto;
+    scroll-padding-inline: var(--kit-space-8);
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  // At most four fifths of the track, so the next item peeks in on a phone.
+  &__item {
+    display: grid;
+    flex: 0 0 min(var(--_item), 80%);
+    min-width: 0;
+    scroll-snap-align: start;
+  }
+
+  // A share of the track's content box, less the gaps, with a fifth of an item left for the edge of
+  // the next one. A row with no next one grows to fill the track, each item at most its whole share.
+  @media (min-width: 1280px) {
+    &--columns &__item {
+      flex-basis: calc((100% - var(--_columns) * var(--kit-space-16)) / (var(--_columns) + 0.2));
+      flex-grow: 1;
+      max-width: calc((100% - (var(--_columns) - 1) * var(--kit-space-16)) / var(--_columns));
+    }
+  }
+
+  &__arrow {
+    // Each in its own place, so none moves when the other goes.
+    &--previous {
+      grid-column: 2;
+    }
+
+    &--next {
+      grid-column: 3;
+    }
+
+    // A finger scrolls a phone.
+    @media (max-width: 767px) {
+      display: none;
+    }
+  }
+}

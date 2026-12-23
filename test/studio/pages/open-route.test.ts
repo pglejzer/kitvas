@@ -33,6 +33,14 @@ test('a code not used yet sets the page cookie and goes to the page', async () =
   );
 });
 
+test('a draft page with a preset width is where the link ends', async () => {
+  const { links, open } = setup();
+  const to = encodeURIComponent('/drafts/shop?width=1280');
+  const answer = await open(`code=${links.issue()}&to=${to}`);
+  assert.ok(typeof answer !== 'string');
+  assert.equal(answer.headers?.location, '/drafts/shop?width=1280');
+});
+
 test('an unknown place leads home; a used or missing code gets the locked page', async () => {
   const { links, open } = setup();
   const code = links.issue();

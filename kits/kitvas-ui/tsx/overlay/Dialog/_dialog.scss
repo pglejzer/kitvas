@@ -1,0 +1,105 @@
+@use "../../../scss/core/mixins";
+
+// A modal dialog: the `pop` ground (as the studio's), the `veil` behind it. Its width and height
+// stay inside the page, so it fits a 390 px screen.
+.kit-dialog {
+  @include mixins.on-raised;
+
+  --_ground: var(--kit-color-pop);
+
+  // Placed here, not by the browser: it takes the dialog out of the top layer the moment it closes,
+  // and the panel must not jump while it leaves.
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  box-sizing: border-box;
+  width: min(var(--kit-size-dialog), calc(100vw - 2 * var(--kit-space-16)));
+  max-height: calc(100dvh - 2 * var(--kit-space-16));
+  padding: var(--kit-space-16);
+  border: 0;
+  border-radius: var(--kit-radius-lg);
+  background: var(--kit-color-pop);
+  box-shadow: var(--_shadow-pop);
+  color: var(--kit-color-ink);
+  font-family: var(--kit-font-body);
+  overflow: auto;
+
+  // `wide`: up to the page's width, for a preview or a table; the page's side space stays.
+  &--wide {
+    width: min(var(--kit-size-page), calc(100vw - 2 * var(--kit-space-16)));
+  }
+
+  &[open]::backdrop {
+    background: var(--kit-color-veil);
+  }
+
+  // The close button is a finger's size (`touch`); its icon stays on the content's right edge, as
+  // the button reaches out by the room around the icon. The title's first line is as high as the
+  // button, so the two sit on one line, and a longer title keeps the button at its first line.
+  &__header {
+    --_close: var(--kit-size-control-md);
+
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--kit-space-12);
+    margin-bottom: var(--kit-space-12);
+
+    @media (max-width: 768px) {
+      --_close: var(--kit-size-control-lg);
+    }
+  }
+
+  &__close {
+    margin-inline-end: calc((18px - var(--_close)) / 2);
+  }
+
+  &__title {
+    display: flex;
+    align-items: center;
+    min-height: var(--_close);
+    min-width: 0;
+    margin: 0;
+    font-size: var(--kit-font-size-xl);
+    font-weight: var(--kit-font-weight-bold);
+    line-height: var(--kit-line-height-tight);
+  }
+}
+
+// One transition for the way in and the way out: the closed state holds the start values, `[open]`
+// the rest values, and `display` and `overlay` wait until it ends.
+@media (prefers-reduced-motion: no-preference) {
+  .kit-dialog {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+    transition:
+      opacity var(--kit-motion-fast) var(--_ease-out),
+      transform var(--kit-motion-fast) var(--_ease-out),
+      display var(--kit-motion-fast) allow-discrete,
+      overlay var(--kit-motion-fast) allow-discrete;
+
+    &[open] {
+      opacity: 1;
+      transform: none;
+
+      @starting-style {
+        opacity: 0;
+        transform: translateY(6px) scale(0.98);
+      }
+    }
+
+    &::backdrop {
+      background: transparent;
+      transition:
+        background-color var(--kit-motion-fast) var(--_ease-out),
+        display var(--kit-motion-fast) allow-discrete,
+        overlay var(--kit-motion-fast) allow-discrete;
+    }
+
+    &[open]::backdrop {
+      @starting-style {
+        background: transparent;
+      }
+    }
+  }
+}

@@ -543,6 +543,12 @@ test('the actions of a thing are for a selection inside that one thing, and run 
 const aiWith = (over: Partial<AiControl>): AiControl => ({
   send: async () => true,
   improve: async () => false,
+  talks: () => [],
+  following: () => null,
+  fix: () => {},
+  stop: async () => false,
+  keep: async () => false,
+  undo: async () => false,
   variantsFor: () => [],
   show: () => {},
   apply: async () => false,

@@ -1,20 +1,22 @@
 // The ask bar (redesign spec goal 10; plan 19, task T3; mock v10 lines 169 to 174 and 889 to 894):
 // one line at the canvas's bottom centre, in Edit only. The listening dot, the chip with what is
-// selected, the field, the key hint and Send. Enter sends the words to Claude through
-// `aiControl().send`; a `/` first opens the commands. The page draws the empty form hidden
-// (`draft-stage.ts`); this fills and shows it. The words are data: sent, never run.
+// selected, the field, the model picker, the key hint and Send. Enter sends the words to the AI through
+// `aiControl().send`; a `/` first opens the commands. While a message is at work Stop stands in
+// Send's place and the field only keeps its words; while nobody listens the bar is off and says how
+// to connect. The page draws the empty form hidden (`draft-stage.ts`); this fills and shows it. The
+// words are data: sent, never run.
 
 import { barStateOf } from '../../shell/bar-status.ts';
 import { isMac, shortcutHint } from '../../shell/shortcuts.ts';
 import { iconButton } from '../../ui/icon.ts';
 import { aiControl } from '../ai/control.ts';
-import { commandOf } from '../ai/status.ts';
+import { messageAtWork } from '../ai/talk/at-work.ts';
+import { createModelPicker } from '../ai/talk/model-picker.ts';
 import type { EditorContext } from '../context.ts';
 import { el } from '../props/controls/controls.ts';
 import type { EditorState } from '../store.ts';
 import { runAction } from '../structure/actions.ts';
 import { text } from '../texts.ts';
-import { toast } from '../toast.ts';
 import { createCommandList, isListKey, listKey } from './command-list.ts';
 import { type Command, commandsFor, queryOf } from './commands.ts';
 import { setAskFocus } from './focus.ts';
@@ -34,7 +36,6 @@ export function mountAskBar(ctx: EditorContext): void {
   field.autocomplete = 'off';
   field.spellcheck = false;
   field.setAttribute('role', 'combobox');
-  field.setAttribute('aria-label', text('ask.field'));
   field.setAttribute('aria-autocomplete', 'list');
   field.setAttribute('aria-expanded', 'false');
   const hint = el(
@@ -46,19 +47,19 @@ export function mountAskBar(ctx: EditorContext): void {
   const send = iconButton('arrow-up', text('ask.send'));
   send.type = 'submit';
   send.classList.add('ask-send');
-  form.append(dot, chip, field, hint, send);
+  const stop = iconButton('box', text('seltools.stop'));
+  stop.classList.add('ask-send');
+  const picker = createModelPicker(store);
+  // Named for the bar's skin, which drops it first where the bar is narrow.
+  picker.classList.add('ask-model');
+  form.append(dot, chip, field, picker, hint, send, stop);
 
-  // What sits above the bar: the commands, the "not listening" line, and one line of news.
+  // What sits above the bar: the commands and one line of news.
   const above = el('div', 'ask-above');
-  const note = el('div', 'k-pop ask-note');
-  const noteWords = el('span', 'ask-note-words', text('ask.off.note'));
-  const copy = el('button', 'k-btn ask-copy', text('ask.copy'));
-  copy.type = 'button';
-  note.append(noteWords, el('code', 'ask-note-code', commandOf(ctx.slug)), copy);
   const news = el('p', 'k-meta ask-news');
   news.setAttribute('role', 'status');
   const list = createCommandList((command) => void pick(command));
-  above.append(list.element, note, news);
+  above.append(list.element, news);
   form.append(above);
   field.setAttribute('aria-controls', list.listboxId);
 
@@ -67,8 +68,6 @@ export function mountAskBar(ctx: EditorContext): void {
   /** Escape closed the list for this text; typing opens it again. */
   let dismissed = false;
   let sending = false;
-  /** The cursor is in the bar (the field or a button of it). */
-  let engaged = false;
 
   const say = (words: string): void => {
     news.textContent = words;
@@ -86,7 +85,6 @@ export function mountAskBar(ctx: EditorContext): void {
     const query = queryOf(field.value);
     if (query === null || dismissed || askModel(state).mode !== 'ready') {
       if (list.isOpen()) closeList();
-      drawNote(state);
       return;
     }
     commands = commandsFor(state, query);
@@ -96,12 +94,6 @@ export function mountAskBar(ctx: EditorContext): void {
     field.setAttribute('aria-expanded', 'true');
     if (id === null) field.removeAttribute('aria-activedescendant');
     else field.setAttribute('aria-activedescendant', id);
-    drawNote(state);
-  }
-
-  /** The note lies over the canvas: it shows only while the person is at the bar, never with the commands. */
-  function drawNote(state: EditorState): void {
-    note.hidden = form.hidden || askModel(state).listening || !engaged || list.isOpen();
   }
 
   /** Picks a command: one that is on runs; one that is off keeps its reason on the screen. */
@@ -151,7 +143,7 @@ export function mountAskBar(ctx: EditorContext): void {
       sent = false;
     }
     sending = false;
-    send.disabled = false;
+    render(store.get());
     if (!sent) {
       say(text('ask.notSent'));
       return;
@@ -165,6 +157,11 @@ export function mountAskBar(ctx: EditorContext): void {
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     void submit();
+  });
+
+  stop.addEventListener('click', () => {
+    const working = messageAtWork(store.get());
+    if (working !== null) void aiControl()?.stop(working.id);
   });
 
   field.addEventListener('input', () => {
@@ -203,26 +200,34 @@ export function mountAskBar(ctx: EditorContext): void {
     }
   });
 
-  copy.addEventListener('click', () => {
-    const done = (key: string): void => toast(ctx.main, text(key));
-    try {
-      void navigator.clipboard.writeText(commandOf(ctx.slug)).then(
-        () => done('copy.done'),
-        () => done('ai.copy.failed'),
-      );
-    } catch {
-      done('ai.copy.failed');
-    }
-  });
+  /** The listening state the static words were last set for: the AI's name comes with it. */
+  let named: EditorState['listening'] | null = null;
+  function nameParts(state: EditorState): void {
+    if (state.listening === named) return;
+    named = state.listening;
+    form.setAttribute('aria-label', text('ask.label'));
+    field.setAttribute('aria-label', text('ask.field'));
+  }
 
   function render(state: EditorState): void {
-    const model = askModel(state);
+    nameParts(state);
+    const model = askModel(state, text, (aiControl()?.following() ?? null) !== null);
     form.hidden = model.mode === 'off' || model.mode === 'viewing';
     form.dataset.mode = model.mode;
     const ready = model.mode === 'ready';
-    field.disabled = !ready;
+    const working = model.mode === 'working';
+    // At work the field keeps its focus and its words, so the person writes on when the work ends.
+    field.disabled = !ready && !working;
+    field.readOnly = working;
     field.placeholder = model.placeholder;
+    // A focused Send that goes would drop the focus on the page.
+    if (working && document.activeElement === send) field.focus();
+    send.hidden = working;
+    stop.hidden = !working;
     send.disabled = !ready || sending;
+    const shut = model.mode === 'closed' ? text('ai.status.connect') : '';
+    field.title = shut;
+    send.title = shut === '' ? text('ask.send') : shut;
     chip.hidden = model.chip === null;
     chip.textContent = model.chip ?? '';
     const bar = barStateOf(state.listening);
@@ -232,17 +237,6 @@ export function mountAskBar(ctx: EditorContext): void {
     drawList(state);
     if (form.hidden) say('');
   }
-
-  form.addEventListener('focusin', () => {
-    engaged = true;
-    render(store.get());
-  });
-  form.addEventListener('focusout', (event) => {
-    // A press on Copy keeps the note: the focus only moves inside the bar.
-    const next = event.relatedTarget;
-    engaged = next instanceof Node && form.contains(next);
-    render(store.get());
-  });
 
   setAskFocus(() => {
     if (form.hidden || field.disabled) return false;

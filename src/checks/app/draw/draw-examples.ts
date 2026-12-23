@@ -1,0 +1,157 @@
+// `drawExamples`: the trial of `kit compile` asks how some examples of a kit draw. One browser
+// session serves the whole trial, so the pages it keeps live across its rounds, and one session of
+// the bundler, so a round bundles again only what changed. Each draw builds the
+// catalog as `kit verify` builds it and opens each example's page with the same inspect, then reads
+// it as a drawing: shown, clean, the tag each component's element id landed on, the components the
+// class probe shows by their id as a class, what React made of each component and what it did
+// outside its boxes, whether the page shows anything, its visible text, and the page's font. A key
+// with an act has it done on its page before the page is read.
+// Each example is drawn first in a page of the build kept loaded (`warm`, the draw's number in the
+// session, so a page loads again for each new build), which skips starting the package again. Only
+// a `failed` answer there is final: React and libraries warn some things once per page, so any other
+// answer is drawn again on a fresh page, and that report is the drawing.
+
+import { type DrawSession, requireKit } from '../../../kit/index.ts';
+import { buildCatalog, exampleMarkOf, type SessionBundler } from '../../../render/index.ts';
+import { catalogDir, KitvasError } from '../../../shared/index.ts';
+import { isDeprecation, isNotice } from '../../domain/page/page.ts';
+import { EXAMPLE_VIEWPORT, exampleSearch } from '../verify/render.ts';
+import { buildErrorText, eachPage } from '../verify/step.ts';
+import type { VerifyDeps } from '../verify-kit.ts';
+
+export type DrawDeps = Pick<VerifyDeps, 'kits' | 'kitWriter' | 'render' | 'pages'> & {
+  browser: NonNullable<VerifyDeps['browser']>;
+};
+
+/**
+ * Opens a drawing session for kit `id`: each `draw` builds the catalog and opens the pages of its
+ * keys (every example shown when undefined), in their order. A key the catalog left out (its code
+ * does not parse) is neither shown nor clean, and its page is not opened. Undefined when no browser
+ * can be opened.
+ */
+export async function drawExamples(
+  deps: DrawDeps & { render: { bundler: SessionBundler } },
+  project: string,
+  id: string,
+): Promise<DrawSession | undefined> {
+  const session = await deps.browser.open().catch((error: unknown) => {
+    if (!(error instanceof KitvasError && error.code === 'BROWSER_MISSING')) throw error;
+    return undefined;
+  });
+  if (session === undefined) return undefined;
+  if (!session.inspect) {
+    await session.close();
+    return undefined;
+  }
+  const inspect = session.inspect.bind(session);
+  const bundles = deps.render.bundler.session();
+  const bundler = { ...deps.render.bundler, bundle: bundles.bundle };
+  let builds = 0;
+  return {
+    async draw(keys, acts) {
+      builds += 1;
+      const name = String(builds);
+      const build = await buildCatalog(
+        { kits: deps.kits, ...deps.render, bundler, kitWriter: deps.kitWriter },
+        id,
+        catalogDir(project, id),
+      );
+      // The old page stays on disk when a build fails: drawing it would answer for a kit it is not.
+      const [failure] = build.errors;
+      if (!build.built) {
+        throw new KitvasError('KIT_INVALID', {
+          id,
+          detail: failure === undefined ? '' : buildErrorText(failure),
+        });
+      }
+      const shown = new Set(build.shown);
+      const names = requireKit(deps.kits, id).kit.components.map((one) => one.name);
+      return eachPage(keys ?? build.shown, { limit: deps.pages }, async (key) => {
+        if (!shown.has(key)) {
+          return {
+            key,
+            shown: false,
+            clean: false,
+            errors: [],
+            tags: {},
+            drawn: [],
+            rendered: {},
+            hosts: {},
+            silent: [],
+            roles: {},
+            effects: {},
+            expands: false,
+            classed: [],
+            content: false,
+            text: '',
+            font: false,
+            missing: [],
+            misses: {},
+            provides: {},
+            inner: {},
+            unresolved: 0,
+            lightness: 1,
+            deprecations: [],
+          };
+        }
+        const act = acts?.get(key);
+        const look = {
+          page: build.path,
+          search: exampleSearch(key),
+          ...EXAMPLE_VIEWPORT,
+          vars: [],
+          fonts: [],
+          // The class probe: a component that drops its mark may pass its class on.
+          classes: names.map((one) => exampleMarkOf(key, one)),
+          ...(act === undefined ? {} : { act }),
+        };
+        const warm = await inspect({ ...look, warm: name });
+        const report = warm.example === 'failed' ? warm : await inspect(look);
+        // The example's own marks, `<key>:<Name>`, by kit name.
+        const prefix = exampleMarkOf(key, '');
+        const byName = <T>(marks: Record<string, T>): Record<string, T> =>
+          Object.fromEntries(
+            Object.entries(marks)
+              .filter(([mark]) => mark.startsWith(prefix))
+              .map(([mark, value]) => [mark.slice(prefix.length), value]),
+          );
+        const namesOf = (marks: string[]): string[] =>
+          marks.filter((mark) => mark.startsWith(prefix)).map((mark) => mark.slice(prefix.length));
+        const deprecations = report.errors.filter(isDeprecation);
+        const errors = report.errors.filter((text) => !isNotice(text));
+        return {
+          key,
+          shown: report.example === 'shown',
+          clean: errors.length === 0 && report.failed.length === 0,
+          errors,
+          tags: byName(report.tags),
+          drawn: namesOf(report.drawn),
+          rendered: report.contexts.rendered,
+          hosts: report.hosts,
+          silent: report.silent,
+          roles: report.roles,
+          effects: report.effects,
+          expands: report.expands,
+          classed: namesOf(report.classes),
+          content: report.content,
+          text: report.text,
+          font: report.base.font,
+          missing: report.contexts.missing,
+          misses: report.contexts.misses,
+          provides: report.contexts.provides,
+          inner: byName(report.inner),
+          unresolved: report.unresolved,
+          lightness: report.lightness,
+          deprecations,
+        };
+      });
+    },
+    async close() {
+      try {
+        await bundles.close();
+      } finally {
+        await session.close();
+      }
+    },
+  };
+}

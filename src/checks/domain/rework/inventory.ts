@@ -24,11 +24,58 @@ export const InventoryItemSchema = z.strictObject({
   level: z.number().int().min(1).max(6).optional(),
   /** The width it was seen at. */
   width: z.number().int(),
+  /** A link or action with a fill of its own that draws words; absent when it has none. */
+  filled: z.boolean().optional(),
+  /** The widths at which the check finds this item on the original itself; only for a measured page. */
+  held: z.array(z.number().int()).optional(),
   /** `measured` from a live page; `read` by the skill from an image. */
   read: z.enum(['measured', 'read']),
 });
 
 export type InventoryItem = Zod.infer<typeof InventoryItemSchema>;
+
+const int = z.number().int();
+
+/** A picture the original shows: one entry per address. */
+export const PagePictureSchema = z.strictObject({
+  /** The address as the page asks for it, absolute. */
+  src: z.string(),
+  /** Its own size in px; null for a background, whose own size the page does not tell. */
+  natural: z.tuple([int, int]).nullable(),
+  /** The size it is drawn at, at the widest width it was seen at. */
+  drawn: z.tuple([int, int]),
+  alt: z.string().optional(),
+  /** The nearest heading or text of the block it stands in; '' when there is none. */
+  near: z.string(),
+  widths: z.array(int),
+  /** Its file in the version's `src/img/`, once `rework images` saved it. */
+  file: z.string().optional(),
+});
+
+export type PagePicture = Zod.infer<typeof PagePictureSchema>;
+
+/**
+ * The pictures of the original seen at several widths, joined by address: one entry each, the
+ * widths it was seen at, the drawn size of the widest one. Order of first sight.
+ */
+export function joinPictures(
+  seen: readonly { width: number; pictures: PagePicture[] }[],
+): PagePicture[] {
+  const joined = new Map<string, PagePicture>();
+  for (const { width, pictures } of seen) {
+    for (const picture of pictures) {
+      const known = joined.get(picture.src);
+      if (known === undefined) {
+        joined.set(picture.src, { ...picture, widths: [width] });
+        continue;
+      }
+      if (width > Math.max(...known.widths)) known.drawn = picture.drawn;
+      known.widths.push(width);
+      known.natural ??= picture.natural;
+    }
+  }
+  return [...joined.values()];
+}
 
 /**
  * Text as it is compared between a page and a version: case, spacing, quotes and dashes folded,

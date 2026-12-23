@@ -92,6 +92,11 @@ export const ERROR_TABLE = {
   FLOW_BROKEN: { exit: 78, http: 409 },
   // Plan 50: starter files of another new project still lie aside.
   HANDOFF_ASIDE_BUSY: { exit: 79, http: 409 },
+  // Plan 61 (ADR 0170): the name of a logo set in a typeface.
+  FONT_INVALID: { exit: 80, http: 422 },
+  FONT_LETTER_MISSING: { exit: 81, http: 422 },
+  // Undo of a message to an AI tool: the place it changed was edited since.
+  REQUEST_UNDO_STALE: { exit: 82, http: 409 },
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_TABLE;

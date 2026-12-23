@@ -4,8 +4,8 @@ import { pillMenu } from '../../../../client/studio/canvas/pill-menu.ts';
 import { stepFocus } from '../../../../client/studio/canvas/pill-menus.ts';
 import { PRESETS } from '../../../../client/studio/canvas/width.ts';
 
-test('the pill shows the three presets, and More lists them too for the narrowed pill', () => {
-  assert.deepEqual([...PRESETS], [390, 768, 1280]);
+test('the pill shows the four presets, and More lists them too for the narrowed pill', () => {
+  assert.deepEqual([...PRESETS], [390, 768, 1280, 1920]);
   const { sizes } = pillMenu({ width: 390, cards: 1 });
   for (const preset of PRESETS) assert.ok(sizes.includes(preset), String(preset));
 });

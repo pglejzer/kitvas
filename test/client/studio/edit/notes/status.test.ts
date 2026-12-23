@@ -29,6 +29,15 @@ const request = (status: RequestView['status'], noteId: string | null): RequestV
   note: noteId,
   stale: false,
   answer: null,
+  ai: null,
+  follows: null,
+  images: [],
+  steps: [],
+  changed: false,
+  decision: null,
+  by: null,
+  team: false,
+  parts: [],
 });
 
 test('a note for Claude whose request waits says it waits, and one Claude took says working', () => {

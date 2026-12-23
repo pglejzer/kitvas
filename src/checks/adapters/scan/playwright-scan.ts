@@ -51,6 +51,7 @@ const LOCATE_MS = 2_000;
 /** Elements read per frame, so a huge page still answers in time. */
 const ELEMENTS_MAX = 20_000;
 const STYLE_OPTIONS = {
+  root: 'body',
   keep: 64,
   valueMax: 200,
   familyMax: 60,

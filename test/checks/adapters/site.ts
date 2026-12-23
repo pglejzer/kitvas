@@ -21,10 +21,26 @@ const FILES: Record<string, { file: string; type: string }> = {
   '/empty.html': { file: 'empty.html', type: 'text/html; charset=utf-8' },
   '/noviewport.html': { file: 'noviewport.html', type: 'text/html; charset=utf-8' },
   '/overlay.html': { file: 'overlay.html', type: 'text/html; charset=utf-8' },
+  '/responsive.html': { file: 'responsive.html', type: 'text/html; charset=utf-8' },
+  '/tall.html': { file: 'tall.html', type: 'text/html; charset=utf-8' },
   '/private.html': { file: 'private.html', type: 'text/html; charset=utf-8' },
+  '/pictures.html': { file: 'pictures.html', type: 'text/html; charset=utf-8' },
+  '/modules.html': { file: 'modules.html', type: 'text/html; charset=utf-8' },
   '/style.css': { file: 'style.css', type: 'text/css; charset=utf-8' },
 };
 const PIXEL = encodePng(1, 1, () => [15, 122, 82, 255]);
+/** The pictures of `pictures.html`, which all answer with the one pixel. */
+const PIXELS = [
+  '/private.png',
+  '/photo.png',
+  '/icon.png',
+  '/wide.png',
+  '/narrow.png',
+  '/lazy.png',
+  '/banner.png',
+  '/cover.png',
+];
+const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>';
 
 export type Site = {
   origin: string;
@@ -42,9 +58,15 @@ export function serveSite(): Promise<Site> {
     if (known) {
       response.writeHead(200, { 'content-type': known.type });
       response.end(readFileSync(join(SITE, known.file)));
-    } else if (path === '/private.png') {
+    } else if (PIXELS.includes(path)) {
       response.writeHead(200, { 'content-type': 'image/png' });
       response.end(PIXEL);
+    } else if (path === '/logo.svg') {
+      response.writeHead(200, { 'content-type': 'image/svg+xml' });
+      response.end(LOGO);
+    } else if (path === '/moved.png') {
+      response.writeHead(302, { location: '/photo.png' });
+      response.end();
     } else if (path === '/redirect-to-private') {
       response.writeHead(302, { location: '/private.html' });
       response.end();

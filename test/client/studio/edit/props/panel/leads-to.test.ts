@@ -4,6 +4,7 @@ import type { EditorContext } from '../../../../../../client/studio/edit/context
 import type { Env } from '../../../../../../client/studio/edit/props/groups/rows.ts';
 import {
   leadsToView,
+  openHref,
   PROBLEMS,
   shownLink,
   stateChoices,
@@ -69,6 +70,14 @@ test('the states of a target come with its default first', () => {
   ]);
 });
 
+test('Open goes to the target draft in its state, and nowhere when the draft is gone', () => {
+  const paid = shownLink(data, BUTTON);
+  const gone = shownLink(data, TEXT);
+  assert.ok(paid && gone);
+  assert.equal(openHref(paid), '/drafts/checkout?state=paid');
+  assert.equal(openHref(gone), null);
+});
+
 test('two selected elements have no row', () => {
   const env = { views: [{}, {}] } as unknown as Env;
   assert.equal(leadsToView(env, {} as unknown as EditorContext), null);
@@ -77,5 +86,9 @@ test('two selected elements have no row', () => {
 test('every problem of a link has its text', () => {
   for (const problem of PROBLEMS) {
     assert.ok(EDIT_TEXT_KEYS.includes(`leadsTo.problem.${problem}`), problem);
+  }
+  // The pane's two read states are asked for by a built key.
+  for (const state of ['loading', 'failed']) {
+    assert.ok(EDIT_TEXT_KEYS.includes(`screens.${state}`), state);
   }
 });

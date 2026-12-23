@@ -45,11 +45,12 @@ export type Bundle = {
 };
 
 /**
- * A sheet or a bundle that has not come after this long is given up. The two together stay under
- * the time the studio waits for an answer (`SWAP_ANSWER_MS`, `client/studio/edit/sync`), so a frame
- * that fails says so before the studio stops listening.
+ * A sheet or a bundle that has not come after this long is given up: the limit is only for a file
+ * that never comes, since loading the page anew is slower than any swap and loses the scroll. The
+ * two together stay under the time the studio waits for an answer (`SWAP_ANSWER_MS`,
+ * `client/studio/edit/sync`), so a frame that fails says so before the studio stops listening.
  */
-export const SWAP_TIMEOUT_MS = 2_000;
+export const SWAP_TIMEOUT_MS = 10_000;
 
 /**
  * The builds one document takes in place. Each brings the draft's own modules again, and what an

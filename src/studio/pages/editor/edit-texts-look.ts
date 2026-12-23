@@ -1,5 +1,5 @@
 // The editor's text keys the studio redesign added (plan 18): the rail, the panes' new parts,
-// the chips of a change, the evidence of a finding, the Claude tab's foot. Listed apart so
+// the chips of a change, the evidence of a finding, the Chat tab's foot. Listed apart so
 // `edit-texts.ts` stays under the size limit; see that file for how the keys reach the script.
 
 export const LOOK_TEXT_KEYS = [
@@ -11,6 +11,7 @@ export const LOOK_TEXT_KEYS = [
   'canvas.size.custom',
   'canvas.size.preset',
   'canvas.width.1280',
+  'canvas.width.1920',
   'canvas.width.390',
   'canvas.width.768',
   'changes.chip.class',

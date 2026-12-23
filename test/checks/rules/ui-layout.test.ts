@@ -442,13 +442,42 @@ test('nested-frame ignores filled marks with nothing in them (chart bars, skelet
     node({ parent: 1, box: [120, 20, 120, 32], style: fill }),
   ];
   assert.deepEqual(run('ui/nested-frame', [root(), card([10, 10, 350, 400]), ...marks]), []);
-  // The same mark holding a control or a picture is a frame again.
+  // The same mark holding a text of its own is a frame again.
   const holder = node({ parent: 1, box: [20, 20, 90, 200], style: fill });
-  const picture = node({ parent: 2, tag: 'img', box: [24, 24, 40, 40] });
-  assert.equal(
-    run('ui/nested-frame', [root(), card([10, 10, 350, 400]), holder, picture]).length,
-    1,
+  const label = node({ parent: 2, box: [24, 24, 60, 20], text: text('Total revenue') });
+  assert.equal(run('ui/nested-frame', [root(), card([10, 10, 350, 400]), holder, label]).length, 1);
+});
+
+test('nested-frame gives a framed picture in a card no frame, whatever its size', () => {
+  const framed = (picture: Partial<FactNode>): FactNode[] => [
+    root(),
+    card([10, 10, 350, 400]),
+    node({ parent: 1, box: [20, 20, 320, 200], style: bordered }),
+    node({ parent: 2, box: [22, 22, 316, 196], ...picture }),
+  ];
+  assert.deepEqual(run('ui/nested-frame', framed({ tag: 'img' })), []);
+  assert.deepEqual(run('ui/nested-frame', framed({ tag: 'svg' })), []);
+  assert.deepEqual(run('ui/nested-frame', framed({ tag: 'video' })), []);
+  assert.deepEqual(
+    run('ui/nested-frame', framed({ style: { ...node({}).style, backgroundImage: true } })),
+    [],
   );
+  // A picture with a caption under it in the same frame is a card.
+  const caption = node({ parent: 2, box: [24, 150, 200, 20], text: text('Revenue by month') });
+  assert.equal(run('ui/nested-frame', [...framed({ tag: 'img' }), caption]).length, 1);
+});
+
+test('nested-frame gives the frame of a control in a card no frame', () => {
+  const button = node({
+    parent: 1,
+    tag: 'button',
+    box: [20, 20, 200, 120],
+    style: bordered,
+  });
+  const label = node({ parent: 2, box: [26, 26, 150, 20], text: text('Start the trial') });
+  assert.deepEqual(run('ui/nested-frame', [root(), card([10, 10, 350, 400]), button, label]), []);
+  const field = node({ parent: 1, tag: 'input', box: [20, 20, 300, 80], style: bordered });
+  assert.deepEqual(run('ui/nested-frame', [root(), card([10, 10, 350, 400]), field]), []);
 });
 
 test('nested-frame ignores a mark whose label sits outside its box (a bar with a callout)', () => {

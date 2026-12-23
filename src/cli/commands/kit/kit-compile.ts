@@ -1,12 +1,23 @@
 // `kitvas kit compile <id> [--names <Name>[,<Name>…]]`: a package `code` kit written again from its
-// installed package (ADR 0112). `kit.ts` routes here.
+// installed package (ADR 0112), or an `npm` or `repo` kit from the types of its source, its examples
+// then tried in the catalog. `kit.ts` routes here.
 
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { FIX_BASE_FILE } from '../../../checks/index.ts';
-import { type CompileReport, compileKit, type ReferenceReport } from '../../../kit/index.ts';
+import {
+  type CompileReport,
+  compileDescribedKit,
+  compileKit,
+  type DescribedReport,
+  type ReferenceReport,
+  sourceFolder,
+  type TrialReport,
+  trialKit,
+} from '../../../kit/index.ts';
 import { catalogDir, type Translate } from '../../../shared/index.ts';
 import type { CommandContext } from '../../registry.ts';
+import { disposeRenderTools } from '../draft/build.ts';
 import type { KitDeps } from './kit.ts';
 import { namesOf } from './kit-verify.ts';
 
@@ -18,20 +29,133 @@ export function chosenNames(ctx: CommandContext): string[] | undefined {
   return names.length > 0 ? names : undefined;
 }
 
+/** A kit read from types, with what its trial in the catalog gave. */
+export type DescribedView = DescribedReport & { trial: TrialReport };
+
+export type KitCompileDescribedView = { view: 'compile-described'; id: string } & DescribedView;
+
 export async function compileView(
   deps: KitDeps,
   ctx: CommandContext,
   id: string,
-): Promise<KitCompileView> {
-  const { kits, kitWriter, compiler, reference, projectFiles } = deps;
-  const report = await compileKit(
-    { kits, kitWriter, compiler, reference, projectFiles },
-    id,
-    chosenNames(ctx),
-  );
+): Promise<KitCompileView | KitCompileDescribedView> {
+  const { kits, kitWriter, compiler, reference, projectFiles, root, draw } = deps;
+  const names = chosenNames(ctx);
+  // The bundler reads what a package exports at run time, as `kit exports` does.
+  const tools = deps.render();
+  let described: Awaited<ReturnType<typeof compileDescribedKit>>;
+  try {
+    described = await compileDescribedKit(
+      { kits, kitWriter, compiler, bundler: tools.bundler, root, projectFiles },
+      id,
+      names,
+    );
+  } finally {
+    await disposeRenderTools(tools);
+  }
+  let view: KitCompileView | KitCompileDescribedView;
+  if (described === undefined) {
+    view = {
+      view: 'compile',
+      id,
+      ...(await compileKit({ kits, kitWriter, compiler, reference, projectFiles }, id, names)),
+    };
+  } else {
+    // The examples read from the types, tried in the catalog.
+    const trial = await trialKit(
+      { kits, kitWriter, draw },
+      ctx.cwd,
+      id,
+      described.described,
+      described.named,
+    );
+    view = {
+      view: 'compile-described',
+      id,
+      ...described.report,
+      // A category the drawing named is no longer open.
+      open: described.report.open
+        .map((one) => ({
+          name: one.name,
+          open: trial.categorised.includes(one.name)
+            ? one.open.filter((place) => place !== 'category')
+            : one.open,
+        }))
+        .filter((one) => one.open.length > 0),
+      trial,
+    };
+  }
   // What the compiler rewrote is no agent's fix: the next verify starts the log's comparison anew.
   rmSync(join(catalogDir(ctx.cwd, id), FIX_BASE_FILE), { force: true });
-  return { view: 'compile', id, ...report };
+  return view;
+}
+
+/** The trial's lines: skipped without a browser, else the provider kept, what drew and what is open. */
+function trialLines({ trial }: DescribedView, t: Translate): string[] {
+  if (!trial.browser) return [t('kits.compile.trialSkipped')];
+  return [
+    ...trial.providers.map((name) => t('kits.compile.trialProvider', { name })),
+    t('kits.compile.trialDrawn', { drawn: trial.drawn, rounds: trial.rounds }),
+    ...(trial.open.length === 0
+      ? []
+      : [t('kits.compile.trialOpen', { names: trial.open.join(', ') })]),
+  ];
+}
+
+/**
+ * What was read from the types, what was removed, what did not resolve and what was left out, then
+ * what the trial gave.
+ */
+export function renderDescribed(id: string, report: DescribedView, t: Translate): string {
+  const { source, root } = report;
+  const taken = root.providers.length + root.imports.length;
+  return [
+    t('kits.compile.described', {
+      id,
+      components: report.components,
+      from: source.type === 'npm' ? `${source.package} ${source.version}` : sourceFolder(source),
+      open: report.open.length,
+      helpers: report.helpers,
+      styleProps: report.styleProps,
+    }),
+    ...(report.removed.length === 0
+      ? []
+      : [t('kits.compile.describedRemoved', { names: report.removed.join(', ') })]),
+    ...(report.missing.length === 0
+      ? []
+      : [t('kits.compile.describedMissing', { modules: report.missing.join(', ') })]),
+    ...(report.skipped.length === 0
+      ? []
+      : [t('kits.compile.describedSkipped', { count: report.skipped.length })]),
+    ...(taken === 0
+      ? []
+      : [
+          t('kits.compile.describedRoot', {
+            file: root.file ?? '',
+            providers: root.providers.length,
+            imports: root.imports.length,
+          }),
+        ]),
+    ...(root.tailwind === null
+      ? []
+      : [t('kits.compile.describedTailwind', { entry: root.tailwind })]),
+    ...(root.open.length === 0
+      ? []
+      : [t('kits.compile.describedOpen', { names: root.open.join(', ') })]),
+    ...(!report.unstyled
+      ? []
+      : [
+          t(
+            root.open.includes('styles.tailwind.entry')
+              ? 'kits.compile.describedNoStyleTailwind'
+              : 'kits.compile.describedNoStyle',
+          ),
+          ...(report.unset === 0
+            ? []
+            : [t('kits.compile.describedNoStyleUnset', { count: report.unset })]),
+        ]),
+    ...trialLines(report, t),
+  ].join('\n');
 }
 
 /** What the package's own render gave: how many it drew and each it refused, or why it did not run. */

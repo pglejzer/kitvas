@@ -20,7 +20,7 @@ async function page(store: DraftStore, id: 'home' | 'draft', path = '', query = 
     t,
     skin: '/* skin */',
     frame: { port: 5001, key: 'k3y' },
-    version: '1.6.0',
+    version: '1.7.0',
     projectKit: () => 'kitvas-ui',
   });
   const route = routes.find((candidate) => candidate.id === id);
@@ -37,21 +37,22 @@ async function page(store: DraftStore, id: 'home' | 'draft', path = '', query = 
   return { status: answer.status, body: String(answer.body) };
 }
 
-test('a card has a quiet control that names the draft', async () => {
+test("a card's menu copies the edit command and deletes the draft it names", async () => {
   const { store } = shopDraft();
   createDraft(store, { slug: 'evil', title: '<b>x</b>', kit: TINY, now: NOW });
   const { body } = await page(store, 'home');
-  const label = escapeHtml(t('studio.trash.cardDelete', { title: 'Shop' }));
-  assert.ok(
-    body.includes(`data-trash-delete data-slug="shop" data-title="Shop" aria-label="${label}"`),
-  );
+  const label = escapeHtml(t('studio.library.card.actions', { title: 'Shop' }));
+  assert.ok(body.includes(`<summary class="k-icon-btn" aria-label="${label}">`));
+  assert.ok(body.includes('<div class="k-cmd card-copy"><code>/kitvas:edit shop</code>'));
+  assert.ok(body.includes('data-copy data-text-copied="Copied"'));
+  assert.ok(body.includes('data-trash-delete data-slug="shop" data-title="Shop">'));
   // A title is data: it is escaped in the attribute.
   assert.ok(body.includes('data-title="&lt;b&gt;x&lt;/b&gt;"'));
   assert.ok(!body.includes('<b>x</b>'));
   assert.ok(!/ style="/.test(body), 'no style attribute');
 });
 
-test('the Deleted filter is there only while a draft is deleted, and lists it with its actions', async () => {
+test('the Deleted view is there only while a draft is deleted, and lists it with its actions', async () => {
   const { store } = shopDraft();
   createDraft(store, { slug: 'cart', title: 'Cart', kit: TINY, now: NOW });
   const before = (await page(store, 'home')).body;
@@ -60,18 +61,14 @@ test('the Deleted filter is there only while a draft is deleted, and lists it wi
 
   deleteDraft(store, 'cart', AT);
   const all = (await page(store, 'home')).body;
-  assert.ok(
-    all.includes(
-      `<a href="/?show=deleted">${escapeHtml(t('studio.trash.filterDeleted', { count: 1 }))}</a>`,
-    ),
-  );
-  assert.ok(!all.includes('data-trash-list'), 'the list shows under its own filter');
+  const link = `<span class="k-clip">Deleted</span><span class="k-meta">1</span></a>`;
+  assert.ok(all.includes(`<a class="lib-link" href="/?show=deleted">${link}`));
+  assert.ok(!all.includes('data-trash-list'), 'the list shows under its own view');
   const shown = (await page(store, 'home', '', 'show=deleted')).body;
   assert.ok(
-    shown.includes(
-      `aria-current="true">${escapeHtml(t('studio.trash.filterDeleted', { count: 1 }))}`,
-    ),
+    shown.includes(`<a class="lib-link" href="/?show=deleted" aria-current="true">${link}`),
   );
+  assert.ok(shown.includes('data-search="Cart cart"'));
   assert.ok(shown.includes('data-trash-list'));
   assert.ok(shown.includes('data-trash-restore'));
   assert.ok(shown.includes('data-trash-forever'));
@@ -80,14 +77,14 @@ test('the Deleted filter is there only while a draft is deleted, and lists it wi
       `<time datetime="2026-11-24T10:15:30.123Z" data-trash-time>${utcText('2026-11-24T10:15:30.123Z')}</time>`,
     ),
   );
-  assert.ok(!shown.includes('gallery-grid'));
+  assert.ok(!shown.includes('gallery-card'));
   assert.ok(!shown.includes('href="/drafts/cart"'), 'a deleted draft has no link');
 });
 
-test('Deleted with nothing deleted shows the drafts, and a gallery of only deleted drafts keeps its filter', async () => {
+test('Deleted with nothing deleted shows the drafts, and only deleted drafts still make a library', async () => {
   const { store } = shopDraft();
   const none = (await page(store, 'home', '', 'show=deleted')).body;
-  assert.ok(none.includes('gallery-grid'));
+  assert.ok(none.includes('gallery-card'));
   assert.ok(!none.includes('data-trash-list'));
   deleteDraft(store, 'shop', AT);
   const only = (await page(store, 'home')).body;

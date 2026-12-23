@@ -1,21 +1,18 @@
 // One tile of the Insert pane (plan 18, task B; redesign plan 18e, task H7b, mock v10): a component
-// shows a preview box of itself on the kit's backdrop with its name under it; without an image the
-// box shows the name, so the grid stays even. A section or an icon chip is a plain tile (a section
-// with its purpose under the name). Drawing only; `palette.ts` wires the click and the drag. Text
-// from the kit goes in with `textContent` only.
+// or a section shows a preview box of itself on the kit's backdrop with its name under it; without an
+// image the box shows the name, so the grid stays even. An icon chip is a plain tile. Drawing only;
+// `palette.ts` wires the click and the drag. Text from the kit goes in with `textContent` only.
 
 import type { PreviewState } from './previews.ts';
 
 export type TileOptions = {
-  /** What the tile says on hover when it cannot be clicked: why. */
+  /** What the tile says on hover: why it cannot be clicked, or a section's purpose after its name. */
   hint: string | null;
   disabled: boolean;
   /** A part of a root component (it goes inside its root only). */
   part: boolean;
-  /** The preview box of a component tile; left out for chips and rows. */
+  /** The preview box of a component or a section; left out for chips. */
   preview?: PreviewState;
-  /** A second muted line under the name (a section's purpose); makes the tile a row. */
-  detail?: string | null;
 };
 
 /** Fills the preview box for `state`; `name` is what a box without an image says. */
@@ -66,7 +63,8 @@ export function tileView(
   button.className = 'insert-tile';
   button.disabled = options.disabled;
   // The full name stays readable in the hover text when the line is clipped.
-  button.title = options.disabled ? (options.hint ?? label) : label;
+  if (options.hint === null) button.title = label;
+  else button.title = options.disabled ? options.hint : `${label}: ${options.hint}`;
   const name = document.createElement('span');
   name.className = 'insert-name';
   name.textContent = label;
@@ -76,13 +74,6 @@ export function tileView(
     box.className = 'insert-tv';
     button.append(box, name);
     fillBox(box, options.preview, label);
-  } else if (options.detail !== undefined && options.detail !== null) {
-    button.classList.add('insert-tile-row');
-    const detail = document.createElement('span');
-    detail.className = 'insert-detail';
-    detail.textContent = options.detail;
-    button.append(name, detail);
-    if (options.hint !== null && !options.disabled) button.title = `${label}: ${options.hint}`;
   } else {
     button.classList.add('insert-tile-chip');
     button.append(name);

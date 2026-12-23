@@ -58,6 +58,7 @@ export function node(part: NodePart = {}): FactNode {
     field: null,
     action: null,
     image: null,
+    svgName: null,
     busy: false,
     live: null,
     current: null,

@@ -12,15 +12,15 @@
 export const SKIN_EDITOR_SELTOOLS = `
 .sel-tools { position: absolute; top: 0; left: 0; z-index: 3; }
 .sel-tools:empty { display: none; }
-.sel-bar, .var-pill {
+.sel-bar, .var-pill, .talk-pill {
   position: absolute;
   top: 0;
   left: 0;
   font-size: var(--st-font-size-label);
   white-space: nowrap;
 }
-.sel-bar[hidden], .var-pill[hidden] { display: none; }
-.sel-bar[data-away], .var-pill[data-away] { visibility: hidden; }
+.sel-bar[hidden], .var-pill[hidden], .talk-pill[hidden] { display: none; }
+.sel-bar[data-away], .var-pill[data-away], .talk-pill[data-away] { visibility: hidden; }
 .sel-bar > .k-sep, .var-pill > .k-sep { margin: 0 var(--st-space-2); }
 /* The element's name: the ink, bold; a component's icon in the accent, as the selection is. */
 .sel-who {
@@ -58,5 +58,8 @@ export const SKIN_EDITOR_SELTOOLS = `
   color: var(--st-color-ink-mid);
   opacity: 1;
 }
+/* What the AI does or did: one line, cut when its step is long. */
+.talk-words { max-width: 280px; padding: 0 var(--st-space-8); color: var(--st-color-ink); }
+.talk-pill > .k-btn[hidden] { display: none; }
 [data-mode="preview"] .sel-tools { display: none; }
 `;

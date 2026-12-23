@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { PRODUCT_ICONS } from '../../scripts/kitvas-ui-icons.ts';
-import { DARK_THEMES, kitvasUiFiles } from '../../scripts/kitvas-ui-tokens.ts';
+import { DARK_THEMES, kitvasUiFiles, LIGHT_CANVAS } from '../../scripts/kitvas-ui-tokens.ts';
 import { PLUGIN_ROOT } from '../../src/shared/env/paths.ts';
 import { isRecord } from '../../src/shared/index.ts';
 import { ICONS } from '../../src/studio/pages/icons/paths.ts';
@@ -18,8 +18,8 @@ import {
 const files = kitvasUiFiles();
 const KIT = 'kits/kitvas-ui';
 
-/** The eight themes of the kit, in order (plan 27, C2). */
-const THEME_IDS = [
+/** The themes that carry an accent of the studio, in order; the festive pair follows them. */
+const STUDIO_THEMES = [
   'light',
   'dark',
   'light-teal',
@@ -101,7 +101,8 @@ test('every solid colour of the studio is a kit token with the same value in lig
     const tokens = themeTokens(theme);
     for (const [name, hex] of Object.entries(THEME_COLORS[theme])) {
       const key = name.replace(/-([a-z])/g, (_, char: string) => char.toUpperCase());
-      assertColor(tokens.get(`color.${key}`), hex, `${theme} color.${key}`);
+      const own = theme === 'light' && key === 'canvas' ? LIGHT_CANVAS : hex;
+      assertColor(tokens.get(`color.${key}`), own, `${theme} color.${key}`);
     }
     assertColor(tokens.get('color.accent'), ACCENT_COLORS.copper[theme].accent, `${theme} accent`);
     assertColor(tokens.get('color.onAccent'), ACCENT_COLORS.copper[theme].on, `${theme} onAccent`);
@@ -109,11 +110,11 @@ test('every solid colour of the studio is a kit token with the same value in lig
   }
 });
 
-test("the kit has the eight themes of C2 and each accent's themes carry the studio's accent", () => {
+test("the kit has ten themes and each accent's themes carry the studio's accent", () => {
   const found = files.flatMap((file) => /tokens\.([a-z-]+)\.json$/.exec(file.path)?.[1] ?? []);
   const ids = ['light', ...found];
-  assert.deepEqual(ids, THEME_IDS);
-  for (const id of THEME_IDS) {
+  assert.deepEqual(ids, [...STUDIO_THEMES, 'light-festive', 'dark-festive']);
+  for (const id of STUDIO_THEMES) {
     const { theme, accent } = parts(id);
     const tokens = themeTokens(id);
     const own = ACCENT_COLORS[accent][theme];
@@ -125,7 +126,7 @@ test("the kit has the eight themes of C2 and each accent's themes carry the stud
 
 test('the dark locals are set under every dark theme', () => {
   const scss = fileText(`${KIT}/scss/core/_studio.scss`);
-  assert.deepEqual(DARK_THEMES, ['dark', 'dark-teal', 'dark-coral', 'dark-rose']);
+  assert.deepEqual(DARK_THEMES, ['dark', 'dark-teal', 'dark-coral', 'dark-rose', 'dark-festive']);
   for (const id of DARK_THEMES) {
     assert.ok(scss.includes(`[data-opt-theme="${id}"]`), `no rule for ${id}`);
   }
@@ -137,7 +138,7 @@ test('the dark locals are set under every dark theme', () => {
 });
 
 test("the kit's icons are the studio's, then its product icons, each drawn once", () => {
-  const text = fileText(`${KIT}/tsx/display/icon-paths.ts`);
+  const text = fileText(`${KIT}/tsx/display/Icon/icon-paths.ts`);
   const names = [...text.matchAll(/^ {2}'([^']+)': \[$/gm)].map((match) => match[1]);
   assert.deepEqual(names, [...Object.keys(ICONS), ...Object.keys(PRODUCT_ICONS)]);
   assert.equal(new Set(names).size, names.length);
@@ -196,13 +197,14 @@ test('the added steps add no colour', () => {
   const colors = [
     'canvas panel raised raisedStrong pressed pop line lineStrong ink inkMid inkSoft fix review good',
     'fixSoft reviewSoft goodSoft accent onAccent accentSoft onTone select onSelect frameEdge veil',
-    'swatchCopper swatchTeal swatchCoral swatchRose focus',
+    'swatchCopper swatchTeal swatchCoral swatchRose swatchGold onGold focus',
   ]
     .join(' ')
     .split(' ');
   const inverse = [
     'canvas ink inkMid inkSoft panel raised raisedStrong pressed line',
-    'accent onAccent accentSoft',
+    'accent onAccent accentSoft fix review good fixSoft reviewSoft goodSoft onTone',
+    'swatchCopper swatchTeal swatchCoral swatchRose swatchGold onGold',
   ]
     .join(' ')
     .split(' ');

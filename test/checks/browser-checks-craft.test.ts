@@ -120,10 +120,11 @@ test('a craft draft gets its card picture from the laptop visit of its default s
 
 test('a draft with no kind, a screen and a rework draft keep the screen plan', () => {
   const screen = visitPlan(false).map((one) => one.passes);
-  // 390 and 1280 with their passes, then 768 with the width rules only (ADR 0074).
+  // 390 and 1280 with their passes, then 768 and 1920 with the width rules only (ADR 0074).
   assert.deepEqual(screen, [
     ['reflow', 'focus', 'states', 'spacing', 'reveal', 'graphics'],
     ['focus', 'states', 'spacing', 'reveal', 'graphics', 'press', 'forms'],
+    [],
     [],
   ]);
   assert.deepEqual(

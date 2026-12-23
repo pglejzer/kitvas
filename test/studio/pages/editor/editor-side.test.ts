@@ -18,7 +18,7 @@ const DRAFT: Draft = {
   slug: 'shop',
   title: 'Shop',
   kind: 'screen',
-  kit: { id: 'kitvas-ui', version: '1.6.0', hash: 'a'.repeat(64) },
+  kit: { id: 'kitvas-ui', version: '1.7.0', hash: 'a'.repeat(64) },
   createdAt: '2026-11-22T10:00:00.000Z',
   versions: [
     { number: 1, createdAt: '2026-11-22T10:00:00.000Z' },
@@ -48,8 +48,8 @@ test('the rail has a button per left pane, Drafts first, and the fold at its end
   const text = rail(t).text;
   assert.ok(text.startsWith('<nav class="k-island rail-nav"'));
   const panes = [...text.matchAll(/data-rail-tab="([a-z]+)"/g)].map((match) => match[1]);
-  assert.deepEqual(panes, ['drafts', 'layers', 'insert', 'why', 'notes']);
-  for (const pane of ['drafts', 'layers', 'insert', 'why', 'notes']) {
+  assert.deepEqual(panes, ['drafts', 'screens', 'layers', 'insert', 'why', 'notes']);
+  for (const pane of panes) {
     const button = tag(text, `data-rail-tab="${pane}"`);
     assert.ok(button.startsWith('<button type="button" class="k-icon-btn rail-btn"'), pane);
     assert.ok(button.includes(`id="editor-rail-${pane}"`), pane);
@@ -70,7 +70,7 @@ test('the left panel holds one host per pane, Layers shown, the others hidden', 
     text.startsWith('<aside class="k-island side-panel" data-side="left" id="editor-side-left"'),
   );
   assert.ok(tag(text, 'data-side="left"').includes('data-folded'));
-  for (const pane of ['drafts', 'layers', 'insert', 'why', 'notes']) {
+  for (const pane of ['drafts', 'screens', 'layers', 'insert', 'why', 'notes']) {
     const host = tag(text, `data-pane="${pane}"`);
     assert.ok(host.startsWith('<section class="pane-host k-rise"'), pane);
     assert.ok(host.includes(`id="editor-pane-${pane}"`), pane);
@@ -80,6 +80,7 @@ test('the left panel holds one host per pane, Layers shown, the others hidden', 
   // The regions keep their names (C8).
   assert.ok(tag(text, 'data-pane="insert"').includes('data-edit="palette"'));
   assert.ok(tag(text, 'data-pane="why"').includes('data-edit="why"'));
+  assert.ok(tag(text, 'data-pane="screens"').includes('data-edit="screens"'));
   assert.ok(tag(text, 'data-pane="notes"').includes('data-edit="notes"'));
 });
 
@@ -132,11 +133,11 @@ test('the right panel keeps its tabs, the fold, the conflict note and the rail',
   assert.ok(text.includes(`<span class="side-rail-name">${name}</span>`));
 });
 
-test('the Claude tab keeps its hooks: the tab is ai, and so is the region', () => {
+test('the Chat tab keeps its hooks: the tab is ai, and so is the region', () => {
   const text = rightSide(sides()).text;
   const tab = /<button [^>]*data-tab="ai"[^>]*>(?:<svg.*?<\/svg>)?([^<]*)<\/button>/.exec(text);
   assert.equal(tab?.[1], t('studio.edit.shell.tab.ai'));
-  assert.equal(t('studio.edit.shell.tab.ai'), 'Claude');
+  assert.equal(t('studio.edit.shell.tab.ai'), 'Chat');
   assert.ok(tag(text, 'data-pane="ai"').includes('data-edit="ai"'));
 });
 
@@ -206,7 +207,7 @@ test('a version that cannot be edited says why in the editor panes, with the one
   const locked = sides({ locked: old });
   const left = leftSide(locked).text;
   const right = rightSide(locked).text;
-  assert.equal(count(left, 'pane-empty'), 3);
+  assert.equal(count(left, 'pane-empty'), 4);
   assert.equal(count(right, 'pane-empty'), 3);
   assert.ok(!tag(right, 'data-pane="properties"').includes('data-empty'));
 });

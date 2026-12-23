@@ -19,6 +19,9 @@
 //
 // A gesture marked `join` is one more request of the step on top (plan 31, CC2; `steps.ts`): its
 // undo is one request, and its redo sends the parts again one request each, as fresh edits.
+//
+// A change an AI tool made for a message of this page is a step too (`adopt`): the studio wrote it,
+// so nothing is sent, and its undo and redo also tell the studio what became of the message.
 
 import type { EditOp } from '../../../../src/edit/index.ts';
 import { BOARD_FILE, thingOf } from '../../../../src/shared/values/board.ts';
@@ -28,12 +31,14 @@ import type {
   EditState,
 } from '../../../../src/studio/api/edit/edit-schemas.ts';
 import type { CopyRef } from '../../../channel/edit-protocol.ts';
+import { messageAtWork } from '../ai/talk/at-work.ts';
+import { decide } from '../ai/talk/change-api.ts';
 import { type Answer, getEditState, postEdits, postLink } from '../api.ts';
 import { boardView } from '../board/board-access.ts';
-import { thingOfId } from '../board/board-ops.ts';
 import type { History, HistoryDeps } from '../context.ts';
 import { copiesAfter } from '../select/copies.ts';
-import { elementOf, type Gesture, withEtags } from '../store.ts';
+import { stillIn } from '../select/selection.ts';
+import { type Gesture, withEtags } from '../store.ts';
 import { previewOf } from '../style/preview-of.ts';
 import {
   invertRenames,
@@ -41,13 +46,16 @@ import {
   type Renames,
   remapCurrent,
   remapStack,
+  renamed,
   sameStep,
 } from '../sync/remap.ts';
-import { appliedNote } from './applied.ts';
-import { valuesOf } from './change-chips.ts';
-import { opChips, type StepEntry } from './chips.ts';
+import { text } from '../texts.ts';
+import { toast } from '../toast.ts';
+import { stepOfChange } from './adopted.ts';
+import { appliedNote, idsOfOp } from './applied.ts';
+import { entryOf, firstElement, lineOf, takeBack, withStep } from './line.ts';
 import { backLink, type PostLink } from './link-step.ts';
-import { joinSteps, mergeGestures, undoOpsOf } from './steps.ts';
+import { joinSteps, mergeGestures, undoOpsOf, withUnmarks } from './steps.ts';
 
 /** Two edits of one property this close together are one undo step (R13): a stepper drag. */
 export const GROUP_MS = 800;
@@ -60,22 +68,11 @@ export type HistoryIo = {
   state?(slug: string): Promise<Answer<EditState>>;
   /** The links route, for the undo and redo of a link step; the real one when left out. */
   link?: PostLink;
+  /** Marks a message as kept or undone; the real one when left out. */
+  decide?: typeof decide;
 };
 
 const realIo: HistoryIo = { post: postEdits, now: () => Date.now(), state: getEditState };
-
-/** A raw value written with the off-kit marker; a keyword or an image (`mark: false`) is not one. */
-const isOffKit = (ops: readonly EditOp[]): boolean =>
-  ops.some((op) => op.op === 'setStyle' && 'raw' in op.value && op.value.mark !== false);
-
-/** The first element the ops name, for the change list. */
-function firstElement(ops: readonly EditOp[]): string | null {
-  for (const op of ops) {
-    const id = elementOf(op);
-    if (id !== null) return id;
-  }
-  return null;
-}
 
 /**
  * An insert, paste or wrap selects what it made once it exists (tasks D2, D5). Read through `in`:
@@ -84,30 +81,9 @@ function firstElement(ops: readonly EditOp[]): string | null {
 const wantsCreated = (gesture: Gesture): boolean =>
   'selectCreated' in gesture && gesture.selectCreated === true;
 
-/**
- * A person's own edit of an element inside one of Claude's variant things makes it theirs (plan 31,
- * CC4): the same request carries the `unmarkThing`, so the mark is gone after a reload too. Laying
- * out (`join`) writes the variants' changes on the copies and keeps the marks.
- */
-export function withUnmarks(gesture: Gesture, marked: ReadonlySet<string>): Gesture {
-  if (gesture.join) return gesture;
-  const done = new Set(
-    gesture.ops.flatMap((op) =>
-      op.op === 'removeThing' || op.op === 'unmarkThing' ? [op.name] : [],
-    ),
-  );
-  const names = new Set<string>();
-  for (const op of gesture.ops) {
-    const id = elementOf(op);
-    const name = id === null ? null : thingOfId(id);
-    if (name !== null && marked.has(name) && !done.has(name)) names.add(name);
-  }
-  if (names.size === 0) return gesture;
-  const unmarks = [...names].map((name): EditOp => ({ op: 'unmarkThing', name }));
-  return { ...gesture, ops: [...gesture.ops, ...unmarks] };
-}
+/** The message a step stands for, to go along with what is sent for it and what it becomes. */
+const messageOf = ({ message }: Gesture): Pick<Gesture, 'message'> => (message ? { message } : {});
 
-/** The figures of the things a request unmarked show no variant any more. */
 const withoutStep = (stack: Gesture[], step: Gesture): Gesture[] =>
   stack.filter((item) => !sameStep(item, step));
 
@@ -147,9 +123,11 @@ type Kind = 'apply' | 'undo' | 'redo';
 type Pending = { kind: Kind; original: Gesture };
 
 export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): History {
-  const { store, bridge, slug } = deps;
+  const { store, bridge, slug, main } = deps;
   let tail: Promise<unknown> = Promise.resolve();
   let pending: Pending | null = null;
+  /** The ETags of the changes adopted since the last request was sent. */
+  let heard: Record<string, string> = {};
   /** The last step an apply (or a part of a redo) made, and when; the one a new step may join. */
   let last: { gesture: Gesture; at: number } | null = null;
   /** What writes what is not written yet before an undo or a redo (`onBack`). */
@@ -164,37 +142,23 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
     return next;
   }
 
-  // The Changes rail shows what each step changed as chips (plan 18): the line carries them.
-  // The op's own `before` is what the panel read before the edit; `valuesOf` keeps it with the
-  // new value on the line (plan 18f).
-  const entry = (ops: readonly EditOp[], label: string, id: string | null): StepEntry => {
-    const chips = opChips(ops);
-    return {
-      by: 'person',
-      id,
-      label,
-      files: [],
-      offKit: isOffKit(ops),
-      at: io.now(),
-      chips,
-      ...valuesOf(chips),
-    };
-  };
-
   /** The step a stack keeps for an applied request: what was sent, and the answer's inverse. */
   function stepOf(sent: Gesture, outcome: Applied, renames: Renames): Gesture {
-    const { ops, label } = sent;
-    const step: Gesture =
-      outcome.inverse.length > 0 ? { ops, label, undoOps: [...outcome.inverse] } : { ops, label };
+    const step: Gesture = { ops: sent.ops, label: sent.label, ...messageOf(sent) };
+    if (outcome.inverse.length > 0) step.undoOps = [...outcome.inverse];
     if (Object.keys(renames).length > 0) step.renames = { ...renames };
     return step;
   }
 
   /**
    * The step on top with `sent` (its step `next`) folded in, when the top is the last step
-   * applied in this page: a gesture marked `join` always, a stepper drag within `GROUP_MS`.
+   * applied in this page: a gesture marked `join` always, a stepper drag within `GROUP_MS`. A
+   * message's change folds by the message, so into a step kept across a reload too.
    */
   function foldInto(top: Gesture | undefined, sent: Gesture, next: Gesture): Gesture | null {
+    if (top && sent.message) {
+      return sent.join && top.message?.id === sent.message.id ? joinSteps(top, next) : null;
+    }
     if (!top || !last || !sameStep(last.gesture, top)) return null;
     // A join folds only into its own first request: a person's edit between the two keeps its step.
     if (sent.join) return top.label === sent.label ? joinSteps(top, next) : null;
@@ -235,11 +199,11 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
     if (kind === 'apply' || (kind === 'redo' && original.parts !== undefined)) {
       const renames = outcome.renames;
       const next = stepOf(sent, outcome, renames);
-      const folded = foldInto(state.undo[state.undo.length - 1], sent, next);
-      const step = folded ?? next;
-      const undo = folded ? [...state.undo.slice(0, -1), folded] : [...state.undo, step];
-      const line = entry(step.ops, step.label, firstElement(step.ops));
-      const changes = folded ? [...state.changes.slice(0, -1), line] : [...state.changes, line];
+      const top = state.undo[state.undo.length - 1];
+      const folded = foldInto(top, sent, next);
+      const replaced = folded ? top : undefined;
+      const { step, changes } = withStep(state.changes, folded ?? next, replaced, io.now());
+      const undo = [...(folded ? state.undo.slice(0, -1) : state.undo), step];
       last = { gesture: step, at: io.now() };
       // The new line names the element as the request found it, so it follows the renames too.
       // An element the request removed leaves the selection at once: the props panel would ask
@@ -284,10 +248,10 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
     const listed = view.changes ?? state.changes;
     if (kind === 'undo') {
       // The list holds what differs from the saved version, and every count reads it: an undone
-      // step leaves it. The redo step keeps the line, so a redo puts the same one back.
-      const at = listed.findLastIndex(
-        (line) => line.by === 'person' && line.label === original.label,
-      );
+      // step leaves it. The redo step keeps the line, so a redo puts the same one back. A step
+      // that had put a message's changes back is the other way round: its line returns.
+      const back = original.line ? [original.line] : [];
+      const at = original.message?.undone ? -1 : lineOf(listed, original);
       const line = listed[at];
       // A joined step is redone by its parts.
       const redone = original.parts ? { ...step, parts: original.parts } : step;
@@ -296,7 +260,7 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
         ...board,
         edit,
         ...view,
-        changes: listed.filter((_, index) => index !== at),
+        changes: [...listed.filter((_, index) => index !== at), ...back],
         undo: withoutStep(state.undo, original),
         redo: [...state.redo, line ? { ...redone, line } : redone],
       });
@@ -306,15 +270,18 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
       const kept = original.line;
       const line = kept
         ? { ...kept, id: id ?? kept.id, at: io.now() }
-        : entry(sent.ops, sent.label, id);
+        : entryOf(sent, id, io.now());
+      const redone = original.message?.undone
+        ? takeBack(listed, step)
+        : { step, changes: [...listed, line] };
       store.set({
         etags,
         ...board,
         edit,
         ...view,
-        changes: [...listed, line],
+        changes: redone.changes,
         redo: withoutStep(state.redo, original),
-        undo: [...state.undo, step],
+        undo: [...state.undo, redone.step],
       });
     }
   }
@@ -332,7 +299,13 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
     force: boolean,
     anyway = false,
   ): Promise<EditOutcome | null> {
+    if (messageAtWork(store.get()) !== null) {
+      notTaken();
+      toast(main, text('ai.atWork'));
+      return null;
+    }
     pending = { kind, original };
+    heard = {};
     store.set({ busy: true, conflict: null, refused: null });
     const changes = sent.ops.flatMap((op) => {
       const change = previewOf(op);
@@ -363,19 +336,27 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
     const outcome = answer.body;
     if (outcome.outcome === 'applied') {
       pending = null;
-      finish(kind, sent, original, outcome);
+      // A change adopted meanwhile was written after this edit, unless this one was placed on it.
+      const etags = outcome.merged ? outcome.etags : { ...outcome.etags, ...heard };
+      finish(kind, sent, original, { ...outcome, etags });
       if (Object.keys(outcome.etags).every((file) => file === BOARD_FILE)) {
         // Only the board file (a thing placed): no code changed, so nothing is checked, read
         // again or ringed.
         store.set({ busy: false, failed: null });
       } else {
-        const note = appliedNote(store.get().applied, sent.ops, outcome);
+        const note = appliedNote(store.get().applied, sent.ops.flatMap(idsOfOp), outcome);
         store.set({ busy: false, applied: note, failed: null });
         // An undo, a redo or a change a button made: the ring shows where it landed. An edit by
         // the person's own hand on the element needs none.
         if (kind !== 'apply' || original.flash) bridge.flash?.(note.ids);
       }
       if (outcome.started) void learnSession(outcome.version);
+      const { message } = sent;
+      if (kind !== 'apply' && message && !sent.join) {
+        // Awaited, so the next undo or redo is sent after it: the studio reads the files to tell a
+        // change the person took back from one it is to put back itself.
+        await (io.decide ?? decide)(message.id, kind === 'undo' ? message.undone : !message.undone);
+      }
     } else if (outcome.outcome === 'conflict') {
       notTaken();
       store.set({ busy: false, conflict: { gesture: sent, outcome }, failed: null });
@@ -412,8 +393,8 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
         // One request a part: a later part names elements an earlier one made. A part that is
         // not applied stops the redo, and the parts before it stay one step.
         for (const [index, ops] of top.parts.entries()) {
-          const part: Gesture =
-            index === 0 ? { ops, label: top.label } : { ops, label: top.label, join: true };
+          const part: Gesture = { ops, label: top.label, ...messageOf(top) };
+          if (index > 0) part.join = true;
           if ((await submit('redo', part, top, false))?.outcome !== 'applied') return false;
         }
         // A redo came between: the next gesture marked `join` is a step of its own.
@@ -428,7 +409,8 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
         store.set(kind === 'undo' ? { undo: rest } : { redo: rest });
         return false;
       }
-      return (await submit(kind, { ops, label: top.label }, top, false))?.outcome === 'applied';
+      const sent: Gesture = { ops, label: top.label, ...messageOf(top) };
+      return (await submit(kind, sent, top, false))?.outcome === 'applied';
     });
   }
 
@@ -444,6 +426,29 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
     },
     undo: (only) => back('undo', only),
     redo: () => back('redo'),
+    adopt(change) {
+      const { outcome } = change;
+      const request = store.get().requests.find((one) => one.id === change.request);
+      const step = stepOfChange(change, request);
+      // Read now, as the page names them before the change.
+      const elements = request?.elements ?? [];
+      // To the rest of the page an edit is on its way from here on.
+      store.set({ busy: true });
+      store.set({ etags: withEtags(store.get().etags, outcome.etags) });
+      heard = { ...heard, ...outcome.etags };
+      return enqueue(async () => {
+        // A selected element whose id went to another one left: the element around it stands for it.
+        const gone = goneAfter(outcome.renames, outcome.created);
+        const selection = stillIn(store.get().selection, (id) => !gone(id), true);
+        store.set({ busy: true, selection });
+        // Its ETags were taken when it came: an edit before it in the queue may have newer ones.
+        finish('apply', step, step, { ...outcome, etags: {} });
+        const note = appliedNote(store.get().applied, elements, outcome);
+        store.set({ busy: false, applied: { ...note, tool: true } });
+        bridge.flash?.(elements.map((id) => renamed(outcome.renames, id)));
+        if (outcome.started) void learnSession(outcome.version);
+      });
+    },
     onBack(listener) {
       backs.push(listener);
     },

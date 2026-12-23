@@ -15,6 +15,7 @@ export const UI_SECTION_EDGES = {
   thresholds: { minSections: 3, minOffset: 5, slack: 4 },
   sources: [],
   screens: null,
+  composition: true,
   key: 'uiSectionEdges',
 } as const satisfies Guideline;
 
@@ -48,6 +49,21 @@ export const UI_FRAME_ON_EDGE = {
   key: 'uiFrameOnEdge',
 } as const satisfies Guideline;
 
+export const UI_HOVER_PAST_LINES = {
+  id: 'ui/hover-past-lines',
+  check: 'ui',
+  chapter: 'layout',
+  mode: 'auto',
+  severity: 'review',
+  basis: 'heuristic',
+  // A line lies within `maxGap` px of the top or bottom of the fill under the pointer, and the fill
+  // ends more than `slack` px past the line and past its own parent: it sticks out.
+  thresholds: { maxGap: 2, slack: 1 },
+  sources: [],
+  screens: null,
+  key: 'uiHoverPastLines',
+} as const satisfies Guideline;
+
 export const UI_FAINT_DIVIDER = {
   id: 'ui/faint-divider',
   check: 'ui',
@@ -68,5 +84,6 @@ export const UI_EDGES_GUIDELINES: readonly Guideline[] = [
   UI_SECTION_EDGES,
   UI_STICKY_GAP,
   UI_FRAME_ON_EDGE,
+  UI_HOVER_PAST_LINES,
   UI_FAINT_DIVIDER,
 ];

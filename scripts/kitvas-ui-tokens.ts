@@ -16,6 +16,7 @@ import {
   type Accent,
   ON_SELECT,
   ON_TONE,
+  PAGE_GROUND,
   SCALES,
   SOFT_ALPHA,
   THEME_COLORS,
@@ -33,13 +34,53 @@ const KIT = 'kits/kitvas-ui';
 /** The command that writes the files, named in each generated header. */
 const COMMAND = 'npm run kit-ui-tokens';
 
-/** The kit's themes, in order: each is a theme of the studio with one accent. */
-const THEME_TABLE: readonly { id: string; theme: Theme; accent: Accent }[] = [
+/** Colours of the kit's own, by token name, laid over a theme's. */
+type OwnColors = { color: Record<string, string>; inverse: Record<string, string> };
+
+/** The greys of the dark theme as fir green, each about as light as its grey. */
+const FIR = {
+  canvas: '#05130c',
+  panel: '#0d2319',
+  raised: '#143024',
+  raisedStrong: '#17372a',
+  pressed: '#1a3e2e',
+  pop: '#122e22',
+  line: '#163527',
+  lineStrong: '#275340',
+};
+
+const RED = { accent: '#b8202c', onAccent: '#ffffff' };
+
+/** The festive pair: red for what is pressed, fir green for the dark grounds, gold on the green. */
+const FESTIVE: Record<Theme, OwnColors> = {
+  light: {
+    color: { ...RED, canvas: '#fbf6ee', select: '#c4222f' },
+    inverse: {
+      canvas: '#0d241a',
+      panel: '#193a2c',
+      raised: '#1c3f30',
+      raisedStrong: '#25503d',
+      pressed: '#2d5f49',
+      line: '#224b3a',
+      accent: '#f4c244',
+      onAccent: '#231600',
+    },
+  },
+  dark: {
+    color: { ...FIR, accent: '#f4504a', onAccent: '#1f0605', select: '#c4222f' },
+    inverse: { ...RED, canvas: '#fbf6ee' },
+  },
+};
+
+/** The kit's themes, in order: each is a theme of the studio with one accent; the festive pair has colours of its own. */
+const THEME_TABLE: readonly { id: string; theme: Theme; accent: Accent; own?: OwnColors }[] = [
   { id: 'light', theme: 'light', accent: 'copper' },
   { id: 'dark', theme: 'dark', accent: 'copper' },
   ...ACCENTS.filter((accent) => accent !== 'copper').flatMap((accent) =>
     (['light', 'dark'] as const).map((theme) => ({ id: `${theme}-${accent}`, theme, accent })),
   ),
+  { id: 'light-festive', theme: 'light', accent: 'copper', own: FESTIVE.light },
+  { id: 'dark-festive', theme: 'dark', accent: 'copper', own: FESTIVE.dark },
 ];
 
 /** The ids of the themes drawn with the studio's dark colours. */
@@ -49,10 +90,18 @@ export const DARK_THEMES: readonly string[] = THEME_TABLE.filter(
 
 /**
  * The kit's own steps: values the studio does not have, added so a product page or a touch screen
- * can be built on the kit. They are not the studio's. A colour is never added here.
+ * can be built on the kit. They are not the studio's. A colour is never added here: the kit's own
+ * are its light page ground, the gold of a rating's stars and the festive themes.
  */
 export const ADDED = {
-  space: { '48': '48px', '64': '64px', '96': '96px', '128': '128px', '160': '160px' },
+  space: {
+    '40': '40px',
+    '48': '48px',
+    '64': '64px',
+    '96': '96px',
+    '128': '128px',
+    '160': '160px',
+  },
   radius: { xl: '24px', '2xl': '40px' },
   'font-size': {
     '3xl': '32px',
@@ -73,9 +122,19 @@ export const ADDED = {
     controlXl: '56px',
     measure: '448px',
     dialog: '640px',
-    page: '1200px',
+    page: '1440px',
+    pageWide: '1920px',
   },
 } as const satisfies Record<string, Record<string, string>>;
+
+/** The page ground of the kit's light themes: the studio's own page ground, near white. */
+export const LIGHT_CANVAS = PAGE_GROUND.light;
+
+/** The filled stars of a rating. */
+const GOLD: Record<Theme, string> = { light: '#f2b01e', dark: '#f4c244' };
+
+/** The text on a gold fill, the same in every theme. */
+const ON_GOLD = '#1d2025';
 
 /** The token type of each scale group of the studio. */
 const SCALE_TYPES = {
@@ -127,20 +186,21 @@ function scaleValue(type: (typeof SCALE_TYPES)[keyof typeof SCALE_TYPES], text: 
 }
 
 /** The colour groups of a theme with an accent. */
-function colorSheet(theme: Theme, accent: Accent): Sheet {
+function colorSheet(theme: Theme, accent: Accent, own?: OwnColors): Sheet {
   const colors = THEME_COLORS[theme];
   const soft = SOFT_ALPHA[theme];
-  const own = ACCENT_COLORS[accent][theme];
+  const here = ACCENT_COLORS[accent][theme];
   const other = theme === 'dark' ? 'light' : 'dark';
   const there = ACCENT_COLORS[accent][other];
   const tokens: Record<string, unknown> = {};
   for (const [name, hex] of Object.entries(colors)) tokens[camel(name)] = color(hex);
+  if (theme === 'light') tokens.canvas = color(LIGHT_CANVAS);
   for (const tone of ['fix', 'review', 'good'] as const) {
     tokens[`${tone}Soft`] = color(colors[tone], soft);
   }
-  tokens.accent = color(own.accent);
-  tokens.onAccent = color(own.on);
-  tokens.accentSoft = color(own.accent, soft);
+  tokens.accent = color(here.accent);
+  tokens.onAccent = color(here.on);
+  tokens.accentSoft = color(own?.color.accent ?? here.accent, soft);
   tokens.onTone = color(ON_TONE[theme]);
   tokens.select = color(ACCENT_COLORS[accent].select);
   tokens.onSelect = color(ON_SELECT);
@@ -152,13 +212,32 @@ function colorSheet(theme: Theme, accent: Accent): Sheet {
       ACCENT_COLORS[name][theme].accent,
     );
   }
+  tokens.swatchGold = color(GOLD[theme]);
+  tokens.onGold = color(ON_GOLD);
   tokens.focus = '{color.accent}';
   // The inverted scope: the other theme's accent reads on this ground.
   const inverse: Record<string, unknown> = {};
   for (const [name, hex] of Object.entries(inverseColors(theme))) inverse[camel(name)] = color(hex);
   inverse.accent = color(there.accent);
   inverse.onAccent = color(there.on);
-  inverse.accentSoft = color(there.accent, SOFT_ALPHA[other]);
+  inverse.accentSoft = color(own?.inverse.accent ?? there.accent, SOFT_ALPHA[other]);
+  // The tones, their soft fills and the swatches of the other theme, so a chart, a badge or a trend
+  // reads on the block.
+  const otherColors = THEME_COLORS[other];
+  for (const tone of ['fix', 'review', 'good'] as const) {
+    inverse[tone] = color(otherColors[tone]);
+    inverse[`${tone}Soft`] = color(otherColors[tone], SOFT_ALPHA[other]);
+  }
+  inverse.onTone = color(ON_TONE[other]);
+  for (const name of ACCENTS) {
+    inverse[`swatch${name.charAt(0).toUpperCase()}${name.slice(1)}`] = color(
+      ACCENT_COLORS[name][other].accent,
+    );
+  }
+  inverse.swatchGold = color(GOLD[other]);
+  inverse.onGold = color(ON_GOLD);
+  for (const [name, hex] of Object.entries(own?.color ?? {})) tokens[name] = color(hex);
+  for (const [name, hex] of Object.entries(own?.inverse ?? {})) inverse[name] = color(hex);
   return { color: { type: 'color', tokens }, inverse: { type: 'color', tokens: inverse } };
 }
 
@@ -257,15 +336,17 @@ function studioScss(): string {
   const selector = DARK_THEMES.map((id) => `[data-opt-theme="${id}"]`).join(',\n');
   return [
     `// Generated by \`${COMMAND}\` from the studio's tokens (src/studio/theme/tokens.ts). Do not edit.`,
-    '// Locals of the kit, not tokens: the shadows of each theme and the easing curve.',
+    '// Locals of the kit, not tokens: the shadows of each theme, the strong fill step on the page and the easing curve.',
     '',
     ':root {',
     ...shadowLines('light'),
+    '  --_quiet-strong: var(--kit-color-raised-strong);',
     `  --_ease-out: ${SCALES.ease.out};`,
     '}',
     '',
     `${selector} {`,
     ...shadowLines('dark'),
+    '  --_quiet-strong: var(--kit-color-pressed);',
     '}',
     '',
   ].join('\n');
@@ -348,7 +429,7 @@ function iconPathsTs(): string {
 export function kitvasUiFiles(): GeneratedFile[] {
   const scales = scaleSheet();
   const sheetOf = (entry: (typeof THEME_TABLE)[number]): Sheet => ({
-    ...colorSheet(entry.theme, entry.accent),
+    ...colorSheet(entry.theme, entry.accent, entry.own),
     ...shadowSheet(entry.theme),
     ...scales,
   });
@@ -362,7 +443,7 @@ export function kitvasUiFiles(): GeneratedFile[] {
       text: json(tree(differing(sheetOf(entry), base))),
     })),
     { path: `${KIT}/scss/core/_studio.scss`, text: studioScss() },
-    { path: `${KIT}/tsx/display/icon-paths.ts`, text: iconPathsTs() },
+    { path: `${KIT}/tsx/display/Icon/icon-paths.ts`, text: iconPathsTs() },
   ];
 }
 

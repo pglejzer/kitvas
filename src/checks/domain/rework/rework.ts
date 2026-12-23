@@ -2,6 +2,7 @@
 // Pure: they read the facts of baseline visits and the findings of the original.
 
 import type { RawFinding } from '../findings/finding.ts';
+import { guidelineFor } from '../guidelines/index.ts';
 import type { FactNode } from '../page/facts.ts';
 import { ruleFinding, type VisitInput } from '../rules/types.ts';
 import type { Problems, ProtectedItem } from './before.ts';
@@ -30,13 +31,42 @@ function numbersIn(text: string): number[] {
   return values;
 }
 
-/** `revealed`: what the page shows once an opener is used (a link in a closed menu), as a person finds it there. */
-type Haystack = { nodes: FactNode[]; texts: string[]; revealed: string[] };
+/**
+ * `all`: every node, as `FactNode.parent` indexes them; `nodes`: those not hidden. `revealed`: what
+ * the page shows once an opener is used (a link in a closed menu), as a person finds it there.
+ */
+type Haystack = {
+  all: FactNode[];
+  nodes: FactNode[];
+  texts: string[];
+  actionNames: string[];
+  revealed: string[];
+};
 
 function haystack(visit: VisitInput): Haystack {
-  const nodes = visit.facts.nodes.filter((node) => !node.hidden);
+  const all = visit.facts.nodes;
+  const nodes = all.filter((node) => !node.hidden);
   const texts = nodes.flatMap((node) => (node.text ? [normalise(node.text.whole)] : []));
-  return { nodes, texts, revealed: visit.facts.revealed.map(normalise) };
+  const revealed = visit.facts.revealed.map(normalise);
+  const actionNames = [
+    ...nodes.flatMap((node) => (node.action ? [normalise(node.action.name)] : [])),
+    ...revealed,
+  ];
+  return { all, nodes, texts, actionNames, revealed };
+}
+
+/** The names a drawn svg or img goes by: its own, and the name of the nearest action it stands in. */
+function drawnNames(node: FactNode, all: FactNode[]): string[] {
+  if (node.tag !== 'svg' && node.tag !== 'img') return [];
+  const names = [node.image?.alt ?? '', node.svgName ?? ''];
+  for (let at = node.parent; at >= 0; at = all[at]?.parent ?? -1) {
+    const action = all[at]?.action;
+    if (action) {
+      names.push(action.name);
+      break;
+    }
+  }
+  return names.map(normalise);
 }
 
 const contains = (haystackText: string, needle: string): boolean =>
@@ -54,15 +84,11 @@ function wordsWithin(haystackText: string, needle: string): boolean {
   return false;
 }
 
-function matches(item: ProtectedItem, hay: Haystack): boolean {
+function matches(item: Pick<ProtectedItem, 'kind' | 'find'>, hay: Haystack): boolean {
   const find = normalise(item.find);
   if (find === '') return true;
-  const { nodes, revealed } = hay;
-  const texts = [...hay.texts, ...revealed];
-  const actionNames = [
-    ...nodes.flatMap((node) => (node.action ? [normalise(node.action.name)] : [])),
-    ...revealed,
-  ];
+  const { nodes, actionNames } = hay;
+  const texts = [...hay.texts, ...hay.revealed];
   switch (item.kind) {
     case 'text':
     case 'heading':
@@ -94,12 +120,7 @@ function matches(item: ProtectedItem, hay: Haystack): boolean {
     case 'brand':
       return (
         texts.some((text) => contains(text, find)) ||
-        nodes.some((node) => {
-          if (node.image !== null && contains(normalise(node.image.alt ?? ''), find)) return true;
-          if (node.tag !== 'svg' && node.tag !== 'img') return false;
-          const name = node.action ? normalise(node.action.name) : '';
-          return contains(name, find);
-        })
+        nodes.some((node) => drawnNames(node, hay.all).some((name) => contains(name, find)))
       );
     case 'image':
       return nodes.some(
@@ -108,14 +129,24 @@ function matches(item: ProtectedItem, hay: Haystack): boolean {
   }
 }
 
-/** `ux/protected`: one page-level finding per protected item missing from a baseline visit. */
+/** Whether an item is on the visit's page, as `ux/protected` judges it. */
+export function onPage(visit: VisitInput): (item: Pick<ProtectedItem, 'kind' | 'find'>) => boolean {
+  const hay = haystack(visit);
+  return (item) => matches(item, hay);
+}
+
+/**
+ * `ux/protected`: one page-level finding per protected item missing from a baseline visit, at the
+ * widths the item names (every width when it names none).
+ */
 export function protectedFindings(items: ProtectedItem[], visits: VisitInput[]): RawFinding[] {
   const merged = new Map<string, RawFinding>();
   for (const visit of visits) {
     if (visit.stateKind !== 'baseline') continue;
-    const hay = haystack(visit);
+    const present = onPage(visit);
     for (const item of items) {
-      if (matches(item, hay)) continue;
+      if (item.widths && !item.widths.includes(visit.seen.width)) continue;
+      if (present(item)) continue;
       const finding = ruleFinding(visit, {
         rule: PROTECTED_RULE,
         severity: 'fix',
@@ -136,18 +167,30 @@ export function protectedFindings(items: ProtectedItem[], visits: VisitInput[]):
   return [...merged.values()];
 }
 
+/** Whether a rule counts in the score: a rule about composition is taste, not broken output. */
+const isCounted = (rule: string): boolean => guidelineFor(rule)?.composition !== true;
+
+/** The original's rules that count, with how often each fired. */
+function countedRules(before: Problems): [string, number][] {
+  return Object.entries(before.counts).filter(([rule]) => isCounted(rule));
+}
+
+/** How many problems of the original the score counts; the number a person is shown. */
+export function countedProblems(before: Problems): number {
+  return countedRules(before).reduce((sum, [, was]) => sum + was, 0);
+}
+
 function countByRule(findings: RawFinding[]): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const finding of findings) counts.set(finding.rule, (counts.get(finding.rule) ?? 0) + 1);
-  return counts;
+  const found = new Map<string, number>();
+  for (const finding of findings) found.set(finding.rule, (found.get(finding.rule) ?? 0) + 1);
+  return found;
 }
 
 /** `ux/before-problems`: one finding per rule that fires as often or more than on the original. */
 export function beforeProblemFindings(before: Problems, after: RawFinding[]): RawFinding[] {
   const counts = countByRule(after);
   const found: RawFinding[] = [];
-  for (const rule of Object.keys(before.counts).sort()) {
-    const was = before.counts[rule] ?? 0;
+  for (const [rule, was] of countedRules(before).sort(([a], [b]) => (a < b ? -1 : 1))) {
     const now = counts.get(rule) ?? 0;
     if (was === 0 || now < was) continue;
     found.push({
@@ -175,7 +218,7 @@ export function reworkScore(
   const counts = countByRule(after);
   let fixed = 0;
   let left = 0;
-  for (const [rule, was] of Object.entries(before.counts)) {
+  for (const [rule, was] of countedRules(before)) {
     const now = counts.get(rule) ?? 0;
     fixed += Math.max(0, was - now);
     left += Math.min(was, now);

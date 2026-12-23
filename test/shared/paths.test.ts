@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import {
   hookDataDir,
   PLUGIN_ROOT,
+  pathInside,
   resolveDataDir,
   userDir,
   workspaceDir,
@@ -18,6 +19,16 @@ test('PLUGIN_ROOT is the repo root', () => {
 test('user and workspace folders', () => {
   assert.equal(userDir('/h'), join('/h', '.kitvas'));
   assert.equal(workspaceDir('/p'), join('/p', '.kitvas'));
+});
+
+test('a path inside a folder is named from it, one outside is undefined', () => {
+  const folder = resolve('/work/shop');
+  assert.equal(pathInside(folder, join(folder, 'src', 'ui')), 'src/ui');
+  assert.equal(pathInside(folder, folder), '');
+  // A name that starts with two dots is a name.
+  assert.equal(pathInside(folder, join(folder, '..ui')), '..ui');
+  assert.equal(pathInside(folder, resolve('/work')), undefined);
+  assert.equal(pathInside(folder, resolve('/work/shop-two')), undefined);
 });
 
 test('data dir: flag, then env, then pointer file, then default', () => {

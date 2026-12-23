@@ -1,0 +1,154 @@
+@use "../../../scss/core/mixins";
+
+// The donut chart and the heatmap: how a total splits into a few parts, and how much by day or by two
+// lists. No ground of its own. Text is ink or ink-mid; the data colour shows only as a ring, a fill
+// or a dot. The heatmap's steps are one hue, mixed from the quiet fill to the accent.
+
+.kit-donut-chart {
+  --_side: var(--kit-space-160);
+
+  // The list stands beside the ring where it has room for 16rem, and under it where it has not.
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kit-space-24) var(--kit-space-32);
+  align-items: center;
+  min-width: 0;
+  color: var(--kit-color-ink);
+  font-family: var(--kit-font-body);
+  font-size: var(--kit-font-size-md);
+  font-variant-numeric: tabular-nums;
+
+  &--lg {
+    --_side: calc(var(--kit-space-160) + var(--kit-space-96));
+  }
+
+  &__ring {
+    position: relative;
+    flex: none;
+    width: var(--_side);
+    height: var(--_side);
+  }
+
+  &__svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  &__part {
+    stroke: var(--_part);
+    cursor: pointer;
+
+    &--quiet {
+      opacity: 0.35;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: opacity var(--kit-motion-fast) var(--_ease-out);
+    }
+  }
+
+  &__middle {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding-inline: calc(var(--_side) * 0.2);
+    text-align: center;
+    pointer-events: none;
+  }
+
+  &__total {
+    font-size: var(--kit-font-size-xl);
+    line-height: 1.1;
+  }
+
+  &--lg &__total {
+    font-size: var(--kit-font-size-2xl);
+  }
+
+  &__caption {
+    max-width: 100%;
+    overflow: hidden;
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__list {
+    display: grid;
+    flex: 1 1 16rem;
+    gap: var(--kit-space-2);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__row {
+    @include mixins.hit;
+
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--kit-space-8);
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    padding: var(--kit-space-4) var(--kit-space-8);
+    border: 1px solid transparent;
+    border-radius: var(--kit-radius-sm);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:hover {
+      background: #{mixins.quiet()};
+    }
+
+    &[aria-pressed="true"] {
+      border-color: var(--kit-color-accent);
+      background: var(--kit-color-accent-soft);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+  }
+
+  &__key {
+    width: var(--kit-space-8);
+    height: var(--kit-space-8);
+    border-radius: var(--kit-radius-full);
+    background: var(--_part);
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: opacity var(--kit-motion-fast) var(--_ease-out);
+    }
+  }
+
+  &__row--quiet &__key {
+    opacity: 0.35;
+  }
+
+  &__name {
+    min-width: 0;
+    font-weight: var(--kit-font-weight-medium);
+  }
+
+  &__figures {
+    display: flex;
+    gap: var(--kit-space-12);
+    justify-content: flex-end;
+  }
+
+  &__share {
+    min-width: 4ch;
+    color: var(--kit-color-ink-mid);
+    text-align: end;
+  }
+}

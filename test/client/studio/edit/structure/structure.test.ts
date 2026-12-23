@@ -207,3 +207,21 @@ test('a selected element whose id is in the new structure no more is matched bef
   // The selected card was deleted: the person is told, as for any element that is not found.
   assert.deepEqual(await after(structureOf([first])), { lost: 1, selection: [] });
 });
+
+test("after this page's own write, only a tool's change has the element around stand in", async () => {
+  const card = entry(`${S}/Card`);
+  /** The card was selected, and the structure read after the change holds none. */
+  const selectionAfter = async (tool: boolean) => {
+    const { store, answers, sync } = await syncOver(structureOf([entry(S), card]));
+    const note = { count: 1, ids: [], files: [PRICING], live: [] };
+    store.set({ selection: [card.id], applied: tool ? { ...note, tool } : note });
+    answers.structure = structureOf([entry(S)]);
+    sync.heard(heardSource({ by: 'editor', tab: TAB }));
+    store.set({ etags: { [PRICING]: '"new"' } });
+    await settled();
+    return store.get().selection;
+  };
+  assert.deepEqual(await selectionAfter(true), [S]);
+  // The person's own edit, such as the undo of an insert.
+  assert.deepEqual(await selectionAfter(false), []);
+});

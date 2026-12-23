@@ -1,6 +1,6 @@
 // The editor screen's sides (plan 15, C4; plan 18, task A, C8). On the left a rail of icons, one
-// per pane of the left panel (Drafts, Layers, Insert, Why, Notes), with the fold at its end; the panel
-// shows one pane at a time. On the right a row of tabs over the right panel's panes, a fold
+// per pane of the left panel (Drafts, Screens, Layers, Insert, Why, Notes), the fold at its end;
+// the panel shows one pane at a time. On the right a row of tabs over the right panel's panes, a fold
 // button, and the rail the panel folds to. A grip on each panel's inner edge. Every pane host is a
 // column that fills its panel and never scrolls itself; what it holds scrolls in one `.k-scroll`.
 // The editor's regions keep their `data-edit` names, so `client/studio/edit/` finds them anywhere
@@ -79,6 +79,7 @@ function railButton(pane: RailPane): Html {
 
 type LeftPanes = {
   drafts: RailPane;
+  screens: RailPane;
   layers: RailPane;
   insert: RailPane;
   why: RailPane;
@@ -95,6 +96,7 @@ function leftPanes(t: Translate): LeftPanes {
   });
   return {
     drafts: pane('drafts', 'file', ''),
+    screens: pane('screens', 'screens', ' data-edit="screens"'),
     layers: pane('layers', 'layers', ''),
     insert: pane('insert', 'insert', ' data-edit="palette"'),
     // Stage 4d (plan 17, task E): the reasons of each section.
@@ -114,20 +116,21 @@ export function rail(t: Translate): Html {
 }
 
 /**
- * Drafts, Layers, Insert, Why and Notes. Layers holds the tree and, under it, the Versions list
+ * Drafts, Screens, Layers, Insert, Why and Notes. Layers holds the tree and, under it, the Versions list
  * (`[data-timeline]`, filled by `client/studio/edit/timeline/`); never while comparing, as
  * compare has a card per version already.
  */
 export function leftSide(input: SidesInput): Html {
   const { t } = input;
   const note = input.locked ?? '';
-  const { drafts, layers, insert, why, notes } = leftPanes(t);
+  const { drafts, screens, layers, insert, why, notes } = leftPanes(t);
   const versions = input.timeline
     ? html`<div class="pane-versions" data-timeline role="group" aria-label="${t('studio.edit.timeline.label')}" hidden></div>`
     : '';
   const tree = html`<div class="pane-tree" data-edit="layers">${note}</div>${versions}`;
   const panes = [
     leftPane(drafts, false, input.drafts),
+    leftPane(screens, false, note),
     leftPane(layers, true, tree),
     leftPane(insert, false, note),
     leftPane(why, false, note),

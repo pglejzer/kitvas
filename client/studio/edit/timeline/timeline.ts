@@ -42,6 +42,8 @@ function checkWords(check: CheckLine): string {
       return text('timeline.check.none');
     case 'good':
       return text('timeline.check.good');
+    case 'partly':
+      return text('timeline.check.partly');
     case 'fix':
       return text('timeline.check.fix', { count: check.count });
     case 'review':
@@ -161,6 +163,13 @@ export function mountTimeline(ctx: EditorContext): void {
       ? text('timeline.now')
       : text('timeline.point', { version: point.version });
     label.append(name);
+    // Beside the name, so the status line under them has the whole column.
+    if (point.mark !== 'none') {
+      const chip = document.createElement('span');
+      chip.className = 'k-chip';
+      chip.textContent = text(`timeline.markShort.${point.mark}`);
+      label.append(chip);
+    }
     const status = lineWords(point);
     if (status !== '') {
       const line = document.createElement('small');
@@ -169,12 +178,6 @@ export function mountTimeline(ctx: EditorContext): void {
       label.append(line);
     }
     made.append(thumb(point), label);
-    if (point.mark !== 'none') {
-      const chip = document.createElement('span');
-      chip.className = 'versions-mark k-chip';
-      chip.textContent = text(`timeline.markShort.${point.mark}`);
-      made.append(chip);
-    }
     const words = [text('timeline.point', { version: point.version })];
     if (point.now) words.push(text('timeline.now'));
     if (point.mark !== 'none') words.push(text(`timeline.mark.${point.mark}`));
@@ -183,13 +186,13 @@ export function mountTimeline(ctx: EditorContext): void {
     return made;
   }
 
-  /** The bar's version pill names the version on view; back to now, the page's own again. */
+  /** The bar's version pill names the version on view, else the one the editor is on. */
   function namePill(viewing: number | null): void {
     const name = main.querySelector<HTMLElement>('[data-version-name]');
     if (name === null) return;
-    name.dataset.page ??= name.textContent ?? '';
-    name.textContent =
-      viewing === null ? name.dataset.page : text('timeline.point', { version: viewing });
+    // Until a version is known the page's own words stay.
+    const version = viewing ?? latest();
+    if (version !== undefined) name.textContent = text('timeline.point', { version });
     const latestTag = main.querySelector<HTMLElement>('[data-version-latest]');
     if (latestTag !== null) latestTag.hidden = viewing !== null;
   }

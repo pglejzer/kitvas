@@ -25,7 +25,7 @@ function pages(store: DraftStore) {
     t,
     skin: '/* skin */',
     frame: { port: 5001, key: 'k3y' },
-    version: '1.6.0',
+    version: '1.7.0',
     projectKit: () => 'kitvas-ui',
   });
   return async (id: string, ask: Ask = {}): Promise<string> => {
@@ -220,7 +220,7 @@ test('both panels have their tabs and panes, a grip and a rail; Preview shows Ch
   const body = region(text, '<div class="side-body">', 'div');
   // The rail names the left panel's panes; the panel starts folded, so none is pressed.
   const rail = region(body, '<nav class="k-island rail-nav"', 'nav');
-  for (const pane of ['drafts', 'layers', 'insert', 'why', 'notes']) {
+  for (const pane of ['drafts', 'screens', 'layers', 'insert', 'why', 'notes']) {
     assert.ok(
       rail.includes(
         `data-rail-tab="${pane}" id="editor-rail-${pane}" aria-controls="editor-pane-${pane}" aria-pressed="false"`,
@@ -575,13 +575,18 @@ test('findings only in other states: the panel names each state by its label, th
     checksOf([finding({ states: ['filled'], widths: [1280] }), review('loading'), review('empty')]),
   );
   const both = await pages(store)('draft', { ...SHOP, query: 'width=1280' });
-  assert.ok(both.includes('data-checks-filter="fix" data-count="1"'));
+  assert.ok(both.includes('data-checks-filter="fix" data-count="1" aria-pressed="false">'));
+  // The review tile has nothing here and says what the version has; the fix tile stays bare.
+  assert.ok(
+    both.includes('<b class="checks-tile-count">0</b> <small class="checks-tile-of">of 2</small>'),
+  );
+  assert.ok(both.includes('<span>Also at other widths and states:</span>'));
   assert.ok(both.includes('>Fetching at 1280 px: 0 to fix, 1 to review</a>'));
   assert.ok(both.includes('>No results at 1280 px: 0 to fix, 1 to review</a>'));
   assert.ok(both.includes(`<span>${t('studio.status.fix', { count: 1 })}</span>`));
 });
 
-test('clean checks say so and suggest the next version; skipped checks are named', async () => {
+test('skipped checks are named, and a version without findings says partly checked', async () => {
   const { store } = shopDraft();
   build(store);
   const checks = {
@@ -600,7 +605,9 @@ test('clean checks say so and suggest the next version; skipped checks are named
       '<p>Not run: Accessibility, Look, Usability, Runtime.</p><p>Nothing to fix or review.</p>',
     ),
   );
-  assert.ok(text.includes(escapeHtml(t('studio.next.good', { next: 2 }))));
+  assert.ok(text.includes(escapeHtml(t('studio.next.partly', { slug: 'shop' }))));
+  assert.ok(!text.includes(t('studio.notes.notChecked')), 'what did run still counts');
+  assert.ok(text.includes(`<span>${t('studio.status.partly')}</span>`));
   assert.ok(!text.includes('checks-group-title'), 'no group of findings');
 });
 

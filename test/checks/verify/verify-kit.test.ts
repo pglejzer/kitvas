@@ -218,12 +218,14 @@ test('failed steps make the kit invalid; the later steps still run', async () =>
   const browser = fakeBrowser({ '?example=Button.1': { example: 'failed' } });
   const types = fakeChecker((input) => {
     const text = readFileSync(input.entry, 'utf8');
+    // A value is refused when both its type line and its use have a message.
     return [
       tscMessage(
         'build/json/kit-types.tsx',
         lineOf(text, ', "variant"> = "plain";'),
         'Not a variant.',
       ),
+      tscMessage('build/json/kit-types.tsx', lineOf(text, 'variant={"plain"}'), 'Not a variant.'),
     ];
   });
   const shop = workshop({ browser, types });
@@ -611,6 +613,46 @@ test('an entry whose component takes a class gets className in kit.json, and not
     badge.styling = ['className'];
     assert.equal(readFileSync(kitJson, 'utf8'), `${JSON.stringify(json, null, 2)}\n`);
     // The answer is the kit's as it is now: drafts and the studio take it as current.
+    assert.equal(file.hash, loadKit(shop.deps.kits, kitId).hash);
+  } finally {
+    removeFixture(dir);
+  }
+});
+
+test('a compiled kit whose component lists className and draws its id with no class loses className, and nothing else changes', async () => {
+  const { dir, kitId } = fixtureProject('acme-npm');
+  try {
+    const kitJson = join(projectKitsDir(dir), kitId, 'kit.json');
+    const json = JSON.parse(readFileSync(kitJson, 'utf8')) as {
+      components: Record<string, unknown>[];
+    };
+    const [button] = json.components;
+    assert.ok(button);
+    button.styling = ['style', 'className'];
+    writeFileSync(kitJson, JSON.stringify(json, null, 2));
+    // The package drops the class: Button's element is on the page and shows none. The other two
+    // components show the class they are asked about, as the fake page does by default.
+    const shop = workshop({
+      browser: fakeBrowser({
+        '?example=Button.1': { marks: ['Button.1:Button'], classes: [] },
+        '?example=Button.2': { marks: ['Button.2:Button'], classes: [] },
+      }),
+    });
+    shop.deps.kits = createLayeredKitStore(builtinKits(), {
+      dir,
+      store: createFolderKitStore(projectKitsDir(dir)),
+    });
+    shop.deps.kitWriter = createFolderKitWriter(projectKitsDir(dir));
+    shop.deps.projectFiles = (project) => createProjectFiles(project);
+    const file = await verifyKit(shop.deps, kitId, dir);
+    assert.deepEqual(
+      file.issues.filter((issue) => issue.key === 'kitIssue.classNotTaken'),
+      [],
+    );
+    assert.equal(file.steps.render, 'passed', JSON.stringify(file.issues));
+    button.styling = ['style'];
+    assert.equal(readFileSync(kitJson, 'utf8'), `${JSON.stringify(json, null, 2)}\n`);
+    // The answer is the kit's as it is now.
     assert.equal(file.hash, loadKit(shop.deps.kits, kitId).hash);
   } finally {
     removeFixture(dir);

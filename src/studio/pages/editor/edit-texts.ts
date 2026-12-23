@@ -10,6 +10,7 @@ import { CLAUDE_TEXT_KEYS } from './edit-texts-claude.ts';
 import { CONTEXT_TEXT_KEYS } from './edit-texts-context.ts';
 import { FIDELITY_TEXT_KEYS } from './edit-texts-fidelity.ts';
 import { LOOK_TEXT_KEYS } from './edit-texts-look.ts';
+import { SCREEN_TEXT_KEYS } from './edit-texts-screens.ts';
 
 const PANEL_TEXT_KEYS = [
   'save',
@@ -489,6 +490,7 @@ export const EDIT_TEXT_KEYS: readonly string[] = [
   ...CONTEXT_TEXT_KEYS,
   ...CLAUDE_TEXT_KEYS,
   ...LOOK_TEXT_KEYS,
+  ...SCREEN_TEXT_KEYS,
   ...FIDELITY_TEXT_KEYS,
   ...CANVAS_TEXT_KEYS,
   ...BOARD_TEXT_KEYS,

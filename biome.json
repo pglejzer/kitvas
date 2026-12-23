@@ -9,7 +9,7 @@
       "!evals",
       "!reference/kit.schema.json",
       "!kits/kitvas-ui/json",
-      "!kits/kitvas-ui/tsx/display/icon-paths.ts",
+      "!kits/kitvas-ui/tsx/display/Icon/icon-paths.ts",
       "!kits/kitvas-ui/scss/core/_studio.scss",
       "!.playwright-mcp",
       "!.token-optimizer-audit-*",
@@ -73,8 +73,9 @@
     },
     {
       "includes": [
-        "kits/kitvas-ui/tsx/display/Table.tsx",
-        "kits/kitvas-ui/tsx/layout/TimeGrid.tsx"
+        "kits/kitvas-ui/tsx/display/Table/Table.tsx",
+        "kits/kitvas-ui/tsx/layout/TimeGrid/TimeGrid.tsx",
+        "kits/kitvas-ui/tsx/layout/Kanban/Kanban.tsx"
       ],
       "linter": {
         "rules": {
@@ -85,7 +86,12 @@
       }
     },
     {
-      "includes": ["kits/kitvas-ui/tsx/input/Combobox.tsx"],
+      "includes": [
+        "kits/kitvas-ui/tsx/display/Heatmap/Heatmap.tsx",
+        "kits/kitvas-ui/tsx/shared/option-list/OptionList.tsx",
+        "kits/kitvas-ui/tsx/input/TagsField/TagsField.tsx",
+        "kits/kitvas-ui/tsx/overlay/CommandPalette/CommandPalette.tsx"
+      ],
       "linter": {
         "rules": {
           "a11y": {
@@ -95,11 +101,45 @@
       }
     },
     {
-      "includes": ["kits/kitvas-ui/tsx/overlay/Tooltip.tsx"],
+      "includes": [
+        "kits/kitvas-ui/tsx/overlay/Tooltip/Tooltip.tsx",
+        "kits/kitvas-ui/tsx/display/DonutChart/DonutChart.tsx",
+        "kits/kitvas-ui/tsx/input/FileField/FileField.tsx",
+        "kits/kitvas-ui/tsx/navigation/ContextMenu/ContextMenu.tsx",
+        "kits/kitvas-ui/tsx/overlay/HoverCard/HoverCard.tsx",
+        "kits/kitvas-ui/tsx/overlay/Tour/Tour.tsx"
+      ],
       "linter": {
         "rules": {
           "a11y": {
             "noStaticElementInteractions": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "kits/kitvas-ui/tsx/display/Heatmap/Heatmap.tsx",
+        "kits/kitvas-ui/tsx/input/ColorField/ColorField.tsx",
+        "kits/kitvas-ui/tsx/input/Rating/Rating.tsx",
+        "kits/kitvas-ui/tsx/layout/Kanban/Kanban.tsx",
+        "kits/kitvas-ui/tsx/layout/Splitter/Splitter.tsx",
+        "kits/kitvas-ui/tsx/overlay/CommandPalette/CommandPalette.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "useSemanticElements": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["kits/kitvas-ui/tsx/display/Heatmap/Heatmap.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "useFocusableInteractive": "off"
           }
         }
       }
@@ -123,6 +163,17 @@
           "a11y": {
             "noAriaHiddenOnFocusable": "off",
             "noNoninteractiveTabindex": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["test/fixtures/site/responsive.html"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noSvgWithoutTitle": "off",
+            "useAnchorContent": "off"
           }
         }
       }

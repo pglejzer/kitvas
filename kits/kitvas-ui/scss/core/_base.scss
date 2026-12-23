@@ -1,5 +1,14 @@
 @use "mixins";
 
+// How a control stands at rest: white in a light theme, a step of fill in a dark one.
+:root {
+  @include mixins.light-rest;
+}
+
+[data-opt-theme^="dark"] {
+  @include mixins.dark-rest;
+}
+
 // The page a prototype sits on, and what every component shares.
 body {
   margin: 0;

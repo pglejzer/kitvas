@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createDraft } from '../../../src/drafts/index.ts';
+import { createDraft, draftChangedAt, loadDraft } from '../../../src/drafts/index.ts';
 import { readPalette } from '../../../src/edit/app/structure/palette.ts';
 import type { KitStore } from '../../../src/kit/index.ts';
 import { NOW, TINY, tempDrafts, writeVersionFiles } from '../../helpers/draft/drafts.ts';
 import { builtinKits } from '../../helpers/kit/kits.ts';
 
-const BASE = { id: 'kitvas-ui', version: '1.6.0', hash: 'b'.repeat(64) };
+const BASE = { id: 'kitvas-ui', version: '1.7.0', hash: 'b'.repeat(64) };
 
 const layout = (id: string, purpose: string): string =>
   `# Layout: Shop\n\n## ${id}\nPurpose: ${purpose}\nComponents: Stack\n`;
@@ -51,8 +51,29 @@ test('the palette carries the kit icons with their component', () => {
 });
 
 test('sections come from other drafts with the same kit only', () => {
-  const palette = readPalette({ drafts: drafts(), kits: builtinKits() }, 'shop');
-  assert.deepEqual(palette.sections, [{ slug: 'landing', section: 'hero', purpose: 'Say hello.' }]);
+  const store = drafts();
+  const palette = readPalette({ drafts: store, kits: builtinKits() }, 'shop');
+  assert.deepEqual(palette.sections, [
+    {
+      slug: 'landing',
+      title: 'Landing',
+      version: 1,
+      changed: draftChangedAt(store, 'landing', loadDraft(store, 'landing')),
+      section: 'hero',
+      purpose: 'Say hello.',
+    },
+  ]);
+});
+
+test('the quick sketch of directions is never offered as a section', () => {
+  const store = drafts();
+  const sketched = `${layout('sketches', 'Pick a direction.')}\n## footer\nPurpose: Close.\n`;
+  writeVersionFiles(store, 'landing', 1, { 'md/layout.md': sketched });
+  const { sections } = readPalette({ drafts: store, kits: builtinKits() }, 'shop');
+  assert.deepEqual(
+    sections.map((one) => one.section),
+    ['footer'],
+  );
 });
 
 test('a part is listed after its root with the root as its parent', () => {

@@ -94,6 +94,9 @@ function tile(region: HTMLElement, tone: Tone, count: number): void {
   button.dataset.count = String(count);
   const number = button.querySelector('.checks-tile-count');
   if (number) say(number, String(count));
+  // "of N": what is seen at other widths and states stays, so N follows the count here.
+  const total = button.querySelector('.checks-tile-of');
+  if (total) say(total, text('checks.of', { count: count + Number(button.dataset.away) }));
   // A tile left with nothing to show cannot stay chosen: let it go first, then it is disabled.
   if (count === 0 && button.getAttribute('aria-pressed') === 'true' && !button.disabled) {
     button.click();

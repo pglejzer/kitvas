@@ -6,6 +6,7 @@ import type { Inventory, ProtectedItem } from '../domain/rework/before.ts';
 import { type InventoryItem, normalise, priceValue } from '../domain/rework/inventory.ts';
 
 const [, LAPTOP] = VIEWPORTS;
+const WIDTHS = VIEWPORTS.map((viewport) => viewport.width);
 
 /** Kind and text as a person reads them; a price by its value, so `$1,299.00` and `$1299` are one. */
 function sameKey(item: InventoryItem): string {
@@ -41,35 +42,67 @@ function headerLinks(items: readonly InventoryItem[]): InventoryItem[] {
   });
 }
 
-/** The main action: the first one seen at the laptop width, else the first one at all. */
+/**
+ * The main action: the first control with a fill of its own and words (a button or a link), at the
+ * laptop width, else at any width; else the first action with text, at the laptop width, else at all.
+ */
 function mainAction(items: readonly InventoryItem[]): InventoryItem | undefined {
-  const actions = items.filter((item) => item.kind === 'action' && item.text.trim() !== '');
-  return actions.find((item) => item.width === LAPTOP.width) ?? actions[0];
+  const withText = items.filter(
+    (item) => (item.kind === 'action' || item.kind === 'link') && item.text.trim() !== '',
+  );
+  const filled = withText.filter((item) => item.filled === true);
+  const actions = withText.filter((item) => item.kind === 'action');
+  const atLaptop = (list: InventoryItem[]) => list.find((item) => item.width === LAPTOP.width);
+  return atLaptop(filled) ?? filled[0] ?? atLaptop(actions) ?? actions[0];
 }
 
-const protectedItem = (id: string, item: InventoryItem): ProtectedItem => ({
-  id,
-  kind: item.kind,
-  find: item.text.trim(),
+/** An item the check finds at some of the widths is asked for there only; a link is asked for at every width. */
+function protectedItem(id: string, item: InventoryItem): ProtectedItem {
+  const base = { id, kind: item.kind, find: item.text.trim() };
+  const { held } = item;
+  // A phone hides the header's links in a closed menu and the capture clicks nothing on a live page,
+  // so it cannot tell where a link is; the check of a version does open menus.
+  if (item.kind === 'link' || held === undefined || held.length === 0) return base;
+  return held.length < WIDTHS.length ? { ...base, widths: [...held].sort((a, b) => a - b) } : base;
+}
+
+/** An item the check can never find on the original, whatever a version does, has no place on the list. */
+const found = (item: InventoryItem): boolean => item.held === undefined || item.held.length > 0;
+
+type Candidate = { item: ProtectedItem; found: boolean };
+
+const candidate = (id: string, item: InventoryItem): Candidate => ({
+  item: protectedItem(id, item),
+  found: found(item),
 });
 
-const numbered = (prefix: string, items: InventoryItem[]): ProtectedItem[] =>
-  items.map((item, index) => protectedItem(`${prefix}-${index + 1}`, item));
+const numbered = (prefix: string, items: InventoryItem[]): Candidate[] =>
+  items.map((item, index) => candidate(`${prefix}-${index + 1}`, item));
 
 /**
  * The proposal: the brand mark (`brand`), the main action (`cta`), every price (`price-1`, …),
- * every field (`field-1`, …) and the header's links (`nav-1`, …). Repeats across the widths are
- * dropped by kind and normalised text.
+ * every field (`field-1`, …) and the header's links (`nav-1`, …), without the one that is the main
+ * action. Repeats across the widths are dropped by kind and normalised text. `unfound` holds the
+ * items the check finds at no width of the original itself.
  */
-export function proposeProtected(inventory: Inventory): ProtectedItem[] {
+export function proposeProtected(inventory: Inventory): {
+  items: ProtectedItem[];
+  unfound: ProtectedItem[];
+} {
   const { items } = inventory;
-  const proposal: ProtectedItem[] = [];
+  const all: Candidate[] = [];
   const [brand] = distinct(items.filter((item) => item.kind === 'brand'));
-  if (brand) proposal.push(protectedItem('brand', brand));
+  if (brand) all.push(candidate('brand', brand));
   const action = mainAction(items);
-  if (action) proposal.push(protectedItem('cta', action));
-  proposal.push(...numbered('price', distinct(items.filter((item) => item.kind === 'price'))));
-  proposal.push(...numbered('field', distinct(items.filter((item) => item.kind === 'field'))));
-  proposal.push(...numbered('nav', distinct(headerLinks(items))));
-  return proposal;
+  if (action) all.push(candidate('cta', action));
+  all.push(...numbered('price', distinct(items.filter((item) => item.kind === 'price'))));
+  all.push(...numbered('field', distinct(items.filter((item) => item.kind === 'field'))));
+  const nav = distinct(headerLinks(items)).filter(
+    (link) => action === undefined || sameKey(link) !== sameKey(action),
+  );
+  all.push(...numbered('nav', nav));
+  return {
+    items: all.filter((entry) => entry.found).map((entry) => entry.item),
+    unfound: all.filter((entry) => !entry.found).map((entry) => entry.item),
+  };
 }

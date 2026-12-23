@@ -1,6 +1,6 @@
 // The browser: system Chrome or Edge through playwright-core, else a Chromium in kitvas's folder.
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import {
   KitvasError,
@@ -9,12 +9,7 @@ import {
   pageAddress,
   resolveDep,
 } from '../../../shared/index.ts';
-import {
-  AXE_TAGS,
-  type AxeViolation,
-  CARD_PICTURE,
-  type PageReport,
-} from '../../domain/page/page.ts';
+import { AXE_TAGS, type AxeViolation, type PageReport } from '../../domain/page/page.ts';
 import type { UsageRecord } from '../../domain/page/usage.ts';
 import type { Browser, BrowserSession, Visit } from '../../ports/browser.ts';
 import { boardSubject, craftPass } from '../craft/playwright-craft.ts';
@@ -28,17 +23,20 @@ import { shootExamples } from '../images/playwright-shoot.ts';
 import { walkLayers } from '../layers/playwright-layers.ts';
 import { measurePage } from '../layers/playwright-measure.ts';
 import { runScript } from '../reference/playwright-run.ts';
+import { fetchPictures } from '../scan/playwright-fetch-pictures.ts';
 import { scanPage } from '../scan/playwright-scan.ts';
 import { surveyPage } from '../scan/playwright-survey.ts';
 import { playScenes } from '../scenes/playwright-scenes.ts';
+import { cardPicture, sectionPictures, writePictures } from './card-picture.ts';
 import { consoleLine } from './console-line.ts';
-import { answerFromDisk, buildOf, onMissing, openPage } from './disk-pages.ts';
+import { answerFromDisk, buildOf, onMissing, openPage, serveFrom } from './disk-pages.ts';
 import { keepPages } from './kept-pages.ts';
 import { BROWSER_ARGS } from './launch-args.ts';
+import { PAGE_HOST, startPageServer } from './page-server.ts';
 import { inspectPage } from './playwright-inspect.ts';
 import { prepare } from './prepare.ts';
 import { finishEntrances, loadLazy, settle } from './settle.ts';
-import { takeShot } from './tall-shot.ts';
+import { takeSectionShots, takeShot } from './tall-shot.ts';
 
 type Playwright = typeof import('playwright-core');
 type PlaywrightBrowser = import('playwright-core').Browser;
@@ -166,36 +164,6 @@ function hasContent(): boolean {
   return (document.getElementById('root')?.childElementCount ?? 0) > 0;
 }
 
-/**
- * The start page's picture: the top of the page at half size as WebP, through the protocol because
- * `page.screenshot` writes only PNG or JPEG at full size. A failure writes nothing.
- */
-async function writeCard(page: import('playwright-core').Page, file: string): Promise<void> {
-  try {
-    const cdp = await page.context().newCDPSession(page);
-    try {
-      const { data } = await cdp.send('Page.captureScreenshot', {
-        format: 'webp',
-        quality: 80,
-        clip: {
-          x: 0,
-          y: 0,
-          width: CARD_PICTURE.width,
-          height: CARD_PICTURE.height,
-          scale: CARD_PICTURE.scale,
-        },
-        captureBeyondViewport: true,
-      });
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, Buffer.from(data, 'base64'));
-    } finally {
-      await cdp.detach();
-    }
-  } catch {
-    // The picture is optional: the start page shows a placeholder without it.
-  }
-}
-
 function createSession(
   name: string,
   browser: PlaywrightBrowser,
@@ -213,6 +181,8 @@ function createSession(
       height,
       screenshot,
       card,
+      cards,
+      sections,
       passes,
       options,
     }: Visit): Promise<PageReport> {
@@ -291,7 +261,14 @@ function createSession(
           await takeShot(page, screenshot);
           report.shot = true;
         }
-        if (card !== null) await writeCard(page, card);
+        if (sections !== undefined && report.facts !== null) {
+          await takeSectionShots(page, report.facts.nodes, sections, width);
+        }
+        if (card !== null) {
+          const nodes = report.facts?.nodes ?? [];
+          const ofSections = cards === undefined ? [] : sectionPictures(nodes, cards);
+          await writePictures(page, [cardPicture(card), ...ofSections]);
+        }
         // Reflow, focus, deep and spacing change the page, so they come after the screenshot.
         await runPasses(page, { width, height, passes }, report, () => measureFacts(page));
         // The uses draw what only a control shows (a drawer, a view), so the usage is read again
@@ -320,9 +297,10 @@ function createSession(
         await context.close();
       }
     },
-    inspect: (input) => inspectPage(browser, kept, input),
+    inspect: (input) => inspectPage(browser, kept, input, axeSource),
     scan: (input) => scanPage(browser, input),
     survey: (input) => surveyPage(browser, input),
+    fetchPictures: (input) => fetchPictures(browser, input),
     crop: (inputs) => cropImages(browser, inputs),
     capture: (input) => captureExample(browser, input),
     layers: (visit) => walkLayers(browser, visit),
@@ -357,15 +335,22 @@ export function createPlaywrightBrowser({
           // The studio's browser is gone: start one of our own.
         }
       }
+      // A browser of our own reaches the page address at the page server, by a host rule.
+      const server = await startPageServer();
+      const pages = `--host-resolver-rules=MAP ${PAGE_HOST} 127.0.0.1:${server.port}`;
       for (const { name, channel } of CANDIDATES) {
         try {
-          const options = { headless: true, args: [...BROWSER_ARGS] };
+          const options = { headless: true, args: [...BROWSER_ARGS, pages] };
           const browser = await chromium.launch(channel ? { ...options, channel } : options);
+          serveFrom(browser, server);
+          // The server ends with the browser, however the browser ends.
+          browser.once('disconnected', () => server.close());
           return createSession(name, browser, axeSource);
         } catch {
           // Not installed here: try the next one.
         }
       }
+      await server.close();
       throw new KitvasError('BROWSER_MISSING', { dir: browsersDir });
     },
   };

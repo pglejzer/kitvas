@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "kitvas-ui",
   "name": "kitvas UI",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "source": {
     "type": "builtin"
   },
@@ -63,6 +63,16 @@
           "id": "dark-rose",
           "label": "Dark, rose",
           "file": "json/tokens.dark-rose.json"
+        },
+        {
+          "id": "light-festive",
+          "label": "Light, festive",
+          "file": "json/tokens.light-festive.json"
+        },
+        {
+          "id": "dark-festive",
+          "label": "Dark, festive",
+          "file": "json/tokens.dark-festive.json"
         }
       ]
     }
@@ -102,7 +112,7 @@
           "name": "shape",
           "type": "enum",
           "values": ["pill"],
-          "description": "pill gives the button a full radius, for a page's main action."
+          "description": "pill gives the button a full radius; the kit's own look is the small one."
         },
         {
           "name": "type",
@@ -236,6 +246,7 @@
             "phone",
             "tablet",
             "laptop",
+            "desktop",
             "align-start",
             "align-center",
             "align-end",
@@ -274,6 +285,7 @@
             "globe",
             "building",
             "file",
+            "screens",
             "folder",
             "download",
             "paperclip",
@@ -506,9 +518,9 @@
         {
           "name": "tone",
           "type": "enum",
-          "values": ["default", "muted", "danger"],
+          "values": ["default", "muted", "danger", "good"],
           "default": "default",
-          "description": "muted and danger are for text on a ground, not on a soft fill."
+          "description": "muted, danger and good are for text on a ground, not on a soft fill."
         },
         {
           "name": "weight",
@@ -544,7 +556,7 @@
     {
       "name": "Heading",
       "category": "typography",
-      "description": "A heading of level 1 to 4, in any step of the font size scale.",
+      "description": "A heading of level 1 to 4, in any step of the font size scale; with `lead`, a second, quiet sentence on the same line and in the same size, as the headline of a page or the head of a section.",
       "import": {
         "from": "@kit",
         "name": "Heading"
@@ -610,6 +622,11 @@
           "values": ["regular", "medium", "bold"],
           "default": "bold",
           "description": "The font weight."
+        },
+        {
+          "name": "lead",
+          "type": "string",
+          "description": "A second, quiet sentence in the same heading, on the same line and size, in the quiet ink, after the title: one heading that says what the screen is and what it does. The heading is balanced and tracked tight. Use it for the first screen's Lead and for a part's head, with a large size and weight medium."
         }
       ],
       "examples": [
@@ -735,6 +752,7 @@
             "16",
             "24",
             "32",
+            "40",
             "48",
             "64",
             "96"
@@ -779,7 +797,7 @@
     {
       "name": "Grid",
       "category": "layout",
-      "description": "Equal columns: three or more become two up to 1024px wide, and one column up to 768px.",
+      "description": "Equal columns, or columns of given parts: three or more become two up to 1024px wide, and one column up to 768px. With `lines`, the cells are split by thin lines instead of a gap.",
       "import": {
         "from": "@kit",
         "name": "Grid"
@@ -806,6 +824,7 @@
             "16",
             "24",
             "32",
+            "40",
             "48",
             "64",
             "96"
@@ -829,6 +848,12 @@
           "type": "number",
           "default": 1,
           "description": "How many columns stay up to 768 px wide: 1 or 2."
+        },
+        {
+          "name": "lines",
+          "type": "boolean",
+          "default": false,
+          "description": "Columns and rows split by 1 px lines instead of a gap, at every column count and where the grid collapses; gap is then the room inside each cell. In a Band the grid reaches the lines of the column. Lines before boxes: parts of one subject stand on one ground split by lines, not in a Card each."
         }
       ],
       "examples": [
@@ -857,7 +882,7 @@
     {
       "name": "Card",
       "category": "layout",
-      "description": "A raised surface that groups related content.",
+      "description": "A surface that groups related content. On the page, in a light theme, it is the panel with a thin line around it, also inside another Card or an Island; in a dark theme it is a raised block without one. A page never paints a panel by hand.",
       "import": {
         "from": "@kit",
         "name": "Card"
@@ -890,7 +915,7 @@
           "type": "enum",
           "values": ["none", "low", "island"],
           "default": "none",
-          "description": "The shadow under the card: none, a low one, or the island's."
+          "description": "The shadow under the card: none, a low one, or the island's. On the light page the shadow is the card's edge, so a card with one has no line."
         },
         {
           "name": "children",
@@ -924,7 +949,7 @@
     {
       "name": "Island",
       "category": "layout",
-      "description": "A panel on the page with a title line, a large radius and the island shadow.",
+      "description": "A panel on the page with a title line and a large radius. In a light theme it has a thin line and no shadow; in a dark theme it has the island shadow and no line. Put Cards inside it for raised blocks.",
       "import": {
         "from": "@kit",
         "name": "Island"
@@ -956,6 +981,7 @@
             "16",
             "24",
             "32",
+            "40",
             "48",
             "64",
             "96"
@@ -1107,7 +1133,7 @@
     {
       "name": "Bar",
       "category": "layout",
-      "description": "A bar of the kit's bar height with a start, a middle and an end slot.",
+      "description": "A bar of the kit's bar height with a start, a middle and an end slot. A page's top bar stands in a `Band as=\"header\"`, which gives its ground and its line.",
       "import": {
         "from": "@kit",
         "name": "Bar"
@@ -1165,6 +1191,7 @@
             "16",
             "24",
             "32",
+            "40",
             "48",
             "64",
             "96"
@@ -1205,9 +1232,84 @@
       "a11y": ["Inverse paints only the colours; add padding with a Stack or a className."]
     },
     {
+      "name": "Band",
+      "category": "layout",
+      "description": "A section of a page from edge to edge on one ground, its content in the page's column between two thin lines, a thin line between bands that follow each other. Build a page from Bands, not from Cards: lines before boxes. Use one `dark` Band per page, the loud section, which stays dark in both themes (a dark Band on a dark page stands on the canvas while the others stand on the panel). Charts, badges and trends read inside it. Up to 768 px wide the room above and below is at most 24 px (a smaller padding stays).",
+      "import": {
+        "from": "@kit",
+        "name": "Band"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "as",
+          "type": "enum",
+          "values": ["section", "div", "header", "footer"],
+          "default": "section"
+        },
+        {
+          "name": "ground",
+          "type": "enum",
+          "values": ["panel", "canvas", "dark"],
+          "default": "panel",
+          "description": "The ground of the band. panel and canvas follow the theme; dark stays dark in every theme."
+        },
+        {
+          "name": "padding",
+          "type": "enum",
+          "values": [
+            "none",
+            "2",
+            "4",
+            "6",
+            "8",
+            "10",
+            "12",
+            "14",
+            "16",
+            "24",
+            "32",
+            "40",
+            "48",
+            "64",
+            "96"
+          ],
+          "default": "48",
+          "description": "The room above and below the content, a step of the space scale, in px. none for a band whose content brings its own room, such as Figures."
+        },
+        {
+          "name": "width",
+          "type": "enum",
+          "values": ["page", "wide"],
+          "default": "page",
+          "description": "The width of the column. wide (the window less 32 px at each side, at most 1920 px) for a screen a person works in: a dashboard, a list, charts. page (1440 px) for a page that is read or filled in. Every Band and Container of one page has the same width."
+        },
+        {
+          "name": "children",
+          "type": "node",
+          "required": true
+        }
+      ],
+      "examples": [
+        {
+          "title": "The first part of a page: a lead, the one loud chart, its figures and two columns split by lines",
+          "code": "<><Band ground=\"dark\" padding=\"64\"><Stack gap=\"24\"><Heading level={1} size=\"6xl\" phoneSize=\"4xl\" weight=\"medium\" lead=\"Takings rose for the fifth week in a row.\">Revenue</Heading><LineChart label=\"Takings per week\" size=\"hero\" tone=\"ribbon\" area points={[{ label: 'Mar 3', value: 212 }, { label: 'Mar 10', value: 248 }, { label: 'Mar 17', value: 231 }, { label: 'Mar 24', value: 297 }, { label: 'Mar 31', value: 340 }]} /></Stack></Band><Band padding=\"none\"><Figures label=\"Last month in numbers\" items={[{ label: 'Takings', value: '12,480', unit: 'USD' }, { label: 'Orders', value: '1,284', change: '+12%', trend: 'up', tone: 'good' }, { label: 'Refunds', value: '23' }]} /></Band><Band><Grid columns={[7, 5]} lines gap=\"24\"><Stack gap=\"8\"><Heading level={2} size=\"2xl\" weight=\"medium\">Best sellers</Heading><Text>Rye loaf and the seeded roll.</Text></Stack><Stack gap=\"8\"><Heading level={2} size=\"2xl\" weight=\"medium\">Needs a look</Heading><Text>Two orders wait for a reply.</Text></Stack></Grid></Band></>",
+          "imports": ["Band", "Stack", "Heading", "LineChart", "Figures", "Grid", "Text"]
+        },
+        {
+          "title": "A part on the panel with a head",
+          "code": "<Band><Heading level={2} size=\"3xl\" weight=\"medium\" lead=\"Pick a time and we hold the table.\">Book a table</Heading></Band>",
+          "imports": ["Band", "Heading"]
+        }
+      ],
+      "a11y": [
+        "A Band is a section element by default; give it an aria-label or a heading when the page has more than one."
+      ]
+    },
+    {
       "name": "Container",
       "category": "layout",
-      "description": "The page's width: centred, at most the page width, with side padding of 16 px on a phone and 32 px above, outside the width. Take it around the content of a page or of a section.",
+      "description": "The page's width: centred, at most 1440 px (width page) or 1920 px (width wide), with side padding of 16 px on a phone and 32 px above, outside the width. Take it around the content of a page or of a section.",
       "import": {
         "from": "@kit",
         "name": "Container"
@@ -1220,6 +1322,13 @@
           "values": ["div", "section", "main", "header", "footer"],
           "default": "div",
           "description": "The element the width is drawn on."
+        },
+        {
+          "name": "width",
+          "type": "enum",
+          "values": ["page", "wide"],
+          "default": "page",
+          "description": "wide (the window less 32 px at each side, at most 1920 px) for a screen a person works in: a dashboard, a list, charts. page (1440 px) for a page that is read or filled in. Every Band and Container of one page has the same width."
         },
         {
           "name": "children",
@@ -1292,7 +1401,7 @@
     {
       "name": "AppShell",
       "category": "layout",
-      "description": "The frame of a product: a sticky bar on top, a column of navigation at the side and the page beside it. Up to 1024 px the column becomes a Drawer opened by a menu button in the bar.",
+      "description": "The frame of a product: a sticky bar on top, a column of navigation at the side and the page beside it. Up to 1024 px the column opens in a NavDrawer, whose button stands in the bar.",
       "import": {
         "from": "@kit",
         "name": "AppShell"
@@ -2618,6 +2727,7 @@
             "phone",
             "tablet",
             "laptop",
+            "desktop",
             "align-start",
             "align-center",
             "align-end",
@@ -2656,6 +2766,7 @@
             "globe",
             "building",
             "file",
+            "screens",
             "folder",
             "download",
             "paperclip",
@@ -2844,7 +2955,7 @@
           "type": "enum",
           "values": ["rail", "list", "bar", "row"],
           "default": "list",
-          "description": "`rail` shows icons only, `list` icon and label, `bar` is a phone's bottom bar of up to five items: the icon above the label, the count at the icon's corner, shown up to 768 px only. `row` is the links of an app's top bar in one row; the current one is marked with a bar of the accent under it."
+          "description": "`rail` shows icons only, `list` icon and label, `bar` is a phone's bottom bar of up to five items: the icon above the label, the count at the icon's corner, shown up to 768 px only. `row` is the links of an app's top bar in one row; the current one is marked with a bar of the accent under it, and it is hidden up to 768 px on a page that has a NavDrawer."
         }
       ],
       "examples": [
@@ -2871,9 +2982,49 @@
       ]
     },
     {
+      "name": "NavDrawer",
+      "category": "navigation",
+      "description": "The phone's way to the places of an app: a menu button, shown up to 768 px, that opens a Drawer from the start edge holding a Nav. A press on a link or a button in it closes it. A page that has one hides its `Nav variant=\"row\"` up to 768 px, so it needs no CSS of its own for the fold.",
+      "import": {
+        "from": "@kit",
+        "name": "NavDrawer"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "default": "Menu",
+          "description": "The name of the button and of the drawer."
+        },
+        {
+          "name": "children",
+          "type": "node",
+          "required": true,
+          "description": "What the drawer holds, usually a Nav. A press on a link or a button in it closes it."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Places in a drawer",
+          "code": "<NavDrawer><Nav label=\"Main\" value=\"incidents\" items={[{ id: 'incidents', label: 'Incidents', icon: 'note' }, { id: 'teams', label: 'Teams', icon: 'user' }]} /></NavDrawer>",
+          "imports": ["NavDrawer", "Nav"]
+        },
+        {
+          "title": "A named button beside a top bar's links",
+          "code": "<Bar start={<NavDrawer label=\"Sections\"><Nav label=\"Sections\" value=\"docs\" items={[{ id: 'docs', label: 'Docs', href: '/docs' }, { id: 'blog', label: 'Blog', href: '/blog' }]} /></NavDrawer>} middle={<Nav variant=\"row\" label=\"Sections\" value=\"docs\" items={[{ id: 'docs', label: 'Docs', href: '/docs' }, { id: 'blog', label: 'Blog', href: '/blog' }]} />} />",
+          "imports": ["NavDrawer", "Nav", "Bar"]
+        }
+      ],
+      "a11y": [
+        "It opens a modal dialog: the focus moves into it and returns to the button on close; Esc closes it.",
+        "The button has aria-haspopup and aria-expanded."
+      ]
+    },
+    {
       "name": "Menu",
       "category": "navigation",
-      "description": "A button that opens a list of actions; it closes after a choice, on Escape and on a press outside.",
+      "description": "A button that opens a list of actions or choices; it closes after a choice, on Escape and on a press outside. The places of an app go into a NavDrawer on a phone, not into a Menu.",
       "import": {
         "from": "@kit",
         "name": "Menu"
@@ -2947,6 +3098,7 @@
             "phone",
             "tablet",
             "laptop",
+            "desktop",
             "align-start",
             "align-center",
             "align-end",
@@ -2985,6 +3137,7 @@
             "globe",
             "building",
             "file",
+            "screens",
             "folder",
             "download",
             "paperclip",
@@ -3234,6 +3387,59 @@
       ]
     },
     {
+      "name": "ContextMenu",
+      "category": "navigation",
+      "description": "The actions of a thing at the pointer: wrap a row, a card or a picture, and the right button, a long press, the Menu key or Shift and F10 open the list of a Menu there. Nobody sees that it is there, so it only repeats actions that also have a visible way, such as a Menu behind an icon on the same row.",
+      "import": {
+        "from": "@kit",
+        "name": "ContextMenu"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Names the list for assistive technology, such as \"Actions for invoice 2041\"."
+        },
+        {
+          "name": "items",
+          "type": "object",
+          "required": true,
+          "description": "The same as in Menu: array of { id: string, label: string, icon?: icon name, danger?: boolean, disabled?: boolean, href?: string, current?: boolean } or { separator: true }."
+        },
+        {
+          "name": "onSelect",
+          "type": "callback",
+          "description": "Called with the id of the chosen item."
+        },
+        {
+          "name": "children",
+          "type": "node",
+          "required": true,
+          "description": "The area the actions belong to. It holds something that takes focus, such as a link or a button, so the keyboard can open the menu there."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Actions of a file",
+          "code": "<ContextMenu label=\"Actions for contract.pdf\" items={[{ id: 'open', label: 'Open', icon: 'external' }, { id: 'rename', label: 'Rename', icon: 'edit' }, { id: 'download', label: 'Download', icon: 'download' }, { separator: true }, { id: 'delete', label: 'Delete', icon: 'trash', danger: true }]} onSelect={() => {}}>\n  <Card>\n    <Stack gap=\"4\">\n      <Link href=\"#contract\">contract.pdf</Link>\n      <Text>1.2 MB, changed on 4 November</Text>\n    </Stack>\n  </Card>\n</ContextMenu>",
+          "imports": ["ContextMenu", "Card", "Stack", "Link", "Text"]
+        },
+        {
+          "title": "The same actions behind a visible button",
+          "code": "<ContextMenu label=\"Actions for Maria Costa\" items={[{ id: 'message', label: 'Send a message', icon: 'send' }, { id: 'archive', label: 'Archive', disabled: true }]} onSelect={() => {}}>\n  <Card>\n    <Stack direction=\"row\" justify=\"between\" align=\"center\">\n      <Text weight=\"medium\">Maria Costa</Text>\n      <Menu label=\"Actions for Maria Costa\" variant=\"plain\" trigger={<Icon name=\"more\" />} items={[{ id: 'message', label: 'Send a message', icon: 'send' }, { id: 'archive', label: 'Archive', disabled: true }]} onSelect={() => {}} />\n    </Stack>\n  </Card>\n</ContextMenu>",
+          "imports": ["ContextMenu", "Card", "Stack", "Text", "Menu", "Icon"]
+        }
+      ],
+      "a11y": [
+        "The Menu key and Shift and F10 open it at the element that has the focus in the area.",
+        "The first item takes the focus; arrow keys, Home and End move between items; Escape and a choice close the menu and give the focus back to where it was.",
+        "A press anywhere outside the list closes it, in the area too.",
+        "On a touch screen a press of half a second opens it, so the text of the area cannot be selected there."
+      ]
+    },
+    {
       "name": "Dialog",
       "category": "overlay",
       "description": "A modal dialog with a title and a close button.",
@@ -3380,6 +3586,7 @@
             "phone",
             "tablet",
             "laptop",
+            "desktop",
             "align-start",
             "align-center",
             "align-end",
@@ -3418,6 +3625,7 @@
             "globe",
             "building",
             "file",
+            "screens",
             "folder",
             "download",
             "paperclip",
@@ -3777,6 +3985,339 @@
       ]
     },
     {
+      "name": "CommandPalette",
+      "category": "overlay",
+      "description": "A dialog near the top of the window where a person finds anything they can do by typing, and runs it with Enter. Take it for an app with many commands or pages; for choosing one value of a field take Combobox, for a plain menu of a few actions take Menu.",
+      "import": {
+        "from": "@kit",
+        "name": "CommandPalette"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether the palette is shown."
+        },
+        {
+          "name": "onClose",
+          "type": "callback",
+          "required": true,
+          "description": "Called when the person closes it (Esc, a press outside, the close button on a phone) and after an item is picked. Set open to false here."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Names the palette and its list, such as Search commands."
+        },
+        {
+          "name": "placeholder",
+          "type": "string",
+          "description": "Hint in the field, such as Type a command or a page."
+        },
+        {
+          "name": "groups",
+          "type": "object",
+          "required": true,
+          "description": "Array of { label: string, items: { id: string, label: string, icon?: IconName, hint?: string, keys?: string[], words?: string }[] }. words are more words the item is found by, not shown; keys are the item's own shortcut, one per key cap."
+        },
+        {
+          "name": "onSelect",
+          "type": "callback",
+          "required": true,
+          "description": "Called with the id of the picked item."
+        },
+        {
+          "name": "emptyText",
+          "type": "string",
+          "default": "No matches",
+          "description": "Shown, and announced, when nothing matches."
+        },
+        {
+          "name": "closeLabel",
+          "type": "string",
+          "default": "Close",
+          "description": "The accessible name of the close button, which shows only on a phone."
+        },
+        {
+          "name": "hotkey",
+          "type": "string",
+          "description": "Keys that open it, such as mod+k: Cmd on a Mac, Ctrl elsewhere. Works with onOpen. Without mod it does not fire while the person types in another field."
+        },
+        {
+          "name": "onOpen",
+          "type": "callback",
+          "description": "Called when the hotkey is pressed; set open to true here."
+        }
+      ],
+      "state": [
+        {
+          "value": "open",
+          "onChange": "onClose"
+        }
+      ],
+      "examples": [
+        {
+          "title": "Pages and actions, opened with Ctrl or Cmd and K",
+          "code": "<CommandPalette open hotkey=\"mod+k\" label=\"Search commands\" placeholder=\"Type a command or a page\" onClose={() => {}} onOpen={() => {}} onSelect={() => {}} groups={[{ label: 'Pages', items: [{ id: 'orders', label: 'Orders', icon: 'inbox', hint: '248 open' }, { id: 'invoices', label: 'Invoices', icon: 'file', words: 'billing payments' }] }, { label: 'Actions', items: [{ id: 'new-invoice', label: 'New invoice', icon: 'plus', keys: ['N'] }] }]} />",
+          "imports": ["CommandPalette"]
+        },
+        {
+          "title": "Open, with its own empty text",
+          "code": "<CommandPalette open label=\"Go to\" emptyText=\"No page by that name\" onClose={() => {}} onSelect={() => {}} groups={[{ label: 'Projects', items: [{ id: 'harbor', label: 'Harbor redesign' }, { id: 'ledger', label: 'Ledger app', hint: 'Updated 3 days ago' }] }]} />",
+          "imports": ["CommandPalette"]
+        }
+      ],
+      "a11y": [
+        "A combobox with a listbox: the focus stays in the field and the arrows move aria-activedescendant. Arrows wrap, Home and End go to the first and last item, Enter picks, Esc closes.",
+        "The best match comes first: the start of the label, then the start of a word, then letters inside, then the extra words. The matched letters are medium weight.",
+        "Opens as a modal dialog and gives the focus back to what had it. An empty result is announced through a status region.",
+        "The list has a fixed most height and scrolls inside, so the dialog does not jump while the person types."
+      ]
+    },
+    {
+      "name": "HoverCard",
+      "category": "overlay",
+      "description": "A card with more about a thing (a person, a product, a term) while the pointer or the focus rests on it. Take it when the card holds links or buttons or several lines; for one short hint with no controls take Tooltip, for a panel the person opens with a press take Popover.",
+      "import": {
+        "from": "@kit",
+        "name": "HoverCard"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Names the panel for assistive technology."
+        },
+        {
+          "name": "content",
+          "type": "node",
+          "required": true,
+          "description": "What the panel holds; links and buttons work and are reached with Tab."
+        },
+        {
+          "name": "children",
+          "type": "element",
+          "required": true,
+          "description": "The one focusable element the card is about, such as a link or a button."
+        },
+        {
+          "name": "placement",
+          "type": "enum",
+          "values": ["bottom-start", "bottom-end"],
+          "default": "bottom-start",
+          "description": "Which edge of the element the panel lines up with; it flips when it would leave the page."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A person",
+          "code": "<HoverCard label=\"About Maria Costa\" content={<Stack gap=\"8\"><Text>Maria Costa, lead designer. Joined in March 2023.</Text><Link href=\"/team/maria-costa\">Open her profile</Link></Stack>}><Link href=\"/team/maria-costa\">@maria</Link></HoverCard>",
+          "imports": ["HoverCard", "Stack", "Text", "Link"]
+        },
+        {
+          "title": "A term with an action",
+          "code": "<HoverCard label=\"What is net 30\" placement=\"bottom-end\" content={<Stack gap=\"8\"><Text>Payment is due 30 days after the invoice date.</Text><Button variant=\"outline\">Change terms</Button></Stack>}><Button variant=\"plain\">Net 30</Button></HoverCard>",
+          "imports": ["HoverCard", "Stack", "Text", "Button"]
+        }
+      ],
+      "a11y": [
+        "Opens after about 300 ms on the pointer and at once on focus, stays while the pointer is on it, closes 150 ms after the pointer leaves or the focus leaves, and at once on Esc.",
+        "On touch a press opens it and a press outside closes it.",
+        "The panel follows the element in the tab order, so Tab reaches its links and buttons. The element gets aria-haspopup and aria-expanded."
+      ]
+    },
+    {
+      "name": "Tour",
+      "category": "overlay",
+      "description": "Shows a new person around a page, one thing at a time: the page dims around an element and a panel beside it explains it, with a count, Back, Next and Skip. Take it for a first visit; for one hint on one element take Tooltip.",
+      "import": {
+        "from": "@kit",
+        "name": "Tour"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether the tour is shown."
+        },
+        {
+          "name": "onClose",
+          "type": "callback",
+          "required": true,
+          "description": "Called with true when the person reaches the end and with false when they skip or press Esc. Set open to false here."
+        },
+        {
+          "name": "steps",
+          "type": "object",
+          "required": true,
+          "description": "Array of { target: string, title: string, text: node }. target is a CSS selector of the element; a step whose element is not on the page is passed over."
+        },
+        {
+          "name": "current",
+          "type": "number",
+          "description": "The index of the step shown, to hold it in the parent. Without it the tour keeps its own."
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with the index of the step the person moved to."
+        },
+        {
+          "name": "nextLabel",
+          "type": "string",
+          "default": "Next",
+          "description": "The text of the button to the next step."
+        },
+        {
+          "name": "backLabel",
+          "type": "string",
+          "default": "Back",
+          "description": "The text of the button to the earlier step."
+        },
+        {
+          "name": "doneLabel",
+          "type": "string",
+          "default": "Done",
+          "description": "The text of the last step's button."
+        },
+        {
+          "name": "skipLabel",
+          "type": "string",
+          "default": "Skip",
+          "description": "The text of the button that ends the tour."
+        },
+        {
+          "name": "countLabel",
+          "type": "callback",
+          "description": "Makes the count text from the place and the total, such as (at, of) => `Step ${at} of ${of}`. The default says 2 of 5."
+        }
+      ],
+      "state": [
+        {
+          "value": "current",
+          "onChange": "onChange"
+        }
+      ],
+      "examples": [
+        {
+          "title": "Two steps over a row of buttons",
+          "code": "<Stack direction=\"row\" gap=\"8\"><Button id=\"tour-filter\" variant=\"outline\">Filter</Button><Button id=\"tour-export\" variant=\"outline\">Export 248 orders</Button><Tour open onClose={() => {}} steps={[{ target: '#tour-filter', title: 'Narrow the list', text: 'Filter by status, date or customer.' }, { target: '#tour-export', title: 'Take it with you', text: 'Export the rows you see as a CSV file.' }]} /></Stack>",
+          "imports": ["Stack", "Button", "Tour"]
+        },
+        {
+          "title": "With its own words",
+          "code": "<Stack direction=\"row\" gap=\"8\"><Button id=\"tour-orders\" variant=\"outline\">This week</Button><Tour open onClose={() => {}} doneLabel=\"Got it\" countLabel={(at, of) => `Step ${at} of ${of}`} steps={[{ target: '#tour-orders', title: 'Your orders', text: 'Everything placed this week is here.' }]} /></Stack>",
+          "imports": ["Stack", "Button", "Tour"]
+        }
+      ],
+      "a11y": [
+        "The panel is a dialog that takes the focus on each step and keeps it: Tab cycles inside it, Esc skips, the right and left arrows go on and back. The focus returns to where it was when the tour ends.",
+        "The page under the dim takes no press. The target scrolls into view and the panel follows it on resize and scroll.",
+        "The dim moves from one target to the next with a short transition; with reduced motion it jumps."
+      ]
+    },
+    {
+      "name": "Confirm",
+      "category": "overlay",
+      "description": "A question before something that cannot be undone: a dialog that says what will happen, with Cancel and a confirm button. Take it for a delete or a send; for a form or a long task take Dialog, for a message with no choice take Toast.",
+      "import": {
+        "from": "@kit",
+        "name": "Confirm"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether the dialog is shown."
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "description": "The question, such as Delete this project."
+        },
+        {
+          "name": "children",
+          "type": "node",
+          "required": true,
+          "description": "What happens, in plain words."
+        },
+        {
+          "name": "confirmLabel",
+          "type": "string",
+          "required": true,
+          "description": "A verb with its object, such as Delete project, never Yes or OK."
+        },
+        {
+          "name": "cancelLabel",
+          "type": "string",
+          "default": "Cancel",
+          "description": "The text of the button that leaves things as they are."
+        },
+        {
+          "name": "tone",
+          "type": "enum",
+          "values": ["neutral", "danger"],
+          "default": "danger",
+          "description": "danger colours the confirm button as a risk."
+        },
+        {
+          "name": "onConfirm",
+          "type": "callback",
+          "required": true,
+          "description": "Called on confirm; may return a promise. The confirm button then shows it is busy and both buttons wait until it settles. Close it in the parent when it succeeds."
+        },
+        {
+          "name": "onClose",
+          "type": "callback",
+          "required": true,
+          "description": "Called on Cancel, Esc and the close button, never while a promise runs. Set open to false here."
+        },
+        {
+          "name": "typeToConfirm",
+          "type": "string",
+          "description": "A text the person must type before the confirm button wakes, such as the name of the project."
+        },
+        {
+          "name": "typeLabel",
+          "type": "callback",
+          "description": "Makes the label of the typing field from the text, such as (text) => `Type ${text} to confirm`. That is the default."
+        }
+      ],
+      "state": [
+        {
+          "value": "open",
+          "onChange": "onClose"
+        }
+      ],
+      "examples": [
+        {
+          "title": "A delete",
+          "code": "<Confirm open title=\"Delete Harbor redesign\" confirmLabel=\"Delete project\" onClose={() => {}} onConfirm={() => {}}><Text>The 14 drafts and 3 comments in it go with it. This cannot be undone.</Text></Confirm>",
+          "imports": ["Confirm", "Text"]
+        },
+        {
+          "title": "Typing the name first",
+          "code": "<Confirm open title=\"Delete the Ledger workspace\" confirmLabel=\"Delete workspace\" typeToConfirm=\"ledger\" onClose={() => {}} onConfirm={() => {}}><Text>All 6 members lose access at once.</Text></Confirm>",
+          "imports": ["Confirm", "Text"]
+        }
+      ],
+      "a11y": [
+        "role=alertdialog on the kit's Dialog. The focus starts on Cancel, so Enter never confirms by accident, and returns to its place after.",
+        "While a promise runs the confirm button is aria-busy and both buttons are disabled, and Esc and the close button do nothing.",
+        "With typeToConfirm the confirm button stays disabled until the typed text equals it exactly."
+      ]
+    },
+    {
       "name": "Alert",
       "category": "feedback",
       "description": "A short message about a state, with an icon. The review and fix tones draw the warning triangle.",
@@ -3857,7 +4398,7 @@
           "name": "lines",
           "type": "number",
           "default": 1,
-          "description": "Text only: how many lines; the last of several is shorter."
+          "description": "Text only: how many lines, each as high as a line of the text around it; the last of several is shorter."
         }
       ],
       "examples": [
@@ -3998,6 +4539,7 @@
             "phone",
             "tablet",
             "laptop",
+            "desktop",
             "align-start",
             "align-center",
             "align-end",
@@ -4036,6 +4578,7 @@
             "globe",
             "building",
             "file",
+            "screens",
             "folder",
             "download",
             "paperclip",
@@ -4093,6 +4636,120 @@
       ],
       "a11y": [
         "The title is plain text, not a heading; wrap the state in a section with its own heading when needed."
+      ]
+    },
+    {
+      "name": "Spinner",
+      "category": "feedback",
+      "description": "Something is on its way and nobody knows how long it takes: an arc of the accent turning on a quiet ring. Take it beside a button's label or in a small box while data loads. For the shape of a page that is loading take Skeleton; for a length that is known take Progress or Ring.",
+      "import": {
+        "from": "@kit",
+        "name": "Spinner"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "default": "Loading",
+          "description": "What is on its way; assistive technology reads it."
+        },
+        {
+          "name": "showLabel",
+          "type": "boolean",
+          "default": false,
+          "description": "Shows the label beside the ring."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg"],
+          "default": "md",
+          "description": "16, 24 or 40 px."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Saving a report",
+          "code": "<Spinner label=\"Saving the April report\" showLabel />",
+          "imports": ["Spinner"]
+        },
+        {
+          "title": "Large, while a map loads",
+          "code": "<Spinner size=\"lg\" label=\"Loading 1,284 stops\" />",
+          "imports": ["Spinner"]
+        }
+      ],
+      "a11y": [
+        "The root is role=\"status\", so the label is announced when it appears; the ring is hidden from assistive technology. Under reduced motion the arc stands still."
+      ]
+    },
+    {
+      "name": "Ring",
+      "category": "feedback",
+      "description": "How full something is, as a ring with its value in the middle. Take it for a score, a quota or a share of a goal; for a line in a table cell take Meter, for a task that is under way take Progress.",
+      "import": {
+        "from": "@kit",
+        "name": "Ring"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "default": false,
+          "description": "Hides the label under the ring to the eye; assistive technology still reads it."
+        },
+        {
+          "name": "value",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "default": 100,
+          "description": "The value of a full ring."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg"],
+          "default": "md",
+          "description": "40, 72 or 128 px."
+        },
+        {
+          "name": "tone",
+          "type": "enum",
+          "values": ["neutral", "good", "review", "fix"],
+          "default": "neutral",
+          "description": "The colour of the arc."
+        },
+        {
+          "name": "valueText",
+          "type": "string",
+          "description": "Shown in the middle and announced in place of the rounded percentage."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Storage used",
+          "code": "<Ring label=\"Storage used\" value={64} max={80} valueText=\"64 GB\" tone=\"review\" />",
+          "imports": ["Ring"]
+        },
+        {
+          "title": "Large score",
+          "code": "<Ring size=\"lg\" label=\"Audit score\" value={92} tone=\"good\" />",
+          "imports": ["Ring"]
+        }
+      ],
+      "a11y": [
+        "A meter named by the label, with aria-valuetext; the drawn ring and its value are hidden from assistive technology so the value is read once. A change of value moves the arc, and not under reduced motion."
       ]
     },
     {
@@ -4165,6 +4822,7 @@
             "phone",
             "tablet",
             "laptop",
+            "desktop",
             "align-start",
             "align-center",
             "align-end",
@@ -4203,6 +4861,7 @@
             "globe",
             "building",
             "file",
+            "screens",
             "folder",
             "download",
             "paperclip",
@@ -4275,7 +4934,7 @@
     {
       "name": "Badge",
       "category": "display",
-      "description": "A short label: a status on a soft fill, a quiet outlined label, or a label with a dot of a swatch colour.",
+      "description": "A short label: a status on a soft fill, a quiet outlined label, or a label with a dot of a swatch colour. With solid it is filled and told apart at a glance.",
       "import": {
         "from": "@kit",
         "name": "Badge"
@@ -4298,7 +4957,13 @@
             "teal"
           ],
           "default": "neutral",
-          "description": "fix, review and good are states. quiet has a line and no fill, accent has its soft fill. copper, coral, rose and teal are labels that are not a state: the quiet fill with a dot of the colour before the text."
+          "description": "fix, review and good are states. quiet has a line and no fill, accent has its soft fill. copper, coral, rose and teal are labels that are not a state: a neutral label (white with a thin line in a light theme) with a dot of the colour before the text."
+        },
+        {
+          "name": "solid",
+          "type": "boolean",
+          "default": false,
+          "description": "A filled badge with no line: fix, good and accent in their solid colour, review in gold, every other tone in ink without the swatch dot."
         },
         {
           "name": "children",
@@ -4316,6 +4981,11 @@
           "title": "Quiet",
           "code": "<Badge>Draft</Badge>",
           "imports": ["Badge"]
+        },
+        {
+          "title": "Solid",
+          "code": "<Stack direction=\"row\" gap=\"8\"><Badge tone=\"fix\" solid>-20%</Badge><Badge solid>New</Badge></Stack>",
+          "imports": ["Stack", "Badge"]
         },
         {
           "title": "Labels that are not a state",
@@ -4352,9 +5022,14 @@
         {
           "name": "size",
           "type": "enum",
-          "values": ["md", "lg", "xl"],
+          "values": ["sm", "md", "lg", "xl"],
           "default": "md",
-          "description": "The amount's size: 3xl, 4xl or 5xl."
+          "description": "The amount's size: 2xl in bold, 3xl, 4xl or 5xl."
+        },
+        {
+          "name": "was",
+          "type": "array",
+          "description": "Earlier prices under the amount, a small gap below it, objects with an amount, what is saved on it (optional, in red) and an optional note; each amount is struck through."
         }
       ],
       "examples": [
@@ -4457,6 +5132,44 @@
           "type": "number",
           "default": 5,
           "description": "Seconds each slide stays before the next one comes."
+        },
+        {
+          "name": "peek",
+          "type": "boolean",
+          "default": true,
+          "description": "The neighbours show at the sides; false lets one whole slide fill the width."
+        },
+        {
+          "name": "previousLabel",
+          "type": "string",
+          "default": "Previous slide",
+          "description": "The name of the arrow back."
+        },
+        {
+          "name": "nextLabel",
+          "type": "string",
+          "default": "Next slide",
+          "description": "The name of the arrow on."
+        },
+        {
+          "name": "playLabel",
+          "type": "string",
+          "description": "The name of the button that starts the gallery; Play and the label by default."
+        },
+        {
+          "name": "pauseLabel",
+          "type": "string",
+          "description": "The name of the button that stops the gallery; Pause and the label by default."
+        },
+        {
+          "name": "slideLabel",
+          "type": "callback",
+          "description": "Gets a slide's number and the count and returns the name of its dot; Show slide N by default."
+        },
+        {
+          "name": "positionLabel",
+          "type": "callback",
+          "description": "Gets a slide's number and the count and returns the name of the slide; N of M by default."
         }
       ],
       "examples": [
@@ -4469,7 +5182,295 @@
           "title": "A slower change",
           "code": "<Gallery label=\"Quotes\" seconds={9}><Text>Fast</Text><Text>Local</Text></Gallery>",
           "imports": ["Gallery", "Text"]
+        },
+        {
+          "title": "One whole slide at a time",
+          "code": "<Gallery label=\"Offers\" peek={false}><Card>Spring sale</Card><Card>Free delivery</Card></Gallery>",
+          "imports": ["Gallery", "Card"]
         }
+      ]
+    },
+    {
+      "name": "Carousel",
+      "category": "display",
+      "description": "A row of many equal items, several in view, that scrolls sideways by touch, wheel or the two arrows over its end. It does not move by itself and has no dots. Take it for products or round picture links; for one large slide at a time take Gallery.",
+      "import": {
+        "from": "@kit",
+        "name": "Carousel"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "children",
+          "type": "node",
+          "required": true,
+          "description": "One child per item."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "What the row shows, e.g. New arrivals. Names the region."
+        },
+        {
+          "name": "head",
+          "type": "node",
+          "description": "What stands over the row, such as its Heading; the arrows stand at the end of the same line."
+        },
+        {
+          "name": "itemWidth",
+          "type": "enum",
+          "values": ["sm", "md", "lg"],
+          "default": "md",
+          "description": "About 144, 224 or 288 px."
+        },
+        {
+          "name": "columns",
+          "type": "number",
+          "description": "3, 4, 5 or 6: from 1280 px wide this many whole items fill the row, with the edge of the next one; narrower, itemWidth rules."
+        },
+        {
+          "name": "previousLabel",
+          "type": "string",
+          "default": "Previous",
+          "description": "The name of the arrow back."
+        },
+        {
+          "name": "nextLabel",
+          "type": "string",
+          "default": "Next",
+          "description": "The name of the arrow on."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Products in a row",
+          "code": "<Carousel label=\"New arrivals\"><ProductCard title=\"Linen apron\" href=\"#apron\" price=\"32 EUR\" /><ProductCard title=\"Oak tray\" href=\"#tray\" price=\"48 EUR\" /><ProductCard title=\"Clay mug\" href=\"#mug\" price=\"18 EUR\" /></Carousel>",
+          "imports": ["Carousel", "ProductCard"]
+        },
+        {
+          "title": "Small links",
+          "code": "<Carousel label=\"Categories\" itemWidth=\"sm\"><Card href=\"#kitchen\">Kitchen</Card><Card href=\"#garden\">Garden</Card><Card href=\"#study\">Study</Card></Carousel>",
+          "imports": ["Carousel", "Card"]
+        },
+        {
+          "title": "Four to a row on a wide screen",
+          "code": "<Carousel label=\"Bestsellers\" head={<Heading level={2}>Bestsellers</Heading>} columns={4}><ProductCard title=\"Linen apron\" href=\"#apron\" price=\"32 EUR\" /><ProductCard title=\"Oak tray\" href=\"#tray\" price=\"48 EUR\" /></Carousel>",
+          "imports": ["Carousel", "ProductCard", "Heading"]
+        }
+      ],
+      "a11y": [
+        "label names the region. An arrow shows only while there is more that way; below 768 px a finger scrolls and there are none, and only head stands over the row."
+      ]
+    },
+    {
+      "name": "ProductCard",
+      "category": "display",
+      "description": "One product in a shop's list: its picture with badges, its title as the one link that covers the card, maker, stars, price with earlier prices, delivery and a short promise. Titles take two lines, so the prices of a row line up.",
+      "import": {
+        "from": "@kit",
+        "name": "ProductCard"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "description": "The product's name, at most two lines on the card."
+        },
+        {
+          "name": "href",
+          "type": "string",
+          "required": true,
+          "description": "The product's page; the whole card opens it."
+        },
+        {
+          "name": "price",
+          "type": "string",
+          "required": true,
+          "description": "The figure with its currency."
+        },
+        {
+          "name": "src",
+          "type": "string",
+          "description": "The picture, shown whole in a square; without it an empty place."
+        },
+        {
+          "name": "alt",
+          "type": "string",
+          "description": "What the picture adds to the title; without it the picture is left to the eye."
+        },
+        {
+          "name": "by",
+          "type": "string",
+          "description": "Who made it."
+        },
+        {
+          "name": "badges",
+          "type": "array",
+          "description": "Objects with a label and an optional tone of Badge, drawn solid, above the picture. An empty list keeps the line, so a row of cards lines up; a card narrower than 16rem keeps two lines."
+        },
+        {
+          "name": "rating",
+          "type": "number",
+          "description": "Stars out of 5, halves and tenths included."
+        },
+        {
+          "name": "ratingLabel",
+          "type": "string",
+          "default": "Rating",
+          "description": "The name of the stars."
+        },
+        {
+          "name": "ratingText",
+          "type": "string",
+          "description": "The figure beside the stars, e.g. 4.7/5."
+        },
+        {
+          "name": "was",
+          "type": "array",
+          "description": "Earlier prices, objects with an amount, what is saved on it (optional, in red) and an optional note; each amount is struck through."
+        },
+        {
+          "name": "delivery",
+          "type": "string",
+          "description": "A delivery promise such as Free delivery, in green with the truck icon."
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "description": "A short promise, in green with the tag icon."
+        },
+        {
+          "name": "action",
+          "type": "node",
+          "description": "What can be done with the product from the list, such as a button that puts it in the cart. It stands at the card's foot, full width, and is pressed by itself."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A product with a button",
+          "code": "<ProductCard title=\"Stoneware jug\" href=\"#jug\" price=\"24 EUR\" action={<Button>Add to cart</Button>} />",
+          "imports": ["ProductCard", "Button"]
+        },
+        {
+          "title": "A product",
+          "code": "<ProductCard title=\"Linen apron\" href=\"#apron\" by=\"North Weave\" price=\"32 EUR\" rating={4.7} ratingText=\"4.7/5\" delivery=\"Arrives in 2 days\" />",
+          "imports": ["ProductCard"]
+        },
+        {
+          "title": "A price that fell",
+          "code": "<ProductCard title=\"Oak tray\" href=\"#tray\" price=\"48 EUR\" badges={[{ label: '-20%', tone: 'good' }]} was={[{ amount: '60 EUR', note: 'last week' }]} note=\"Lowest price guarantee\" />",
+          "imports": ["ProductCard"]
+        }
+      ],
+      "a11y": [
+        "The title is the card's one link. Give alt only when the picture says more than the title."
+      ]
+    },
+    {
+      "name": "PromoTile",
+      "category": "display",
+      "description": "One offer as a filled tile whose loudest thing is its figure, such as -40%: a small line, the figure, the title as the one link that covers the tile, the dates and a product photo. Take it for a shop's deals, alone or several in a row; for one product take ProductCard.",
+      "import": {
+        "from": "@kit",
+        "name": "PromoTile"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "description": "What the offer is."
+        },
+        {
+          "name": "href",
+          "type": "string",
+          "required": true,
+          "description": "The offer's page; the whole tile opens it."
+        },
+        {
+          "name": "figure",
+          "type": "string",
+          "description": "The loud number, e.g. -40%."
+        },
+        {
+          "name": "kicker",
+          "type": "string",
+          "description": "A small line over the title."
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "description": "A small line under the title, e.g. the dates."
+        },
+        {
+          "name": "src",
+          "type": "string",
+          "description": "The product's photo, made on white; it keeps its own light ground in the tile."
+        },
+        {
+          "name": "alt",
+          "type": "string",
+          "description": "What the picture adds to the title; without it the picture is left to the eye."
+        },
+        {
+          "name": "tone",
+          "type": "enum",
+          "values": ["accent", "dark", "soft"],
+          "default": "soft",
+          "description": "The fill: the solid accent, the inverse colours, or a quiet accent."
+        },
+        {
+          "name": "side",
+          "type": "boolean",
+          "default": false,
+          "description": "The photo stands beside the words instead of under them."
+        },
+        {
+          "name": "cutout",
+          "type": "boolean",
+          "default": false,
+          "description": "The photo is a cut-out with no ground of its own: it stands large at the tile's end and runs past its edges, over the kit's hatching. Below 768 px such a tile is low: less room and a smaller title."
+        },
+        {
+          "name": "level",
+          "type": "number",
+          "default": 3,
+          "description": "1, 2 or 3, the level of the title's heading."
+        },
+        {
+          "name": "action",
+          "type": "node",
+          "description": "A control at the tile's foot, pressed by itself."
+        }
+      ],
+      "examples": [
+        {
+          "title": "An offer on the accent",
+          "code": "<PromoTile tone=\"accent\" kicker=\"This week\" figure=\"-40%\" title=\"Enamel kitchenware\" href=\"#kitchen\" note=\"Until Sunday\" />",
+          "imports": ["PromoTile"]
+        },
+        {
+          "title": "A dark offer",
+          "code": "<PromoTile tone=\"dark\" figure=\"3 for 2\" title=\"Linen napkins\" href=\"#linen\" />",
+          "imports": ["PromoTile"]
+        },
+        {
+          "title": "A quiet offer with a button",
+          "code": "<PromoTile tone=\"soft\" figure=\"-15%\" title=\"Your first order\" href=\"#first\" action={<Button>Take the code</Button>} />",
+          "imports": ["PromoTile", "Button"]
+        },
+        {
+          "title": "A photo beside the words",
+          "code": "<PromoTile side figure=\"-25%\" title=\"Blue enamel mugs\" href=\"#mugs\" src=\"data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20400%20400%27%3E%3Cpath%20fill%3D%27%23fff%27%20d%3D%27M0%200h400v400H0z%27%2F%3E%3Cpath%20fill%3D%27%232f5d8a%27%20d%3D%27M110%20130h150v150H110zM260%20160h50v80h-50v-20h28v-40h-28z%27%2F%3E%3C%2Fsvg%3E\" />",
+          "imports": ["PromoTile"]
+        }
+      ],
+      "a11y": [
+        "The title is the tile's one link. Give alt only when the picture says more than the title."
       ]
     },
     {
@@ -4761,6 +5762,7 @@
             "phone",
             "tablet",
             "laptop",
+            "desktop",
             "align-start",
             "align-center",
             "align-end",
@@ -4799,6 +5801,7 @@
             "globe",
             "building",
             "file",
+            "screens",
             "folder",
             "download",
             "paperclip",
@@ -5048,6 +6051,83 @@
       "a11y": ["The name is read out; the initials themselves are hidden."]
     },
     {
+      "name": "Picture",
+      "category": "display",
+      "description": "A picture in a box of fixed proportions, and the place for it when there is no picture yet: a quiet box with an image icon and the label under it. Take it for a photo, a screenshot or a product shot in a card or a grid. For a person's face take Avatar; for several pictures that play or slide take Gallery.",
+      "import": {
+        "from": "@kit",
+        "name": "Picture"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "What the picture shows: the alternative text, and the words under the icon where there is no picture yet."
+        },
+        {
+          "name": "src",
+          "type": "string",
+          "description": "The picture; without it a box of the same proportions stands in its place."
+        },
+        {
+          "name": "ratio",
+          "type": "enum",
+          "values": ["16/9", "3/2", "4/3", "1/1", "3/4"],
+          "default": "3/2",
+          "description": "Width to height: 16/9 for a wide shot, 1/1 for a square, 3/4 for a portrait."
+        },
+        {
+          "name": "print",
+          "type": "boolean",
+          "default": false,
+          "description": "Shows the picture as black ink on white paper: grayscale with more contrast, in both themes."
+        },
+        {
+          "name": "ground",
+          "type": "enum",
+          "values": ["none", "white"],
+          "default": "none",
+          "description": "white is for a photo made on white, such as a product's: the box is light in every theme and the photo is multiplied over it, with no seam."
+        },
+        {
+          "name": "radius",
+          "type": "enum",
+          "values": ["none", "lg"],
+          "default": "lg",
+          "description": "The corners: round (lg) or square (none), for a picture that runs edge to edge."
+        },
+        {
+          "name": "fit",
+          "type": "enum",
+          "values": ["cover", "contain"],
+          "default": "cover",
+          "description": "cover fills the box and crops; contain shows the whole picture."
+        }
+      ],
+      "examples": [
+        {
+          "title": "The place for a picture",
+          "code": "<Picture label=\"The harbour sauna from the pier\" ratio=\"16/9\" />",
+          "imports": ["Picture"]
+        },
+        {
+          "title": "A picture as ink on paper",
+          "code": "<Picture label=\"A fishing boat at the pier\" src=\"data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20400%20300%27%3E%3Cpath%20fill%3D%27%23dfe6ea%27%20d%3D%27M0%200h400v300H0z%27%2F%3E%3Cpath%20fill%3D%27%238fa3ad%27%20d%3D%27M0%20190h400v110H0z%27%2F%3E%3Cpath%20fill%3D%27%2326343b%27%20d%3D%27M90%20190h220l-34%2046H124zM196%2060h6v130h-6z%27%2F%3E%3Cpath%20fill%3D%27%23fff%27%20d%3D%27M206%2066l80%20110h-80z%27%2F%3E%3C%2Fsvg%3E\" ratio=\"4/3\" print radius=\"none\" />",
+          "imports": ["Picture"]
+        },
+        {
+          "title": "A product photo made on white",
+          "code": "<Picture label=\"A blue enamel mug\" src=\"data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20400%20400%27%3E%3Cpath%20fill%3D%27%23fff%27%20d%3D%27M0%200h400v400H0z%27%2F%3E%3Cpath%20fill%3D%27%232f5d8a%27%20d%3D%27M110%20130h150v150H110zM260%20160h50v80h-50v-20h28v-40h-28z%27%2F%3E%3C%2Fsvg%3E\" ratio=\"1/1\" fit=\"contain\" ground=\"white\" />",
+          "imports": ["Picture"]
+        }
+      ],
+      "a11y": [
+        "label is the alternative text; without a picture the box is an image named by it. Say what the picture shows, not that it is a picture."
+      ]
+    },
+    {
       "name": "Table",
       "category": "display",
       "description": "A data table with sortable columns, a row selection and a sticky head; it scrolls sideways inside its own box.",
@@ -5137,6 +6217,116 @@
       ]
     },
     {
+      "name": "Timeline",
+      "category": "display",
+      "description": "What happened, in time order: each entry has a mark, a time and words, joined by a line. `down` is a column; `across` is a way from one stop to the next and turns to `down` up to 768 px wide.",
+      "import": {
+        "from": "@kit",
+        "name": "Timeline"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The accessible name of the list."
+        },
+        {
+          "name": "items",
+          "type": "object",
+          "required": true,
+          "description": "An array of `{ id: string; title: ReactNode; time?: string; content?: ReactNode; icon?: IconName; tone?: 'neutral' | 'accent' | 'good' | 'review' | 'fix'; current?: boolean }`. The mark is a dot, or the icon in a round ground; a tone fills it; `current` gives it a ring."
+        },
+        {
+          "name": "direction",
+          "type": "enum",
+          "values": ["down", "across"],
+          "default": "down",
+          "description": "`down`: marks in one column, the time over the title, the content under it. `across`: equal columns, the words under the line."
+        }
+      ],
+      "examples": [
+        {
+          "title": "An order",
+          "code": "<Timeline label=\"Order history\" items={[{ id: 'placed', time: 'Mon, 9:12', title: 'Order placed', icon: 'check', tone: 'good' }, { id: 'packed', time: 'Mon, 14:40', title: 'Packed', content: 'Two boxes, one fragile.' }, { id: 'sent', time: 'Tue, 8:05', title: 'On the way to Gdansk', current: true, tone: 'accent' }]} />",
+          "imports": ["Timeline"]
+        },
+        {
+          "title": "A route across",
+          "code": "<Timeline label=\"Route\" direction=\"across\" items={[{ id: 'a', title: 'Warsaw', time: '08:00' }, { id: 'b', title: 'Lodz', time: '09:30', current: true, tone: 'accent' }, { id: 'c', title: 'Poznan', time: '11:10' }]} />",
+          "imports": ["Timeline"]
+        }
+      ],
+      "a11y": [
+        "An ordered list; the current entry carries aria-current. A tone is never the only sign: say the state in the title or the content, the marks are hidden from assistive technology."
+      ]
+    },
+    {
+      "name": "Message",
+      "category": "display",
+      "description": "One message of a conversation: the picture, who wrote it, when, and what. A thread is a `Stack` of them.",
+      "import": {
+        "from": "@kit",
+        "name": "Message"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "author",
+          "type": "string",
+          "required": true,
+          "description": "Who wrote it: the name in the head line and the source of the initials."
+        },
+        {
+          "name": "src",
+          "type": "string",
+          "description": "The picture, as Avatar takes it; without it the initials show."
+        },
+        {
+          "name": "time",
+          "type": "string",
+          "description": "When it was sent, as it should read."
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "description": "A role or what the message did, in the quiet colour."
+        },
+        {
+          "name": "children",
+          "type": "node",
+          "required": true,
+          "description": "The words."
+        },
+        {
+          "name": "attachment",
+          "type": "node",
+          "description": "A drawing, a file or a quote, in its own quiet frame under the words."
+        },
+        {
+          "name": "actions",
+          "type": "node",
+          "description": "At the end of the head line."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A reply",
+          "code": "<Message author=\"Ada Lovelace\" note=\"Reviewer\" time=\"10:42\">The second column reads better. Can the total sit nearer the label?</Message>",
+          "imports": ["Message"]
+        },
+        {
+          "title": "A thread with a quote",
+          "code": "<Stack gap=\"16\"><Message author=\"Grace Hopper\" time=\"Yesterday\" attachment={<Text>Ship it on Friday.</Text>}>Quoting the plan, as agreed.</Message><Message author=\"Ada Lovelace\" time=\"Today\" actions={<Button size=\"sm\" variant=\"outline\">Reply</Button>}>Friday works.</Message></Stack>",
+          "imports": ["Message", "Stack", "Text", "Button"]
+        }
+      ],
+      "a11y": [
+        "The author is read out by the picture and the head line; the words are plain text in reading order."
+      ]
+    },
+    {
       "name": "TimeGrid",
       "category": "layout",
       "description": "A week or a day as columns over hours, with each item standing at its times: meetings, appointments, shifts. Items that overlap share the column. It scrolls sideways in its own box when the days do not fit. For a plain list of events with no time scale take List; for choosing a day take Calendar.",
@@ -5206,6 +6396,155 @@
         "Each day is a list named by its label, its items in time order. The position is not read, so put the time into each item's content.",
         "The current day carries aria-current=\"date\"; the now line has a visually hidden \"Now\" text.",
         "The item under way carries aria-current=\"time\" on its list entry."
+      ]
+    },
+    {
+      "name": "Splitter",
+      "category": "layout",
+      "description": "Two panes with a line between them that a person drags: a list beside what it opens, an editor over its output. Take it when the person decides how much room each side gets; for columns of fixed proportions take Grid. Splitters nest: a pane can hold another one. Up to 768 px wide a row stands as one column and the line cannot be moved.",
+      "import": {
+        "from": "@kit",
+        "name": "Splitter"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Names the line for assistive technology, by what it resizes, such as \"Width of the message list\"."
+        },
+        {
+          "name": "children",
+          "type": "object",
+          "required": true,
+          "description": "Exactly two elements, the first and the second pane. Each pane scrolls on its own and has no padding."
+        },
+        {
+          "name": "direction",
+          "type": "enum",
+          "values": ["row", "column"],
+          "default": "row",
+          "description": "row stands the panes side by side, column one over the other. A column needs a height, such as style={{ blockSize: 480 }}."
+        },
+        {
+          "name": "size",
+          "type": "number",
+          "description": "The first pane in per cent, held by the parent. Set it in onChange."
+        },
+        {
+          "name": "defaultSize",
+          "type": "number",
+          "default": 50,
+          "description": "The first pane in per cent at first, and what a double press on the line goes back to."
+        },
+        {
+          "name": "min",
+          "type": "number",
+          "default": 10,
+          "description": "The least per cent of the first pane."
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "default": 90,
+          "description": "The most per cent of the first pane."
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with the new per cent of the first pane, to a tenth, while the line moves."
+        }
+      ],
+      "state": [
+        {
+          "value": "size",
+          "default": "defaultSize",
+          "onChange": "onChange"
+        }
+      ],
+      "examples": [
+        {
+          "title": "A message list beside the open message",
+          "code": "<Splitter label=\"Width of the message list\" defaultSize={36} min={24} max={60} style={{ blockSize: 280 }}>\n  <Stack gap=\"8\" style={{ padding: 'var(--kit-space-16)' }}>\n    <Text weight=\"medium\">Maria Costa</Text>\n    <Text>Invoice 2041 is ready</Text>\n    <Text weight=\"medium\">Jonas Weber</Text>\n    <Text>Delivery moved to Friday</Text>\n  </Stack>\n  <Stack gap=\"8\" style={{ padding: 'var(--kit-space-24)' }}>\n    <Text weight=\"medium\">Invoice 2041 is ready</Text>\n    <Text>The invoice for October is attached. It covers 14 orders and is due on 30 November.</Text>\n  </Stack>\n</Splitter>",
+          "imports": ["Splitter", "Stack", "Text"]
+        },
+        {
+          "title": "A query over its result",
+          "code": "<Splitter label=\"Height of the query\" direction=\"column\" defaultSize={40} min={20} max={80} style={{ blockSize: 320 }}>\n  <Stack gap=\"8\" style={{ padding: 'var(--kit-space-16)' }}>\n    <Text weight=\"medium\">Query</Text>\n    <Text>Orders of the last 7 days over 200 EUR</Text>\n  </Stack>\n  <Stack gap=\"8\" style={{ padding: 'var(--kit-space-16)' }}>\n    <Text weight=\"medium\">38 orders</Text>\n    <Text>The largest is order 5512, 1,240 EUR, sent on Tuesday.</Text>\n  </Stack>\n</Splitter>",
+          "imports": ["Splitter", "Stack", "Text"]
+        }
+      ],
+      "a11y": [
+        "The WAI-ARIA window splitter: the line is a focusable separator named by label, with the per cent of the first pane as its value.",
+        "The arrow keys along the split move the line by 2 per cent, with Shift by 10; Home and End go to min and max.",
+        "The line is 1 px wide, and the pointer takes hold of it in a strip of 24 px, most of it over the second pane: keep controls 24 px away from that pane's edge.",
+        "Up to 768 px wide a row is one column in reading order and the handle leaves the Tab order."
+      ]
+    },
+    {
+      "name": "Kanban",
+      "category": "layout",
+      "description": "Work in columns that a person moves along: tasks, orders, candidates. Cards are dragged with the mouse or, after a short hold, with a finger, and moved with the keyboard. It is controlled: it only says where a card landed, and the page changes the items. To show stages with nothing to move take Steps; for rows to compare take Table.",
+      "import": {
+        "from": "@kit",
+        "name": "Kanban"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Names the board for assistive technology, such as \"Orders by stage\"."
+        },
+        {
+          "name": "columns",
+          "type": "object",
+          "required": true,
+          "description": "Array of { id: string, label: string, note?: node }, from left to right. `note` stands at the end of the column's head, such as a count or \"3 of 5\"."
+        },
+        {
+          "name": "items",
+          "type": "object",
+          "required": true,
+          "description": "Array of { id: string, column: the id of a column, label: string, content: node }, every card in its order. `label` is the card's name for assistive technology and in what is announced; `content` is drawn inside the kit's card. Keep it in state."
+        },
+        {
+          "name": "onMove",
+          "type": "callback",
+          "required": true,
+          "description": "Called with (id, column, before) when a card lands somewhere new: before the item with the id `before`, or at the column's end when it is null. The kit's moveItem gives the new items: onMove={(id, column, before) => setItems((now) => moveItem(now, id, column, before))}."
+        },
+        {
+          "name": "empty",
+          "type": "node",
+          "description": "Shown in a column with no card, such as \"No orders here\"."
+        },
+        {
+          "name": "words",
+          "type": "object",
+          "description": "The words the board says, when they are not English: { hint?: string, taken?, moved?, dropped?, givenUp?: (card, column, place, count) => string }. `hint` tells how a card is moved with the keyboard."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Orders by stage",
+          "code": "<Kanban label=\"Orders by stage\" onMove={() => {}} columns={[{ id: 'new', label: 'New', note: '2' }, { id: 'packing', label: 'Packing', note: '1' }, { id: 'sent', label: 'Sent', note: '1' }]} items={[{ id: '5512', column: 'new', label: 'Order 5512', content: <Stack gap=\"4\"><Text weight=\"medium\">Order 5512</Text><Text>3 items, 184 EUR</Text></Stack> }, { id: '5513', column: 'new', label: 'Order 5513', content: <Stack gap=\"4\"><Text weight=\"medium\">Order 5513</Text><Text>1 item, 49 EUR</Text></Stack> }, { id: '5508', column: 'packing', label: 'Order 5508', content: <Stack gap=\"4\"><Text weight=\"medium\">Order 5508</Text><Text>6 items, 312 EUR</Text></Stack> }, { id: '5499', column: 'sent', label: 'Order 5499', content: <Stack gap=\"4\"><Text weight=\"medium\">Order 5499</Text><Text>2 items, 96 EUR</Text></Stack> }]} />",
+          "imports": ["Kanban", "Stack", "Text"]
+        },
+        {
+          "title": "Tasks of a week, with a height of its own and an empty column",
+          "code": "<Kanban label=\"Tasks of this week\" onMove={() => {}} empty=\"Nothing finished yet\" columns={[{ id: 'todo', label: 'To do' }, { id: 'doing', label: 'Doing', note: '1 of 2' }, { id: 'done', label: 'Done' }]} items={[{ id: 'menu', column: 'todo', label: 'Print the winter menu', content: 'Print the winter menu' }, { id: 'photos', column: 'todo', label: 'Choose 12 photos', content: 'Choose 12 photos' }, { id: 'oven', column: 'todo', label: 'Book the oven service', content: 'Book the oven service' }, { id: 'prices', column: 'doing', label: 'Check the prices of flour', content: 'Check the prices of flour' }]} style={{ blockSize: 260 }} />",
+          "imports": ["Kanban"]
+        }
+      ],
+      "a11y": [
+        "Every card is a Tab stop named by its label. Space picks it up, the arrow keys move it, Space drops it, Escape or leaving the card gives up.",
+        "Each step is announced through role=\"status\", such as \"Moved to Doing, 2 of 5\", and the hint is read with each card.",
+        "The card stays in its place while it is on its way and an accent line shows where it lands; after the drop it has the focus in its new place.",
+        "A finger holds a card for a quarter of a second before it lifts, so a swipe still scrolls. The board and its columns scroll when a card is dragged to their edge.",
+        "Links and buttons in a card work as usual: a press opens them, a drag moves the card."
       ]
     },
     {
@@ -5279,6 +6618,971 @@
         "A table of day buttons: one day takes the Tab stop; arrows move a day or a week, Home and End go to the week's ends, Page Up and Page Down a month, Enter or Space chooses.",
         "Each day is named by its full date, with \", has items\" when marked; the chosen day is pressed (aria-pressed) and today aria-current=\"date\".",
         "The month and year are announced politely when they change."
+      ]
+    },
+    {
+      "name": "SlotGrid",
+      "category": "input",
+      "description": "The free places of one day, to pick an hour from: a row for each thing that can be booked (a sauna, a court, a room), the hours across, and in every hour one mark for each place, filled when it is free. Pressing an hour picks it. It can paint the day's light behind the hours and set words and the line of now on it. On a phone (up to 768 px) it turns and the hours go down. It draws no legend and no price: put those beside it. For meetings placed by their times take TimeGrid; for choosing a day take Calendar.",
+      "import": {
+        "from": "@kit",
+        "name": "SlotGrid"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Names the region for assistive technology, such as \"Free places today\"."
+        },
+        {
+          "name": "rows",
+          "type": "object",
+          "required": true,
+          "description": "Array of { id: string, label: string, note?: string, places: number }, one row each; `places` is how many marks each hour of that row has, in two lines. `note` stands under the label, such as \"8 places, 85 °C\"."
+        },
+        {
+          "name": "slots",
+          "type": "object",
+          "required": true,
+          "description": "Array of { id: string, row: the id of a row, at: 'HH:MM' (a full hour), left: places still free, name: string }. `name` is what assistive technology reads, such as \"20:00 in Lofoten, 8 places left\". An hour of a row with no slot is an empty cell, for an hour that has gone or is closed."
+        },
+        {
+          "name": "from",
+          "type": "number",
+          "required": true,
+          "description": "The first hour shown, such as 7."
+        },
+        {
+          "name": "to",
+          "type": "number",
+          "required": true,
+          "description": "The hour where the grid ends, such as 22; the last hour shown is the one before."
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "description": "The id of the picked slot. The grid is controlled: keep it in your own state and set it in onChange."
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with the id of the slot that was pressed."
+        },
+        {
+          "name": "need",
+          "type": "number",
+          "default": 1,
+          "description": "How many places are wanted. A slot with fewer left cannot be pressed, and in the picked slot that many marks are the person's own."
+        },
+        {
+          "name": "grounds",
+          "type": "object",
+          "description": "Array of { from: 'HH:MM', to: 'HH:MM', tone: 'light' | 'dusk' | 'dark' }: the ground behind those hours, to show the light of the day. The marks of an hour take the pair of colours that reads on the ground under its middle. Without it the whole day is light."
+        },
+        {
+          "name": "flags",
+          "type": "object",
+          "description": "Array of { at: 'HH:MM', label: string, current?: boolean }: words on the ground from that time, such as \"Sunrise 09:18\". Each stands on the side of its time that has more room, so close flags do not cover each other; keep them short. The flag marked `current` is set in medium weight and draws the accent line of now through all rows."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A short day on two courts",
+          "code": "<SlotGrid label=\"Free courts today\" from={16} to={21} value=\"b18\" need={1} rows={[{ id: 'a', label: 'Court 1', note: '4 places', places: 4 }, { id: 'b', label: 'Court 2', note: '4 places', places: 4 }]} slots={[{ id: 'a16', row: 'a', at: '16:00', left: 0, name: '16:00 on Court 1, full' }, { id: 'a17', row: 'a', at: '17:00', left: 2, name: '17:00 on Court 1, 2 places left' }, { id: 'a18', row: 'a', at: '18:00', left: 4, name: '18:00 on Court 1, 4 places left' }, { id: 'a19', row: 'a', at: '19:00', left: 4, name: '19:00 on Court 1, 4 places left' }, { id: 'b17', row: 'b', at: '17:00', left: 1, name: '17:00 on Court 2, 1 place left' }, { id: 'b18', row: 'b', at: '18:00', left: 3, name: '18:00 on Court 2, 3 places left' }, { id: 'b19', row: 'b', at: '19:00', left: 4, name: '19:00 on Court 2, 4 places left' }]} style={{ blockSize: 240 }} />",
+          "imports": ["SlotGrid"]
+        },
+        {
+          "title": "Three rows by the light of the day, two places picked",
+          "code": "<SlotGrid label=\"Free places by sauna and hour\" from={7} to={22} need={2} value=\"lo20\" rows={[{ id: 'lo', label: 'Lofoten', note: '8 places', places: 8 }, { id: 'sk', label: 'Skute', note: '6 places', places: 6 }, { id: 'li', label: 'Liten', note: '4 places', places: 4 }]} grounds={[{ from: '07:00', to: '09:18', tone: 'dark' }, { from: '09:18', to: '15:12', tone: 'light' }, { from: '15:12', to: '16:05', tone: 'dusk' }, { from: '16:05', to: '22:00', tone: 'dark' }]} flags={[{ at: '09:18', label: 'Sunrise' }, { at: '13:40', label: 'Now 13:40', current: true }, { at: '16:05', label: 'Dark' }]} slots={[{ id: 'lo19', row: 'lo', at: '19:00', left: 2, name: '19:00 in Lofoten, 2 places left' }, { id: 'lo20', row: 'lo', at: '20:00', left: 8, name: '20:00 in Lofoten, 8 places left' }, { id: 'lo21', row: 'lo', at: '21:00', left: 8, name: '21:00 in Lofoten, 8 places left' }, { id: 'sk20', row: 'sk', at: '20:00', left: 6, name: '20:00 in Skute, 6 places left' }, { id: 'sk21', row: 'sk', at: '21:00', left: 5, name: '21:00 in Skute, 5 places left' }, { id: 'li20', row: 'li', at: '20:00', left: 4, name: '20:00 in Liten, 4 places left' }, { id: 'li21', row: 'li', at: '21:00', left: 1, name: '21:00 in Liten, 1 place left' }]} style={{ blockSize: 360 }} />",
+          "imports": ["SlotGrid"]
+        }
+      ],
+      "a11y": [
+        "label names the region. Every hour is a button named by its slot's name, so put the time, the row and the places left into it; it is pressed (aria-pressed) when picked and disabled when fewer than `need` places are left.",
+        "One Tab stop for the whole grid: the picked slot, else the first that can be pressed. Arrow keys move to the next slot that can be pressed and only focus it; Enter or Space picks. Home and End go to the first and last of the row. On a phone the grid is turned, and the keys follow what is seen: Down is the next hour.",
+        "The marks, the grounds and the line of now are hidden from assistive technology; the flags are plain text.",
+        "The picked slot has an accent ring and a soft fill, and aria-pressed; it does not rest on the colour of the marks."
+      ]
+    },
+    {
+      "name": "FileField",
+      "category": "input",
+      "description": "A field for choosing files, by pressing it or by dropping files on it, with the chosen files listed under it (a small picture, the name, the size, a remove button) and a refused file explained. Take it for an upload of a photo, a CV or an attachment. `variant=\"button\"` is one button for a tight place (a toolbar, a table row). For a pick from a list use Select; for text use Input.",
+      "import": {
+        "from": "@kit",
+        "name": "FileField"
+      },
+      "styling": ["className"],
+      "state": [
+        {
+          "value": "files",
+          "default": "defaultFiles",
+          "onChange": "onChange"
+        }
+      ],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The field's name."
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "default": false,
+          "description": "Keeps the label for assistive technology only."
+        },
+        {
+          "name": "hint",
+          "type": "string",
+          "description": "A note under the field, such as the kinds and the size taken."
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "description": "Replaces the hint and marks the field invalid."
+        },
+        {
+          "name": "accept",
+          "type": "string",
+          "description": "The kinds taken, as the accept of a file input: `.pdf`, `image/*`. It is checked on a drop too."
+        },
+        {
+          "name": "multiple",
+          "type": "boolean",
+          "default": false,
+          "description": "Takes several files; a new choice adds to the list. Without it a new file replaces the old."
+        },
+        {
+          "name": "maxBytes",
+          "type": "number",
+          "description": "The most bytes a file may have; a bigger one is refused and named under the field."
+        },
+        {
+          "name": "files",
+          "type": "array",
+          "description": "The chosen files, when the page holds them. Type: File[]."
+        },
+        {
+          "name": "defaultFiles",
+          "type": "array",
+          "description": "The files at the start, when the field holds them itself. Type: File[]."
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with the whole list after a choice, a drop or a removal. Type: (files: File[]) => void."
+        },
+        {
+          "name": "variant",
+          "type": "enum",
+          "values": ["drop", "button"],
+          "default": "drop",
+          "description": "`drop` is a dashed box with the upload icon and the words; `button` is one button."
+        },
+        {
+          "name": "chooseLabel",
+          "type": "string",
+          "default": "Choose a file",
+          "description": "The words of the button."
+        },
+        {
+          "name": "dropLabel",
+          "type": "string",
+          "default": "or drop it here",
+          "description": "The words beside the button in the drop box."
+        },
+        {
+          "name": "removeLabel",
+          "type": "string",
+          "default": "Remove",
+          "description": "The name of a remove button, before the file's name."
+        },
+        {
+          "name": "tooLargeLabel",
+          "type": "callback",
+          "description": "The note for a file over maxBytes. Default: the name and \"is too large\". Type: (name: string) => string."
+        },
+        {
+          "name": "wrongTypeLabel",
+          "type": "callback",
+          "description": "The note for a file that accept does not take. Type: (name: string) => string."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "examples": [
+        {
+          "title": "A photo, one file, at most 2 MB",
+          "code": "<FileField label=\"Profile photo\" accept=\"image/*\" maxBytes={2000000} hint=\"JPG or PNG, up to 2 MB\" />",
+          "imports": ["FileField"]
+        },
+        {
+          "title": "Attachments of a request, several",
+          "code": "<FileField label=\"Attachments\" accept=\".pdf,.docx\" multiple maxBytes={10000000} hint=\"PDF or DOCX, up to 10 MB each\" />",
+          "imports": ["FileField"]
+        }
+      ],
+      "a11y": [
+        "The real file input stays in the page, visually hidden and in the tab order; Enter or Space on it opens the dialog, and its focus ring shows on the box or the button.",
+        "A refused file is named in a polite live region under the field.",
+        "A remove button is named by its label and the file's whole name; the name shown is cut in the middle, its whole text is in the title and for assistive technology."
+      ]
+    },
+    {
+      "name": "CodeField",
+      "category": "input",
+      "description": "A one-time code of 4 to 8 signs (a sign-in code, a PIN, a confirmation) drawn as cells over one real input, so paste, autofill from a message, selection and a screen reader work as in one field. Take it for a code sent to a phone or an e-mail. For a free line of text use Input.",
+      "import": {
+        "from": "@kit",
+        "name": "CodeField"
+      },
+      "styling": ["className"],
+      "state": [
+        {
+          "value": "value",
+          "default": "defaultValue",
+          "onChange": "onChange"
+        }
+      ],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The field's name."
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "default": false,
+          "description": "Keeps the label for assistive technology only."
+        },
+        {
+          "name": "hint",
+          "type": "string",
+          "description": "A note under the field."
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "description": "Replaces the hint and marks the field invalid."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg", "touch"],
+          "default": "sm",
+          "description": "The control height: 28, 36 or 44 px; touch is 36 px, and 44 px up to 768 px wide."
+        },
+        {
+          "name": "length",
+          "type": "number",
+          "default": 6,
+          "description": "The signs of the code, 4 to 8."
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "description": "The code, when the page holds it."
+        },
+        {
+          "name": "defaultValue",
+          "type": "string",
+          "description": "The code at the start, when the field holds it itself."
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with the cleaned code: only its digits or letters, at most length. Type: (code: string) => void."
+        },
+        {
+          "name": "onComplete",
+          "type": "callback",
+          "description": "Called once the last sign is in. Type: (code: string) => void."
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "values": ["digits", "letters"],
+          "default": "digits",
+          "description": "What the code is made of; letters are upper case."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "examples": [
+        {
+          "title": "A six digit code sent by text message",
+          "code": "<CodeField label=\"Code from the text message\" hint=\"We sent it to the number ending in 42\" />",
+          "imports": ["CodeField"]
+        },
+        {
+          "title": "A four letter table code",
+          "code": "<CodeField label=\"Table code\" length={4} kind=\"letters\" defaultValue=\"KRA\" />",
+          "imports": ["CodeField"]
+        }
+      ],
+      "a11y": [
+        "One input named by the label, with autocomplete one-time-code and a numeric or text keyboard; the cells are drawn and hidden from assistive technology.",
+        "The cell of the caret shows the focus ring; a selected range shows on its cells."
+      ]
+    },
+    {
+      "name": "TagsField",
+      "category": "input",
+      "description": "Several short values as chips in one field: a person types and presses Enter or a comma, or picks from suggestions. Take it for tags, e-mail recipients, skills or topics. With options it suggests them through the same list as Combobox. For one value from a long list use Combobox; for a few fixed choices use Checkbox.",
+      "import": {
+        "from": "@kit",
+        "name": "TagsField"
+      },
+      "styling": ["className"],
+      "state": [
+        {
+          "value": "values",
+          "default": "defaultValues",
+          "onChange": "onChange"
+        }
+      ],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The field's name."
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "default": false,
+          "description": "Keeps the label for assistive technology only."
+        },
+        {
+          "name": "hint",
+          "type": "string",
+          "description": "A note under the field."
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "description": "Replaces the hint and marks the field invalid."
+        },
+        {
+          "name": "placeholder",
+          "type": "string",
+          "description": "The text shown while the field is empty."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg", "touch"],
+          "default": "sm",
+          "description": "The control height: 28, 36 or 44 px; touch is 36 px, and 44 px up to 768 px wide."
+        },
+        {
+          "name": "values",
+          "type": "array",
+          "description": "The values held, when the page holds them. Type: string[]."
+        },
+        {
+          "name": "defaultValues",
+          "type": "array",
+          "description": "The values at the start, when the field holds them itself. Type: string[]."
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with the whole list after an add or a removal. Type: (values: string[]) => void."
+        },
+        {
+          "name": "options",
+          "type": "array",
+          "description": "Suggestions. The chip shows the label, the field holds the value. Without options any text may be added. Type: { value: string; label: string }[]."
+        },
+        {
+          "name": "onlyOptions",
+          "type": "boolean",
+          "default": false,
+          "description": "Takes only the options; a text that is none of them is not added."
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "description": "The most values; at it the field takes no more."
+        },
+        {
+          "name": "addLabel",
+          "type": "callback",
+          "description": "The words of the list row that adds the typed text. Default: \"Add\" and the text. Type: (text: string) => string."
+        },
+        {
+          "name": "removeLabel",
+          "type": "callback",
+          "description": "The name of a chip's remove button. Default: \"Remove\" and the label. Type: (label: string) => string."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "examples": [
+        {
+          "title": "Free tags of a recipe",
+          "code": "<TagsField label=\"Tags\" placeholder=\"Add a tag\" defaultValues={['vegan', 'under 30 minutes']} max={6} hint=\"Up to 6. Press Enter or a comma after each.\" />",
+          "imports": ["TagsField"]
+        },
+        {
+          "title": "Recipients picked from a team",
+          "code": "<TagsField label=\"Send to\" onlyOptions defaultValues={['ania']} options={[{ value: 'ania', label: 'Ania Nowak' }, { value: 'tomek', label: 'Tomek Wrona' }, { value: 'ola', label: 'Ola Kruk' }]} />",
+          "imports": ["TagsField"]
+        }
+      ],
+      "a11y": [
+        "Enter and a comma add the text; Backspace or ArrowLeft in the empty field moves the focus to the last chip; ArrowLeft and ArrowRight move among the chips, ArrowRight from the last one returns to the field; Backspace or Delete on a chip removes it.",
+        "With options the field is a combobox: ArrowDown opens the list, ArrowUp and ArrowDown move in it, Enter adds, Escape closes it.",
+        "A pasted \"a, b, c\" adds three values; a double is not added twice."
+      ]
+    },
+    {
+      "name": "PasswordField",
+      "category": "input",
+      "description": "A password field with a button inside it that shows the text, a note while Caps Lock is on, and with rules a list under it that ticks each rule as the password meets it. Take it for a sign-in or a new password. For other text use Input.",
+      "import": {
+        "from": "@kit",
+        "name": "PasswordField"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The field's name."
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "default": false,
+          "description": "Keeps the label for assistive technology only."
+        },
+        {
+          "name": "hint",
+          "type": "string",
+          "description": "A note under the field."
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "description": "Replaces the hint and marks the field invalid."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg", "touch"],
+          "default": "sm",
+          "description": "The control height: 28, 36 or 44 px; touch is 36 px, and 44 px up to 768 px wide."
+        },
+        {
+          "name": "rules",
+          "type": "array",
+          "description": "Rules listed under the field; each shows a check once met and a dash until then. With rules the autoComplete is new-password. Type: { label: string; test: (value: string) => boolean }[]."
+        },
+        {
+          "name": "showLabel",
+          "type": "string",
+          "default": "Show password",
+          "description": "The name of the button that shows the text."
+        },
+        {
+          "name": "capsLabel",
+          "type": "string",
+          "default": "Caps Lock is on",
+          "description": "Said while Caps Lock is on."
+        },
+        {
+          "name": "metLabel",
+          "type": "string",
+          "default": "Met",
+          "description": "Read after a met rule, for assistive technology."
+        },
+        {
+          "name": "unmetLabel",
+          "type": "string",
+          "default": "Not met",
+          "description": "Read after a rule not yet met, for assistive technology."
+        },
+        {
+          "name": "autoComplete",
+          "type": "string",
+          "default": "current-password",
+          "description": "current-password; new-password when there are rules."
+        },
+        {
+          "name": "placeholder",
+          "type": "string"
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "examples": [
+        {
+          "title": "Sign in",
+          "code": "<PasswordField label=\"Password\" name=\"password\" required />",
+          "imports": ["PasswordField"]
+        },
+        {
+          "title": "A new password with rules",
+          "code": "<PasswordField\n  label=\"New password\"\n  name=\"new-password\"\n  rules={[\n    { label: 'At least 12 characters', test: (v) => v.length >= 12 },\n    { label: 'A digit', test: (v) => /\\d/.test(v) },\n    { label: 'A capital letter', test: (v) => /[A-Z]/.test(v) },\n  ]}\n/>",
+          "imports": ["PasswordField"]
+        }
+      ],
+      "a11y": [
+        "The show button keeps one name and tells its state with aria-pressed; it is a separate tab stop after the field.",
+        "Caps Lock is said in a polite live region.",
+        "The rules are a list described to the field; each carries a check or a dash and a hidden word, so colour never tells them apart alone."
+      ]
+    },
+    {
+      "name": "TimeField",
+      "category": "input",
+      "description": "A time of day as a text field with a panel of hours and minutes, never the browser's own time input. Take it for a time of a booking or an alarm. For a day take DateField; for a range of free times in a day take a TimeGrid.",
+      "import": {
+        "from": "@kit",
+        "name": "TimeField"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "default": false,
+          "description": "Hides the label to the eye."
+        },
+        {
+          "name": "hint",
+          "type": "string"
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "description": "Replaces the hint and marks the field invalid."
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "description": "The time as HH:MM on a 24 hour clock, also when clock is 12."
+        },
+        {
+          "name": "defaultValue",
+          "type": "string"
+        },
+        {
+          "name": "step",
+          "type": "number",
+          "default": 15,
+          "description": "Minutes between the times of the minute column and of an arrow on the minute."
+        },
+        {
+          "name": "min",
+          "type": "string",
+          "description": "The earliest time, as HH:MM; earlier times are disabled in the panel and refused when typed."
+        },
+        {
+          "name": "max",
+          "type": "string",
+          "description": "The latest time, as HH:MM."
+        },
+        {
+          "name": "clock",
+          "type": "number",
+          "default": 24,
+          "description": "24 or 12: how the hours are written and picked."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg", "touch"],
+          "default": "sm",
+          "description": "The control height: 28, 36 or 44 px; `touch` is 36 px, and 44 px on a phone."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean"
+        },
+        {
+          "name": "openLabel",
+          "type": "string",
+          "default": "Choose a time",
+          "description": "The name of the button that opens the panel."
+        },
+        {
+          "name": "hoursLabel",
+          "type": "string",
+          "default": "Hours"
+        },
+        {
+          "name": "minutesLabel",
+          "type": "string",
+          "default": "Minutes"
+        },
+        {
+          "name": "periodLabel",
+          "type": "string",
+          "default": "AM or PM"
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with the new time as HH:MM."
+        }
+      ],
+      "state": [
+        {
+          "value": "value",
+          "default": "defaultValue",
+          "onChange": "onChange"
+        }
+      ],
+      "examples": [
+        {
+          "title": "A time of a booking",
+          "code": "<TimeField label=\"Pickup time\" defaultValue=\"09:30\" min=\"08:00\" max=\"18:00\" hint=\"We open at 8:00 and close at 18:00.\" />",
+          "imports": ["TimeField"]
+        },
+        {
+          "title": "On a 12 hour clock",
+          "code": "<TimeField label=\"Wake me at\" clock={12} step={5} defaultValue=\"06:45\" />",
+          "imports": ["TimeField"]
+        }
+      ],
+      "a11y": [
+        "The text takes 930, 9:30 or 9.30 pm and settles to the clock when it loses focus or on Enter; a time outside min and max is dropped.",
+        "The arrow up and down keys move the hour or the minute, whichever the caret is in.",
+        "The button opens a dialog of two listboxes (three with a 12 hour clock): the arrow keys walk a column, Tab moves to the next, Escape closes and returns the focus to the button."
+      ]
+    },
+    {
+      "name": "Rating",
+      "category": "input",
+      "description": "One to five stars, given by a person or shown as a value. Take it for a review or a score; with readOnly it shows halves and tenths, such as 4.3 of 5. For a choice of a few words take SegmentedControl.",
+      "import": {
+        "from": "@kit",
+        "name": "Rating"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "What is rated: names the group; drawn beside the stars unless hideLabel."
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "default": false,
+          "description": "Hides the label to the eye."
+        },
+        {
+          "name": "value",
+          "type": "number",
+          "description": "Stars given; 0 for none. With readOnly it may be fractional."
+        },
+        {
+          "name": "defaultValue",
+          "type": "number"
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "default": 5
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg"],
+          "default": "md"
+        },
+        {
+          "name": "readOnly",
+          "type": "boolean",
+          "default": false,
+          "description": "Shows the value with a cut fill and cannot be given."
+        },
+        {
+          "name": "valueLabel",
+          "type": "callback",
+          "description": "Takes the value and the most, returns the text a screen reader reads and the name of a star. Default: '4.3 of 5'."
+        },
+        {
+          "name": "count",
+          "type": "number",
+          "description": "How many people gave a rating, shown in brackets beside the stars."
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with the stars given; 0 when the person takes the rating back."
+        }
+      ],
+      "state": [
+        {
+          "value": "value",
+          "default": "defaultValue",
+          "onChange": "onChange"
+        }
+      ],
+      "examples": [
+        {
+          "title": "A shown average with its count",
+          "code": "<Rating label=\"Average rating\" hideLabel readOnly value={4.3} count={128} />",
+          "imports": ["Rating"]
+        },
+        {
+          "title": "A review form",
+          "code": "<Rating label=\"Your rating\" size=\"lg\" defaultValue={4} />",
+          "imports": ["Rating"]
+        }
+      ],
+      "a11y": [
+        "A rating that can be given is a radio group: one Tab stop, the arrow keys change it, and pressing the chosen star again takes it back.",
+        "A read-only rating is one image named by valueLabel, such as '4.3 of 5'.",
+        "The filled part is ink, never a colour; the hover shows what a press would give."
+      ]
+    },
+    {
+      "name": "ColorField",
+      "category": "input",
+      "description": "A colour of the person's choice: a field with a swatch that opens a plane for saturation and brightness, a hue slider, a hex text and swatches. Take it for a brand colour or a label colour; for a few fixed colours alone take ChoiceCards or a row of swatches.",
+      "import": {
+        "from": "@kit",
+        "name": "ColorField"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "default": false,
+          "description": "Hides the label to the eye."
+        },
+        {
+          "name": "hint",
+          "type": "string"
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "description": "Replaces the hint and marks the field invalid."
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "description": "The colour as #rrggbb."
+        },
+        {
+          "name": "defaultValue",
+          "type": "string",
+          "default": "#000000"
+        },
+        {
+          "name": "swatches",
+          "type": "object",
+          "description": "Array of { value: '#rrggbb', label: string }: colours to pick in one press; the chosen one carries a check."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg", "touch"],
+          "default": "sm",
+          "description": "The control height: 28, 36 or 44 px; `touch` is 36 px, and 44 px on a phone."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean"
+        },
+        {
+          "name": "planeLabel",
+          "type": "string",
+          "default": "Saturation and brightness"
+        },
+        {
+          "name": "planeText",
+          "type": "callback",
+          "description": "Takes saturation and brightness, returns the plane's aria-valuetext. Default: 'Saturation 40%, brightness 80%'."
+        },
+        {
+          "name": "hueLabel",
+          "type": "string",
+          "default": "Hue"
+        },
+        {
+          "name": "hexLabel",
+          "type": "string",
+          "default": "Hex colour"
+        },
+        {
+          "name": "swatchesLabel",
+          "type": "string",
+          "default": "Swatches"
+        },
+        {
+          "name": "pickLabel",
+          "type": "string",
+          "default": "Pick from the screen",
+          "description": "The name of the eyedropper button, drawn only where the browser has an EyeDropper."
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with the new colour as #rrggbb."
+        }
+      ],
+      "state": [
+        {
+          "value": "value",
+          "default": "defaultValue",
+          "onChange": "onChange"
+        }
+      ],
+      "examples": [
+        {
+          "title": "A brand colour with swatches",
+          "code": "<ColorField label=\"Brand colour\" defaultValue=\"#2f6fed\" swatches={[{ value: '#2f6fed', label: 'Blue' }, { value: '#d1432f', label: 'Red' }, { value: '#1f8f5f', label: 'Green' }]} />",
+          "imports": ["ColorField"]
+        },
+        {
+          "title": "With a hint",
+          "code": "<ColorField label=\"Label colour\" hint=\"Shown on the card's top edge.\" defaultValue=\"#f2b134\" />",
+          "imports": ["ColorField"]
+        }
+      ],
+      "a11y": [
+        "The plane is one slider: the arrow keys change saturation and brightness (Shift by ten), and aria-valuetext tells both.",
+        "The hue is a native range input; the hex text takes #abc, abc and rgb(1, 2, 3) and settles on Enter or when it loses focus.",
+        "The chosen swatch is told by a check and aria-pressed, not by colour. Escape closes the panel and returns the focus to the field."
+      ]
+    },
+    {
+      "name": "ChoiceCards",
+      "category": "input",
+      "description": "A few choices that need more than a word, as tiles with a radio (one) or a checkbox (several) in each, an optional picture, a description and a note. Take it for a plan or a delivery method; for short words take SegmentedControl, for a plain list Radio.",
+      "import": {
+        "from": "@kit",
+        "name": "ChoiceCards"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "legend",
+          "type": "string",
+          "required": true,
+          "description": "The name of the group."
+        },
+        {
+          "name": "hideLegend",
+          "type": "boolean",
+          "default": false,
+          "description": "Hides the legend to the eye."
+        },
+        {
+          "name": "hint",
+          "type": "string"
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "description": "Replaces the hint and marks the group invalid."
+        },
+        {
+          "name": "options",
+          "type": "object",
+          "required": true,
+          "description": "Array of { value: string, label: string, description?: string, note?: ReactNode (a price, a count), picture?: ReactNode, disabled?: boolean }."
+        },
+        {
+          "name": "multiple",
+          "type": "boolean",
+          "default": false,
+          "description": "Checkboxes instead of radios; value, defaultValue and onChange then take an array of values."
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "description": "The chosen value; a string array when multiple."
+        },
+        {
+          "name": "defaultValue",
+          "type": "string",
+          "description": "A string array when multiple."
+        },
+        {
+          "name": "columns",
+          "type": "number",
+          "default": 1,
+          "description": "1, 2 or 3 cards in a row; one column on a phone."
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "The name of the form field; made up when left out."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean"
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with the chosen value, or with the array of values when multiple."
+        }
+      ],
+      "state": [
+        {
+          "value": "value",
+          "default": "defaultValue",
+          "onChange": "onChange"
+        }
+      ],
+      "examples": [
+        {
+          "title": "A plan",
+          "code": "<ChoiceCards legend=\"Plan\" columns={3} defaultValue=\"team\" options={[{ value: 'solo', label: 'Solo', description: '1 seat, 3 projects', note: '$0' }, { value: 'team', label: 'Team', description: '10 seats, unlimited projects', note: '$12' }, { value: 'org', label: 'Organisation', description: 'Single sign-on and audit log', note: '$40', disabled: true }]} />",
+          "imports": ["ChoiceCards"]
+        },
+        {
+          "title": "Several",
+          "code": "<ChoiceCards legend=\"Extras\" multiple columns={2} hint=\"Added to the booking.\" defaultValue={['insurance']} options={[{ value: 'insurance', label: 'Insurance', description: 'Covers the first 500 euro of damage' }, { value: 'seat', label: 'Child seat', description: 'Fitted before pickup' }]} />",
+          "imports": ["ChoiceCards"]
+        }
+      ],
+      "a11y": [
+        "A real radio or checkbox sits in each tile and the whole tile presses it: the arrow keys move a radio choice, Space toggles a checkbox.",
+        "The chosen tile has a 2 px accent edge and the filled mark of the radio or the check, so it is told without colour.",
+        "legend names the group; the hint or the error is its description."
       ]
     },
     {
@@ -5400,6 +7704,12 @@
           "name": "children",
           "type": "node",
           "description": "Shown under the figure, such as a Meter."
+        },
+        {
+          "name": "loading",
+          "type": "boolean",
+          "default": false,
+          "description": "A skeleton stands in the place of the figure, and of the change and the note when there are some, so the row keeps its height; the unit is not shown."
         }
       ],
       "examples": [
@@ -5415,6 +7725,258 @@
         }
       ],
       "a11y": ["The trend is drawn by an arrow and the change text; colour never carries it alone."]
+    },
+    {
+      "name": "Figures",
+      "category": "display",
+      "description": "A row of two to four large numbers a person weighs, split by thin lines, with a short accent segment at the start of its top line: the page's key figures, in a Band with padding none. The value stands above its label; the first is ink, the others quiet. Two by two on a phone. For one figure in a card take Stat.",
+      "import": {
+        "from": "@kit",
+        "name": "Figures"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The accessible name of the list, such as \"Last month in numbers\"."
+        },
+        {
+          "name": "items",
+          "type": "object",
+          "required": true,
+          "description": "Two to four of { label, value, unit?, change?, trend?, tone?, note? }, as the props of Stat."
+        },
+        {
+          "name": "loading",
+          "type": "boolean",
+          "default": false,
+          "description": "Draws a skeleton in place of each value while the numbers load, so nothing moves when they come; the labels stay, a change and a note that an item has are held by a skeleton line each, and the unit is not shown."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Key figures of a month",
+          "code": "<Band padding=\"none\"><Figures label=\"Last month in numbers\" items={[{ label: 'Takings', value: '12,480', unit: 'USD' }, { label: 'Orders', value: '1,284', change: '+12% on February', trend: 'up', tone: 'good' }, { label: 'Refunds', value: '23', note: '1.8% of orders' }]} /></Band>",
+          "imports": ["Band", "Figures"]
+        },
+        {
+          "title": "Two figures",
+          "code": "<Figures label=\"Bookings\" items={[{ label: 'Booked', value: '240' }, { label: 'Free', value: '18' }]} />",
+          "imports": ["Figures"]
+        }
+      ],
+      "a11y": [
+        "The figures are a list named by label; each item reads its label first, then its value, though the value is drawn above."
+      ]
+    },
+    {
+      "name": "LineChart",
+      "category": "display",
+      "description": "How one measure moved over time, as a line or a filled area. Size sm is a small trend line for a row, a tile or a sentence; md and lg add a scale, labels, the last value and a readout under the pointer; hero is the one large chart of a page, woven and from edge to edge of its Band, each label with its value. It has no ground of its own: put it in a Band or a Card. For counts of separate things take BarChart.",
+      "import": {
+        "from": "@kit",
+        "name": "LineChart"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The accessible name of the chart."
+        },
+        {
+          "name": "points",
+          "type": "object",
+          "required": true,
+          "description": "Array of { label: string, value: number }, in time order."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg", "hero"],
+          "default": "md",
+          "description": "About 32, 160 and 280 px tall; a className that sets the height wins. sm has no scale, no labels and no readout, and ends in a dot. hero is the page's one large chart: no scale, no end dot at rest (only the one under the pointer), the plot runs from edge to edge (in a Band to its lines), about 300 px tall, with a woven area under the line; use one per page, with tone ribbon, at the top of a Band."
+        },
+        {
+          "name": "area",
+          "type": "boolean",
+          "default": false,
+          "description": "Fills under the line."
+        },
+        {
+          "name": "tone",
+          "type": "enum",
+          "values": ["accent", "neutral", "good", "review", "fix", "ribbon"],
+          "default": "accent",
+          "description": "The colour of the line, never of the text. ribbon runs the four swatch colours (teal, rose, coral, copper) from start to end in the line and the area, at any size: the one loud chart of a page, where the colours mean nothing."
+        },
+        {
+          "name": "format",
+          "type": "callback",
+          "description": "(value: number) => string. How a value is written on the scale, at the end and under the pointer; default the plain number."
+        },
+        {
+          "name": "from",
+          "type": "number",
+          "description": "The lowest value of the scale; default the lowest value of the points. Give 0 for a measure that should read from nothing."
+        },
+        {
+          "name": "marks",
+          "type": "object",
+          "description": "Array of { at: string, label: string }: an upright line at the point whose label is `at`, with its words over the plot, each mark on a row of its own, the first the highest."
+        },
+        {
+          "name": "level",
+          "type": "object",
+          "description": "Object { value: number, label: string }: a value to compare the line with (the usual value, a target, a limit), drawn as a dashed line across the plot with its words at the start, and counted in the scale."
+        },
+        {
+          "name": "loading",
+          "type": "boolean",
+          "default": false,
+          "description": "A skeleton fills the plot and no value is written, not even in the table, so the chart keeps its frame and its height until the numbers come; the labels of the axis stay."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Weekly bookings",
+          "code": "<Card><LineChart label=\"Bookings per week\" area points={[{ label: 'Mar 3', value: 212 }, { label: 'Mar 10', value: 248 }, { label: 'Mar 17', value: 231 }, { label: 'Mar 24', value: 297 }, { label: 'Mar 31', value: 340 }]} marks={[{ at: 'Mar 17', label: 'New menu' }]} level={{ value: 250, label: 'Target' }} /></Card>",
+          "imports": ["Card", "LineChart"]
+        },
+        {
+          "title": "A trend in a row",
+          "code": "<Row label=\"Resting pulse\"><LineChart label=\"Resting pulse, last 7 days\" size=\"sm\" tone=\"good\" points={[{ label: 'Mon', value: 64 }, { label: 'Tue', value: 62 }, { label: 'Wed', value: 63 }, { label: 'Thu', value: 60 }, { label: 'Fri', value: 59 }, { label: 'Sat', value: 58 }, { label: 'Sun', value: 58 }]} /></Row>",
+          "imports": ["Row", "LineChart"]
+        }
+      ],
+      "a11y": [
+        "The drawing is hidden from assistive technology; the label and every value are there as a table with the label as its caption.",
+        "The readout under the pointer repeats a value the table already holds, so nothing is only on hover."
+      ]
+    },
+    {
+      "name": "BarChart",
+      "category": "display",
+      "description": "A count or an amount for each of a few things or days, as upright bars from a base line of 0. Mark one bar current to quiet the others. It has no ground of its own: put it in a Card. For one measure over time take LineChart.",
+      "import": {
+        "from": "@kit",
+        "name": "BarChart"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The accessible name of the chart."
+        },
+        {
+          "name": "bars",
+          "type": "object",
+          "required": true,
+          "description": "Array of { label: string, value: number, current?: boolean }."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg"],
+          "default": "md",
+          "description": "About 32, 160 and 280 px tall; a className that sets the height wins. sm draws only the bars."
+        },
+        {
+          "name": "tone",
+          "type": "enum",
+          "values": ["accent", "neutral", "good", "review", "fix"],
+          "default": "accent",
+          "description": "The colour of the bars, never of the text."
+        },
+        {
+          "name": "format",
+          "type": "callback",
+          "description": "(value: number) => string. How a value is written over a bar and under the pointer; default the plain number."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Visits this week",
+          "code": "<Card><BarChart label=\"Visits per day\" bars={[{ label: 'Mon', value: 42 }, { label: 'Tue', value: 38 }, { label: 'Wed', value: 55 }, { label: 'Thu', value: 61 }, { label: 'Fri', value: 47, current: true }]} /></Card>",
+          "imports": ["Card", "BarChart"]
+        },
+        {
+          "title": "Money, small",
+          "code": "<BarChart label=\"Sales by month\" size=\"lg\" tone=\"neutral\" format={(value) => `$${value}k`} bars={[{ label: 'Jan', value: 12 }, { label: 'Feb', value: 18 }, { label: 'Mar', value: 15 }]} />",
+          "imports": ["BarChart"]
+        }
+      ],
+      "a11y": [
+        "The drawing is hidden from assistive technology; the label and every value are there as a table with the label as its caption.",
+        "The current bar is also the bar that keeps the tone, and the value over it says its number; colour never carries it alone."
+      ]
+    },
+    {
+      "name": "SplitBar",
+      "category": "display",
+      "description": "One whole cut into shares, each part named under the bar with its value and share: revenue by plan, seats by team. Colours follow the order of the parts: three data colours, then a quiet one. It has no ground of its own: put it in a Card.",
+      "import": {
+        "from": "@kit",
+        "name": "SplitBar"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The accessible name of the list under the bar."
+        },
+        {
+          "name": "parts",
+          "type": "object",
+          "required": true,
+          "description": "Array of { label: string, value: number, note?: string }. A part at 0 draws nothing in the bar and stays in the list."
+        },
+        {
+          "name": "format",
+          "type": "callback",
+          "description": "(value: number) => string. How a value is written in the list; default the plain number."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["md", "lg"],
+          "default": "md",
+          "description": "lg is for a cell of its own on a page: at every width a part is one row, its name with the share and note under it and its value large at the end, the rows equal and sharing the height of the cell."
+        },
+        {
+          "name": "loading",
+          "type": "boolean",
+          "default": false,
+          "description": "A skeleton stands in the bar and in the place of each value, share and note, and nothing is written, so it keeps its height until the numbers come; the names stay."
+        }
+      ],
+      "examples": [
+        {
+          "title": "In a cell of a Band",
+          "code": "<Band><Grid columns={[7, 5]} lines><Heading level={2}>Open accounts</Heading><SplitBar size=\"lg\" label=\"Revenue by plan\" format={(value) => `$${value}`} parts={[{ label: 'Business', value: 41380, note: '+$3,310' }, { label: 'Team', value: 29470, note: '+$1,420' }, { label: 'Starter', value: 13360 }]} /></Grid></Band>",
+          "imports": ["Band", "Grid", "Heading", "SplitBar"]
+        },
+        {
+          "title": "Revenue by plan",
+          "code": "<Card><SplitBar label=\"Revenue by plan\" format={(value) => `$${value}k`} parts={[{ label: 'Team', value: 48, note: '312 seats' }, { label: 'Solo', value: 21, note: '540 seats' }, { label: 'Enterprise', value: 9, note: '3 contracts' }]} /></Card>",
+          "imports": ["Card", "SplitBar"]
+        },
+        {
+          "title": "Seats by team",
+          "code": "<SplitBar label=\"Seats by team\" parts={[{ label: 'Design', value: 14 }, { label: 'Support', value: 22 }, { label: 'Sales', value: 9 }, { label: 'Ops', value: 5 }]} />",
+          "imports": ["SplitBar"]
+        }
+      ],
+      "a11y": [
+        "The bar is hidden from assistive technology; the list under it is named by the label and gives each part's name, value and share, so colour never carries a part alone."
+      ]
     },
     {
       "name": "DescriptionList",
@@ -5458,6 +8020,524 @@
         }
       ],
       "a11y": ["A native dl with dt and dd, grouped in a div for each pair."]
+    },
+    {
+      "name": "Tree",
+      "category": "display",
+      "description": "Things inside things, to open and pick from: files in folders, categories of a shop, a team under its leads. One flat list of the rows that show, with thin guide lines for the levels, so a thousand nodes stay quick. For a flat list take List, for the places of an app take Nav, and for one folded block of text take Disclosure.",
+      "import": {
+        "from": "@kit",
+        "name": "Tree"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Names the tree for assistive technology, such as \"Project files\"."
+        },
+        {
+          "name": "nodes",
+          "type": "object",
+          "required": true,
+          "description": "Array of { id: string, label: string, icon?: icon name, note?: node, children?: the same array, disabled?: boolean }. Every id is unique in the whole tree. `note` is quiet text or a Badge at the end of the row, never a control. A disabled node can be reached and opened, not selected."
+        },
+        {
+          "name": "open",
+          "type": "object",
+          "description": "Array of the ids of the open nodes, held by the parent. Set it in onOpenChange."
+        },
+        {
+          "name": "defaultOpen",
+          "type": "object",
+          "description": "The ids that are open at first, when the tree holds its own state."
+        },
+        {
+          "name": "onOpenChange",
+          "type": "callback",
+          "description": "Called with the ids of all open nodes after one opens or closes."
+        },
+        {
+          "name": "selected",
+          "type": "string",
+          "description": "The id of the selected node, held by the parent. Set it in onSelect."
+        },
+        {
+          "name": "defaultSelected",
+          "type": "string",
+          "description": "The id that is selected at first, when the tree holds its own state."
+        },
+        {
+          "name": "onSelect",
+          "type": "callback",
+          "description": "Called with the id of the node that was pressed, or chosen with Enter or Space. A press on the chevron only opens or closes."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "touch"],
+          "default": "sm",
+          "description": "The row height: 28 px, or with touch 36 px, and 44 px up to 768 px wide."
+        }
+      ],
+      "state": [
+        {
+          "value": "open",
+          "default": "defaultOpen",
+          "onChange": "onOpenChange"
+        },
+        {
+          "value": "selected",
+          "default": "defaultSelected",
+          "onChange": "onSelect"
+        }
+      ],
+      "examples": [
+        {
+          "title": "Files of a project",
+          "code": "<Tree label=\"Project files\" defaultOpen={['src', 'pages']} defaultSelected=\"pricing\" nodes={[{ id: 'src', label: 'src', icon: 'folder', children: [{ id: 'pages', label: 'pages', icon: 'folder', children: [{ id: 'home', label: 'home.tsx', icon: 'file' }, { id: 'pricing', label: 'pricing.tsx', icon: 'file', note: 'Edited' }] }, { id: 'styles', label: 'styles', icon: 'folder', children: [{ id: 'main', label: 'main.scss', icon: 'file' }] }] }, { id: 'readme', label: 'README.md', icon: 'file' }, { id: 'env', label: 'secrets.json', icon: 'lock', disabled: true }]} style={{ maxInlineSize: 320 }} />",
+          "imports": ["Tree"]
+        },
+        {
+          "title": "Categories with counts at touch size",
+          "code": "<Tree label=\"Categories\" size=\"touch\" defaultOpen={['shoes']} defaultSelected=\"boots\" nodes={[{ id: 'shoes', label: 'Shoes', note: '214', children: [{ id: 'boots', label: 'Boots', note: '86' }, { id: 'sandals', label: 'Sandals', note: '41' }, { id: 'trainers', label: 'Trainers', note: '87' }] }, { id: 'bags', label: 'Bags', note: '63', children: [{ id: 'backpacks', label: 'Backpacks', note: '28' }, { id: 'totes', label: 'Totes', note: '35' }] }, { id: 'socks', label: 'Socks', note: '19' }]} style={{ maxInlineSize: 360 }} />",
+          "imports": ["Tree"]
+        }
+      ],
+      "a11y": [
+        "The WAI-ARIA tree view: label names it, and each row carries its level, its place among its siblings, whether it is open and whether it is selected.",
+        "One Tab stop: the row last focused, else the selected one, else the first. Up, Down, Home and End move between the rows that show; a typed letter goes to the next row that starts with it.",
+        "Right opens a closed node and then goes to its first child; Left closes an open node or goes to the parent. Enter or Space selects.",
+        "The selected row has an accent bar and a soft fill, and aria-selected."
+      ]
+    },
+    {
+      "name": "AvatarGroup",
+      "category": "display",
+      "description": "The people of a thing, overlapping in a row, with the rest as a \"+3\" that names them in a tooltip. Take it for the members of a team or the people on a document; for one person take Avatar.",
+      "import": {
+        "from": "@kit",
+        "name": "AvatarGroup"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Whose people they are, for assistive technology."
+        },
+        {
+          "name": "people",
+          "type": "array",
+          "required": true,
+          "description": "Each person's name and, if there is one, a picture. Type: { name: string; src?: string }[]."
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "default": 4,
+          "description": "How many stand in the row before the rest becomes \"+n\"."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg"],
+          "default": "sm",
+          "description": "As Avatar: 28, 36 or 44 px."
+        },
+        {
+          "name": "moreLabel",
+          "type": "callback",
+          "description": "The words of the \"+n\" for assistive technology; \"3 more\" by default. Type: (count: number) => string."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A team of seven",
+          "code": "<AvatarGroup label=\"Night shift, ward 4\" people={[{ name: 'Ada Lind' }, { name: 'Bo Marsh' }, { name: 'Cy Okoye' }, { name: 'Di Park' }, { name: 'Ev Roth' }, { name: 'Fay Stein' }, { name: 'Gus Tran' }]} />",
+          "imports": ["AvatarGroup"]
+        },
+        {
+          "title": "Three people, larger",
+          "code": "<AvatarGroup label=\"Reviewers\" size=\"md\" max={3} people={[{ name: 'Iris Vale' }, { name: 'Jon Weir' }, { name: 'Kit Yoon' }]} />",
+          "imports": ["AvatarGroup"]
+        }
+      ],
+      "a11y": [
+        "A list named by the label, one item per person. The \"+n\" takes focus and its tooltip lists the names it stands for. The ring that keeps people apart is the ground colour, so a surface that is not the panel sets --_ground (the kit's surfaces do)."
+      ]
+    },
+    {
+      "name": "Compare",
+      "category": "display",
+      "description": "Before and after: two pictures on each other with a line that is dragged. Take it to show what a change did to one screen or photo; for pictures side by side with no line take two Pictures in a Grid.",
+      "import": {
+        "from": "@kit",
+        "name": "Compare"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "What the two pictures show; names the slider."
+        },
+        {
+          "name": "before",
+          "type": "object",
+          "required": true,
+          "description": "The picture on the left of the line, with its alternative text. Type: { src: string; label: string }."
+        },
+        {
+          "name": "after",
+          "type": "object",
+          "required": true,
+          "description": "The picture on the right of the line, with its alternative text. Type: { src: string; label: string }."
+        },
+        {
+          "name": "ratio",
+          "type": "enum",
+          "values": ["16/9", "3/2", "4/3", "1/1", "3/4"],
+          "default": "3/2",
+          "description": "Width to height, as Picture."
+        },
+        {
+          "name": "at",
+          "type": "number",
+          "description": "Where the line stands, 0 to 100 from the left; with it the line is controlled."
+        },
+        {
+          "name": "defaultAt",
+          "type": "number",
+          "default": 50,
+          "description": "Where the line starts when it is not controlled."
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with the new position. Type: (at: number) => void."
+        },
+        {
+          "name": "beforeText",
+          "type": "string",
+          "default": "Before",
+          "description": "The words in the lower left corner."
+        },
+        {
+          "name": "afterText",
+          "type": "string",
+          "default": "After",
+          "description": "The words in the lower right corner."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A kitchen before and after",
+          "code": "<Compare label=\"Kitchen renovation\" before={{ src: 'data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20400%20300%27%3E%3Cpath%20fill%3D%27%23e8dcc4%27%20d%3D%27M0%200h400v300H0z%27%2F%3E%3Cpath%20fill%3D%27%239a6a3a%27%20d%3D%27M30%2040h90v70H30zM130%2040h90v70h-90zM30%20180h340v100H30z%27%2F%3E%3Cpath%20fill%3D%27%235b3b1d%27%20d%3D%27M20%20168h360v14H20z%27%2F%3E%3Cpath%20fill%3D%27%23cfe3ee%27%20d%3D%27M250%2040h110v90H250z%27%2F%3E%3Cpath%20stroke%3D%27%230003%27%20stroke-width%3D%273%27%20d%3D%27M143%20184v96M257%20184v96%27%2F%3E%3C%2Fsvg%3E', label: 'The kitchen in 1998 with oak cupboards' }} after={{ src: 'data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20400%20300%27%3E%3Cpath%20fill%3D%27%23eef1f2%27%20d%3D%27M0%200h400v300H0z%27%2F%3E%3Cpath%20fill%3D%27%23ffffff%27%20d%3D%27M30%2040h90v70H30zM130%2040h90v70h-90zM30%20180h340v100H30z%27%2F%3E%3Cpath%20fill%3D%27%2339454b%27%20d%3D%27M20%20168h360v14H20z%27%2F%3E%3Cpath%20fill%3D%27%23cfe3ee%27%20d%3D%27M250%2040h110v90H250z%27%2F%3E%3Cpath%20stroke%3D%27%230003%27%20stroke-width%3D%273%27%20d%3D%27M143%20184v96M257%20184v96%27%2F%3E%3C%2Fsvg%3E', label: 'The same kitchen in 2026 with white units' }} />",
+          "imports": ["Compare"]
+        },
+        {
+          "title": "Starting at a third",
+          "code": "<Compare label=\"Invoice page redesign\" ratio=\"16/9\" defaultAt={33} before={{ src: 'data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20640%20360%27%3E%3Cpath%20fill%3D%27%23f3f4f6%27%20d%3D%27M0%200h640v360H0z%27%2F%3E%3Cpath%20fill%3D%27%236b7280%27%20d%3D%27M40%2040h200v28H40zM40%20300h140v30H40z%27%2F%3E%3Cpath%20fill%3D%27%230002%27%20d%3D%27M40%20100h560v14H40zM40%20140h560v14H40zM40%20180h560v14H40zM40%20220h400v14H40z%27%2F%3E%3C%2Fsvg%3E', label: 'Invoice, version 1' }} after={{ src: 'data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20640%20360%27%3E%3Cpath%20fill%3D%27%23ffffff%27%20d%3D%27M0%200h640v360H0z%27%2F%3E%3Cpath%20fill%3D%27%231f6f5c%27%20d%3D%27M40%2040h200v28H40zM40%20300h140v30H40z%27%2F%3E%3Cpath%20fill%3D%27%230002%27%20d%3D%27M40%20100h560v14H40zM40%20140h560v14H40zM40%20180h560v14H40zM40%20220h400v14H40z%27%2F%3E%3C%2Fsvg%3E', label: 'Invoice, version 2' }} />",
+          "imports": ["Compare"]
+        }
+      ],
+      "a11y": [
+        "An input type=\"range\" over the whole picture carries the line, named by the label: arrow keys, Home, End, touch and screen readers work as they do on any slider. Vertical scrolling on touch still works. The words in the corners are hidden from assistive technology and leave when their side is narrower than they are."
+      ],
+      "state": [
+        {
+          "value": "at",
+          "default": "defaultAt",
+          "onChange": "onChange"
+        }
+      ]
+    },
+    {
+      "name": "CountUp",
+      "category": "display",
+      "description": "A number that runs to its value when it comes into view or changes. Take it for a figure on a page that a person weighs; for a figure with its name and change take Stat.",
+      "import": {
+        "from": "@kit",
+        "name": "CountUp"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "value",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "format",
+          "type": "object",
+          "description": "How the number is written, as the options of Intl.NumberFormat. Type: Intl.NumberFormatOptions."
+        },
+        {
+          "name": "locale",
+          "type": "string",
+          "default": "en-US",
+          "description": "The language of the digits and separators."
+        },
+        {
+          "name": "prefix",
+          "type": "string",
+          "description": "Text before the number."
+        },
+        {
+          "name": "suffix",
+          "type": "string",
+          "description": "Text after the number."
+        },
+        {
+          "name": "seconds",
+          "type": "number",
+          "default": 1,
+          "description": "How long the run takes."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Orders shipped",
+          "code": "<Text size=\"6xl\"><CountUp value={48210} suffix=\" orders\" /></Text>",
+          "imports": ["CountUp", "Text"]
+        },
+        {
+          "title": "A price, slower",
+          "code": "<CountUp value={1249.5} seconds={2} format={{ style: 'currency', currency: 'EUR' }} />",
+          "imports": ["CountUp"]
+        }
+      ],
+      "a11y": [
+        "Assistive technology reads only the last value; the running digits are hidden from it. The server's render and reduced motion show the last value. Figures are tabular and the last text holds the width, so nothing jumps."
+      ]
+    },
+    {
+      "name": "Quote",
+      "category": "display",
+      "description": "What somebody said, large, with who said it. Take it for one voice a page leans on; for several short opinions take a list of Quotes in a Grid.",
+      "import": {
+        "from": "@kit",
+        "name": "Quote"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "children",
+          "type": "node",
+          "required": true,
+          "description": "What was said, without quotation marks; the kit sets them."
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "about",
+          "type": "string",
+          "description": "Their role or company."
+        },
+        {
+          "name": "avatar",
+          "type": "string",
+          "description": "A picture of them."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["md", "lg"],
+          "default": "lg",
+          "description": "The words are 2xl (md) or 4xl (lg), and one step smaller on a phone."
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "description": "A label that marks the words, such as \"Sample\"."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A customer, marked as a sample",
+          "code": "<Quote name=\"Maja Kowal\" about=\"Head of operations, Brightway Freight\" note=\"Sample\">We moved 3,200 shipments in March and answered no email about where they were.</Quote>",
+          "imports": ["Quote"]
+        },
+        {
+          "title": "Smaller",
+          "code": "<Quote size=\"md\" name=\"Tomas Reyes\" about=\"Line cook\">The new rota fits on one page.</Quote>",
+          "imports": ["Quote"]
+        }
+      ],
+      "a11y": [
+        "A figure with a blockquote and a figcaption. The quotation marks come from CSS, so they are not read twice, and they hang outside the text's edge."
+      ]
+    },
+    {
+      "name": "DonutChart",
+      "category": "display",
+      "description": "How a total splits into at most five parts, when the total itself is the news: revenue by plan, traffic by source. The total stands in the middle; a list beside it (under it on a phone) names each part with its value and share, and pressing a row or a part of the ring picks it, the others step back and the middle shows its value. Colours follow the parts, largest first from the top, clockwise: four data colours, then a quiet one; more than five parts end in one part for the rest. It has no ground of its own: put it in a Card. For comparing parts exactly take SplitBar or BarChart.",
+      "import": {
+        "from": "@kit",
+        "name": "DonutChart"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The accessible name of the chart and of its list."
+        },
+        {
+          "name": "data",
+          "type": "object",
+          "required": true,
+          "description": "Array of { id: string, label: string, value: number }. The parts are sorted largest first; from the sixth on they become one part, the fifth, named by otherLabel."
+        },
+        {
+          "name": "format",
+          "type": "callback",
+          "description": "(value: number) => string. How a value is written in the list, in the middle and in the table; default the plain number."
+        },
+        {
+          "name": "total",
+          "type": "node",
+          "description": "The middle of the ring; default the formatted sum of the parts."
+        },
+        {
+          "name": "totalLabel",
+          "type": "string",
+          "description": "The words under the total, such as 'revenue this month'."
+        },
+        {
+          "name": "otherLabel",
+          "type": "string",
+          "default": "Other",
+          "description": "The name of the part that gathers the parts after the fourth."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["md", "lg"],
+          "default": "md",
+          "description": "A ring of about 160 or 256 px."
+        },
+        {
+          "name": "selected",
+          "type": "string",
+          "description": "The id of the picked part; use with onSelect to control it."
+        },
+        {
+          "name": "defaultSelected",
+          "type": "string",
+          "description": "The id of the part picked at first."
+        },
+        {
+          "name": "onSelect",
+          "type": "callback",
+          "description": "(id: string | undefined) => void. Called with the id of the part a press picks, and with undefined when the picked part is pressed again."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Revenue by plan",
+          "code": "<Card><DonutChart label=\"Revenue by plan\" totalLabel=\"this month\" format={(value) => `$${value}k`} data={[{ id: 'team', label: 'Team', value: 48 }, { id: 'solo', label: 'Solo', value: 21 }, { id: 'enterprise', label: 'Enterprise', value: 9 }]} /></Card>",
+          "imports": ["Card", "DonutChart"]
+        },
+        {
+          "title": "Six sources, one picked",
+          "code": "<DonutChart size=\"lg\" label=\"Visits by source\" totalLabel=\"visits\" defaultSelected=\"search\" data={[{ id: 'search', label: 'Search', value: 5400 }, { id: 'direct', label: 'Direct', value: 3100 }, { id: 'social', label: 'Social', value: 1700 }, { id: 'mail', label: 'Email', value: 900 }, { id: 'ads', label: 'Ads', value: 400 }, { id: 'other', label: 'Referrals', value: 250 }]} />",
+          "imports": ["DonutChart"]
+        }
+      ],
+      "a11y": [
+        "The ring is hidden from assistive technology; the label names the list of rows and a table that gives each part's name, value and share, so colour never carries a part alone.",
+        "Each row is a button with aria-pressed: Tab reaches every part and Enter or Space picks it. Hover shows the same in the middle without picking."
+      ],
+      "state": [
+        {
+          "value": "selected",
+          "default": "defaultSelected",
+          "onChange": "onSelect"
+        }
+      ]
+    },
+    {
+      "name": "Heatmap",
+      "category": "display",
+      "description": "How much, by day over weeks (a calendar of squares, a column a week) or by two lists such as weekday and hour (a grid). One hue, light to strong, in steps; zero is a quiet square with a thin line. Hover or focus shows the date and value; arrow keys move among the squares. Wider than its box it scrolls sideways inside it, the newest week in view. It has no ground of its own: put it in a Card. For one count per day as bars take BarChart.",
+      "import": {
+        "from": "@kit",
+        "name": "Heatmap"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The accessible name of the chart."
+        },
+        {
+          "name": "data",
+          "type": "object",
+          "description": "A calendar: array of { date: 'YYYY-MM-DD', value: number }; a day that is missing is 0, weeks start on Monday and the calendar ends at the latest date. Or a grid: { rows: string[], columns: string[], values: number[][] }, values[row][column].",
+          "required": true
+        },
+        {
+          "name": "weeks",
+          "type": "number",
+          "default": 26,
+          "description": "How many weeks a calendar shows."
+        },
+        {
+          "name": "format",
+          "type": "callback",
+          "description": "(value: number) => string. How a value is written under the pointer; default the plain number."
+        },
+        {
+          "name": "steps",
+          "type": "number",
+          "default": 5,
+          "description": "How many strengths there are above zero."
+        },
+        {
+          "name": "lessLabel",
+          "type": "string",
+          "default": "Less",
+          "description": "The word at the light end of the scale under the chart."
+        },
+        {
+          "name": "moreLabel",
+          "type": "string",
+          "default": "More",
+          "description": "The word at the strong end of the scale."
+        },
+        {
+          "name": "onSelect",
+          "type": "callback",
+          "description": "({ label: string, value: number }) => void. Called when a square is pressed (Enter or Space on the keyboard); the squares are then 24 px."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Commits by day",
+          "code": "<Card><Heatmap label=\"Commits per day\" weeks={12} data={[{ date: '2026-04-06', value: 3 }, { date: '2026-04-07', value: 8 }, { date: '2026-04-15', value: 1 }, { date: '2026-05-02', value: 12 }, { date: '2026-05-20', value: 5 }, { date: '2026-06-03', value: 9 }]} format={(value) => `${value} commits`} /></Card>",
+          "imports": ["Card", "Heatmap"]
+        },
+        {
+          "title": "Busy hours by weekday",
+          "code": "<Heatmap label=\"Orders by weekday and hour\" data={{ rows: ['Mon', 'Tue', 'Wed'], columns: ['09', '12', '15', '18'], values: [[4, 22, 9, 15], [6, 30, 12, 20], [3, 18, 7, 11]] }} format={(value) => `${value} orders`} lessLabel=\"Quiet\" moreLabel=\"Busy\" />",
+          "imports": ["Heatmap"]
+        }
+      ],
+      "a11y": [
+        "The chart is a grid named by the label; each square is a cell whose name is its date or its two names and its value, so colour never carries a value alone. The labels along the edges repeat that and are hidden.",
+        "One Tab stop: the arrow keys move among the squares, and the tooltip shows on focus as on hover."
+      ]
     }
   ],
   "icons": {
@@ -5520,6 +8600,7 @@
       "phone",
       "tablet",
       "laptop",
+      "desktop",
       "align-start",
       "align-center",
       "align-end",
@@ -5558,6 +8639,7 @@
       "globe",
       "building",
       "file",
+      "screens",
       "folder",
       "download",
       "paperclip",

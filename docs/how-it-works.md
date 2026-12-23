@@ -4,8 +4,15 @@ How kitvas turns an idea into a checked prototype. For what kitvas is and how to
 
 One screen takes this path:
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="readme/workflow-dark.svg">
+    <img src="readme/workflow.svg" alt="How a screen moves through kitvas, in five steps: you ask in your own words with your project's own kit, pick a direction from two or three quick sketches, get a page built and checked in a real browser, edit it by hand in the local studio, and hand it off to your code or to Figma. Your feedback starts the next version. The checks and the studio run on your machine, with no model" width="776">
+  </picture>
+</p>
+
 1. A kit supplies the components, tokens and icons: one learned from your project, or the built-in kitvas UI kit.
-2. The skill writes a brief, then plans the sections in `layout.md`. One agent writes the TSX and SCSS of each section; a large section may be split among two or three.
+2. The skill writes a brief that opens with the page's idea: what leads, how the content is shown, what a person remembers and which page made by people it learns from. For a new screen compose first draws two or three directions as a quick sketch in the studio, with nothing checked, and you pick. Then the skill plans the sections in `layout.md`, each with how it is built. One agent writes the TSX and SCSS of each section; a large section may be split among two or three.
 3. `kitvas build` bundles the version into a page with two scripts: `build/js/vendor.js` holds React, the kit and kitvas's runtime, and `build/js/index.js` holds the draft's own code.
 4. `kitvas check` runs the build, types, the kit's rules and the browser checks, and a fix round follows when there are findings. After two rounds Claude says what is left and asks whether to run one more ([Checks](checks.md)).
 5. The studio shows the version at every width, state and version, with the findings marked on the page. In Edit, a board around the page holds what you try or keep aside ([The board](board.md)).
@@ -19,7 +26,7 @@ One screen takes this path:
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="readme/how-it-talks-dark.svg">
-    <img src="readme/how-it-talks.svg" alt="How the parts of kitvas talk. In Claude Code the skills run kitvas commands and the agents write the draft's files. The studio page in your browser sends ops to the studio server on 127.0.0.1, which writes the TSX and SCSS, builds the draft into build/ and serves each build to the frames of the width cards and of the things on the board; events, the structure map and the findings of the checks go back to the page. Requests from the editor wait on the server until a listening /kitvas:edit session answers. A finished draft goes to your code or to Figma." width="900">
+    <img src="readme/how-it-talks.svg" alt="How the parts of kitvas talk. Claude Code is the one place where the model works: you ask in chat, a skill runs the kitvas commands and its agents write the draft's files. One edit takes a path of its own, on your machine and with no model: the studio in your browser sends it to the studio server on 127.0.0.1, which writes the code into your files and builds the page, and the new build shows in your browser. The full check runs when you save a version. Requests from the studio wait on the server until Claude answers. A finished page goes to your code or to Figma" width="780">
   </picture>
 </p>
 
@@ -71,13 +78,17 @@ The page and a frame talk only by messages, each frame on a channel of its own. 
 
 Moving a thing on the board writes only `board/things.json`, so it builds nothing.
 
-### Claude listening in the editor
+### A message from the editor
 
-The editor needs no model. When you ask Claude from it (the ask bar, Improve, a note for Claude, the reasons of a section), the studio keeps the request in `requests.json` and shows that it waits. A Claude Code session started with `/kitvas:edit <draft>` waits for requests with `kitvas inbox`, in the background, and reads each one with `kitvas request show`. It answers with one to three variants (`kitvas request answer`), which the studio previews and checks before you apply one, or it changes the draft's files itself and says so with `kitvas request done`. The watcher sees those files as it sees any change, and the studio builds and shows them. Without a listening session, requests wait on disk until one starts.
+The editor needs no model, and kitvas calls no model API. In Claude Code, kitvas's hooks module (`hooks/`) asks every studio that runs on your computer for the next message, whatever folder the session is open in, and hands it to an agent of its own. That agent has only kitvas's four tools: read the kit, change, variants and cannot. Your chat is not used.
+
+The studio applies the change as an edit of the draft, keeps its inverse, builds it and shows it. The page then measures it and tells the tool what it found. While nobody listens, the editor sends no message; a request for the reasons of a section waits in `requests.json`.
+
+Other tools and the reasons of a section go through `/kitvas:edit <draft>`, with `kitvas inbox` and `kitvas request`.
 
 ### Checks
 
-`kitvas check` builds the draft, checks the types and the kit's rules, opens the built page in a headless browser at 390 and 1280 px and measures it at 768 px. It writes the findings to `build/json/checks.json` and the screenshots to `build/shots/`. The studio runs the same check as a job (Save version starts one) and shows the findings in the Checks tab and as marks on the canvas. Things on the board are never checked. More in [Checks](checks.md).
+`kitvas check` builds the draft, checks the types and the kit's rules, opens the built page in a headless browser at 390, 1280 and 1920 px and measures it at 768 px. At 1920 px a picture is written and only the width rules run. It writes the findings to `build/json/checks.json` and the screenshots to `build/shots/`. The studio runs the same check as a job (Save version starts one) and shows the findings in the Checks tab and as marks on the canvas. Things on the board are never checked. More in [Checks](checks.md).
 
 ### Hand-off
 
@@ -93,17 +104,17 @@ The editor needs no model. When you ask Claude from it (the ask bar, Improve, a 
 
 ## Agents
 
-Claude Code runs the skills and the commands. The plugin's agents only write files. Each runs on Sonnet; a skill sends an agent that is blocked once more on Opus and tells you, and you choose the critic's model when it is offered ([The critic](skills.md#the-critic)):
+Claude Code runs the skills and the commands. The plugin's agents only write files. Each runs on Sonnet; a skill sends an agent that is blocked once more on Opus and tells you, and you choose the critic's model when compose offers it ([The critic](skills.md#the-critic)):
 
 | Agent             | Writes                                                      |
 | ----------------- | ----------------------------------------------------------- |
 | `kitvas:maker`    | The TSX and SCSS of one section of a draft                  |
 | `kitvas:patcher`  | Fixes for check findings in a draft's files                 |
-| `kitvas:learner`  | A kit's files from an npm package or a folder of components (several at once for a whole package) |
+| `kitvas:learner`  | The base of a kit from an npm package or a folder of components (tokens, themes, icons, fonts), and the descriptions kitvas's compile leaves open |
 | `kitvas:tailor`   | A kit from a Figma file, a website scan, screenshots or a project's code in any technology |
 | `kitvas:sketcher` | Three sketches of a component, icon or logo for craft       |
 | `kitvas:scout`    | A research note from the public web                         |
-| `kitvas:critic`   | Notes on a finished version, from its screenshots and brief, by kitvas's design rules |
+| `kitvas:critic`   | Notes on a finished version, from its screenshots and brief, by kitvas's design rules; for a rework, a verdict against the original |
 | `kitvas:fitter`   | A finished draft in your project's own technology, and a report |
 
 Commands appear in these docs as `kitvas <command>`. That is shorthand, explained in [Commands](commands.md).

@@ -36,7 +36,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0027](0027-page-access.md) | Pages open only from a one-time link | 2026-11-22 | accepted, changed in part by ADR 0146 |
 | [0028](0028-inbox-take-is-a-write.md) | Taking notes from the inbox is a POST | 2026-11-22 | accepted |
 | [0029](0029-kit-catalog.md) | Rendered examples on the kit page | 2026-11-23 | accepted |
-| [0030](0030-project-kits.md) | Project kits and the `npm` and `repo` sources | 2026-11-23 | accepted, changed in part by ADR 0094 |
+| [0030](0030-project-kits.md) | Project kits and the `npm` and `repo` sources | 2026-11-23 | accepted, changed in part by ADR 0162 |
 | [0031](0031-agent-written-kits-verified.md) | Agent-written kits, verified by kitvas | 2026-11-23 | accepted |
 | [0032](0032-packages-and-react-from-project.md) | Packages and React from the project | 2026-11-23 | accepted, changed in part by ADR 0092 |
 | [0033](0033-component-styles-in-the-bundle.md) | Component styles in the bundle | 2026-11-23 | accepted, changed in part by ADR 0092 |
@@ -51,8 +51,8 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0042](0042-studio-idle-stop.md) | The studio stops when nobody uses it | 2026-11-23 | accepted (owner decision, plan 10) |
 | [0043](0043-guidelines-with-ids-and-sources.md) | Guidelines with ids and sources | 2026-11-23 | accepted |
 | [0044](0044-page-facts-and-extra-passes.md) | Page facts and extra passes | 2026-11-23 | accepted, changed in part by ADR 0073 |
-| [0045](0045-rework-and-craft-draft-kinds.md) | Rework and craft draft kinds | 2026-11-23 | accepted, changed in part by ADR 0155 |
-| [0046](0046-project-additions-layer.md) | Project additions layer | 2026-11-23 | accepted, changed in part by ADR 0155 |
+| [0045](0045-rework-and-craft-draft-kinds.md) | Rework and craft draft kinds | 2026-11-23 | accepted, changed in part by ADR 0163 |
+| [0046](0046-project-additions-layer.md) | Project additions layer | 2026-11-23 | accepted, changed in part by ADR 0164 |
 | [0047](0047-facts-on-live-pages.md) | Facts on live pages | 2026-11-23 | accepted |
 | [0048](0048-edit-operations.md) | Edit operations | 2026-11-23 | accepted |
 | [0049](0049-editing-session-version.md) | Editing session and version | 2026-11-23 | accepted, changed in part by ADR 0058 |
@@ -62,7 +62,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0053](0053-canvas-tools.md) | Canvas tools | 2026-11-23 | accepted, changed in part by ADR 0059 |
 | [0054](0054-editor-screen.md) | The editor screen | 2026-11-24 | accepted, changed in part by ADR 0105 |
 | [0055](0055-editor-widths-states-live.md) | The editor at every width and state, live checks, waivers, lists and uploads | 2026-11-24 | accepted, changed in part by ADR 0082 |
-| [0056](0056-editor-claude-notes-locks-time.md) | The editor with Claude: requests, variants, notes, locks, time, suggestions and reasons | 2026-11-24 | accepted |
+| [0056](0056-editor-claude-notes-locks-time.md) | The editor with Claude: requests, variants, notes, locks, time, suggestions and reasons | 2026-11-24 | accepted, changed in part by ADR 0173 |
 | [0057](0057-studio-theme.md) | The studio's own theme | 2026-11-24 | accepted, changed in part by ADR 0068 |
 | [0058](0058-live-swap.md) | A build is taken into the frame in place | 2026-11-24 | accepted, changed in part by ADR 0103 |
 | [0059](0059-pointer-gestures.md) | Pointer gestures in the frame | 2026-11-24 | accepted, changed in part by ADR 0066 |
@@ -79,7 +79,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0070](0070-shorthand-write.md) | A shorthand is read as a source and written in place | 2026-11-25 | accepted |
 | [0071](0071-hook-data-folder.md) | The session hook reads its data folder from its environment | 2026-11-25 | accepted |
 | [0072](0072-one-list-item-style.md) | One list item's style | 2026-11-25 | accepted, changed in part by ADR 0145 |
-| [0073](0073-wide-screens-in-deep-checks.md) | Wide screens in the deep checks | 2026-11-25 | accepted, changed in part by ADR 0074 |
+| [0073](0073-wide-screens-in-deep-checks.md) | Wide screens in the deep checks | 2026-11-25 | accepted, changed in part by ADR 0169 |
 | [0074](0074-tablet-width-in-every-check.md) | The tablet width in every check | 2026-11-25 | accepted |
 | [0075](0075-insert-pane-previews.md) | Previews in the Insert pane are screenshots made once per kit change | 2026-11-25 | accepted |
 | [0076](0076-project-decisions-file.md) | A decisions file with front matter replaces the project's config.json | 2026-11-25 | accepted, changed in part by ADR 0078 |
@@ -89,14 +89,14 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0080](0080-client-imports-pure-src.md) | The client imports values from package-free files of `src/` | 2026-11-26 | accepted |
 | [0081](0081-learn-a-whole-package.md) | Learning a whole package: the schema as a file, the exports read from the package, fragments merged by kitvas | 2026-11-26 | accepted |
 | [0082](0082-options-of-a-version.md) | Options of a version: conditions in one source | 2026-11-26 | accepted, changed in part by ADR 0154 |
-| [0083](0083-themes-and-token-additions.md) | Themes are token sets of the kit; the project adds tokens and theme values | 2026-11-26 | accepted, changed in part by ADR 0114 |
+| [0083](0083-themes-and-token-additions.md) | Themes are token sets of the kit; the project adds tokens and theme values | 2026-11-26 | accepted, changed in part by ADR 0164 |
 | [0084](0084-logo-dovetail.md) | The logo is a dovetail of two kit parts, with two loose parts that move | 2026-11-26 | accepted |
 | [0085](0085-controls-under-the-pointer-and-in-use.md) | A check puts every control under a real pointer, gives it focus and uses it | 2026-11-26 | accepted, changed in part by ADR 0109 |
 | [0086](0086-shared-values.md) | Sections share what a person chose through shared values, held by the bundle's entry | 2026-11-26 | accepted, changed in part by ADR 0088 |
 | [0087](0087-select-list-in-the-page.md) | The Base kit's Select draws its list in the page | 2026-11-26 | accepted, changed in part by ADR 0090 |
 | [0088](0088-handoff-keeps-shared-values.md) | A hand-off to code keeps a version's shared values as the page's state | 2026-11-27 | accepted |
 | [0089](0089-no-forbidden-name-guard.md) | No guard searches the repo for forbidden names | 2026-11-27 | accepted |
-| [0090](0090-one-built-in-kit.md) | One built-in kit, made from the studio's look | 2026-11-27 | accepted, changed in part by ADR 0091 |
+| [0090](0090-one-built-in-kit.md) | One built-in kit, made from the studio's look | 2026-11-27 | accepted, changed in part by ADR 0167 |
 | [0091](0091-kit-product-icons.md) | The built-in kit has product icons of its own | 2026-11-27 | accepted |
 | [0092](0092-one-record-of-how-a-project-finds-its-files.md) | One record of how a project finds its files and types | 2026-11-27 | accepted |
 | [0093](0093-a-kit-from-code-in-any-technology.md) | A kit from a project's code in any technology, compared with its drawn original | 2026-11-27 | accepted, changed in part by ADR 0119 |
@@ -111,7 +111,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0104](0104-a-file-s-roots-are-what-its-component-returns.md) | A file's roots are what its component returns | 2026-11-29 | accepted |
 | [0105](0105-the-studio-at-phone-width.md) | The studio at phone width | 2026-11-29 | accepted |
 | [0106](0106-a-theme-may-set-its-provider-s-props.md) | A theme may set its provider's props | 2026-11-30 | accepted |
-| [0107](0107-the-start-page-shows-pictures-in-one-grid.md) | The start page shows pictures in one grid | 2026-12-01 | accepted |
+| [0107](0107-the-start-page-shows-pictures-in-one-grid.md) | The start page shows pictures in one grid | 2026-12-01 | accepted, changed in part by ADR 0171 |
 | [0108](0108-how-original-compares.md) | How `original` compares: no text smoothing, no state a script sets, a fixed root in the page | 2026-12-01 | accepted, changed in part by ADR 0129 |
 | [0109](0109-a-check-uses-forms-and-follows-links.md) | A check uses forms and follows the links a page handles | 2026-12-01 | accepted |
 | [0110](0110-kitvas-learns-from-its-own-fixes.md) | kitvas learns from its own fixes | 2026-12-01 | accepted |
@@ -142,7 +142,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0135](0135-the-class-runtime-draws-at-once-when-the-class-asks-for-a-check.md) | The class runtime draws at once when the class asks for a check of its view | 2026-12-05 | accepted |
 | [0136](0136-each-window-of-the-runs-walk-mounts-the-examples-at-rest-anew.md) | Each window of the run's walk mounts the examples at rest anew | 2026-12-05 | accepted |
 | [0137](0137-a-look-the-package-writes-at-run-time-reaches-the-kit.md) | A look the package writes at run time reaches the kit | 2026-12-05 | accepted |
-| [0138](0138-checks-open-pages-at-a-loopback-address-answered-from-disk.md) | Checks open pages at a loopback address answered from disk | 2026-12-05 | accepted |
+| [0138](0138-checks-open-pages-at-a-loopback-address-answered-from-disk.md) | Checks open pages at a loopback address answered from disk | 2026-12-05 | accepted, changed in part by ADR 0158 |
 | [0139](0139-one-compiler-for-each-framework-never-one-for-each-library.md) | One compiler for each framework, never one for each library | 2026-12-06 | accepted |
 | [0140](0140-the-runs-walk-has-time-for-each-example-in-each-window.md) | The run's walk has time for each example in each window | 2026-12-07 | accepted |
 | [0141](0141-an-events-handler-is-carried-though-it-reads-a-field-nothing-fills.md) | An event's handler is carried though it reads a field nothing fills | 2026-12-07 | accepted |
@@ -155,9 +155,27 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0148](0148-state-contrast-follows-the-control-s-own-component.md) | State contrast follows the control's own component | 2026-12-08 | accepted |
 | [0149](0149-a-board-thing-stands-on-the-ground-it-stood-on.md) | A board thing stands on the ground it stood on | 2026-12-08 | accepted (owner decision) |
 | [0150](0150-an-element-is-carried-with-what-its-parent-gave-it.md) | An element is carried with what its parent gave it | 2026-12-09 | accepted (owner decision) |
-| [0151](0151-links-between-drafts-are-data-beside-the-drafts.md) | Links between drafts are data beside the drafts | 2026-12-09 | accepted (owner decision) |
+| [0151](0151-links-between-drafts-are-data-beside-the-drafts.md) | Links between drafts are data beside the drafts | 2026-12-09 | accepted, changed in part by ADR 0174 |
 | [0152](0152-a-new-project-keeps-a-new-repositorys-starter-files.md) | A new project keeps a new repository's starter files | 2026-12-09 | accepted (owner decision) |
 | [0153](0153-fit-fills-the-width.md) | Fit fills the width | 2026-12-10 | accepted (owner decision) |
 | [0154](0154-the-check-visits-pairs-of-option-values.md) | The check visits pairs of option values | 2026-12-10 | accepted |
-| [0155](0155-a-logo-has-the-look-the-person-chooses.md) | A logo has the look the person chooses, and starts from rough shapes | 2026-12-17 | accepted |
+| [0155](0155-a-logo-has-the-look-the-person-chooses.md) | A logo has the look the person chooses, and starts from rough shapes | 2026-12-17 | accepted, changed in part by ADR 0170 |
 | [0156](0156-a-showpiece-is-a-mode-a-file-turns-on.md) | A showpiece is a mode a file turns on | 2026-12-17 | accepted |
+| [0157](0157-a-react-kits-examples-are-tried-in-a-browser-by-kit-compile.md) | A React kit's examples are tried in a browser by `kit compile` | 2026-12-19 | accepted, changed in part by ADR 0159 |
+| [0158](0158-a-browser-kitvas-launches-gets-its-pages-from-a-local-server.md) | A browser kitvas launches gets its pages from a local server | 2026-12-20 | accepted, changed in part by ADR 0160 |
+| [0159](0159-the-trial-reads-what-react-and-html-do-never-a-name.md) | The trial reads what React and HTML do, never a name | 2026-12-20 | accepted |
+| [0160](0160-a-kept-page-draws-the-examples-and-one-browser-serves-the-whole-trial.md) | A kept page draws the examples, and one browser serves the whole trial | 2026-12-20 | accepted |
+| [0161](0161-a-compiled-example-may-hold-hook-lines-open-itself-and-render-on-the-server.md) | A compiled example may hold hook lines, open itself at mount, render on the server, and the page gives back `findDOMNode` | 2026-12-21 | accepted |
+| [0162](0162-a-kit-may-be-made-from-a-project-outside-the-working-folder.md) | A kit may be made from a project outside the folder kitvas runs in | 2026-12-21 | accepted |
+| [0163](0163-a-rework-sees-its-original-and-is-judged-against-it.md) | A rework sees its original, keeps its pictures with a yes, and is judged against it | 2026-12-21 | accepted |
+| [0164](0164-a-project-may-propose-a-theme-its-design-system-lacks.md) | A project may propose a theme its design system lacks, as a list of colour swaps | 2026-12-21 | accepted |
+| [0165](0165-learning-a-react-system-runs-the-compiler-first.md) | Learning a React design system runs the component compiler first, and an agent fills only what it leaves | 2026-12-21 | accepted |
+| [0166](0166-a-screen-starts-from-an-idea-and-a-quick-sketch.md) | A screen starts from an Idea and a quick sketch of directions, before the layout | 2026-12-21 | accepted, changed in part by ADR 0172 |
+| [0167](0167-the-kits-light-page-has-a-ground-of-its-own.md) | The built-in kit's light page has a ground of its own, with lined panels | 2026-12-21 | accepted |
+| [0168](0168-the-kit-carries-the-moves-of-a-bold-page.md) | The built-in kit carries the moves of a bold page, and a draft holds both themes | 2026-12-21 | accepted |
+| [0169](0169-a-wide-screen-in-every-check-and-two-page-widths.md) | A wide screen in every check, and two page widths | 2026-12-21 | accepted |
+| [0170](0170-the-letters-of-a-word-mark-may-be-set-in-a-typeface.md) | The letters of a word mark may be set in a typeface | 2026-12-22 | accepted |
+| [0171](0171-filters-of-drafts-and-kits-on-the-side.md) | The filters of drafts and kits stand on the side | 2026-12-22 | accepted |
+| [0172](0172-one-maker-for-each-direction-of-a-sketch.md) | One maker for each direction of a sketch | 2026-12-22 | accepted |
+| [0173](0173-a-talk-with-the-ai-in-the-editor.md) | A talk with the AI in the editor, through the session the person has open | 2026-12-22 | accepted (owner decision) |
+| [0174](0174-a-flow-has-a-table-of-addresses.md) | A flow has a table of addresses | 2026-12-22 | accepted (owner decision) |

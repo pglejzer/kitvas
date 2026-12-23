@@ -2,14 +2,15 @@
 // built-in id is hidden: the built-in kit wins everywhere, and `shadowedIds` names such folders.
 // The project's additions (`<project>/.kitvas/additions/<id>/`) apply to the kit of either layer.
 
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { workspaceDir } from '../../shared/index.ts';
 import { ADDITIONS_DIR } from '../domain/additions.ts';
+import { kitRoot } from '../domain/contract.ts';
 import type { KitStore } from '../ports/kit-store.ts';
 import { readAdditionsFile } from './additions-folder.ts';
 
 export type ProjectLayer = {
-  /** The project folder: what `KitFiles.project` and `LoadedKit.project` say. */
+  /** The folder kitvas runs in: `KitFiles.workspace`, and `project` of a kit without a `root`. */
   dir: string;
   /** The kits in `<dir>/.kitvas/kits/`. */
   store: KitStore;
@@ -31,7 +32,13 @@ export function createLayeredKitStore(
       const own = builtin.read(id);
       if (own || !project) return own;
       const files = project.store.read(id);
-      return files && { ...files, project: project.dir };
+      return (
+        files && {
+          ...files,
+          project: resolve(project.dir, kitRoot(files.kitJson) ?? ''),
+          workspace: project.dir,
+        }
+      );
     },
     readJson: (id, relPath) => layerOf(id).readJson(id, relPath),
     exists: (id, relPath) => layerOf(id).exists(id, relPath),

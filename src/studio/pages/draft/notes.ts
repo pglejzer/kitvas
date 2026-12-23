@@ -43,6 +43,8 @@ export type NotesInput = {
   /** Findings a waiver accepts (`checks.json`'s `waived`): listed apart, never numbered or marked. */
   waived?: readonly WaivedFinding[];
   run?: RunInput;
+  /** The version's counts, at every width and state; absent when it was never checked. */
+  total?: { fix: number; review: number } | undefined;
 };
 
 /** The filters, in the order the bar shows them (`client/studio/edit/live/filter.ts`). */
@@ -136,16 +138,28 @@ const DISABLED = trusted(' disabled');
 const runButton = (label: string): Html =>
   html`<button type="button" class="k-btn k-btn-line" data-checks-run>${label}</button>`;
 
-/** A tile that shows only the findings of its tone; one with nothing to show cannot be chosen. */
-function tile(t: Translate, filter: 'fix' | 'review', count: number): Html {
+/**
+ * A tile that shows only the findings of its tone; one with nothing to show cannot be chosen.
+ * When the version has more of them (`total`), at other widths or states, it says how many in all;
+ * `data-away` hands the script that difference.
+ */
+function tile(t: Translate, filter: 'fix' | 'review', count: number, total = count): Html {
   const off = count === 0 ? DISABLED : '';
-  return html`<button type="button" class="checks-tile" data-checks-filter="${filter}" data-count="${count}"${NOT_PRESSED}${off}><b class="checks-tile-count">${count}</b><span>${t(`studio.notes.filter.${filter}`)}</span><i class="k-dot" data-state="${filter}" aria-hidden="true"></i></button>`;
+  const away = total - count;
+  const elsewhere = away > 0 ? html` data-away="${away}"` : '';
+  const here = html`<b class="checks-tile-count">${count}</b>`;
+  const number =
+    away > 0
+      ? html`<span class="checks-tile-number">${here} <small class="checks-tile-of">${t('studio.edit.checks.of', { count: total })}</small></span>`
+      : here;
+  return html`<button type="button" class="checks-tile" data-checks-filter="${filter}" data-count="${count}"${elsewhere}${NOT_PRESSED}${off}>${number}<span>${t(`studio.notes.filter.${filter}`)}</span><i class="k-dot" data-state="${filter}" aria-hidden="true"></i></button>`;
 }
 
 /** The summary: the three tiles, the accepted ones as a chip, and when the check ran with its button. */
 function head(
   t: Translate,
   counts: CheckCounts,
+  total: NotesInput['total'],
   run: RunInput | undefined,
   elsewhere: Html | '',
 ): Html {
@@ -163,7 +177,7 @@ function head(
       : html`<span class="k-meta checks-ran" data-checks-ran="${run.ranAt}"></span>`;
   const again = run?.canRun === true ? runButton(t('studio.notes.run.again')) : '';
   const row = ran === '' && again === '' ? '' : html`<div class="checks-run">${ran}${again}</div>`;
-  return html`<div class="checks-head"><div class="checks-score" role="group" aria-label="${t('studio.notes.filter')}">${tile(t, 'fix', counts.fix)}${tile(t, 'review', counts.review)}${passed}</div>${elsewhere}${accepted}${row}</div>`;
+  return html`<div class="checks-head"><div class="checks-score" role="group" aria-label="${t('studio.notes.filter')}">${tile(t, 'fix', counts.fix, total?.fix)}${tile(t, 'review', counts.review, total?.review)}${passed}</div>${elsewhere}${accepted}${row}</div>`;
 }
 
 /** A version never checked: it says so, and the person can run the full check from here. */
@@ -236,7 +250,7 @@ export function notesSection(input: NotesInput): Html {
   if (input.next.key === 'studio.next.build') {
     return html`<section class="checks-notes" aria-label="${label}"><div class="k-scroll"><div class="k-empty checks-empty"><p class="checks-next">${next}</p></div></div></section>`;
   }
-  const summary = head(t, counts, input.run, elsewhere);
+  const summary = head(t, counts, input.total, input.run, elsewhere);
   if (counts.all === 0) {
     return html`<section class="checks-notes" aria-label="${label}">${summary}<div class="k-scroll"><div class="k-empty checks-empty"><p class="checks-next">${next}</p></div></div></section>`;
   }

@@ -1,0 +1,30 @@
+.kit-reveal-text {
+  &--char {
+    --_step: calc(var(--kit-motion-fast) / 4);
+  }
+
+  &--word {
+    --_step: var(--kit-motion-fast);
+  }
+
+  // A word of characters never breaks inside; the spaces between words stay breakable.
+  &__word {
+    display: inline-block;
+    white-space: nowrap;
+  }
+
+  &__piece {
+    display: inline-block;
+    white-space: pre;
+  }
+
+  &.kit-reveal--waiting &__piece {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  &.kit-reveal--in &__piece {
+    animation: kit-rise-in var(--kit-motion-reveal) var(--kit-ease-emphasis)
+      calc(var(--_delay) + var(--_i) * var(--_step)) both;
+  }
+}

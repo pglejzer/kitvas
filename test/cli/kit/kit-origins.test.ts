@@ -61,7 +61,14 @@ function harness() {
     scan: () => Promise.reject(new Error('scan is not used here')),
     crop: () => Promise.reject(new Error('crop is not used here')),
     previews: () => Promise.reject(new Error('previews is not used here')),
-    compiler: { compile: () => Promise.reject(new Error('compile is not used here')) },
+    scale: () => Promise.reject(new Error('scale is not used here')),
+    colors: () => Promise.reject(new Error('colors is not used here')),
+    compiler: {
+      compile: () => Promise.reject(new Error('compile is not used here')),
+      describe: () => Promise.resolve(undefined),
+    },
+    root: () => Promise.resolve(undefined),
+    draw: () => Promise.resolve(undefined),
   });
   const run = (...argv: string[]) => runCli(['kit', ...argv], [command], io);
   const data = <V extends KitView['view']>(view: V): Extract<KitView, { view: V }> => {

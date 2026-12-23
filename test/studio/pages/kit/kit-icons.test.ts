@@ -95,7 +95,7 @@ function kitPage(
             },
           },
         }),
-    version: '1.6.0',
+    version: '1.7.0',
     projectKit: () => 'kitvas-ui',
   });
   const route = routes.find((candidate) => candidate.id === 'kit');
@@ -123,11 +123,11 @@ test('the kit page draws the icons of the sheet and names the rest', () => {
   });
   assert.deepEqual(asked, ['kitvas-ui']);
   assert.ok(
-    text.includes('<h2 id="kit-icons">Icons</h2><span class="k-meta" data-view-count>124</span>'),
+    text.includes('<h2 id="kit-icons">Icons</h2><span class="k-meta" data-view-count>126</span>'),
   );
   assert.ok(
     text.includes(
-      '<a class="kit-link" href="?view=kit-icons" data-view-link="kit-icons"><span class="k-clip">Icons</span><span class="k-meta">124</span></a>',
+      '<a class="lib-link" href="?view=kit-icons" data-view-link="kit-icons"><span class="k-clip">Icons</span><span class="k-meta">126</span></a>',
     ),
   );
   assert.ok(
@@ -151,7 +151,7 @@ test('while the sheet is being made the page waits for it', () => {
   });
   assert.ok(
     text.includes(
-      '<main class="k-page start kit-page" data-kit="kitvas-ui" data-catalog="ready" data-icons="making">',
+      '<main class="k-page start library kit-page" data-kit="kitvas-ui" data-catalog="ready" data-icons="making">',
     ),
   );
   assert.ok(text.includes('data-icons-note>The pictures of the icons are being made.</p>'));

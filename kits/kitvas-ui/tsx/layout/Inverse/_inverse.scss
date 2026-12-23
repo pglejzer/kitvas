@@ -1,0 +1,56 @@
+@use "../../../scss/core/mixins";
+
+// A block in the other theme's colours. Every colour the `inverse` group covers is set again, so
+// everything inside reads them. The focus colour is set too: it is the accent's alias and was
+// computed on the page. The steps of fill are declared again here, as a step inherited from an
+// outer surface was computed with the outer colours.
+// `dark` stays dark in both themes: it takes the inverse colours in the light themes only, and the
+// page's own in the dark ones (no ancestor carries a dark theme attribute).
+.kit-inverse:not(.kit-inverse--dark),
+.kit-inverse--dark:not([data-opt-theme^="dark"] *) {
+  --kit-color-canvas: var(--kit-inverse-canvas);
+  --kit-color-ink: var(--kit-inverse-ink);
+  --kit-color-ink-mid: var(--kit-inverse-ink-mid);
+  --kit-color-ink-soft: var(--kit-inverse-ink-soft);
+  --kit-color-panel: var(--kit-inverse-panel);
+  --kit-color-raised: var(--kit-inverse-raised);
+  --kit-color-raised-strong: var(--kit-inverse-raised-strong);
+  --kit-color-pressed: var(--kit-inverse-pressed);
+  --kit-color-line: var(--kit-inverse-line);
+  --kit-color-accent: var(--kit-inverse-accent);
+  --kit-color-on-accent: var(--kit-inverse-on-accent);
+  --kit-color-accent-soft: var(--kit-inverse-accent-soft);
+  --kit-color-focus: var(--kit-inverse-accent);
+  --kit-color-fix: var(--kit-inverse-fix);
+  --kit-color-review: var(--kit-inverse-review);
+  --kit-color-good: var(--kit-inverse-good);
+  --kit-color-fix-soft: var(--kit-inverse-fix-soft);
+  --kit-color-review-soft: var(--kit-inverse-review-soft);
+  --kit-color-good-soft: var(--kit-inverse-good-soft);
+  --kit-color-on-tone: var(--kit-inverse-on-tone);
+  --kit-color-swatch-copper: var(--kit-inverse-swatch-copper);
+  --kit-color-swatch-teal: var(--kit-inverse-swatch-teal);
+  --kit-color-swatch-coral: var(--kit-inverse-swatch-coral);
+  --kit-color-swatch-rose: var(--kit-inverse-swatch-rose);
+  --kit-color-swatch-gold: var(--kit-inverse-swatch-gold);
+  --_ground: var(--kit-color-canvas);
+  --_quiet: var(--kit-color-raised);
+  --_quiet-strong: var(--kit-color-pressed);
+}
+
+// How a control rests is set again too, after the colours it is made of: a dark block on a light
+// page rests as in a dark theme, a light block on a dark page as in a light one.
+.kit-inverse:not(.kit-inverse--dark, [data-opt-theme^="dark"] *),
+.kit-inverse--dark:not([data-opt-theme^="dark"] *) {
+  @include mixins.dark-rest;
+}
+
+.kit-inverse:not(.kit-inverse--dark):where([data-opt-theme^="dark"] *) {
+  @include mixins.light-rest;
+}
+
+.kit-inverse {
+  padding: var(--_pad, var(--kit-space-16));
+  background: var(--kit-color-canvas);
+  color: var(--kit-color-ink);
+}

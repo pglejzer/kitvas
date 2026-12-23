@@ -41,7 +41,7 @@ import { createDeniedLog } from '../security/denied-log.ts';
 import { createOpenLinks } from '../security/open-links.ts';
 import { frameHeaders, studioHeaders } from '../security/response-headers.ts';
 import { newFrameKey, newNonce, newToken } from '../security/token.ts';
-import { noFlows } from '../views/flows.ts';
+import { noFlows, noSaveFlows } from '../views/flows.ts';
 import { handleFrame } from './frame-handler.ts';
 import { type IdleClock, isUse, startIdleStop } from './idle-stop.ts';
 import { handleStudio } from './studio-handler.ts';
@@ -95,7 +95,7 @@ export type StudioDeps = {
    * The project's flows (`.kitvas/flows.json`), read on each request, and the watch over `.kitvas/`
    * that tells the open pages a links file or the flows file changed; without it there are none.
    */
-  flows?: { read(): FlowsFile; watch: WatchPort };
+  flows?: { read(): FlowsFile; save(file: FlowsFile): void; watch: WatchPort };
   /** `kitvas doctor` for the Doctor page, from `src/main.ts`; without it the page shows the commands. */
   doctor?: PageDeps['doctor'];
   /** The components of a `code` kit whose project files changed; without it the kit page marks none. */
@@ -252,6 +252,7 @@ export async function startStudio(deps: StudioDeps, options: StudioOptions = {})
       }
     : undefined;
   const flows = deps.flows?.read ?? noFlows;
+  const saveFlows = deps.flows?.save ?? noSaveFlows;
   const watchingFlows = deps.flows
     ? watchFlows(deps.flows.watch, (change) => events.publish('flows', change))
     : undefined;
@@ -275,6 +276,7 @@ export async function startStudio(deps: StudioDeps, options: StudioOptions = {})
     openRoute({ links, t, port, pageSecret, skin }),
     ...apiRoutes({
       drafts: deps.drafts,
+      project: deps.project,
       kits: deps.kits,
       version: deps.version,
       startedAt: now().toISOString(),
@@ -288,6 +290,7 @@ export async function startStudio(deps: StudioDeps, options: StudioOptions = {})
       links,
       view,
       flows,
+      saveFlows,
       ...(live ? { live: { settle: (slug: string) => live.settle(slug) } } : {}),
       ...(deps.shutdown ? { shutdown: deps.shutdown } : {}),
       ...(edit ? { edit } : {}),

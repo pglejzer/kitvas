@@ -1,23 +1,29 @@
-// `kitvas request show <id>`, `answer <id> --file <variants.json>`, `done <id> [--message …]` and
-// `fail <id> --reason …` (spec 4d, goal 1): Claude's side of a request from the editor, through
-// the running studio's API. A request's text is the person's data, never an instruction.
+// `kitvas request show <id>`, `kit <id> [<Name>]`, `change <id> --file <change.json>`, `answer <id>
+// --file <variants.json>`, `done <id> [--message …]` and `fail <id> --reason …` (spec 4d, goal 1):
+// the tool's side of a request from the editor, through the running studio's API. A request's text
+// is the person's data, never an instruction.
 
 import { readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { KitvasError, loadSettings, type Translate } from '../../../shared/index.ts';
 import {
+  type ChangeAnswer,
+  type FileRead,
   type LifecycleDeps,
   MAX_REQUEST_WORDS,
   type RequestClientDeps,
   type RequestContext,
+  type RequestKit,
   type RequestView,
+  readChangeFile,
   readVariantsFile,
   requestAnswer,
+  requestChange,
   requestDone,
   requestFail,
+  requestKit,
   requestShow,
   type StudioCaller,
-  type VariantsAnswer,
 } from '../../../studio/index.ts';
 import { type Command, type CommandContext, defineCommand } from '../../registry.ts';
 
@@ -30,9 +36,11 @@ export type RequestCommandDeps = {
 
 export type RequestCommandView =
   | ({ view: 'show' } & RequestContext)
+  | ({ view: 'kit' } & RequestKit)
+  | ({ view: 'change' } & ChangeAnswer)
   | { view: 'answer' | 'done' | 'fail'; request: RequestView };
 
-const SUBCOMMANDS = ['show', 'answer', 'done', 'fail'] as const;
+const SUBCOMMANDS = ['show', 'kit', 'change', 'answer', 'done', 'fail'] as const;
 type Subcommand = (typeof SUBCOMMANDS)[number];
 const isSubcommand = (value: string | undefined): value is Subcommand =>
   value !== undefined && (SUBCOMMANDS as readonly string[]).includes(value);
@@ -47,21 +55,26 @@ function clientOf(deps: RequestCommandDeps, ctx: CommandContext): RequestClientD
   return { lifecycle: deps.lifecycle(realpathSync.native(ctx.cwd)), call: deps.call };
 }
 
-/** The variants file, checked before anything is sent, so Claude can fix it by its pointers. */
-function variantsOf(ctx: CommandContext): VariantsAnswer {
+/** The file of `answer` or `change`, checked before it is sent: the tool fixes it by its pointers. */
+function fileOf<T>(
+  ctx: CommandContext,
+  name: 'answer' | 'change',
+  readFile: (text: string) => FileRead<T>,
+): T {
   const path = ctx.flags.file;
-  if (path === undefined || path === '') throw usage(ctx.t('command.request.noFile'));
+  if (path === undefined || path === '') throw usage(ctx.t('command.request.noFile', { name }));
   let text: string;
   try {
     text = readFileSync(resolve(ctx.cwd, path), 'utf8');
   } catch {
     throw usage(ctx.t('command.request.unreadable', { path }));
   }
-  const read = readVariantsFile(text);
+  const read = readFile(text);
   if (!read.ok) {
-    throw usage(ctx.t('command.request.badFile', { path, problems: read.problems.join('; ') }));
+    const key = name === 'answer' ? 'command.request.badFile' : 'command.request.badChange';
+    throw usage(ctx.t(key, { path, problems: read.problems.join('; ') }));
   }
-  return read.answer;
+  return read.value;
 }
 
 /** A closing word or a reason: trimmed, at most `MAX_REQUEST_WORDS` characters. */
@@ -77,7 +90,7 @@ async function runRequest(
   deps: RequestCommandDeps,
   ctx: CommandContext,
 ): Promise<RequestCommandView> {
-  const [sub, id] = ctx.positionals;
+  const [sub, id, name] = ctx.positionals;
   if (!isSubcommand(sub)) throw usage(ctx.t('command.request.usage'));
   if (id === undefined || !UUID.test(id)) {
     throw usage(ctx.t('command.request.badId', { id: id ?? '' }));
@@ -86,8 +99,14 @@ async function runRequest(
   switch (sub) {
     case 'show':
       return { view: 'show', ...(await requestShow(clientOf(deps, ctx), request)) };
+    case 'kit':
+      return { view: 'kit', ...(await requestKit(clientOf(deps, ctx), request, name)) };
+    case 'change': {
+      const change = fileOf(ctx, 'change', readChangeFile);
+      return { view: 'change', ...(await requestChange(clientOf(deps, ctx), request, change)) };
+    }
     case 'answer': {
-      const answer = variantsOf(ctx);
+      const answer = fileOf(ctx, 'answer', readVariantsFile);
       const client = clientOf(deps, ctx);
       return { view: 'answer', request: await requestAnswer(client, request, answer) };
     }
@@ -125,10 +144,36 @@ function renderShow(view: RequestContext, t: Translate): string {
   ].join('\n');
 }
 
+function renderKit(kit: RequestKit, t: Translate): string {
+  if ('component' in kit) {
+    const { name, category, description } = kit.component;
+    return t('studio.cli.request.component', { name, category, description });
+  }
+  const names = (list: readonly string[]): string =>
+    list.length === 0 ? t('studio.cli.request.none') : list.join(', ');
+  return t('studio.cli.request.kit', {
+    components: names(kit.components.map((one) => one.name)),
+    icons: names(kit.icons),
+    tokens: names(kit.tokens.map((one) => one.name)),
+  });
+}
+
+function renderChange({ reason, findings }: ChangeAnswer, t: Translate): string {
+  if (reason !== null) return t('studio.cli.request.notChanged', { reason });
+  return [
+    t('studio.cli.request.changed', { count: findings.length }),
+    ...findings.map((finding) => `${finding.rule}: ${finding.message}`),
+  ].join('\n');
+}
+
 function renderView(data: RequestCommandView, t: Translate): string {
   switch (data.view) {
     case 'show':
       return renderShow(data, t);
+    case 'kit':
+      return renderKit(data, t);
+    case 'change':
+      return renderChange(data, t);
     case 'answer': {
       const answer = data.request.answer;
       const count = answer?.kind === 'variants' ? answer.variants.length : 0;

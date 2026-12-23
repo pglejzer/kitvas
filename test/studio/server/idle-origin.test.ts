@@ -76,6 +76,33 @@ test('requests keep the studio up, refused ones too; the events stream does not'
   }
 });
 
+test("a tool's open wait for a message lets the studio stop", async () => {
+  const { studio, clock, counted, auth } = await idleStudio(1);
+  const wait = call(studio.port, {
+    method: 'POST',
+    path: '/api/v1/requests/next',
+    headers: { ...auth, origin: studio.url, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      tool: { id: 'tool-of-the-test', name: 'Claude', picksModel: true },
+      timeout: 30,
+    }),
+  }).catch(() => undefined);
+  try {
+    // The wait has reached the studio once it says a tool listens.
+    let state = 'off';
+    while (state === 'off') {
+      const got = await call(studio.port, { path: '/api/v1/listening', headers: auth });
+      state = stateOf(got.text);
+    }
+    await settle();
+    clock.advance(MINUTE);
+    assert.equal(counted.stops, 1);
+  } finally {
+    await studio.close();
+    await wait;
+  }
+});
+
 test('a running job holds the stop off; the wait counts from its end', async () => {
   const go = join(tempDir(), 'go');
   const env = { ...process.env, KITVAS_TEST_GO: go };

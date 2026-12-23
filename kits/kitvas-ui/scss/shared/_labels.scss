@@ -1,0 +1,23 @@
+@use "../core/mixins";
+
+// Short labels. Text is `ink` on every fill (the kit's colour pairs); a tone shows as its soft fill
+// and, on a chip, as a dot of its colour. The accent and the tones are never text. A label that is
+// no tone is white with a thin line in a light theme (`--_line`), and every label keeps the 1 px
+// border, so they are all of one size.
+.kit-badge,
+.kit-chip,
+.kit-count {
+  --_fill: #{mixins.rest(mixins.quiet())};
+  --_line: var(--_hairline, transparent);
+
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--kit-size-chip);
+  border: 1px solid var(--_line);
+  background: var(--_fill);
+  color: var(--kit-color-ink);
+  font-size: var(--kit-font-size-sm);
+  line-height: var(--kit-line-height-tight);
+  white-space: nowrap;
+}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createFlowCommand } from '../../../src/cli/index.ts';
-import { setLink } from '../../../src/drafts/index.ts';
+import { deleteDraft, setLink } from '../../../src/drafts/index.ts';
 import { readFlows } from '../../../src/shared/index.ts';
 import { flowProject, HERO, idsFile, SUMMARY } from '../../helpers/cli/flow-project.ts';
 import { NOW, writeVersionFiles } from '../../helpers/draft/drafts.ts';
@@ -9,16 +9,20 @@ import { NOW, writeVersionFiles } from '../../helpers/draft/drafts.ts';
 const project = () => flowProject('flow', createFlowCommand);
 
 const NEW = ['new', 'onboarding', '--name', 'Onboarding', '--start', 'shop'];
+/** The address a new flow gives its start. */
+const HOME = { path: '/', to: { draft: 'shop' } };
 
 test('flow new keeps a flow, flow list counts it and flow remove drops it', async () => {
   const h = project();
   assert.equal(await h.run(...NEW), 0);
-  const flow = { id: 'onboarding', name: 'Onboarding', start: { draft: 'shop' } };
+  const flow = { id: 'onboarding', name: 'Onboarding', start: { draft: 'shop' }, routes: [HOME] };
   assert.deepEqual(h.data(), { flow });
   assert.deepEqual(readFlows(h.cwd).flows, [flow]);
   setLink(h.store, 'shop', HERO, { draft: 'cart' }, NOW);
   assert.equal(await h.run('list'), 0);
-  assert.deepEqual(h.data(), { flows: [{ ...flow, screens: 2, broken: 0 }] });
+  assert.deepEqual(h.data(), {
+    flows: [{ ...flow, screens: 2, broken: 0, drafts: ['shop', 'cart'] }],
+  });
   assert.equal(await h.run('remove', 'onboarding'), 0);
   assert.deepEqual(h.data(), { id: 'onboarding' });
   assert.deepEqual(readFlows(h.cwd).flows, []);
@@ -53,7 +57,9 @@ test('flow check lists the screens in order and exits non-zero with a broken lin
       { draft: 'cart', state: 'filled' },
     ],
     broken: [],
+    gone: [],
     start: null,
+    missing: [],
   });
   writeVersionFiles(h.store, 'shop', 1, { 'build/json/ids.json': idsFile(SUMMARY) });
   assert.equal(await h.run('check', 'onboarding'), 78);
@@ -70,6 +76,54 @@ test('flow list counts the broken links of each flow', async () => {
   writeVersionFiles(h.store, 'shop', 1, { 'build/json/ids.json': idsFile(SUMMARY) });
   assert.equal(await h.run('list'), 0);
   assert.deepEqual(h.data().flows, [
-    { id: 'onboarding', name: 'Onboarding', start: { draft: 'shop' }, screens: 1, broken: 1 },
+    {
+      id: 'onboarding',
+      name: 'Onboarding',
+      start: { draft: 'shop' },
+      drafts: ['shop'],
+      routes: [HOME],
+      screens: 1,
+      broken: 1,
+    },
   ]);
+});
+
+test('flow route sets and removes a screen address, and refuses a target that cannot play', async () => {
+  const h = project();
+  await h.run(...NEW);
+  assert.equal(await h.run('route', 'onboarding', '/cart', 'cart', '--state', 'empty'), 0);
+  const to = { draft: 'cart', state: 'empty' };
+  assert.deepEqual(h.data(), { id: 'onboarding', path: '/cart', to, before: null });
+  assert.deepEqual(readFlows(h.cwd).flows[0]?.routes, [HOME, { path: '/cart', to }]);
+  assert.equal(await h.run('route', 'onboarding', '/chip', 'chip'), 76);
+  assert.equal(await h.run('route', 'nowhere', '/cart', 'cart'), 77);
+  assert.equal(await h.run('route', 'onboarding', '/cart'), 2);
+  assert.equal(await h.run('route', 'onboarding', '/cart', '--remove'), 0);
+  assert.deepEqual(h.data(), { id: 'onboarding', path: '/cart', to: null, before: to });
+  assert.deepEqual(readFlows(h.cwd).flows[0]?.routes, [HOME]);
+});
+
+test('flow route reads an address without its first slash, and says what an address is', async () => {
+  const h = project();
+  await h.run(...NEW);
+  assert.equal(await h.run('route', 'onboarding', 'orders/:id', 'cart'), 0);
+  assert.equal(h.data().path, '/orders/:id');
+  assert.equal(await h.run('route', 'onboarding', 'C:/Program Files/Git/reports', 'cart'), 76);
+  assert.equal(h.error().code, 'FLOW_INVALID');
+  assert.match(h.error().message, /An address starts with \/ and has no spaces/);
+  assert.equal(readFlows(h.cwd).flows[0]?.routes.length, 2);
+});
+
+test('flow check lists missing addresses, and a route to a gone screen is broken', async () => {
+  const h = project();
+  await h.run(...NEW);
+  writeVersionFiles(h.store, 'shop', 1, {
+    'src/tsx/sections/Hero.tsx': '<a href="/help">Help</a>;',
+  });
+  assert.equal(await h.run('check', 'onboarding'), 0);
+  assert.deepEqual(h.data().missing, [{ path: '/help', from: ['shop'] }]);
+  await h.run('route', 'onboarding', '/cart', 'cart');
+  deleteDraft(h.store, 'cart', NOW);
+  assert.equal(await h.run('check', 'onboarding'), 78);
+  assert.deepEqual(h.data().gone, [{ path: '/cart', to: { draft: 'cart' }, problem: 'draft' }]);
 });

@@ -15,7 +15,7 @@ import { FOCUS_MARK, pinnedFrame } from '../../domain/kit/original-page.ts';
 import { layerFacts } from '../../domain/page/layer-parse.ts';
 import { LAYER_SVG_MAX, LAYER_TEXT_MAX, LAYERS_NODE_CAP } from '../../domain/page/layers.ts';
 import type { Measure, MeasuredFrame, MeasureReport, MeasureState } from '../../ports/browser.ts';
-import { answerFromDisk, openPage } from '../browser/disk-pages.ts';
+import { openPage, routeFromDisk } from '../browser/disk-pages.ts';
 import type { KeptPages } from '../browser/kept-pages.ts';
 import { prepare } from '../browser/prepare.ts';
 import { settle } from '../browser/settle.ts';
@@ -152,7 +152,7 @@ export async function measurePage(
       offline: true,
     });
     await prepare(context);
-    await answerFromDisk(context, root);
+    await routeFromDisk(context, root);
     return context.newPage();
   };
   // A page whose script never yields answers nothing: without a limit the run would wait for good.

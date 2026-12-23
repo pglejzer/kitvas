@@ -1,0 +1,72 @@
+// One product: a Card whose title is its one link and covers it. The title takes two lines whatever
+// its length, so the prices of a row start on one line, and the free room is above the action.
+// In a narrow card the badges may take two lines, so their row always keeps the height of two.
+.kit-product-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kit-space-8);
+  container-type: inline-size;
+  font-family: var(--kit-font-body);
+
+  &__badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kit-space-4);
+    min-height: var(--kit-space-24);
+
+    @container (max-width: 16rem) {
+      align-content: flex-end;
+      min-height: calc(var(--kit-size-chip) * 2 + var(--kit-space-4));
+    }
+  }
+
+  &__title {
+    display: -webkit-box;
+    min-height: 2lh;
+    margin: 0;
+    overflow: hidden;
+    font-size: var(--kit-font-size-md);
+    font-weight: var(--kit-font-weight-medium);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  &__link {
+    text-decoration: none;
+  }
+
+  &__by {
+    margin: 0;
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-sm);
+  }
+
+  &__rating {
+    display: flex;
+    align-items: center;
+    gap: var(--kit-space-8);
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  // At the card's foot; a grid stretches what it holds.
+  &__action {
+    display: grid;
+    margin-top: auto;
+  }
+
+  // What speaks for the product, in the tone of good news.
+  &__line {
+    display: flex;
+    align-items: center;
+    gap: var(--kit-space-8);
+    margin: 0;
+    color: var(--kit-color-good);
+    font-size: var(--kit-font-size-sm);
+
+    svg {
+      flex: none;
+    }
+  }
+}

@@ -7,7 +7,11 @@ export type StageSetup = { logo: string; unit: number };
 type InPage = {
   /** `points` is the way as x and y in turn, spread evenly over `ms`. */
   glide(points: number[], ms: number): Promise<void>;
+  /** Draws the pointer at a place at once: a new page has none yet. */
+  put(x: number, y: number): void;
   press(): void;
+  /** Where the camera looks: the words stand at its foot, at their usual size in the film. */
+  look(x: number, y: number, width: number): void;
   say(text: string, code: string): void;
   card(label: string | null): Promise<void>;
   write(text: string, perLetter: number): Promise<void>;
@@ -34,6 +38,7 @@ export function install(setup: StageSetup): void {
   let layers = 0;
   let lineTimer = 0;
   const place = { x: -80, y: -80 };
+  const view = { x: 0, y: 0, width: window.innerWidth };
 
   const paint = (el: HTMLElement | SVGElement, values: Record<string, string>): void => {
     for (const [name, value] of Object.entries(values)) el.style.setProperty(name, value);
@@ -68,22 +73,17 @@ export function install(setup: StageSetup): void {
       root.showPopover();
       line = make({
         position: 'absolute',
-        left: '50%',
-        // Above the editor's ask bar, which keeps its place at any size of the page.
-        bottom: '74px',
         opacity: '0',
         'text-align': 'center',
-      });
-      paint(line, {
-        transform: 'translate(-50%, 8px)',
+        'transform-origin': '50% 100%',
         transition: 'opacity 220ms ease, transform 220ms ease',
       });
       // Light on the dark studio, so nobody takes the words for a part of the product.
       paint(line, { background: '#ffffff', color: '#16181c' });
       paint(line, {
         'border-radius': u(12),
-        padding: `${u(11)} ${u(22)}`,
-        'font-size': u(19),
+        padding: `${u(13)} ${u(26)}`,
+        'font-size': u(25),
         'font-weight': '550',
       });
       paint(line, { 'box-shadow': '0 10px 30px rgba(0, 0, 0, 0.45)', 'white-space': 'nowrap' });
@@ -121,7 +121,19 @@ export function install(setup: StageSetup): void {
   const put = (x: number, y: number): void => {
     place.x = x;
     place.y = y;
-    if (pointer) paint(pointer, { transform: `translate(${x - tip.x}px, ${y - tip.y}px)` });
+    // Never in `transform`: the press scales the pointer, and `scale` would scale its place too.
+    if (pointer) paint(pointer, { translate: `${x - tip.x}px ${y - tip.y}px` });
+  };
+
+  /** The words' place: at the foot of what the camera shows, above the editor's ask bar. */
+  const words = (raised: boolean): Record<string, string> => {
+    const size = view.width / window.innerWidth;
+    const foot = view.y + size * (window.innerHeight - 74);
+    return {
+      left: `${view.x + view.width / 2}px`,
+      bottom: `${window.innerHeight - foot}px`,
+      transform: `translate(-50%, ${raised ? 0 : 8}px) scale(${size})`,
+    };
   };
 
   const fadeOut = (el: HTMLElement, ms: number): Promise<void> =>
@@ -154,6 +166,13 @@ export function install(setup: StageSetup): void {
         };
         requestAnimationFrame(step);
       });
+    },
+    put(x, y) {
+      stage();
+      put(x, y);
+    },
+    look(x, y, width) {
+      Object.assign(view, { x, y, width });
     },
     press() {
       const ring = make({
@@ -188,15 +207,15 @@ export function install(setup: StageSetup): void {
         if (code)
           el.append(
             make(
-              { 'font-family': mono, 'font-size': u(15), 'font-weight': '500', color: '#a04a12' },
+              { 'font-family': mono, 'font-size': u(19), 'font-weight': '500', color: '#a04a12' },
               code,
             ),
           );
         if (code) paint(el.lastElementChild as HTMLElement, { 'margin-top': u(5) });
-        paint(el, { opacity: '1', transform: 'translate(-50%, 0)' });
+        paint(el, { opacity: '1', ...words(true) });
       };
       const shown = el.style.opacity === '1';
-      if (shown || text === '') paint(el, { opacity: '0', transform: 'translate(-50%, 8px)' });
+      paint(el, { opacity: '0', ...(shown ? {} : words(false)) });
       if (text !== '') lineTimer = window.setTimeout(show, shown ? 240 : 0);
     },
     async card(label) {
@@ -226,11 +245,11 @@ export function install(setup: StageSetup): void {
       const logo = document.createElement('img');
       logo.src = setup.logo;
       logo.alt = 'kitvas';
-      paint(logo, { height: u(66), 'margin-bottom': u(8) });
-      const words = make({ 'font-size': u(21), color: '#a9afb8', 'font-weight': '500' }, label);
+      paint(logo, { height: u(84), 'margin-bottom': u(8) });
+      const title = make({ 'font-size': u(26), color: '#a9afb8', 'font-weight': '500' }, label);
       const box = make({
         'font-family': mono,
-        'font-size': u(22),
+        'font-size': u(29),
         'line-height': '1.75',
         'white-space': 'pre',
       });
@@ -244,7 +263,7 @@ export function install(setup: StageSetup): void {
         padding: `${u(20)} ${u(28)}`,
         'box-sizing': 'border-box',
       });
-      paint(box, { 'min-width': u(1130) });
+      paint(box, { 'min-width': u(1120) });
       const row = make({ display: 'flex', 'align-items': 'center' });
       typed = document.createElement('span');
       typed.textContent = '> ';
@@ -266,7 +285,7 @@ export function install(setup: StageSetup): void {
       caret.animate(blink, { duration: 1060, iterations: Number.POSITIVE_INFINITY });
       row.append(typed, caret);
       box.append(row);
-      next.append(logo, words, box);
+      next.append(logo, title, box);
       stage().prepend(next);
       cover = next;
       before?.remove();

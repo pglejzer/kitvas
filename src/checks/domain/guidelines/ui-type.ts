@@ -93,6 +93,7 @@ export const UI_TYPE_SIZES = {
   thresholds: { maxSizes: 5, share: 0.02 },
   sources: [NNG_HIERARCHY],
   screens: null,
+  composition: true,
   key: 'uiTypeSizes',
 } as const satisfies Guideline;
 
@@ -107,6 +108,7 @@ export const UI_TYPE_WEIGHTS = {
   thresholds: { maxWeights: 3, share: 0.02, step: 100, minTextNodes: 3 },
   sources: [],
   screens: null,
+  composition: true,
   key: 'uiTypeWeights',
 } as const satisfies Guideline;
 
@@ -127,6 +129,7 @@ export const UI_HEADING_SCALE = {
     },
   ],
   screens: null,
+  composition: true,
   key: 'uiHeadingScale',
 } as const satisfies Guideline;
 
@@ -143,6 +146,7 @@ export const UI_CENTERED_TEXT = {
     { name: 'Butterick centered text', url: 'https://practicaltypography.com/centered-text.html' },
   ],
   screens: null,
+  composition: true,
   key: 'uiCenteredText',
 } as const satisfies Guideline;
 

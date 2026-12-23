@@ -7,8 +7,13 @@ export type KitFiles = {
   dir: string;
   /** Parsed kit.json, not yet checked against the contract. */
   kitJson: unknown;
-  /** The project folder for a kit in `<project>/.kitvas/kits/`; absent for a built-in kit. */
+  /**
+   * The folder whose code the kit is made from: the one kitvas runs in, or the `root` of the kit's
+   * source. Only read, never written into. Absent for a built-in kit.
+   */
   project?: string;
+  /** The folder that holds `.kitvas/`, where kitvas writes; set whenever `project` is. */
+  workspace?: string;
 };
 
 export interface KitStore {
@@ -33,11 +38,17 @@ export interface KitStore {
   /**
    * The project's additions to kit `id`, for project and built-in kits alike: the parsed
    * `<project>/.kitvas/additions/<id>/additions.json` (`undefined` when it is missing, `null` when
-   * it is not JSON), the absolute path of its folder and, when it has any, its token files by name
-   * (`tokens.json`, `tokens.<theme>.json`; `null` for one that is not JSON). `undefined` when the
-   * folder has neither. Only the layered store knows the project.
+   * it is not JSON), the absolute path of its folder and, when it has any, its token files
+   * (`tokens.json`, `tokens.<theme>.json`) and its files of colour swaps (`colors.<theme>.json`) by
+   * name (`null` for one that is not JSON). `undefined` when the folder has none of them. Only the
+   * layered store knows the project.
    */
-  readAdditions?(
-    id: string,
-  ): { json: unknown; dir: string; tokens?: Record<string, unknown> } | undefined;
+  readAdditions?(id: string):
+    | {
+        json: unknown;
+        dir: string;
+        tokens?: Record<string, unknown>;
+        colors?: Record<string, unknown>;
+      }
+    | undefined;
 }

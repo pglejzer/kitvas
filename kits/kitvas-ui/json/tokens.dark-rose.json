@@ -286,6 +286,16 @@
           0.663
         ]
       }
+    },
+    "swatchGold": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.957,
+          0.761,
+          0.267
+        ]
+      }
     }
   },
   "inverse": {
@@ -409,6 +419,129 @@
           0.431
         ],
         "alpha": 0.1
+      }
+    },
+    "fix": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.702,
+          0.2,
+          0.122
+        ]
+      }
+    },
+    "fixSoft": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.702,
+          0.2,
+          0.122
+        ],
+        "alpha": 0.1
+      }
+    },
+    "review": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.49,
+          0.396,
+          0
+        ]
+      }
+    },
+    "reviewSoft": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.49,
+          0.396,
+          0
+        ],
+        "alpha": 0.1
+      }
+    },
+    "good": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.122,
+          0.42,
+          0.227
+        ]
+      }
+    },
+    "goodSoft": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.122,
+          0.42,
+          0.227
+        ],
+        "alpha": 0.1
+      }
+    },
+    "onTone": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "swatchCopper": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.706,
+          0.341,
+          0.102
+        ]
+      }
+    },
+    "swatchTeal": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.043,
+          0.498,
+          0.412
+        ]
+      }
+    },
+    "swatchCoral": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.784,
+          0.267,
+          0.059
+        ]
+      }
+    },
+    "swatchRose": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.839,
+          0.141,
+          0.431
+        ]
+      }
+    },
+    "swatchGold": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.949,
+          0.69,
+          0.118
+        ]
       }
     }
   },

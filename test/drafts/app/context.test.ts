@@ -229,7 +229,12 @@ test('references list only the images of the section components that exist', () 
   writeFileSync(join(root, 'tiny', 'source', 'refs', 'Button.1.png'), 'png');
   const { store } = shopDraft();
   store.writeText('shop', 'v1/md/layout.md', GOOD_LAYOUT);
-  const context = sectionContext(store, createFolderKitStore(root), 'shop', 'hero', NO_FILES);
+  const previews = new Map([
+    ['Button', '/p/previews/Button.png'],
+    ['Icon', '/p/previews/Icon.png'],
+  ]);
+  const own = createFolderKitStore(root);
+  const context = sectionContext(store, own, 'shop', 'order-summary', NO_FILES, { previews });
   assert.deepEqual(context.kit.references, [
     {
       component: 'Button',
@@ -237,6 +242,55 @@ test('references list only the images of the section components that exist', () 
       path: join(root, 'tiny', 'source', 'refs', 'Button.1.png'),
     },
   ]);
+  // A preview stands in only for a component that has no reference image.
+  assert.deepEqual(
+    context.kit.components.map(({ name, preview }) => [name, preview]),
+    [
+      ['Button', undefined],
+      ['Icon', '/p/previews/Icon.png'],
+    ],
+  );
+});
+
+test('the original is in the context only when one is given, and saving keeps it', () => {
+  const { store } = shopDraft();
+  store.writeText('shop', 'v1/md/layout.md', GOOD_LAYOUT);
+  assert.equal('original' in sectionContext(store, kits, 'shop', 'hero', NO_FILES), false);
+  const original = {
+    shots: ['/p/before/shots/1280.png'],
+    parts: ['/p/before/shots/parts/1280.part01.png'],
+    pictures: [
+      {
+        file: 'a.png',
+        near: 'Our mugs',
+        natural: [800, 400] as [number, number],
+        drawn: [400, 200] as [number, number],
+      },
+    ],
+  };
+  const context = sectionContext(store, kits, 'shop', 'hero', NO_FILES, { original });
+  assert.deepEqual(context.original, original);
+  saveSectionContext(store, kits, 'shop', 'hero', NO_FILES, { original });
+  assert.deepEqual(store.readJson('shop', 'v1/build/context/hero.json'), context);
+});
+
+test('the patterns of the project are in every context, and a project with none has no list', () => {
+  const { store } = shopDraft();
+  store.writeText('shop', 'v1/md/layout.md', GOOD_LAYOUT);
+  const patterns = [
+    {
+      name: 'card',
+      kind: 'repeated' as const,
+      picture: '/p/patterns/card.png',
+      measures: { size: [300, 246] },
+    },
+  ];
+  for (const section of ['hero', 'order-summary']) {
+    const context = sectionContext(store, kits, 'shop', section, NO_FILES, { patterns });
+    assert.deepEqual(context.patterns, patterns);
+  }
+  const none = sectionContext(store, kits, 'shop', 'hero', NO_FILES, { patterns: [] });
+  assert.equal('patterns' in none, false);
 });
 
 test('the shared block of the layout is passed on as written', () => {
@@ -339,13 +393,16 @@ test('a Tailwind kit says so and names the theme variables its tokens map onto',
   assert.deepEqual(built.classes, ['colors.primary', '--spacing']);
 });
 
-test('the catalog build is read through the project files, and the installed version too', () => {
+test('the catalog build is read from the workspace, the installed version from the project of the kit', () => {
   const { store } = shopDraft();
-  const loaded = { ...loadKit(kits, 'tiny'), project: join('/', 'proj') };
+  const project = join('/', 'ds');
+  const workspace = join('/', 'work');
+  const loaded = { ...loadKit(kits, 'tiny'), project, workspace };
   const asked: string[] = [];
-  const files = {
+  const files = (folder: string) => ({
     readBytes: (file: string) => {
       asked.push(file);
+      if (folder !== workspace) return undefined;
       return new TextEncoder().encode(
         JSON.stringify({
           schemaVersion: 2,
@@ -355,14 +412,17 @@ test('the catalog build is read through the project files, and the installed ver
       );
     },
     packageVersion: () => '3.4.1',
-  };
+  });
   assert.deepEqual(tailwindFacts(files, store, 'shop', 'v1', loaded), {
     version: 4,
     prefix: 'tw:',
   });
   assert.deepEqual(asked, ['.kitvas/cache/catalog/tiny/build/json/tailwind.json']);
   // The catalog says nothing: the installed package does.
-  const bare = { readBytes: () => undefined, packageVersion: () => '3.4.1' };
+  const bare = (folder: string) => ({
+    readBytes: () => undefined,
+    packageVersion: () => (folder === project ? '3.4.1' : '4.3.5'),
+  });
   assert.deepEqual(tailwindFacts(bare, store, 'shop', 'v1', loaded), { version: 3, prefix: '' });
 });
 

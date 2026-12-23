@@ -47,7 +47,7 @@ test('each host has its skin file, and an empty host takes no room', () => {
 test('the bottom row is a grid with the ask bar in the middle and the zoom pill last, with no script and no translate', () => {
   assert.match(
     EDITOR_PARTS.stage,
-    /\.stage-foot \{[^}]*grid-template-columns: 1fr minmax\(0, 470px\) 1fr;/,
+    /\.stage-foot \{[^}]*grid-template-columns: 1fr minmax\(0, 480px\) 1fr;/,
   );
   assert.match(EDITOR_PARTS.stage, /\.pill-zoom \{ grid-column: 3; [^}]*margin-left: /);
   assert.doesNotMatch(EDITOR_PARTS.ask, /translate:/);

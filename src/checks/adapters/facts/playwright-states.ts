@@ -2,14 +2,21 @@
 // keyboard focus, and what its text looks like there against rest. Hover is a real `page.mouse`
 // move, so `:hover` rules apply as they do for a person; focus is `element.focus()` after one key
 // press, so `:focus-visible` matches. A control gets a read for a state only when some text's ink
-// or ground differs from rest, and the read holds only those texts. Transitions and animations are
-// off, so a state is read as it settles. The page is left with the pointer parked, nothing
+// or ground differs from rest, or (under the pointer) the background of it or of an ancestor appears
+// or changes; the read holds only those texts and the outermost such fill. Transitions and
+// animations are off, so a state is read as it settles. The page is left with the pointer parked, nothing
 // focused and scrolled to the top.
 //
 // The functions passed to `page.evaluate` use nothing from this module: they share state through
 // `window.__KITVAS_STATES__` and the walk's `window.__KITVAS_TOOLS__`.
 
-import { STATE_CONTROL_CAP, type StateRead, type StateText } from '../../domain/page/facts.ts';
+import {
+  type Box,
+  type Colour,
+  STATE_CONTROL_CAP,
+  type StateRead,
+  type StateText,
+} from '../../domain/page/facts.ts';
 import { settle } from '../browser/settle.ts';
 import type { FactsWindow } from './playwright-facts-walk.ts';
 
@@ -248,6 +255,45 @@ export function changedTexts(rest: readonly StateText[], now: readonly StateText
   });
 }
 
+/** The background and box of the control or one of its ancestors that the walk knows. */
+export type FillRead = { node: number; background: Colour; box: Box };
+
+/**
+ * Runs in the page: the control, then each ancestor the walk knows, up to the root, with its own
+ * background as painted and its box in page coordinates (as every node's `box`).
+ */
+export function readFills(at: number): FillRead[] {
+  const scope = window as unknown as StatesWindow;
+  const tools = scope.__KITVAS_TOOLS__;
+  const control = scope.__KITVAS_STATES__?.controls[at];
+  if (tools === undefined || control === undefined || !control.isConnected) return [];
+  const fills: FillRead[] = [];
+  for (let up: Element | null = control; up !== null; up = up.parentElement) {
+    const node = tools.index(up);
+    if (node === -1) continue;
+    fills.push({
+      node,
+      background: tools.paint(getComputedStyle(up).backgroundColor),
+      box: tools.box(up),
+    });
+  }
+  return fills;
+}
+
+/** The outermost fill that is another colour now than at rest and not fully transparent; null when none. */
+export function changedFill(
+  rest: readonly FillRead[],
+  now: readonly FillRead[],
+): StateRead['fill'] {
+  const changed = now.filter(
+    (fill) =>
+      !fill.background.endsWith('00') &&
+      rest.find((before) => before.node === fill.node)?.background !== fill.background,
+  );
+  const outer = changed.at(-1);
+  return outer === undefined ? null : { node: outer.node, box: outer.box };
+}
+
 /** Both walks of one control: under the pointer, then with focus. */
 async function readControl(page: Page, at: number, reads: StateRead[]): Promise<void> {
   const handle = await page.evaluateHandle(controlAt, at);
@@ -258,11 +304,16 @@ async function readControl(page: Page, at: number, reads: StateRead[]): Promise<
     const node = await element.evaluate(
       (target) => (window as unknown as FactsWindow).__KITVAS_TOOLS__?.index(target) ?? -1,
     );
-    const record = (state: StateRead['state'], texts: StateText[]): void => {
-      if (texts.length > 0) reads.push({ node, state, on, name, texts });
+    const record = (
+      state: StateRead['state'],
+      texts: StateText[],
+      fill: StateRead['fill'],
+    ): void => {
+      if (texts.length > 0 || fill !== null) reads.push({ node, state, on, name, texts, fill });
     };
     await page.mouse.move(-10, -10);
     const rest = await page.evaluate(readTexts, at);
+    const restFills = await page.evaluate(readFills, at);
 
     const tryHover = async (middle: boolean): Promise<boolean> => {
       const point = await page.evaluate(aim, { at, middle });
@@ -274,14 +325,17 @@ async function readControl(page: Page, at: number, reads: StateRead[]): Promise<
       return false;
     };
     const over = (await tryHover(false)) || (await tryHover(true));
-    if (over) record('hover', changedTexts(rest, await page.evaluate(readTexts, at)));
+    if (over) {
+      const texts = changedTexts(rest, await page.evaluate(readTexts, at));
+      record('hover', texts, changedFill(restFills, await page.evaluate(readFills, at)));
+    }
     await page.mouse.move(-10, -10);
     await page.evaluate(settle, true);
 
     await page.keyboard.press('Shift');
     if (await page.evaluate(focusControl, at)) {
       await page.evaluate(settle, true);
-      record('focus', changedTexts(rest, await page.evaluate(readTexts, at)));
+      record('focus', changedTexts(rest, await page.evaluate(readTexts, at)), null);
     }
     await page.evaluate(blurAll);
   } finally {

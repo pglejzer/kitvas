@@ -32,7 +32,10 @@ export function mountMenus(main: HTMLElement): Menus {
   main.addEventListener('click', (event) => {
     const item = event.target instanceof Element ? event.target.closest('button') : null;
     const menu = item?.closest<HTMLDetailsElement>(MENU);
-    if (!item || !menu?.open || item.closest('summary')) return;
+    // A copy button keeps its menu open: it says "copied" where it stands. So does the start
+    // switch of "New draft", whose buttons choose what the menu shows.
+    if (!item || !menu?.open || item.closest('summary, [data-start]')) return;
+    if (item.matches('[data-copy]')) return;
     menu.open = false;
     menu.querySelector('summary')?.focus();
   });

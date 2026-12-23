@@ -13,6 +13,7 @@ import type { ScanPolicy } from '../../ports/browser.ts';
 import { firstLine } from '../images/playwright-images.ts';
 import { type Guard, guardRequests } from './playwright-scan-policy.ts';
 
+type Browser = import('playwright-core').Browser;
 type BrowserContext = import('playwright-core').BrowserContext;
 type ContextOptions = import('playwright-core').BrowserContextOptions;
 type Page = import('playwright-core').Page;
@@ -42,6 +43,41 @@ export function viewContext(width: number): ContextOptions {
     acceptDownloads: false,
     permissions: [],
   };
+}
+
+/**
+ * What `run` does in a fresh context of the given window, within `SCAN_TIMEOUT_MS`; whatever
+ * happens, the context is closed before the answer. A failure or a late answer is `failed`.
+ */
+export async function withViewContext<T>(
+  browser: Browser,
+  size: { width: number; height: number },
+  run: (context: BrowserContext) => Promise<T>,
+): Promise<T | { state: 'failed'; error: string }> {
+  const failed = (cause: unknown) => ({ state: 'failed' as const, error: firstLine(cause) });
+  let context: BrowserContext;
+  try {
+    context = await browser.newContext({
+      ...viewContext(size.width),
+      viewport: { width: size.width, height: size.height },
+    });
+  } catch (cause) {
+    return failed(cause);
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<ReturnType<typeof failed>>((resolve) => {
+    timer = setTimeout(
+      () => resolve(failed(`no answer within ${SCAN_TIMEOUT_MS / 1000} s`)),
+      SCAN_TIMEOUT_MS,
+    );
+  });
+  const work = run(context).catch((cause: unknown) => failed(cause));
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+    await context.close().catch(() => undefined);
+  }
 }
 
 /** Down in viewport steps, back to the top, then a short wait. */

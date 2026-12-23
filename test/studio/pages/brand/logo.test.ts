@@ -17,10 +17,10 @@ import { PART_D, PART_TURN } from '../../../../src/studio/pages/brand/part.ts';
 import { html } from '../../../../src/studio/pages/html.ts';
 import { page } from '../../../../src/studio/pages/shell.ts';
 import { LOGO_SWAY_MS, SKIN_LOGO } from '../../../../src/studio/pages/skin/logo.ts';
-import { ACCENT_COLORS } from '../../../../src/studio/theme/tokens.ts';
 
 const BRAND = readFileSync(join(PLUGIN_ROOT, 'docs', 'brand', 'kitvas-logo.svg'), 'utf8');
 const MARK = readFileSync(join(PLUGIN_ROOT, 'docs', 'brand', 'kitvas-mark.svg'), 'utf8');
+const ICON = readFileSync(join(PLUGIN_ROOT, 'docs', 'brand', 'kitvas-icon.svg'), 'utf8');
 
 const pathsOf = (svg: string): string[] =>
   [...svg.matchAll(/ d="([^"]+)"/g)].map((match) => match[1] ?? '');
@@ -53,18 +53,13 @@ test('the mark is the icon of the brand file of the mark', () => {
   assert.ok(!text.includes('k-logo-dot'));
 });
 
-test('the tab icon is the icon in the two copper accents', () => {
+test('the tab icon is the brand file of the icon', () => {
   const prefix = 'data:image/svg+xml,';
   assert.ok(FAVICON.startsWith(prefix));
   const svg = decodeURIComponent(FAVICON.slice(prefix.length));
-  assert.ok(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 34">'));
-  assert.deepEqual(pathsOf(svg), pathsOf(MARK));
-  assert.equal(pathsOf(svg).length, 2);
-  assert.ok(
-    svg.includes(
-      `<style>path{fill:${ACCENT_COLORS.copper.light.accent}}@media (prefers-color-scheme:dark){path{fill:${ACCENT_COLORS.copper.dark.accent}}}</style>`,
-    ),
-  );
+  assert.deepEqual(pathsOf(svg), pathsOf(ICON));
+  assert.deepEqual(placesOf(svg), placesOf(ICON));
+  assert.deepEqual(svg.match(/fill="[^"]+"/g), ICON.match(/fill="[^"]+"/g));
   const shown = page({ title: 'Shop', nonce: 'n', body: html``, skin: '', nav: null });
   assert.ok(shown.includes(`<link rel="icon" type="image/svg+xml" href="${FAVICON}">`));
 });

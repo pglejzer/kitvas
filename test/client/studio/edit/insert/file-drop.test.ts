@@ -10,7 +10,7 @@ import {
   leftWindow,
   rectAt,
 } from '../../../../../client/studio/edit/insert/file-drop.ts';
-import { storedNote } from '../../../../../client/studio/edit/insert/images.ts';
+import { storedNote } from '../../../../../client/studio/edit/insert/images/images.ts';
 
 const CARDS = [
   { left: 0, top: 0, right: 390, bottom: 800 },

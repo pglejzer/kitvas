@@ -1,0 +1,13 @@
+// Something that floats by its trigger: a `popover="manual"` panel in the top layer, so no scroll
+// box cuts it. The component places it with `left`, `top` and `max-height` (`useFloating`).
+@mixin floating {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--kit-space-16));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: auto;
+}

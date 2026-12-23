@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { test } from 'node:test';
 import type { CropResult, ScanResult, VerifyFile, VerifyIssue } from '../../../src/checks/index.ts';
 import { createKitCommand, type KitDeps, type KitView, runCli } from '../../../src/cli/index.ts';
@@ -60,7 +60,14 @@ function harness(options: Options = {}) {
     scan: options.scan ?? (() => Promise.reject(new Error('scan is not used here'))),
     crop: options.crop ?? (() => Promise.reject(new Error('crop is not used here'))),
     previews: () => Promise.reject(new Error('previews is not used here')),
-    compiler: { compile: () => Promise.reject(new Error('compile is not used here')) },
+    scale: () => Promise.reject(new Error('scale is not used here')),
+    colors: () => Promise.reject(new Error('colors is not used here')),
+    compiler: {
+      compile: () => Promise.reject(new Error('compile is not used here')),
+      describe: () => Promise.resolve(undefined),
+    },
+    root: () => Promise.resolve(undefined),
+    draw: () => Promise.resolve(undefined),
   });
   const run = (...argv: string[]) => runCli(['kit', ...argv], [command], io);
   const last = (lines: string[]): unknown => JSON.parse(lines.at(-1) ?? '');
@@ -414,6 +421,22 @@ test('new from a folder says where the kit is', async () => {
     h.out.at(-1),
     `Created kit "firma" from src/ds in ${path}.\nNext: fill kit.json, then run "kitvas kit verify firma".`,
   );
+});
+
+test('new from a folder of another project keeps the kit here and writes nothing there', async () => {
+  const cwd = tempProject({}, REACT);
+  const files = { 'package.json': '{}', 'src/ds/Button.tsx': 'export {};' };
+  const outside = tempProject(files, REACT, false);
+  const before = readdirSync(outside);
+  const root = relative(cwd, outside).replaceAll('\\', '/');
+  const h = harness({ cwd });
+  assert.equal(await h.run('new', 'firma', '--from', `repo:${root}/src/ds`, '--json'), 0);
+  const made = h.data('new');
+  assert.equal(made.path, join(projectKitsDir(cwd), 'firma'));
+  assert.deepEqual(made.source, { type: 'repo', root, path: 'src/ds' });
+  assert.equal(await h.run('new', 'mine', '--from', `code:${root}/src/ds`), 0);
+  assert.ok(h.out.at(-1)?.startsWith(`Created kit "mine" from ${root}/src/ds in `));
+  assert.deepEqual(readdirSync(outside), before);
 });
 
 test('new needs an id, a source and the workspace', async () => {

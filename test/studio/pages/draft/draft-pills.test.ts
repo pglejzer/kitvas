@@ -12,7 +12,7 @@ const DRAFT: Draft = {
   slug: 'shop',
   title: 'Shop',
   kind: 'screen',
-  kit: { id: 'kitvas-ui', version: '1.6.0', hash: 'a'.repeat(64) },
+  kit: { id: 'kitvas-ui', version: '1.7.0', hash: 'a'.repeat(64) },
   createdAt: '2026-11-22T10:00:00.000Z',
   versions: [
     { number: 1, createdAt: '2026-11-22T10:00:00.000Z' },
@@ -81,14 +81,14 @@ test('one row at the top right: the state pill, then the width pill; the zoom pi
   assert.ok(!text.includes('data-dock="zoom"'));
 });
 
-test('the pill shows 390, 768 and 1280 and More', () => {
+test('the pill shows 390, 768, 1280, 1920 and More', () => {
   const pill = widthPill(docked());
   const shown = [...pill.matchAll(/data-dock-width="(\d+)"/g)].map((match) => match[1]);
-  assert.deepEqual(shown, ['390', '768', '1280']);
+  assert.deepEqual(shown, ['390', '768', '1280', '1920']);
   assert.match(docked(), /<summary class="k-btn"[^>]*><span class="pill-word">[^<]+<\/span><svg/);
   assert.ok(docked().indexOf('data-dock="more"') > docked().indexOf('data-dock-width="1280"'));
   // No size of the menu is a button of the pill.
-  assert.ok(!/data-dock-width="(320|430|1024|1440|1920|2560)"/.test(pill));
+  assert.ok(!/data-dock-width="(320|430|1024|1440|2560)"/.test(pill));
 });
 
 test('the presets are links to the same view with a device icon, the current one marked', () => {
@@ -98,6 +98,7 @@ test('the presets are links to the same view with a device icon, the current one
     [390, 'phone'],
     [768, 'tablet'],
     [1280, 'laptop'],
+    [1920, 'desktop'],
   ] as const) {
     const link = new RegExp(
       `<a class="k-btn pill-opt" data-dock-width="${width}"[^>]*>.*?href="#i-${name}".*?<span>${width}</span></a>`,
@@ -113,12 +114,12 @@ test('the presets are links to the same view with a device icon, the current one
 test('More holds every size, the custom width, Cards 1 2 3 and Every width', () => {
   const menu = more(docked());
   assert.ok(menu.includes('data-pill-menu'));
-  // The sizes, by device; the three presets too, for the pill that shows only the width in use.
+  // The sizes, by device; the presets too, for the pill that shows only the width in use.
   assert.deepEqual([...rows(menu).keys()], [320, 390, 430, 768, 1024, 1280, 1440, 1920, 2560]);
   const presets = menu.matchAll(/pill-size pill-preset" data-dock-size="(\d+)"/g);
   assert.deepEqual(
     [...presets].map((match) => match[1]),
-    ['390', '768', '1280'],
+    ['390', '768', '1280', '1920'],
   );
   const heads = [...menu.matchAll(/class="k-meta pill-head" aria-hidden="true">([^<]*)</g)].map(
     (match) => match[1],
@@ -283,8 +284,8 @@ test('a size row has its name and width, a tick where the kit has a breakpoint',
 });
 
 test('the shown size in More is current, any other row plain', () => {
-  const found = rows(docked({ ...CHOICE, view: 1920 }));
-  assert.ok(found.get(1920)?.includes('aria-current="true"'));
+  const found = rows(docked({ ...CHOICE, view: 1440 }));
+  assert.ok(found.get(1440)?.includes('aria-current="true"'));
   assert.equal(count([...found.values()].join(''), 'aria-current'), 1);
   const plain = [...rows(docked({ ...CHOICE, view: 1000 })).values()].join('');
   assert.equal(count(plain, 'aria-current'), 0);
@@ -292,5 +293,5 @@ test('the shown size in More is current, any other row plain', () => {
 
 test('a row of More links a view and keeps the cards', () => {
   const found = rows(docked({ ...CHOICE, cards: 2 }));
-  assert.ok(found.get(1920)?.includes(escapeHtml('width=390&view=1920&cards=2')));
+  assert.ok(found.get(1440)?.includes(escapeHtml('width=390&view=1440&cards=2')));
 });

@@ -1,4 +1,4 @@
-// The Claude tab's foot (plan 18, task D): which chosen variant Apply acts on, and when it can.
+// The Chat tab's foot (plan 18, task D): which chosen variant Apply acts on, and when it can.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

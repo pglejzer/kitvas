@@ -1,4 +1,4 @@
-// `kitvas studio [slug] [--kit <id>] [--open]`: start the project's studio when needed and print its
+// `kitvas studio [slug] [--kit <id>] [--width <preset>] [--open]`: start the project's studio when needed and print its
 // address; the link opens the draft or the kit's page, and `--open` opens it in the default browser.
 // `status` and `stop`; `serve` runs the servers themselves and is what the detached process runs.
 
@@ -13,6 +13,7 @@ import {
   stopStudio,
   studioStatus,
   studioUrl,
+  WIDTHS,
 } from '../../../studio/index.ts';
 import { type Command, type CommandContext, defineCommand } from '../../registry.ts';
 
@@ -56,6 +57,7 @@ export type StudioCommandView =
   | { view: 'stop'; stopped: boolean; pid: number | null }
   | { view: 'serve'; url: string };
 
+const PRESETS: string[] = WIDTHS.map(String);
 const SUBCOMMANDS = ['start', 'status', 'stop', 'serve'];
 
 function projectOf(ctx: CommandContext): string {
@@ -79,6 +81,12 @@ async function start(
   project: string,
   slug: string | undefined,
 ): Promise<StudioCommandView> {
+  const width = ctx.flags.width;
+  if (width !== undefined && (slug === undefined || !PRESETS.includes(width))) {
+    throw new KitvasError('USAGE', {
+      detail: ctx.t('studio.cli.widthInvalid', { widths: PRESETS.join(', ') }),
+    });
+  }
   if (slug !== undefined) {
     if (!isSlug(slug)) {
       throw new KitvasError('USAGE', { detail: ctx.t('drafts.usage.slugInvalid', { name: slug }) });
@@ -89,7 +97,8 @@ async function start(
   const lifecycle = deps.lifecycle(project);
   const studio = await ensureStudio(lifecycle);
   const kit = ctx.flags.kit;
-  const page = slug ? `/drafts/${slug}` : kit ? `/kit/${kit}` : '/';
+  const draftPath = slug && `/drafts/${slug}${width ? `?width=${width}` : ''}`;
+  const page = draftPath || (kit ? `/kit/${kit}` : '/');
   const link = await openLink(lifecycle, page);
   // The browser opens only once the studio answers and the code exists, so it never lands on a
   // dead address.
@@ -101,7 +110,7 @@ async function start(
     port: studio.port,
     pid: studio.pid,
     version: studio.version,
-    draftUrl: slug ? `${studio.url}/drafts/${slug}` : null,
+    draftUrl: draftPath ? `${studio.url}${draftPath}` : null,
     openUrl: link.url,
     fallbackUrl: link.fallbackUrl,
     opened,

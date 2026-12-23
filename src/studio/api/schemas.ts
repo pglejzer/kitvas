@@ -7,6 +7,7 @@ import { JobSchema } from '../jobs/job.ts';
 import { PAGE_PATH } from '../security/open-links.ts';
 import { BuildEventSchema, SourceEventSchema } from './edit/edit-schemas.ts';
 import { FlowsEventSchema } from './flows/flow-schemas.ts';
+import { ToolNameSchema, WaitSecondsSchema } from './requests/request-schemas.ts';
 import { DraftsEventSchema } from './trash/trash-schemas.ts';
 
 export const NoParams = z.strictObject({});
@@ -56,8 +57,13 @@ export const VersionSchema = z.strictObject({
   states: StatesSchema,
   /** The full check's screenshot below the version's `build/` (`shots/filled-1280.png`); `null` without one. */
   shot: z.string().nullable(),
-  /** The last full check's counts; `null` when the version was never checked. */
-  check: z.strictObject({ fix: z.number().int(), review: z.number().int() }).nullable(),
+  /**
+   * The last full check's counts, and `partly` when it skipped a check; `null` when the version was
+   * never checked.
+   */
+  check: z
+    .strictObject({ fix: z.number().int(), review: z.number().int(), partly: z.boolean() })
+    .nullable(),
 });
 
 export const OpenApiSchema = z.record(z.string(), z.unknown());
@@ -84,9 +90,10 @@ export const StudioEventSchema = z.discriminatedUnion('event', [
   z.strictObject({ event: z.literal('reset'), id: z.string(), data: z.strictObject({}) }),
 ]);
 
-/** How long a take waits for a note when none waits: whole seconds, 0 to 600; absent is 0. */
+/** A take of `kitvas inbox`; `tool` names the AI tool that reads what it prints. */
 export const TakeNotesSchema = z.strictObject({
-  timeout: z.number().int().min(0).max(600).optional(),
+  timeout: WaitSecondsSchema,
+  tool: ToolNameSchema.optional(),
 });
 
 export const LinkRequestSchema = z.strictObject({ path: z.string().regex(PAGE_PATH) });

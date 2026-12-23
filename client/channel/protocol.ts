@@ -60,6 +60,13 @@ export const MAX_FLASH = 24;
 /** The most linked elements one `links` names. */
 export const MAX_LINKS = 200;
 
+/** The longest address a `press` carries. */
+const MAX_HREF = 2000;
+
+/** An address of the prototype itself, `/…`; `//host` and `https:` are another site's. */
+export const isPageAddress = (href: string): boolean =>
+  href.startsWith('/') && !href.startsWith('//');
+
 /** The elements one `flash` names: each id once, the first `MAX_FLASH` (a longer list is refused). */
 export function flashIds(ids: readonly string[]): string[] {
   return [...new Set(ids)].slice(0, MAX_FLASH);
@@ -123,8 +130,8 @@ export type FrameMessage =
     }
   | { kitvas: 1; channel: string; type: 'example'; shown: boolean; height: number }
   /**
-   * The answer to a `swap` that did not end in `ready`. `scroll`: where the page is scrolled, sent
-   * with `failed` so the page loaded again opens there.
+   * The answer to a `swap` that did not end in `ready`, and to every `leave`. `scroll`: where the
+   * page is scrolled, sent with `failed` so the page loaded again opens there.
    */
   | { kitvas: 1; channel: string; type: 'swap'; live: number; step: SwapStep; scroll?: Scroll }
   /**
@@ -144,8 +151,12 @@ export type FrameMessage =
       held: { width: number; height: number };
       ground: Ground | null;
     }
-  /** A press landed on the linked element `id` (a player's frame; the page does not hear it). */
+  /**
+   * A press in a player's frame (the page does not hear it): on the linked element `id`, or on a
+   * link to the address `href`.
+   */
   | { kitvas: 1; channel: string; type: 'press'; id: string }
+  | { kitvas: 1; channel: string; type: 'press'; href: string }
   | EditFrameMessage
   | CanvasFrameMessage
   | LiveFrameMessage;
@@ -174,6 +185,12 @@ export type StudioMessage =
    * names the build's draft script (ADR 0102): a page whose render came from it takes the sheet.
    */
   | { kitvas: 1; channel: string; type: 'swap'; live: number; script?: string }
+  /**
+   * The page is about to be loaded again for build `live`: the frame answers at once with `swap`,
+   * `failed` and its scroll. A type of its own: a frame built by an older kitvas ignores it, while
+   * a field on `swap` would make it take its own version's files.
+   */
+  | { kitvas: 1; channel: string; type: 'leave'; live: number }
   /** The elements whose press leads to another screen: the frame catches a press on them. */
   | { kitvas: 1; channel: string; type: 'links'; ids: string[] }
   | EditStudioMessage
@@ -334,7 +351,13 @@ export function parseFrameMessage(data: unknown, channel: string): FrameMessage 
     return { kitvas: 1, channel, type: 'box', width, height, reach, thing, held: inner, ground };
   }
   if (message.type === 'press') {
-    const { id } = message;
+    const { id, href } = message;
+    if (href !== undefined) {
+      if (typeof href !== 'string' || href.length > MAX_HREF || !isPageAddress(href)) {
+        return undefined;
+      }
+      return { kitvas: 1, channel, type: 'press', href };
+    }
     return typeof id === 'string' && ELEMENT_ID.test(id)
       ? { kitvas: 1, channel, type: 'press', id }
       : undefined;
@@ -382,6 +405,11 @@ export function parseStudioMessage(data: unknown, channel: string): StudioMessag
     return typeof script === 'string' && SCRIPT_NAME.test(script)
       ? { kitvas: 1, channel, type: 'swap', live, script }
       : { kitvas: 1, channel, type: 'swap', live };
+  }
+  if (message.type === 'leave') {
+    return isCount(message.live)
+      ? { kitvas: 1, channel, type: 'leave', live: message.live }
+      : undefined;
   }
   if (message.type === 'flash') {
     const { ids } = message;

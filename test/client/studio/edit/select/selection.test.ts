@@ -161,3 +161,15 @@ test('a frame drops from the selection only the elements it would draw', () => {
   // A frame that drew nothing says nothing about what is gone.
   assert.deepEqual(keptSelection([gone, amount.id], [], null), [gone, amount.id]);
 });
+
+test("after a tool's change the element around stands for one that left", () => {
+  const chart = 'sections/Overview:Band/Stack/Chart';
+  const around = 'sections/Overview:Band/Stack';
+  const root = 'sections/Overview:Band';
+  const has = (...ids: string[]) => ids.map((each) => ({ ...hero, id: each }));
+  assert.deepEqual(keptSelection([chart], has(root, around), null, true), [around]);
+  // Two levels gone, and each element once.
+  assert.deepEqual(keptSelection([chart, root], has(root), null, true), [root]);
+  // The whole section is gone: nothing stands for it.
+  assert.deepEqual(keptSelection([chart], has('sections/Hero:section'), null, true), []);
+});

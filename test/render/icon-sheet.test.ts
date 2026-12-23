@@ -84,6 +84,7 @@ test('a catalog with a sheet renders it under its own key, after the examples', 
     components: ['Button', 'Icon'],
     examples: [{ key: 'Button.1', code: '<Button>Save</Button>' }],
     sheet,
+    unmarked: [],
   });
   assert.ok(
     source.includes(
@@ -102,6 +103,7 @@ test('a catalog without a sheet is the same as before', () => {
     providers: [],
     components: ['Button'],
     examples: [{ key: 'Button.1', code: '<Button>Save</Button>' }],
+    unmarked: [],
   };
   const source = catalogMountSource(input);
   assert.equal(catalogMountSource({ ...input, sheet: undefined }), source);

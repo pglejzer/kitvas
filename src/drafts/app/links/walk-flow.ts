@@ -1,9 +1,11 @@
 // The order of a flow's screens, worked out without a browser (flows design, "Flows"): from the
 // start, breadth first over the links; within a draft, its links in the order of their elements in
-// the source (layout section order, then the element's place in `build/json/ids.json`). A link counts
-// in every state of its draft. Each (draft, state) appears once, where it is first reached.
+// the source (layout section order, then the element's place in `build/json/ids.json`), then the
+// addresses its pages link to. The screens of routes nothing led to follow, in the table's order. A
+// link counts in every state of its draft. Each (draft, state) appears once, where it is first
+// reached.
 
-import { type Flow, type LinkTarget, z } from '../../../shared/index.ts';
+import { type Flow, type LinkTarget, matchRoute, z } from '../../../shared/index.ts';
 import { latestVersion } from '../../domain/draft.ts';
 import { parseLayout } from '../../domain/layout.ts';
 import { pascalCase, versionFolder } from '../../domain/names.ts';
@@ -11,6 +13,7 @@ import type { DraftStore } from '../../ports/draft-store.ts';
 import { loadDraft } from '../load-draft.ts';
 import { versionInfo } from '../version-info.ts';
 import { builtIds } from '../view.ts';
+import { pageAddresses } from './addresses.ts';
 import {
   type LinkProblem,
   linkProblem,
@@ -21,8 +24,15 @@ import { type LinkNow, linksNow } from './links.ts';
 
 export type Stop = { draft: string; state: string };
 export type BrokenLink = { draft: string; element: string; to: LinkTarget; problem: LinkProblem };
+/** A route whose screen is gone. */
+export type GoneRoute = { path: string; to: LinkTarget; problem: TargetProblem };
 /** `start`: what is wrong with the place the flow starts at, `null` when nothing. */
-export type FlowWalk = { screens: Stop[]; broken: BrokenLink[]; start: TargetProblem | null };
+export type FlowWalk = {
+  screens: Stop[];
+  broken: BrokenLink[];
+  gone: GoneRoute[];
+  start: TargetProblem | null;
+};
 
 const IdsSchema = z.object({
   ids: z.record(z.string(), z.object({ line: z.number(), column: z.number() })),
@@ -68,9 +78,15 @@ function orderedLinks(drafts: DraftStore, slug: string, latest: number): LinkNow
 const latestOf = (drafts: DraftStore, slug: string): number =>
   latestVersion(loadDraft(drafts, slug));
 
-export function walkFlow(drafts: DraftStore, start: LinkTarget): FlowWalk {
-  const wrong = targetProblem(drafts, start);
-  if (wrong !== null) return { screens: [], broken: [], start: wrong };
+export function walkFlow(drafts: DraftStore, flow: Pick<Flow, 'start' | 'routes'>): FlowWalk {
+  const gone: GoneRoute[] = [];
+  const open = flow.routes.filter((route) => {
+    const problem = targetProblem(drafts, route.to);
+    if (problem !== null) gone.push({ ...route, problem });
+    return problem === null;
+  });
+  const wrong = targetProblem(drafts, flow.start);
+  if (wrong !== null) return { screens: [], broken: [], gone, start: wrong };
   const screens: Stop[] = [];
   const broken: BrokenLink[] = [];
   const expanded = new Set<string>();
@@ -81,33 +97,56 @@ export function walkFlow(drafts: DraftStore, start: LinkTarget): FlowWalk {
       screens.push({ draft: to.draft, state });
     }
   };
-  reach(start);
   // The list grows while it is read: a screen reached is read after the ones before it.
-  for (const { draft } of screens) {
-    if (expanded.has(draft)) continue;
-    expanded.add(draft);
-    const latest = latestOf(drafts, draft);
-    const built = builtIds(drafts, draft, latest);
-    for (const link of orderedLinks(drafts, draft, latest)) {
-      const problem = linkProblem(drafts, link, built);
-      if (problem === null) reach(link.to);
-      else {
-        broken.push({ draft, element: link.current ?? link.element, to: link.to, problem });
+  const read = (): void => {
+    for (const { draft } of screens) {
+      if (expanded.has(draft)) continue;
+      expanded.add(draft);
+      const latest = latestOf(drafts, draft);
+      const built = builtIds(drafts, draft, latest);
+      for (const link of orderedLinks(drafts, draft, latest)) {
+        const problem = linkProblem(drafts, link, built);
+        if (problem === null) reach(link.to);
+        else {
+          broken.push({ draft, element: link.current ?? link.element, to: link.to, problem });
+        }
+      }
+      for (const address of pageAddresses(drafts, draft, latest)) {
+        const route = matchRoute(open, address);
+        if (route !== null) reach(route.to);
       }
     }
-  }
-  return { screens, broken, start: null };
+  };
+  reach(flow.start);
+  read();
+  for (const route of open) reach(route.to);
+  read();
+  return { screens, broken, gone, start: null };
 }
 
-/** How many parts of a walk are broken: its broken links, and the start when that is broken. */
-export const brokenCount = (walk: Pick<FlowWalk, 'broken' | 'start'>): number =>
-  walk.broken.length + (walk.start === null ? 0 : 1);
+/** How many parts of a walk are broken: its links, its routes, and the start when that is. */
+export const brokenCount = (walk: Pick<FlowWalk, 'broken' | 'gone' | 'start'>): number =>
+  walk.broken.length + walk.gone.length + (walk.start === null ? 0 : 1);
 
-/** A flow with the number of its screens and of its broken parts. */
+/** The drafts a flow holds: those its walk reaches, its start and the screens of its routes. */
+export const flowSlugs = (flow: Flow, walk: Pick<FlowWalk, 'screens'>): string[] => [
+  ...new Set([
+    ...walk.screens.map((stop) => stop.draft),
+    flow.start.draft,
+    ...flow.routes.map((route) => route.to.draft),
+  ]),
+];
+
+/** A flow with its drafts, the number of its screens and of its broken parts. */
 export function flowSummary(
   drafts: DraftStore,
   flow: Flow,
-): Flow & { screens: number; broken: number } {
-  const walk = walkFlow(drafts, flow.start);
-  return { ...flow, screens: walk.screens.length, broken: brokenCount(walk) };
+): Flow & { screens: number; broken: number; drafts: string[] } {
+  const walk = walkFlow(drafts, flow);
+  return {
+    ...flow,
+    screens: walk.screens.length,
+    broken: brokenCount(walk),
+    drafts: flowSlugs(flow, walk),
+  };
 }

@@ -11,7 +11,7 @@ You are a first-time viewer of a finished page. You have no shell and you did no
 
 ## Input
 
-Your prompt holds the absolute paths of the shots, of the brief, of the critic rules, of the rules against a generic look, of the guideline book's entries, of the project's decisions when there are any, and of the notes file to write. Read the critic rules first. For a flow it holds several screens in order, each with its shots and brief, and the links in words.
+Your prompt holds the absolute paths of the shots, of the brief, of the critic rules, of the rules against a generic look, of the guideline book's entries, of the project's decisions when there are any, and of the notes file to write. A rework adds the original's shots: then write the part `Against the original` first. Read the critic rules first. For a flow it holds several screens in order, each with its shots and brief, and the links in words.
 
 ## Work
 

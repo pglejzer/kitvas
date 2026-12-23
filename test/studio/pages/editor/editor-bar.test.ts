@@ -17,7 +17,7 @@ const DRAFT: Draft = {
   slug: 'shop',
   title: 'Shop',
   kind: 'screen',
-  kit: { id: 'kitvas-ui', version: '1.6.0', hash: 'a'.repeat(64) },
+  kit: { id: 'kitvas-ui', version: '1.7.0', hash: 'a'.repeat(64) },
   createdAt: '2026-11-22T10:00:00.000Z',
   versions: [
     { number: 1, createdAt: '2026-11-22T10:00:00.000Z' },
@@ -176,6 +176,9 @@ test('the findings say what the checks found and open the Checks pane', () => {
   const unchecked = bar({ status: { kind: 'notChecked' } });
   assert.ok(unchecked.includes(t('studio.status.notChecked')));
   assert.ok(!/data-bar-findings[^>]*>[^<]*<span class="k-dot" data-state/.test(unchecked));
+  const partly = bar({ status: { kind: 'checked', fix: 0, review: 0, partly: true } });
+  assert.ok(partly.includes(t('studio.status.partly')));
+  assert.ok(!/data-bar-findings[^>]*>[^<]*<span class="k-dot" data-state/.test(partly));
 });
 
 // As an editor's Present button: always there, so the first link needs no reload to be played,

@@ -161,6 +161,7 @@ async function pageSteps(deps: VerifyDeps, input: PageInput): Promise<PageSteps>
       inspect,
       bundler,
       forwards: isWritten(loaded) ? components : [],
+      compiled: ['npm', 'repo'].includes(loaded.kit.source.type),
       components,
       tokens: loaded.tokens,
       ...pages('render'),
@@ -244,28 +245,36 @@ function withoutRepeats(issues: VerifyIssue[]): VerifyIssue[] {
 }
 
 /**
- * Adds `className` after what the `styling` of each named entry lists, in a project kit's kit.json
- * as it is on disk, so no default of the contract leaks into it; nothing else changes. A built-in
- * kit is not the project's to change, and an addition has no entry there. True when it wrote.
+ * Changes the `styling` of each named entry in a project kit's kit.json as it is on disk, so no
+ * default of the contract leaks into it; nothing else changes. `className` is added after what the
+ * entry lists, or taken away. A built-in kit is not the project's to change, and an addition has no
+ * entry there. True when it wrote.
  */
-function addClassName(deps: VerifyDeps, kitId: string, names: readonly string[]): boolean {
+function setClassName(
+  deps: VerifyDeps,
+  kitId: string,
+  names: readonly string[],
+  take: 'add' | 'remove',
+): boolean {
   const files = deps.kits.read(kitId);
   const json = files?.project === undefined ? undefined : files.kitJson;
   if (!isRecord(json) || !Array.isArray(json.components)) return false;
-  let added = false;
+  let changed = false;
   const components = json.components.map((entry: unknown) => {
     if (!isRecord(entry) || typeof entry.name !== 'string' || !names.includes(entry.name)) {
       return entry;
     }
-    added = true;
+    changed = true;
     const styling: unknown[] = Array.isArray(entry.styling) ? entry.styling : [];
-    return { ...entry, styling: [...styling, 'className'] };
+    const next =
+      take === 'add' ? [...styling, 'className'] : styling.filter((one) => one !== 'className');
+    return { ...entry, styling: next };
   });
-  if (added) {
+  if (changed) {
     const text = `${JSON.stringify({ ...json, components }, null, 2)}\n`;
     deps.kitWriter.writeText(kitId, 'kit.json', text);
   }
-  return added;
+  return changed;
 }
 
 const exampleKeys = (issues: VerifyIssue[]): Set<string> =>
@@ -327,8 +336,10 @@ export async function verifyKit(
       only: part,
     });
     // What `render` measured is kept in kit.json; the answer is the kit's as it is now.
-    const { takesClass } = page.render;
-    if (takesClass && addClassName(deps, kitId, takesClass)) loaded = loadKit(deps.kits, kitId);
+    const { takesClass, dropsClass } = page.render;
+    const added = takesClass !== undefined && setClassName(deps, kitId, takesClass, 'add');
+    const removed = dropsClass !== undefined && setClassName(deps, kitId, dropsClass, 'remove');
+    if (added || removed) loaded = loadKit(deps.kits, kitId);
     // A written kit has no variables of a design system to read: its `tokens` holds the names its
     // components use, and needs no browser.
     if (isWritten(loaded)) {

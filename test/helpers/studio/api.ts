@@ -14,7 +14,7 @@ export function apiDeps(overrides: Partial<ApiDeps> = {}): ApiDeps {
   return {
     drafts: shopDraft().store,
     kits: builtinKits(),
-    version: '1.6.0',
+    version: '1.7.0',
     startedAt: NOW.toISOString(),
     port: 5000,
     framePort: 5001,
@@ -31,6 +31,7 @@ export function apiDeps(overrides: Partial<ApiDeps> = {}): ApiDeps {
     links: createOpenLinks(),
     view: memoryViewStore(),
     flows: () => ({ schemaVersion: 1, flows: [] }),
+    saveFlows: () => undefined,
     ...overrides,
   };
 }

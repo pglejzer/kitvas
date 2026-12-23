@@ -46,8 +46,8 @@ test('a value or an option the version lacks adds no words', () => {
   assert.equal(captionWords([], { columns: '2' }, say), '');
 });
 
-test('the row ends with a note at the defaults, else Reset, and Make default where it can be made', () => {
-  assert.deepEqual(endParts(0, true), { note: true, reset: false, make: false });
-  assert.deepEqual(endParts(1, false), { note: false, reset: true, make: false });
-  assert.deepEqual(endParts(2, true), { note: false, reset: true, make: true });
+test('the menu ends with nothing at the defaults, else Reset, and Make default where it can be made', () => {
+  assert.deepEqual(endParts(0, true), { reset: false, make: false });
+  assert.deepEqual(endParts(1, false), { reset: true, make: false });
+  assert.deepEqual(endParts(2, true), { reset: true, make: true });
 });

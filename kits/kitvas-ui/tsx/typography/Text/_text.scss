@@ -1,0 +1,30 @@
+.kit-text {
+  font-size: var(--kit-font-size-md);
+  font-weight: var(--kit-font-weight-regular);
+  line-height: var(--kit-line-height-normal);
+
+  // `muted`, `danger` and `good` are for text on a ground, never on a soft fill (the kit's colour pairs).
+  &--muted {
+    color: var(--kit-color-ink-mid);
+  }
+
+  &--danger {
+    color: var(--kit-color-fix);
+  }
+
+  &--good {
+    color: var(--kit-color-good);
+  }
+
+  &--medium {
+    font-weight: var(--kit-font-weight-medium);
+  }
+
+  &--bold {
+    font-weight: var(--kit-font-weight-bold);
+  }
+
+  &--mono {
+    font-family: var(--kit-font-mono);
+  }
+}

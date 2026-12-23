@@ -89,8 +89,8 @@ Each row is one version, "Now" first, then older ones newest first. A row has:
 
 - a thumbnail (the check's shot cropped to the top, or a neutral box);
 - the name ("Now" or "Version N");
-- a status line: "No changes", "N changes, not saved", or "Saved HH:MM" with "All good", "N to fix", "N to review" or "Not checked";
-- a chip for the selected element: "Changed", "May have changed" or "Not here yet".
+- a status line: "No changes", "N changes, not saved", or "Saved HH:MM" with "All good", "Partly checked", "N to fix", "N to review" or "Not checked";
+- a chip for the selected element: "Changed", "Maybe changed" or "Not here yet".
 
 A version saved while the page is open slides in.
 
@@ -115,6 +115,6 @@ It opens the dialog "Bring back from version N". The dialog shows:
 | --- | --- |
 | Accept | Applies it as one undo step, "Brought back from version N", and selects the new element. Off when blocked. |
 | Cancel | Closes the dialog. The close icon and `Esc` do the same. |
-| Ask Claude | Shown only when blocked. Sends "Please bring the element <id> back as it was in version N ..." (cut at 1 000 characters). The toast says "Sent to Claude. See the Claude tab." or "The request to Claude was not sent." |
+| Ask Claude | Shown only when blocked. Sends "Please bring the element <id> back as it was in version N ..." (cut at 1 000 characters). The toast starts "Sent to Claude." and the answer shows in the Chat tab, or it says "The request to Claude was not sent." |
 
 The same dialog appears when you restore a lock that a file changed.

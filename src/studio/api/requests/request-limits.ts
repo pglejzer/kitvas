@@ -17,7 +17,23 @@ export const MAX_VARIANT_CHANGES = 40;
 export const MAX_VARIANT_LABEL = 60;
 export const MAX_ANSWER_BYTES = 64 * 1024;
 export const MAX_REQUEST_WORDS = 500;
-/** A `taken` request with no answer for this long waits again: Claude's session ended. */
+/** What a message of the talk may ask to be done with. */
+export const AI_MODELS = ['haiku', 'sonnet', 'opus', 'fable'] as const;
+export const AI_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+export const DEFAULT_AI = { model: 'sonnet', effort: 'medium' } as const;
+/** What the tool does now; each has its words in the studio (`ai.step.<step>`). */
+export const AI_STEPS = ['reading', 'kit', 'changing', 'checking'] as const;
+export const MAX_STEPS = 50;
+/** A team: the agents that share a message out, beside the one that leads (part 0). */
+export const MAX_PARTS = 4;
+export const PART_STATES = ['waiting', 'working', 'done', 'failed', 'stopped'] as const;
+export const MAX_PART_TITLE = 32;
+export const MAX_PART_TASK = 600;
+export const MAX_NOTE = 300;
+export const MAX_REQUEST_IMAGES = 4;
+/** A request `kitvas inbox` took waits again after this long with no answer: its session ended. */
 export const TAKEN_TIMEOUT_MS = 15 * 60 * 1_000;
+/** A message taken through `next` fails once its tool has not waited or called for this long. */
+export const TOOL_GONE_MS = 20_000;
 /** Claude counts as listening while a take waits, or for this long after one ended. */
 export const LISTEN_GRACE_MS = 15_000;

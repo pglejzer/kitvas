@@ -7,7 +7,7 @@ import type * as Angular from '@angular/compiler';
 export type PackageSource = {
   name: string;
   version: string;
-  /** File names directly in a folder of the package, sorted; [] when there is none. */
+  /** Names of the files and folders directly in a folder of the package, sorted; [] when there is none. */
   list(folder: string): string[];
   read(path: string): string | undefined;
 };

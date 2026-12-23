@@ -1,20 +1,25 @@
 // `kitvas flow …`: the project's click-through flows (`.kitvas/flows.json`): make one, remove one,
-// list them, or check one (its screens in order and every broken link on the way).
+// list them, set or remove the screen of an address, or check one (its screens in order, every
+// broken link on the way and the addresses with no screen).
 
 import {
-  type BrokenLink,
+  addFlow,
   brokenCount,
+  checkTarget,
+  type FlowMap,
+  type FlowWalk,
+  findFlow,
+  flowMap,
   flowSummary,
-  type Stop,
-  type TargetProblem,
-  targetProblem,
+  newFlow,
+  setRoute,
   walkFlow,
 } from '../../../drafts/index.ts';
 import {
   type Flow,
-  FlowSchema,
   KitvasError,
-  MAX_FLOWS,
+  type LinkTarget,
+  ROUTE_PATH,
   readFlows,
   type Translate,
   writeFlows,
@@ -27,9 +32,15 @@ export type FlowView =
   | { flow: Flow }
   | { id: string }
   | { flows: (Flow & { screens: number; broken: number })[] }
-  | { id: string; screens: Stop[]; broken: BrokenLink[]; start: TargetProblem | null };
+  | { id: string; path: string; to: LinkTarget | null; before: LinkTarget | null }
+  | ({ id: string; missing: FlowMap['missing'] } & FlowWalk);
 
 function renderView(data: FlowView, t: Translate): string {
+  if ('path' in data) {
+    return data.to === null
+      ? t('flow.route.removed', { id: data.id, path: data.path })
+      : t('flow.route.set', { id: data.id, path: data.path, to: targetText(data.to) });
+  }
   if ('flow' in data)
     return t('flow.new.ok', { id: data.flow.id, start: targetText(data.flow.start) });
   if ('flows' in data) {
@@ -59,8 +70,20 @@ function renderView(data: FlowView, t: Translate): string {
       }),
     );
   }
+  for (const route of data.gone) {
+    lines.push(
+      t('flow.check.gone', {
+        path: route.path,
+        to: targetText(route.to),
+        problem: t(`link.problem.${route.problem}`),
+      }),
+    );
+  }
   if (data.start !== null) {
     lines.push(t('flow.check.start', { problem: t(`link.problem.${data.start}`) }));
+  }
+  for (const { path, from } of data.missing) {
+    lines.push(t('flow.check.missing', { path, from: from.join(', ') }));
   }
   if (brokenCount(data) === 0) {
     lines.push(t('flow.check.ok', { id: data.id, screens: data.screens.length }));
@@ -69,7 +92,6 @@ function renderView(data: FlowView, t: Translate): string {
 }
 
 export function createFlowCommand(deps: DraftDeps) {
-  const invalid = (detail: string) => new KitvasError('FLOW_INVALID', { detail });
   return defineCommand<FlowView>({
     name: 'flow',
     summary: 'command.flow.summary',
@@ -87,33 +109,41 @@ export function createFlowCommand(deps: DraftDeps) {
             throw new KitvasError('USAGE', { detail: ctx.t('flow.usage.new') });
           }
           const drafts = openDrafts(deps, ctx);
-          const made = FlowSchema.safeParse({
+          const flow = newFlow({
             id,
             name: name.trim(),
             start: { draft: start, ...(state === undefined ? {} : { state }) },
           });
-          if (!made.success) {
-            const first = made.error.issues[0];
-            throw invalid(`${first?.path.join('.') ?? ''}: ${first?.message ?? ''}`);
-          }
-          const { data: flow } = made;
-          if (targetProblem(drafts, flow.start) !== null) {
-            throw invalid(`"${start}" is not a draft that can start a flow, or has no such state`);
-          }
-          const file = readFlows(ctx.cwd);
-          if (file.flows.some((one) => one.id === flow.id)) throw invalid(`flow "${id}" exists`);
-          if (file.flows.length >= MAX_FLOWS)
-            throw invalid(`a project keeps at most ${MAX_FLOWS} flows`);
-          writeFlows(ctx.cwd, { ...file, flows: [...file.flows, flow] });
+          writeFlows(ctx.cwd, addFlow(drafts, readFlows(ctx.cwd), flow));
           return { flow };
+        }
+        case 'route': {
+          const [, , typed, target] = ctx.positionals;
+          const { remove, state } = ctx.flags;
+          if (id === undefined || typed === undefined || (!remove && target === undefined)) {
+            throw new KitvasError('USAGE', { detail: ctx.t('flow.usage.route') });
+          }
+          // Git Bash on Windows rewrites an argument that starts with a slash into a file path.
+          const path = typed.startsWith('/') ? typed : `/${typed}`;
+          if (!ROUTE_PATH.test(path)) {
+            const detail = ctx.t('studio.edit.screens.badAddress');
+            throw new KitvasError('FLOW_INVALID', { detail });
+          }
+          const drafts = openDrafts(deps, ctx);
+          const to: LinkTarget | null =
+            remove || target === undefined
+              ? null
+              : { draft: target, ...(state === undefined ? {} : { state }) };
+          if (to !== null) checkTarget(drafts, to);
+          const { file, before } = setRoute(readFlows(ctx.cwd), id, path, to);
+          writeFlows(ctx.cwd, file);
+          return { id, path, to, before };
         }
         case 'remove': {
           const wanted = needId();
           requireWorkspace(ctx);
           const file = readFlows(ctx.cwd);
-          if (!file.flows.some((one) => one.id === wanted)) {
-            throw new KitvasError('FLOW_NOT_FOUND', { id: wanted });
-          }
+          findFlow(file, wanted);
           writeFlows(ctx.cwd, { ...file, flows: file.flows.filter((one) => one.id !== wanted) });
           return { id: wanted };
         }
@@ -126,9 +156,9 @@ export function createFlowCommand(deps: DraftDeps) {
         case 'check': {
           const wanted = needId();
           const drafts = openDrafts(deps, ctx);
-          const flow = readFlows(ctx.cwd).flows.find((one) => one.id === wanted);
-          if (flow === undefined) throw new KitvasError('FLOW_NOT_FOUND', { id: wanted });
-          return { id: wanted, ...walkFlow(drafts, flow.start) };
+          const flow = findFlow(readFlows(ctx.cwd), wanted);
+          const { missing } = flowMap(drafts, flow);
+          return { id: wanted, ...walkFlow(drafts, flow), missing };
         }
         default:
           throw new KitvasError('USAGE', {

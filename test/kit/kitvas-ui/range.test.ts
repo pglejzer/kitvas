@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fixRange, moveThumb } from '../../../kits/kitvas-ui/tsx/input/range.ts';
+import { fixRange, moveThumb } from '../../../kits/kitvas-ui/tsx/shared/range/range.ts';
 
 test('a range in order stays as it is', () => {
   assert.deepEqual(fixRange('2026-12-12', '2026-12-20'), {

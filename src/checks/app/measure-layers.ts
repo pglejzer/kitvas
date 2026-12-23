@@ -4,7 +4,7 @@
 // context of its own, and is closed at the end whatever happens.
 
 import { type BuildError, buildDraft, type RenderDeps } from '../../render/index.ts';
-import { DEEP_VIEWPORTS, TABLET_VIEWPORT } from '../domain/page/facts.ts';
+import { DEEP_VIEWPORTS, TABLET_VIEWPORT, WIDE_VIEWPORT } from '../domain/page/facts.ts';
 import type { LayerFacts } from '../domain/page/layers.ts';
 import { VIEWPORTS } from '../domain/page/page.ts';
 import type { Browser } from '../ports/browser.ts';
@@ -30,7 +30,7 @@ export type MeasureLayersInput = {
 };
 
 /** The sizes the checks visit; a width they know is walked at their height. */
-const KNOWN_SIZES = [...VIEWPORTS, TABLET_VIEWPORT, ...DEEP_VIEWPORTS];
+const KNOWN_SIZES = [...VIEWPORTS, TABLET_VIEWPORT, WIDE_VIEWPORT, ...DEEP_VIEWPORTS];
 /** Any other width is walked at the laptop's height. */
 const OTHER_HEIGHT = 900;
 const CANNOT = 'this browser cannot walk the layers of a page';

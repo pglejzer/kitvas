@@ -129,6 +129,62 @@ test('with the class probe on, a component with an id also gets its id as a clas
   );
 });
 
+/** Passes its rest props to a fragment; throws when it has any and does not hold exactly one element. */
+function Group({ children, ...rest }: { children?: import('react').ReactNode }) {
+  const only = React.Children.count(children) === 1 && React.isValidElement(children);
+  if (Object.keys(rest).length > 0 && !only) throw new Error('a group takes no props here');
+  return React.createElement(React.Fragment, rest, children);
+}
+
+const twoItems = () => [
+  el('li', { children: 'a' }, at(3, 3), 'a'),
+  el('main', { children: 'b' }, at(1, 1), 'b'),
+];
+const ITEMS_HTML = '<li data-ks="a:main/li">a</li><main data-ks="a:main">b</main>';
+
+test('a kit component listed unmarked gets no id, no class and no previewed prop, and is still recorded', () => {
+  const scope = globalThis as Record<string, unknown>;
+  const kitBefore = scope.__KITVAS_KIT__;
+  try {
+    scope.__KITVAS_KIT__ = { Group, Button };
+    scope.__KITVAS_UNMARKED__ = ['Group'];
+    scope.__KITVAS_USAGE__ = undefined;
+    assert.equal(html(el(Group, { children: twoItems() }, at(4, 3))), ITEMS_HTML);
+    // The class probe and a previewed prop reach it no more than the id.
+    scope.__KITVAS_CLASS_PROBE__ = true;
+    scope.__KITVAS_PROPS__ = new Map([['a:main/Fragment', { title: 'bright' }]]);
+    assert.equal(html(el(Group, { children: twoItems() }, at(4, 3))), ITEMS_HTML);
+    // Its usage is recorded, as for any kit component with an id.
+    const used = [...(scope.__KITVAS_USAGE__ as Map<string, { component: string }>).values()];
+    assert.ok(used.some((one) => one.component === 'Group'));
+    // A component not listed is marked as before.
+    assert.equal(
+      html(el(Button, { children: 'Go' }, at(2, 3))),
+      '<button data-ks="a:main/Button" class="a:main/Button">Go</button>',
+    );
+  } finally {
+    scope.__KITVAS_KIT__ = kitBefore;
+    scope.__KITVAS_UNMARKED__ = undefined;
+    scope.__KITVAS_CLASS_PROBE__ = undefined;
+    scope.__KITVAS_PROPS__ = undefined;
+    scope.__KITVAS_USAGE__ = undefined;
+  }
+});
+
+test('the same component not listed is marked, and throws', () => {
+  const scope = globalThis as Record<string, unknown>;
+  const kitBefore = scope.__KITVAS_KIT__;
+  try {
+    scope.__KITVAS_KIT__ = { Group };
+    scope.__KITVAS_UNMARKED__ = ['Other'];
+    assert.throws(() => html(el(Group, { children: twoItems() }, at(4, 3))));
+  } finally {
+    scope.__KITVAS_KIT__ = kitBefore;
+    scope.__KITVAS_UNMARKED__ = undefined;
+    scope.__KITVAS_USAGE__ = undefined;
+  }
+});
+
 test('kit components the draft renders are recorded with their plain props', () => {
   const scope = globalThis as Record<string, unknown>;
   scope.__KITVAS_KIT__ = { Button, ICONS: {} };

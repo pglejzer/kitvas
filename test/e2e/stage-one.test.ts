@@ -227,7 +227,7 @@ async function buildAndCheck(box: Sandbox, version: number, s: TestContext): Pro
   assert.equal(report.summary.fix, 0);
 
   const shots = STATE_IDS.flatMap((state) =>
-    [390, 1280].map((width) => `build/shots/${state}-${width}.png`),
+    [390, 1280, 1920].map((width) => `build/shots/${state}-${width}.png`),
   );
   assert.deepEqual(
     report.shots.map((shot) => shot.file),

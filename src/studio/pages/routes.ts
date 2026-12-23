@@ -16,7 +16,8 @@ import { galleryPage } from './gallery.ts';
 import { doctorPage } from './info/doctor.ts';
 import { guidePage } from './info/guide.ts';
 import { shortcutsPage } from './info/shortcuts.ts';
-import { kitListPage, kitPage } from './kit/kit-page.ts';
+import { kitListPage } from './kit/kit-list-page.ts';
+import { kitPage } from './kit/kit-page.ts';
 import { kitUnreadablePage } from './kit/kit-unreadable.ts';
 import { playPage } from './play/play-page.ts';
 import type { Skin } from './skin.ts';
@@ -91,7 +92,7 @@ export function pageRoutes(given: PageDeps): PageRoute[] {
       id: 'kits',
       path: '/kit',
       params: NoParams,
-      handle: ({ host, nonce }) => kitListPage(deps, { host, nonce }),
+      handle: ({ query, host, nonce }) => kitListPage(deps, { query, host, nonce }),
     }),
     pageRoute({
       id: 'kit',

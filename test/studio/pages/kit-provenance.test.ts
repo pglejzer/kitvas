@@ -19,7 +19,7 @@ function builtinPage(project: string): string {
     t,
     skin: '/* skin */',
     frame: { port: 5001, key: 'k3y' },
-    version: '1.6.0',
+    version: '1.7.0',
     projectKit: () => 'kitvas-ui',
   });
   const route = routes.find((candidate) => candidate.id === 'kit');
@@ -56,34 +56,39 @@ function writeVerify(project: string, overrides: Partial<VerifyFile>): void {
   writeFileSync(join(dir, VERIFY_FILE), JSON.stringify(file));
 }
 
+/** The verification card of a page; empty when there is none. */
+const cardOf = (text: string): string =>
+  /<section class="[^"]*" data-kit-provenance[\s\S]*?<\/section>/.exec(text)?.[0] ?? '';
+
 test('the page names the source and says the kit was never verified', () => {
   const text = builtinPage(tempDir('kitvas-project-'));
-  assert.ok(text.includes('<span class="kit-lead-line" data-kit-source>Built in</span>'));
+  assert.ok(text.includes('<span data-kit-source>Built in</span>'));
+  const card = cardOf(text);
+  assert.ok(card.includes('<h2 id="kit-verify">Verification</h2>'));
   assert.ok(
-    text.includes(
-      '<span class="kit-lead-line k-quiet" data-verify="never">Not verified yet. Run this command to verify it.</span>',
+    card.includes(
+      '<p class="k-quiet" data-verify="never">Not verified yet. Run this command to verify it.</p>',
     ),
   );
   assert.ok(
-    text.includes(
+    card.includes(
       '<div class="kit-cmd"><div class="k-cmd"><code>node &lt;plugin folder&gt;/scripts/kitvas.ts kit verify kitvas-ui</code>',
     ),
   );
+  assert.ok(!card.includes('<li'), 'no list without problems');
   assert.ok(!text.includes('&quot;kitvas kit verify'), 'the command is a box, not a quoted phrase');
 });
 
-test('a passed verification shows its date', () => {
+test('a passed verification shows its date among the facts and no card', () => {
   const project = tempDir('kitvas-project-');
   writeVerify(project, {});
-  assert.ok(
-    builtinPage(project).includes(
-      '<span class="kit-lead-line k-quiet" data-verify="passed">Verified on 2026-11-23.</span>',
-    ),
-  );
-  assert.ok(!builtinPage(project).includes('class="kit-cmd"'), 'a passed kit needs no command');
+  const text = builtinPage(project);
+  assert.ok(text.includes('<span data-verify="passed">Verified on 2026-11-23</span>'));
+  assert.equal(cardOf(text), '');
+  assert.ok(!text.includes('class="kit-cmd"'), 'a passed kit needs no command');
 });
 
-test('a failed verification shows the count and each problem in words', () => {
+test('a failed verification has one card: the sentence, the command and each problem', () => {
   const project = tempDir('kitvas-project-');
   writeVerify(project, {
     valid: false,
@@ -104,13 +109,14 @@ test('a failed verification shows the count and each problem in words', () => {
     ],
   });
   const text = builtinPage(project);
+  assert.equal(text.split('data-kit-provenance').length - 1, 1);
+  const card = cardOf(text);
   assert.ok(
-    text.includes(
-      '<span class="kit-lead-line k-fix" data-verify="failed">Verification found 1 problem(s).',
-    ),
+    card.includes('<p class="k-fix" data-verify="failed">Verification found 1 problem(s).'),
   );
+  assert.ok(card.includes('kit verify kitvas-ui</code>'));
   assert.ok(
-    text.includes(
+    card.includes(
       '<li data-verify-step="render">Example Button.1 did not render. <code>components.0.examples.0</code></li>',
     ),
   );

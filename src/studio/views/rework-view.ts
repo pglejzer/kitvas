@@ -1,7 +1,7 @@
 // What the studio shows of a rework's original ("version 0"): which picture, how many problems,
 // and how many of them the current version fixed. Pure; the page reads the files.
 
-import type { Before } from '../../checks/index.ts';
+import { type Before, countedProblems } from '../../checks/index.ts';
 
 /** The `rework` block of a version's checks.json: the original's problems fixed and left. */
 export type ReworkScore = { fixed: number; left: number };
@@ -24,10 +24,7 @@ export function nearestShotWidth(widths: number[], width: number): number | null
 
 /** The picture of a URL original is its shot nearest to the studio width; else its first image. */
 export function originalView(before: Before, width: number): OriginalView {
-  const problems =
-    before.problems === null
-      ? null
-      : Object.values(before.problems.counts).reduce((sum, count) => sum + count, 0);
+  const problems = before.problems === null ? null : countedProblems(before.problems);
   const shot = nearestShotWidth(before.source.widths, width);
   const first = before.source.files[0];
   let image: string | null = null;

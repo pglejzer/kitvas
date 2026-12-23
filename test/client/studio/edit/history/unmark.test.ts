@@ -9,8 +9,8 @@ import type { Bridge } from '../../../../../client/studio/edit/bridge.ts';
 import {
   createHistory,
   type HistoryIo,
-  withUnmarks,
 } from '../../../../../client/studio/edit/history/history.ts';
+import { withUnmarks } from '../../../../../client/studio/edit/history/steps.ts';
 import { createStore, type Gesture } from '../../../../../client/studio/edit/store.ts';
 import type { EditOp } from '../../../../../src/edit/index.ts';
 import type { Thing } from '../../../../../src/shared/values/board.ts';

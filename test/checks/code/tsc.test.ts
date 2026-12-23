@@ -4,12 +4,7 @@ import { dirname, join, sep } from 'node:path';
 import { test } from 'node:test';
 import { createTscChecker } from '../../../src/checks/adapters/tsc-checker.ts';
 import { idEntries } from '../../../src/checks/domain/code/ids.ts';
-import {
-  elementAt,
-  parseTscOutput,
-  typeFindings,
-  typesConfig,
-} from '../../../src/checks/domain/code/tsc.ts';
+import { elementAt, parseTscOutput, typeFindings } from '../../../src/checks/domain/code/tsc.ts';
 import { PLUGIN_ROOT, resolveDep, z } from '../../../src/shared/index.ts';
 import { tempDir } from '../../helpers/tmp.ts';
 
@@ -38,20 +33,6 @@ const IDS = idEntries({
   },
 });
 
-const REACT_PATHS = {
-  '@kit': ['/k/tsx/index.ts'],
-  react: ['/t/react/index.d.ts'],
-  'react/jsx-runtime': ['/t/react/jsx-runtime.d.ts'],
-  'react/jsx-dev-runtime': ['/t/react/jsx-dev-runtime.d.ts'],
-};
-
-const CONFIG_INPUT = {
-  entry: '/d/v1/src/tsx/index.tsx',
-  kitEntry: '/k/tsx/index.ts',
-  reactTypes: '/t/react',
-  assets: '/a/assets.d.ts',
-};
-
 const slashes = (path: string): string => path.split(sep).join('/');
 
 test('ids.json becomes a list; anything else is no ids', () => {
@@ -64,87 +45,6 @@ test('ids.json becomes a list; anything else is no ids', () => {
   });
   assert.deepEqual(idEntries(undefined), []);
   assert.deepEqual(idEntries({ ids: { a: { file: 1 } } }), []);
-});
-
-test('the tsconfig points @kit and React at their files and checks the entry with the asset types', () => {
-  assert.deepEqual(typesConfig(CONFIG_INPUT), {
-    compilerOptions: {
-      noEmit: true,
-      strict: true,
-      target: 'ES2024',
-      lib: ['ES2024', 'DOM', 'DOM.Iterable'],
-      module: 'preserve',
-      moduleResolution: 'bundler',
-      jsx: 'react-jsx',
-      allowImportingTsExtensions: true,
-      resolveJsonModule: true,
-      skipLibCheck: true,
-      noUncheckedSideEffectImports: false,
-      types: [],
-      paths: REACT_PATHS,
-    },
-    files: ['/d/v1/src/tsx/index.tsx', '/a/assets.d.ts'],
-  });
-});
-
-test("a project's paths come first; @kit and React stay kitvas's", () => {
-  const config = typesConfig({
-    ...CONFIG_INPUT,
-    project: {
-      config: '/p/tsconfig.json',
-      paths: {
-        '@/*': ['/p/src/*'],
-        '*': ['/p/src/*'],
-        react: ['/p/preact/compat'],
-        'react/*': ['/p/preact/*'],
-        '@kit/*': ['/p/kit/*'],
-        'react-dom': ['/p/react-dom'],
-      },
-      types: { files: [], include: [], exclude: [] },
-    },
-  });
-  assert.deepEqual(config.compilerOptions.paths, {
-    '@/*': ['/p/src/*'],
-    '*': ['/p/src/*'],
-    'react-dom': ['/p/react-dom'],
-    ...REACT_PATHS,
-  });
-  assert.deepEqual(Object.keys(config.compilerOptions.paths), [
-    '@/*',
-    '*',
-    'react-dom',
-    '@kit',
-    'react',
-    'react/jsx-runtime',
-    'react/jsx-dev-runtime',
-  ]);
-  // A project with no type files of its own adds no patterns for tsc to walk.
-  assert.deepEqual(config.files, ['/d/v1/src/tsx/index.tsx', '/a/assets.d.ts']);
-  assert.ok(!('include' in config));
-});
-
-test("a project's type files are read with the entry", () => {
-  const config = typesConfig({
-    ...CONFIG_INPUT,
-    project: {
-      config: '/p/tsconfig.json',
-      paths: {},
-      types: {
-        files: ['/p/types/mui.d.ts'],
-        include: ['/p/src/**/*.d.ts'],
-        exclude: ['/p/dist'],
-      },
-    },
-  });
-  assert.deepEqual(config.files, [
-    '/d/v1/src/tsx/index.tsx',
-    '/a/assets.d.ts',
-    '/p/types/mui.d.ts',
-  ]);
-  assert.deepEqual(
-    { include: config.include, exclude: config.exclude },
-    { include: ['/p/src/**/*.d.ts'], exclude: ['/p/dist'] },
-  );
 });
 
 test('reads the errors tsc prints, with their continuation lines', () => {
@@ -375,6 +275,44 @@ const TONE_DRAFT = [
   '}',
   '',
 ].join('\n');
+
+test('a draft beside the project of its kit has the types of the packages installed there', async () => {
+  const write = (dir: string, relPath: string, text: string): string => {
+    const file = join(dir, ...relPath.split('/'));
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, text);
+    return file;
+  };
+  const project = tempDir('kitvas-types-');
+  const packages = 'node_modules';
+  write(project, `${packages}/demo-dates/package.json`, '{ "types": "a.d.ts" }');
+  write(project, `${packages}/demo-dates/a.d.ts`, 'export declare const day: number;\n');
+  write(project, `${packages}/@types/demo-plain/index.d.ts`, 'export declare const gap: number;\n');
+  const kitEntry = write(project, 'src/kit.ts', 'export const kit = 1;\n');
+  const workingDir = tempDir('kitvas-types-work-');
+  const entry = write(
+    workingDir,
+    'src/tsx/index.tsx',
+    [
+      "import { day } from 'demo-dates';",
+      "import { gap } from 'demo-plain';",
+      '',
+      'export const first: string = day;',
+      'export const second: string = gap;',
+      '',
+    ].join('\n'),
+  );
+  const checker = createTscChecker({ roots: [PLUGIN_ROOT] });
+  const messages = await checker.check({ workingDir, entry, kitEntry, project });
+  // Both packages are found and typed: a number is no string, and no import is missing.
+  assert.deepEqual(
+    messages.map((message) => [message.line, message.code]),
+    [
+      [4, 'TS2322'],
+      [5, 'TS2322'],
+    ],
+  );
+});
 
 test("a project's base folder, its kit's declared names and its type files hold in the check", async () => {
   const project = tempDir('kitvas-types-');

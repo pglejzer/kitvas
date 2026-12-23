@@ -8,7 +8,7 @@ import {
   monthOf,
   moveDate,
   shiftMonth,
-} from '../../../kits/kitvas-ui/tsx/input/calendar.ts';
+} from '../../../kits/kitvas-ui/tsx/input/Calendar/calendar.ts';
 
 test('a month that starts on a Monday begins its first week with the 1st', () => {
   const grid = monthGrid('2026-06');

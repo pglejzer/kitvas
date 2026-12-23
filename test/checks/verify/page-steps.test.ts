@@ -57,6 +57,7 @@ test('a catalog that did not build fails render with the build errors', async ()
     inspect: inspector.inspect,
     bundler: fakeBundler(),
     forwards: [],
+    compiled: false,
     components: [],
     tokens: [],
     limit: 1,
@@ -88,6 +89,7 @@ test('every shown example is opened at 1280 by 800 and passes when it shows clea
     inspect: inspector.inspect,
     bundler,
     forwards: [],
+    compiled: false,
     components: [],
     tokens: [],
     limit: 1,
@@ -135,6 +137,7 @@ test('a component whose element id reaches no page of its examples is reported o
       // Written in no example: nothing to say.
       { name: 'Bad', path: 'components.3' },
     ],
+    compiled: false,
     components: [],
     tokens: [],
     limit: 1,
@@ -170,6 +173,7 @@ test('an example that does not show, errors or fails a request is reported at it
     inspect: inspector.inspect,
     bundler,
     forwards: [],
+    compiled: false,
     components: [],
     tokens: [],
     limit: 1,
@@ -205,6 +209,33 @@ test('an example that does not show, errors or fails a request is reported at it
   });
 });
 
+test('a deprecation line is no exampleError, and an error beside it still is', async () => {
+  const { kit } = acmeLoaded();
+  const bundler = fakeBundler();
+  const inspector = fakeInspector({
+    '?example=Button.1': { errors: ['Warning: Old is deprecated.'] },
+    '?example=Button.2': { errors: ['Warning: Old is deprecated.', 'theme is undefined'] },
+  });
+  const result = await renderStep({
+    build: catalog({ shown: ['Button.1', 'Button.2'] }),
+    dir: ACME_CATALOG,
+    examples: await parseExamples(bundler, kit),
+    reported: new Set(),
+    heldWhole: new Set(),
+    inspect: inspector.inspect,
+    bundler,
+    forwards: [],
+    compiled: false,
+    components: [],
+    tokens: [],
+    limit: 1,
+  });
+  assert.deepEqual(
+    result.issues.map((issue) => [issue.key, issue.params]),
+    [['kitIssue.exampleError', { key: 'Button.2', detail: 'theme is undefined' }]],
+  );
+});
+
 test('an example the build left out is reported unless types already did', async () => {
   const { kit } = acmeLoaded((json) => {
     const [button, , badge] = componentsOf(json);
@@ -225,6 +256,7 @@ test('an example the build left out is reported unless types already did', async
     inspect: inspector.inspect,
     bundler,
     forwards: [],
+    compiled: false,
     components: [],
     tokens: [],
     limit: 1,

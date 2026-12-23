@@ -33,7 +33,8 @@ const verifyFile = (hash: string, failed: (keyof VerifyFile['steps'])[]): string
   return JSON.stringify(file);
 };
 
-const kitOf = (project: string | undefined, hash = 'h1'): LoadedKit => {
+/** A kit kept in `workspace` and made from a project elsewhere; built in without a workspace. */
+const kitOf = (workspace: string | undefined, hash = 'h1'): LoadedKit => {
   const kit = { id: 'acme' } as LoadedKit['kit'];
   return {
     kit,
@@ -41,7 +42,8 @@ const kitOf = (project: string | undefined, hash = 'h1'): LoadedKit => {
     tokens: [],
     issues: [],
     hash,
-    project,
+    project: workspace && join(workspace, '..', 'design-system'),
+    workspace,
     cssVarMap: {},
     additions: [],
     additionsDir: undefined,
@@ -49,6 +51,7 @@ const kitOf = (project: string | undefined, hash = 'h1'): LoadedKit => {
     themes: { default: 'default', list: [] },
     themeTokens: {},
     addedTokens: [],
+    swaps: {},
   };
 };
 
@@ -66,8 +69,8 @@ test('only schema, imports and types block, and only for the same kit data', () 
 });
 
 test('a project kit with a failed blocking step is refused, built-in kits are never read', () => {
-  const project = join('/work', 'shop');
-  const file = join(catalogDir(project, 'acme'), VERIFY_FILE);
+  const workspace = join('/work', 'shop');
+  const file = join(catalogDir(workspace, 'acme'), VERIFY_FILE);
   const read: string[] = [];
   const reader =
     (text: string | undefined) =>
@@ -79,12 +82,12 @@ test('a project kit with a failed blocking step is refused, built-in kits are ne
   refuseFailedKit(reader(verifyFile('h1', ['types'])), kitOf(undefined));
   assert.deepEqual(read, []);
 
-  refuseFailedKit(reader(undefined), kitOf(project));
-  refuseFailedKit(reader(verifyFile('h1', ['tokens'])), kitOf(project));
+  refuseFailedKit(reader(undefined), kitOf(workspace));
+  refuseFailedKit(reader(verifyFile('h1', ['tokens'])), kitOf(workspace));
   assert.deepEqual(read, [file, file]);
 
   assert.throws(
-    () => refuseFailedKit(reader(verifyFile('h1', ['schema', 'types'])), kitOf(project)),
+    () => refuseFailedKit(reader(verifyFile('h1', ['schema', 'types'])), kitOf(workspace)),
     (error: unknown) =>
       error instanceof KitvasError &&
       error.code === 'KIT_VERIFY_FAILED' &&

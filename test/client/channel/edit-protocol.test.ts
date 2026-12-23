@@ -143,6 +143,7 @@ test('the frame cannot send a bad edit message', () => {
 test('the page may tell the frame to edit, select, hover, read and preview', () => {
   const good = [
     { type: 'edit', on: true },
+    { type: 'held', on: true },
     { type: 'select', ids: [id] },
     { type: 'select', ids: [id], copies: [] },
     {
@@ -179,6 +180,7 @@ test('the page may tell the frame to edit, select, hover, read and preview', () 
 test('the page cannot send a bad edit message', () => {
   const bad = [
     { type: 'edit', on: 1 },
+    { type: 'held', on: 1 },
     { type: 'select', ids: Array.from({ length: MAX_SELECTED + 1 }, () => id) },
     { type: 'select', ids: [id], copies: 'all' },
     { type: 'select', ids: [id], copies: [{ id }] },
@@ -232,38 +234,32 @@ test('a select names copies, never one item for the whole selection', () => {
 
 test('claude-marks is read with its marks and capped', () => {
   const marks = [
-    { id, motion: false },
-    { id, item: 2, motion: true },
+    { id, motion: false, label: 'Claude', tone: 0 },
+    { id, motion: true, label: 'Claude is working', tone: 4 },
   ];
-  const body = sent({ type: 'claude-marks', label: 'Claude', marks });
+  const body = sent({ type: 'claude-marks', marks });
   assert.deepEqual(parseStudioMessage({ ...body, extra: 1 }, CHANNEL), body);
-  assert.ok(parseStudioMessage(sent({ type: 'claude-marks', label: '', marks: [] }), CHANNEL));
-  const full = Array.from({ length: MAX_CLAUDE_MARKS }, () => ({ id, motion: false }));
-  const filled = sent({ type: 'claude-marks', label: 'Claude', marks: full });
-  assert.ok(parseStudioMessage(filled, CHANNEL));
-  const over = [...full, { id, motion: false }];
-  assert.equal(
-    parseStudioMessage(sent({ type: 'claude-marks', label: 'Claude', marks: over }), CHANNEL),
-    undefined,
-  );
-  const long = 'x'.repeat(MAX_NAME + 1);
-  assert.equal(
-    parseStudioMessage(sent({ type: 'claude-marks', label: long, marks: [] }), CHANNEL),
-    undefined,
-  );
+  assert.ok(parseStudioMessage(sent({ type: 'claude-marks', marks: [] }), CHANNEL));
+  const mark = { id, motion: false, label: '', tone: 0 };
+  const full = Array.from({ length: MAX_CLAUDE_MARKS }, () => mark);
+  assert.ok(parseStudioMessage(sent({ type: 'claude-marks', marks: full }), CHANNEL));
+  const over = [...full, mark];
+  assert.equal(parseStudioMessage(sent({ type: 'claude-marks', marks: over }), CHANNEL), undefined);
 });
 
 test('a mark with a bad id is dropped', () => {
   const bad = [
-    { id: 'a"] *', motion: false },
-    { id: 7, motion: false },
-    { id, motion: 'yes' },
-    { id, item: 1.5, motion: false },
-    { id, item: -1, motion: false },
+    { id: 'a"] *', motion: false, label: 'Claude', tone: 0 },
+    { id: 7, motion: false, label: 'Claude', tone: 0 },
+    { id, motion: 'yes', label: 'Claude', tone: 0 },
+    { id, motion: false, tone: 0 },
+    { id, motion: false, label: 'x'.repeat(MAX_NAME + 1), tone: 0 },
+    { id, motion: false, label: 'Claude' },
+    { id, motion: false, label: 'Claude', tone: 5 },
   ];
   for (const mark of bad) {
     assert.equal(
-      parseStudioMessage(sent({ type: 'claude-marks', label: 'Claude', marks: [mark] }), CHANNEL),
+      parseStudioMessage(sent({ type: 'claude-marks', marks: [mark] }), CHANNEL),
       undefined,
       JSON.stringify(mark),
     );

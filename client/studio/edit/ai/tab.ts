@@ -1,24 +1,14 @@
-// The Claude tab's parts (spec 4d, goal 2; plan 17, task B; plan 18, task D): the requests with
-// their words, status and Drop, and a card per variant with its changes as chips, its signs and
-// its check. A card is chosen by a click (or Enter or Space) and applied from the pane's foot
-// (`foot.ts`). Built with `createElement` and `textContent` only: the words are the person's and
-// Claude's, never markup. `ai.ts` gives the models and does what the handlers say.
-//
-// Plan 19, task 4 (redesign spec, goal 10): the tab has no field of its own any more. There is one
-// place to type, the ask bar under the canvas; with no requests the tab says so in one line.
+// The variants of an answer in the talk (spec 4d, goal 2; plan 17, task B; plan 18, task D): a card
+// per variant with its changes as chips, its signs and its check. A card is chosen by a click (or
+// Enter or Space) and applied from the row under its message's cards (`foot.ts`). Built with
+// `createElement` and `textContent` only: the words are the tool's, never markup. The message
+// around the cards is `talk/message.ts`; `ai.ts` does what the handlers say.
 
-import type {
-  NewRequest,
-  RequestStatus,
-  RequestView,
-} from '../../../../src/studio/api/requests/request-schemas.ts';
 import { icon } from '../../ui/icon.ts';
 import { chipRow } from '../history/chip-view.ts';
 import type { ChangeChip } from '../history/chips.ts';
-import { agoWords } from '../history/entry-view.ts';
 import { el } from '../props/controls/controls.ts';
 import { text } from '../texts.ts';
-import { isEarlier, renderEarlier } from './earlier.ts';
 import type { CheckResult } from './preview.ts';
 import { type BuiltVariant, reasonKey } from './variants.ts';
 
@@ -42,22 +32,9 @@ export type CardModel = {
   nameOf(id: string): string;
 };
 
-export type RequestModel = {
-  request: RequestView;
-  /** The elements it is about, by their layer names. */
-  names: string;
-  cards: CardModel[];
-  /** "Ask again" of an out-of-date request; `null`: its elements are gone; `undefined`: none. */
-  again: NewRequest | null | undefined;
-  /** A variant of it was applied from this page. */
-  applied: boolean;
-};
-
-export type Handlers = {
+export type CardHandlers = {
   /** The card was clicked, or Enter or Space was pressed on it: the foot applies it. */
   choose(key: string): void;
-  drop(id: string): void;
-  again(request: NewRequest): void;
   point(key: string | null): void;
   focus(key: string | null): void;
 };
@@ -78,14 +55,7 @@ export function stateKeyOf(model: CardModel, onCanvas: boolean): string | null {
 }
 
 /** Hears each card as it is drawn. */
-type Drawn = (key: string, parts: CardParts) => void;
-
-function button(className: string, words: string, focus: string): HTMLButtonElement {
-  const node = el('button', className, words);
-  node.type = 'button';
-  node.dataset.aiFocus = focus;
-  return node;
-}
+export type CardDrawn = (key: string, parts: CardParts) => void;
 
 /**
  * Why a card cannot be applied now, in the words its card shows (the variant pill's Apply says
@@ -107,13 +77,6 @@ export function reasonWords(model: CardModel): string | null {
     return `${text('ai.variant.invalid')} ${words}`;
   }
   return null;
-}
-
-/** The tab with no requests: one line that sends the person to the bar under the canvas. */
-function emptyLine(hint: string | null): HTMLElement {
-  const line = el('p', 'k-quiet claude-empty', text('ai.emptyBar'));
-  if (hint !== null && hint !== '') line.append(' ', el('kbd', 'k-kbd', hint));
-  return line;
 }
 
 /** A line of the check: a tone mark and its words. */
@@ -196,7 +159,11 @@ function cardNote(model: CardModel): HTMLElement | null {
   return model.later && !model.outdated ? el('p', 'k-meta', text('ai.variant.later')) : null;
 }
 
-function variantCard(model: CardModel, handlers: Handlers, drawn: Drawn): HTMLElement {
+export function variantCard(
+  model: CardModel,
+  handlers: CardHandlers,
+  drawn: CardDrawn,
+): HTMLElement {
   const { key } = model;
   const card = el('li', 'k-card claude-variant');
   card.dataset.variant = model.key;
@@ -252,142 +219,4 @@ function variantCard(model: CardModel, handlers: Handlers, drawn: Drawn): HTMLEl
   });
   drawn(key, { card, check, state });
   return card;
-}
-
-/** The answer of a request that came to no variants: Claude's closing words or reason. */
-function answerLine(request: RequestView): HTMLElement | null {
-  const { answer } = request;
-  if (answer?.kind === 'done') {
-    const message = answer.message.trim();
-    const words = message === '' ? text('ai.doneEmpty') : text('ai.done', { message });
-    return el('p', 'claude-answer', words);
-  }
-  if (answer?.kind === 'failed') {
-    const line = el('p', 'claude-answer k-review', text('ai.failed', { reason: answer.reason }));
-    line.dataset.tone = 'review';
-    return line;
-  }
-  return null;
-}
-
-/** The status dot of a request: working while Claude has it, a tone once it is answered. */
-const STATUS_DOTS: Record<RequestStatus, 'working' | 'good' | 'fix' | null> = {
-  waiting: null,
-  taken: 'working',
-  answered: 'good',
-  failed: 'fix',
-  dropped: null,
-};
-
-function requestItem(model: RequestModel, handlers: Handlers, drawn: Drawn): HTMLElement {
-  const { request } = model;
-  const item = el('li', 'claude-request');
-  item.dataset.status = request.status;
-  item.dataset.kind = request.kind;
-  const ask = el('div', 'k-card claude-ask');
-  // The card's first line: the element it is about, and how long ago it was asked (the mock's card).
-  const { names } = model;
-  const first = el('div', 'k-card-meta claude-ask-first');
-  const about = el('span', 'claude-ask-about');
-  about.append(
-    icon('component'),
-    el('span', 'k-clip', names === '' ? text(`ai.kind.${request.kind}`) : names),
-  );
-  if (names !== '') about.title = text('ai.on', { names });
-  first.append(about);
-  const at = Date.parse(request.at);
-  if (!Number.isNaN(at)) {
-    const when = el('time', 'claude-ask-time', agoWords(at, Date.now()));
-    when.dateTime = new Date(at).toISOString();
-    first.append(when);
-  }
-  ask.append(first);
-  const words = request.text.trim();
-  if (words !== '') ask.append(el('p', 'claude-words', words));
-  const head = el('div', 'claude-ask-head');
-  const state = el('span', 'claude-state');
-  const mark = el('span', 'k-dot');
-  mark.setAttribute('aria-hidden', 'true');
-  const tone = STATUS_DOTS[request.status];
-  if (tone !== null) mark.dataset.state = tone;
-  state.append(mark, el('span', undefined, text(`ai.state.${request.status}`)));
-  head.append(el('span', 'k-chip', text(`ai.kind.${request.kind}`)), state);
-  if (request.status === 'waiting') {
-    const drop = button('k-btn claude-drop', text('ai.drop'), `drop:${request.id}`);
-    drop.setAttribute('aria-label', text('ai.drop.label'));
-    drop.addEventListener('click', () => handlers.drop(request.id));
-    head.append(drop);
-  }
-  ask.append(head);
-  const answer = answerLine(request);
-  if (answer) ask.append(answer);
-  const { again } = model;
-  if (again !== undefined) {
-    const stale = el('div', 'claude-stale');
-    stale.append(el('p', 'k-meta', text(again === null ? 'ai.again.gone' : 'ai.stale.note')));
-    if (again !== null) {
-      const back = button('k-btn k-btn-line', text('ai.again'), `again:${request.id}`);
-      back.addEventListener('click', () => handlers.again(again));
-      stale.append(back);
-    }
-    ask.append(stale);
-  }
-  item.append(ask);
-  // The variants are boxes of their own under the request's, never boxes in it.
-  if (model.cards.length > 0) {
-    const cards = el('ul', 'k-stack claude-variants');
-    for (const card of model.cards) cards.append(variantCard(card, handlers, drawn));
-    item.append(cards);
-  }
-  return item;
-}
-
-function group(
-  title: string | null,
-  models: readonly RequestModel[],
-  handlers: Handlers,
-  drawn: Drawn,
-): HTMLElement[] {
-  const list = el('ol', 'claude-requests');
-  for (const model of models) list.append(requestItem(model, handlers, drawn));
-  return title === null ? [list] : [el('h4', 'k-meta claude-group', title), list];
-}
-
-/**
- * The requests, those about the selection first; `drawn` hears every card's changing parts. A
- * request still open, or with variants to apply, is a card; a finished one is a row under
- * "Earlier" (`earlier.ts`). `latest`: the draft's latest version, for "In Version N". `hint`: the
- * key that puts the cursor in the ask bar (`Ctrl+K`), said in the line shown with no requests.
- */
-export function renderRequests(
-  lists: {
-    selected: readonly RequestModel[];
-    others: readonly RequestModel[];
-    latest: number | null;
-    hint: string | null;
-  },
-  handlers: Handlers,
-  drawn: Drawn,
-): HTMLElement[] {
-  // The pane's heading is for assistive technology: the tab names it for the eye.
-  const title = el('h3', 'k-sr', text('ai.requests'));
-  const open = (model: RequestModel): boolean => !isEarlier(model.request, model.applied);
-  const selected = lists.selected.filter(open);
-  const others = lists.others.filter(open);
-  const past = [...lists.selected, ...lists.others].filter((model) => !open(model));
-  if (selected.length === 0 && others.length === 0 && past.length === 0) {
-    return [title, emptyLine(lists.hint)];
-  }
-  const cards =
-    selected.length === 0
-      ? group(null, others, handlers, drawn)
-      : [
-          ...group(text('ai.group.selected'), selected, handlers, drawn),
-          ...(others.length === 0 ? [] : group(text('ai.group.others'), others, handlers, drawn)),
-        ];
-  return [
-    title,
-    ...(others.length + selected.length === 0 ? [] : cards),
-    ...renderEarlier(past, lists.latest),
-  ];
 }

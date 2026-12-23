@@ -20,9 +20,8 @@ import {
 } from '../../kit/index.ts';
 import { KitvasError, type Translate } from '../../shared/index.ts';
 import { REFERENCE_DIR, SourceRecordSchema } from '../domain/rework/before.ts';
-import { scanPolicy } from '../domain/scan/addresses.ts';
-import { SCAN_HEIGHT } from '../domain/scan/scan-facts.ts';
 import type { Browser } from '../ports/browser.ts';
+import { shotError, withShooter } from './reference/shooter.ts';
 
 export type StartCraftDeps = {
   drafts: DraftStore;
@@ -111,28 +110,13 @@ export async function startCraft(
 
   let shots = 0;
   if (url !== undefined) {
-    const policy = scanPolicy(deps.lookup, input.allowPrivate);
-    const session = await deps.browser.open();
-    try {
-      const { survey } = session;
-      if (!survey) throw new KitvasError('BROWSER_MISSING');
+    await withShooter(deps, input.allowPrivate, async (shoot) => {
       for (const width of CRAFT_WIDTHS) {
-        const report = await survey.call(session, {
-          url,
-          width,
-          height: SCAN_HEIGHT,
-          shot: join(reference, 'shots', `${width}.png`),
-          policy,
-        });
-        if (report.state === 'blocked') throw new KitvasError('SCAN_BLOCKED', { url: report.url });
-        if (report.state === 'failed') {
-          throw new KitvasError('SCAN_FAILED', { url, detail: report.error });
-        }
+        const outcome = await shoot(url, width, join(reference, 'shots', `${width}.png`));
+        if (outcome.state !== 'shot') throw shotError(url, outcome);
         shots += 1;
       }
-    } finally {
-      await session.close();
-    }
+    });
   }
 
   const source = url !== undefined ? 'url' : images.length > 0 ? 'image' : null;

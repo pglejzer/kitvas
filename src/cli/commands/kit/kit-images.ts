@@ -1,7 +1,7 @@
-// `kitvas kit images <id> --from <folder>`: screenshots from a project folder into a written kit's
+// `kitvas kit images <id> --from <folder>`: screenshots from a folder into a written kit's
 // `source/images/`. `kit.ts` routes here.
 
-import { addImages } from '../../../kit/index.ts';
+import { addImages, sourcePlace } from '../../../kit/index.ts';
 import { KitvasError, type Translate } from '../../../shared/index.ts';
 import type { CommandContext } from '../../registry.ts';
 import type { KitDeps } from './kit.ts';
@@ -17,14 +17,13 @@ export type KitImagesView = {
 export function imagesView(deps: KitDeps, ctx: CommandContext, id: string): KitImagesView {
   const folder = ctx.flags.from;
   if (!folder) throw new KitvasError('USAGE', { detail: ctx.t('kits.usage.images') });
-  const added = addImages(
-    { kits: deps.kits, kitWriter: deps.kitWriter, files: deps.projectFiles(ctx.cwd) },
-    id,
-    folder
-      .replaceAll('\\', '/')
-      .replace(/^(?:\.\/)+/, '')
-      .replace(/\/+$/, ''),
+  const { kits, kitWriter, projectFiles } = deps;
+  const place = sourcePlace(
+    projectFiles,
+    { project: ctx.cwd, home: ctx.home },
+    folder.replaceAll('\\', '/'),
   );
+  const added = addImages({ kits, kitWriter, files: place.files }, id, place.path);
   return { view: 'images', ...added };
 }
 

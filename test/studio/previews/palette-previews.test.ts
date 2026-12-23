@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { PreviewsOnDisk } from '../../../src/checks/index.ts';
+import { createDraft } from '../../../src/drafts/index.ts';
 import { PaletteSchema, PreviewsSchema } from '../../../src/studio/api/edit/structure-schemas.ts';
 import { apiRoutes } from '../../../src/studio/api/routes.ts';
 import type { RunningJob } from '../../../src/studio/jobs/job.ts';
@@ -11,7 +12,7 @@ import {
   previewsAnswer,
 } from '../../../src/studio/previews/answer.ts';
 import { createPreviewsKeeper } from '../../../src/studio/previews/keeper.ts';
-import { NOW } from '../../helpers/draft/drafts.ts';
+import { NOW, shopDraft, TINY } from '../../helpers/draft/drafts.ts';
 import { previewsStamp } from '../../helpers/kit/previews.ts';
 import { apiDeps } from '../../helpers/studio/api.ts';
 import { t } from '../../helpers/translate.ts';
@@ -22,8 +23,8 @@ const FRAME = { port: 5001, key: 'k3y' };
 const HOST = 'kitvas.localhost:5000';
 const SET = `previews/${previewsStamp(KEY).folder}`;
 
-/** A studio's API over the `shop` draft whose previews on disk are `disk`. */
-function palette(disk: PreviewsOnDisk) {
+/** A studio's API over `drafts` (the `shop` draft among them) whose previews on disk are `disk`. */
+function palette(disk: PreviewsOnDisk, drafts = shopDraft().store) {
   const started: string[][] = [];
   const jobs = createJobs({
     run: (args): RunningJob => {
@@ -35,10 +36,10 @@ function palette(disk: PreviewsOnDisk) {
     t,
   });
   const keeper = createPreviewsKeeper({ previews: { read: () => disk }, jobs });
-  const routes = apiRoutes(apiDeps({ jobs, previews: { keeper, frame: FRAME } }));
+  const routes = apiRoutes(apiDeps({ drafts, jobs, previews: { keeper, frame: FRAME } }));
   const route = routes.find((candidate) => candidate.id === 'getPalette');
   assert.ok(route, 'getPalette is in the table');
-  const ask = async () => {
+  const read = async () => {
     const answer = await route.handle({
       params: { slug: 'shop' },
       headers: {},
@@ -48,9 +49,10 @@ function palette(disk: PreviewsOnDisk) {
     });
     assert.equal(answer.status, 200);
     assert.equal(PaletteSchema.safeParse(answer.body).success, true, JSON.stringify(answer.body));
-    return PaletteSchema.parse(answer.body).previews;
+    return PaletteSchema.parse(answer.body);
   };
-  return { ask, started };
+  const ask = async () => (await read()).previews;
+  return { read, ask, started };
 }
 
 test('ready previews are answered as image addresses on the prototype origin', async () => {
@@ -78,6 +80,36 @@ test('stale previews start one job and are answered as making, the old set still
 test('making with no earlier set shows nothing yet', async () => {
   const { ask } = palette({ key: KEY, stamp: undefined, fresh: false });
   assert.deepEqual(await ask(), { ...NO_PREVIEWS, state: 'making' });
+});
+
+test('sections come from the newest changed draft first, with the picture of the latest version', async () => {
+  const { store } = shopDraft();
+  const layout = '# Layout: Page\n\n## top-bar\nPurpose: Lead.\n\n## hero\nPurpose: Say hello.\n';
+  // Far ahead of the files written now, so the dates given here decide the order.
+  for (const [slug, title, day] of [
+    ['old', 'Old page', '2098-01-01'],
+    ['fresh', 'Fresh page', '2099-01-01'],
+  ] as const) {
+    createDraft(store, { slug, title, kit: TINY, now: new Date(day) });
+    store.writeText(slug, 'v1/md/layout.md', layout);
+  }
+  store.writeText('fresh', 'v1/build/shots/cards/TopBar.webp', 'picture');
+  const time = store.modifiedAt('fresh', 'v1/build/shots/cards/TopBar.webp')?.getTime();
+  const { read } = palette({ key: KEY, stamp: previewsStamp(KEY), fresh: true }, store);
+  const { sections } = await read();
+  assert.deepEqual(
+    sections.map((one) => [one.title, one.section, one.picture]),
+    [
+      [
+        'Fresh page',
+        'top-bar',
+        `http://kitvas.localhost:5001/f/k3y/fresh/v1/shots/cards/TopBar.webp?t=${time}`,
+      ],
+      ['Fresh page', 'hero', null],
+      ['Old page', 'top-bar', null],
+      ['Old page', 'hero', null],
+    ],
+  );
 });
 
 test('without previews the palette says none and stays valid', async () => {

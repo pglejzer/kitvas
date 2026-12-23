@@ -74,7 +74,7 @@ A bad value is `DECISION_INVALID` (65). `replace` with no match, or with several
 | Sub-command | What it does |
 | --- | --- |
 | `list` | One line per kit: `id`, name, version, or "(not valid)". "No kits found." when there are none. |
-| `show [id]` | Names the kit and counts its components, tokens and icons. Lists the components with category and description, the themes (id, label, the attributes a theme puts on the page, and "added by this project"), the tokens the project added, components that are out of date, gaps and the number of problems. `--json` adds `themes` (`default` and `list`), `addedTokens` and `issues`. |
+| `show [id]` | Names the kit and counts its components, tokens and icons. Lists the components with category and description, the themes (id, label, the attributes a theme puts on the page, and "added by this project", or "designed in this project, a proposal for the design system" for a theme that swaps colours), the tokens the project added, components that are out of date, gaps and the number of problems. `--json` adds `themes` (`default` and `list`), `proposed` (the ids of the themes that swap colours), `addedTokens` and `issues`. |
 | `check [id]` | Says "is valid" or lists the problems as `path: message`. Without an id it also lists project kit folders that a built-in kit of the same id hides. |
 | `component <Name> [id]` | Prints one component as JSON. An unknown name is `KIT_COMPONENT_NOT_FOUND` (8). |
 | `css [id]` | Prints the token sheet the builds use: the base, then each theme under `[data-opt-theme="<id>"]`. |
@@ -84,12 +84,13 @@ A bad value is `DECISION_INVALID` (65). `replace` with no match, or with several
 | `scan <id> --url <address>` | Reads pages of a running site in the browser for a kit from a website. |
 | `crop <id>` | Cuts the reference images for a kit from images. |
 | `images <id> --from <folder>` | Copies screenshots into a written kit's `source/images/` and lists skipped files with the reason. |
-| `compile <id>` | Writes a package kit again from its installed package, with no agent. Prints counts, removed files, how many examples the package drew itself, and components not compiled or left out, with reasons. |
+| `compile <id>` | Writes a package kit again from its installed package, with no agent. Prints counts, removed files, how many examples the package drew itself, and components not compiled or left out, with reasons. For an `npm` or `repo` kit it rewrites kit.json from the types of the package or folder instead, and prints what it read, removed, could not resolve and left out; with `--names` only those components and their families are tried and written. |
 | `brief <id>` | Writes the briefs for the agents that fill in what the compiler left open. Says so when nothing is left to brief. |
 | `verify [id]` | Verifies the kit. See below. |
 | `use <id>` | Makes the kit the project's kit: writes `kit:` into `.kitvas/decisions.md`. The kit must load. |
 | `detect` | Lists the project's kits (verified, or "not verified for its current state"), out-of-date components, the active kit, components folders, design-system packages and Figma links in notes. Or "No sign of a design system". |
 | `exports [id]` | Lists the component names the kit's source exports: `total`, `covered` and `open`. The names are read by bundling the source; nothing is installed or written. A kit with no package or folder source is `KIT_SOURCE_INVALID` (36). |
+| `colors <id>` | Lists the colours of the design system's own styles, and judges a theme with `--theme`. See below. |
 | `merge <id>` | Puts the fragments in `<kit>/parts/` into `kit.json`. See below. |
 
 A `kit` sub-command that needs an id and gets none, or an unknown sub-command, is a usage error.
@@ -102,6 +103,8 @@ A `kit` sub-command that needs an id and gets none, or an unknown sub-command, i
 | `--names` | `compile`, `brief` | component names, comma separated | all | Only these components. |
 | `--only` | `verify` | component names, comma separated | all | Only these components go through render, look and original. The record of the run stays the last whole run. |
 | `--current` | `verify` | component names, comma separated | none | Components that were looked at against the project and needed no change. |
+| `--theme` | `colors` | a theme of the kit | none | Shows each colour's new value and opens every example in this theme. A theme the kit lacks is a usage error that names its themes. |
+| `--draft` | `scale` | a draft made by `rework new` | none | Adds the spacing, radii and shadows measured on that draft's original. |
 
 ### Sources of kit new
 
@@ -121,6 +124,26 @@ A source of another shape is a usage error. A folder may be written with `\`, a 
 
 `kit verify` runs the steps schema, imports, types, render, tokens, look (written kits) and original (code kits). It prints "passed" with the steps, each problem as `step path: message`, "Advice:" lines for a valid kit, "Not run:" steps, a line "Compared: N with the app, N with the package, N with the code, N read only", and notes. A line `step done/total` per page goes to stderr, not with `--json`. It exits 0 whatever `valid` says. Without a browser the render, look, original and tokens steps are skipped. The steps and their statuses are in [kits.md](kits.md).
 
+### kit scale
+
+`kit scale <id> [--draft <slug>]` draws every example of the kit once and counts the spacing, radii and shadows its styles use. With `--draft` it adds those of the original of a rework. A value counts at three uses. It prints, per group (space, radius, shadow), how many the kit has and the values in use, and the tokens it would add; `--json` answers `groups` and `tokens`. A group the kit has is left alone. A kit styled with Tailwind classes answers `classes: true` and no tokens, and opens no browser. Without a browser the command fails with `BROWSER_MISSING`.
+
+### kit colors
+
+`kit colors <id>` builds the kit's examples and reads the colours of the design system's own styles. It prints one line per colour and role, the most used first: the colour, its role (`ground`, `text`, `line`, `shadow` or the name of a custom property), how often the styles write it, and the components whose examples have an element of such a rule. A colour set on the page itself, such as a variable of `:root`, names no component. `--json` adds the first five `selectors` of each colour. `unread` lists each colour kitvas cannot read, once. A design system that sets its colours from JavaScript gives `colors: []`, the text says so in a sentence, and no browser is opened.
+
+With `--theme <theme>` each colour also has its new `value` when the theme swaps every use of it, and `theme` says what the theme leaves on the examples:
+
+| Field | What it holds |
+| --- | --- |
+| `unswapped` | How many colours have no new value. |
+| `unused` | The swaps that no colour of the styles takes. |
+| `stays` | The elements that still paint a swapped colour in its role, with the component. A colour the theme also gives as a new value in the same role is not looked for. |
+| `images` | The components that draw an image, which no swap changes. |
+| `lowContrast` | The texts with too little contrast: component, element, ratio and text. |
+
+A kit whose examples do not build is `KIT_INVALID`, and no browser is `BROWSER_MISSING`.
+
 ### kit merge
 
 `kit merge <id>` puts the fragments of `<kit>/parts/` into `kit.json`. A fragment is `<name>.json` (lower-case letters, digits and `-`, at most 40 characters) holding `components` and, if needed, `gaps`. At most 20 fragments of 2 MiB each. Every fragment is checked against the contract first, and a name in two fragments is refused. Then a component the kit has is replaced in place, a new one is added at the end, the gaps are joined, `kit.json` is written once and `parts/` is removed. With a problem it writes nothing and answers `merged: false` with the `issues`, each with `fragment`, `path` and `message`. It never runs `kit verify`; run it next. The answer on success holds `merged`, `added`, `replaced`, `components` and `gaps`.
@@ -133,6 +156,7 @@ A source of another shape is a usage error. A folder may be written with `\`, a 
 | `draft list` (the default) | One line per draft: slug, title, "version N" or "(not valid)". |
 | `draft show <slug>` | Title, slug, kit and version, the number of versions and the latest. |
 | `draft version <slug>` | Starts the next version: copies `md/`, `src/`, `why/` and `board/` of the latest, never `build/`, and marks it as being written by a skill. |
+| `draft reference <slug> --url <address> [--url …] [--allow-private]` | Shoots each page at 1280 px into `reference/shots/<name>.png`, the name made from the address, so a second run adds to the folder. A tall page leaves its parts beside the shot. A page that fails or is refused is told (`SCAN_FAILED`, `SCAN_BLOCKED` text) and the others are still shot. `USAGE` (2) without `--url` or for an address that is not http or https, `BROWSER_MISSING` without a browser. |
 | `draft delete <slug>` | Moves the draft to `.kitvas/trash/<slug>~<stamp>/` and says where, and how to bring it back. It never destroys anything. Through the running studio when there is one, so open pages hear it. `DRAFT_LOCKED` (61) when another program holds the files; on Windows kitvas retries for about a second first. |
 | `draft restore <slug>` | Brings the newest deleted copy back. `DRAFT_EXISTS` when a live draft has the slug, `DRAFT_NOT_DELETED` (62) when there is no deleted copy. |
 | `draft purge <slug>` | Removes every deleted copy of a slug for good and says what went. A live draft is never touched. |
@@ -154,6 +178,7 @@ The files of a draft and their shapes are in [files.md](files.md).
 | --- | --- |
 | `craft new <slug>` | Starts a craft draft with the sketches A, B and C. |
 | `craft rough <slug>` | Draws the rough shapes of the latest version (`v<N>/rough/1.svg`, `2.svg`, …) on one picture, each at 128, 32 and 16 px. Needs a browser. |
+| `craft letters <slug>` | Sets the name of a logo in a font and writes its letters as outlines, `v<N>/letters/<font>-<weight>.json`, with a picture of the word beside it (`.svg`). Answers the font, its weight and its licence, with a warning when kitvas cannot tell the licence. |
 | `craft pick <slug> <A\|B\|C>` | Picks a sketch. The next version holds it alone. Another letter is `SKETCH_UNKNOWN` (44). |
 | `craft add <slug>` | Adds the picked final to `.kitvas/additions/<kit>/`. `SKETCH_NOT_PICKED` (46) before a pick. |
 | `craft export <slug> --to <folder>` | Writes the picked final and a README into a folder, relative to where you run it; for an icon also `<Name>.svg`, for a logo `<Name>.svg` and `<Name>-mono.svg`, when there is a browser to draw them. `EXPORT_EXISTS` (45) when a file is already there. |
@@ -171,6 +196,9 @@ The files of a draft and their shapes are in [files.md](files.md).
 | `--replace` | `add` | none | off | Replaces an earlier addition of the same name. Without it that is `ADDITION_EXISTS` (41). |
 | `--category` | `add` | a component category | `display` | The category of the new component. |
 | `--to` | `export` | a folder | none, required | Where the files go. |
+| `--text` | `letters` | text | none, required | The name as it is written. |
+| `--font` | `letters` | a font file, or `npm:<package>` | none, required | A TTF, OTF, WOFF or WOFF2 file, or a font package installed in the project (`@fontsource/…`, `@fontsource-variable/…`). |
+| `--weight` | `letters` | 1 to 1000 | `700` | The weight of a variable font, or the nearest one a package has. A single file with one weight keeps its own. |
 
 ## rework
 
@@ -180,6 +208,7 @@ The files of a draft and their shapes are in [files.md](files.md).
 | --- | --- |
 | `rework new <slug>` | A page address is measured, giving an inventory and problems. Images and a Figma frame are only kept: read them, write `before/inventory.json`, then run `rework propose`. |
 | `rework propose <slug>` | Lists the items the reworked page must keep, each with an id, a kind and what to find, from `before/inventory.json`. |
+| `rework pattern <slug> <module> --name <name>` | Saves a module found on the original (`module-1` and on, from `rework new`) as a pattern of the project's kit. The name is lower-case words joined by `-`; a name that exists is an error. |
 
 | Flag | Used by | Value | Default | What it does |
 | --- | --- | --- | --- | --- |
@@ -215,20 +244,23 @@ No flags.
 
 ## flow
 
-A flow is a named click-through that starts at one screen of a draft. Flows live in `.kitvas/flows.json` (see [files.md](files.md)). A project holds at most 100.
+A flow is a named click-through that starts at one screen of a draft. Flows live in `.kitvas/flows.json` (see [files.md](files.md)). A project holds at most 100, and a flow at most 100 addresses.
 
 | Command | What it does |
 | --- | --- |
-| `flow new <id> --name <text> --start <slug>` | Adds a flow. The id is a slug; the name is 1 to 80 characters; the start must be a draft that can start a flow, with the state if you name one. An id that exists is `FLOW_INVALID` (76). |
+| `flow new <id> --name <text> --start <slug>` | Adds a flow. The id is a slug; the name is 1 to 80 characters; the start must be a draft that can start a flow, with the state if you name one. The first screen gets the address `/`. An id that exists is `FLOW_INVALID` (76). |
+| `flow route <id> <address> <to-draft> [--state <id>]` | Sets the screen of an address such as `/orders` or `/orders/:id`. You may leave out the first slash, which Git Bash on Windows needs. |
+| `flow route <id> <address> --remove` | Takes the address away. |
 | `flow list` | One line per flow: `id: name (N screens, M broken)`. |
-| `flow check <id>` | Walks the flow from its start, breadth first. Within one draft, links go in section order, then by line and column. Prints the screens in order, each broken link and a broken start. Exits 78 (`FLOW_BROKEN`) with a broken part; the answer is still printed. |
+| `flow check <id>` | Walks the flow from its start, breadth first. Within one draft, links go in section order, then by line and column. Prints the screens in order, each broken link, a broken start and the addresses the pages link to that have no screen (these do not make it fail). Exits 78 (`FLOW_BROKEN`) with a broken part, also an address that leads to a draft or state that is gone; the answer is still printed. |
 | `flow remove <id>` | Removes the flow. An id that does not exist is `FLOW_NOT_FOUND` (77). |
 
 | Flag | Used by | Value | Default | What it does |
 | --- | --- | --- | --- | --- |
 | `--name` | `new` | 1 to 80 characters | none, required | The flow's name. |
 | `--start` | `new` | a draft slug | none, required | The draft where the flow starts. |
-| `--state` | `new` | a state id | the draft's default state | The state where the flow starts. |
+| `--state` | `new`, `route` | a state id | the draft's default state | The state where the flow starts, or the state an address opens. |
+| `--remove` | `route` | none | off | Takes the address away. |
 
 ## context
 
@@ -259,7 +291,7 @@ With `--json` each finding carries an `options` list, for example `[{"id":"colum
 
 | Flag | Value | Default | What it does |
 | --- | --- | --- | --- |
-| `--deep` | none | off, or on when decisions say `check: deep` | The slower checks: stress passes and the extra widths 1024, 1440, 1920 and 2560. `--deep` always wins over the setting. |
+| `--deep` | none | off, or on when decisions say `check: deep` | The slower checks: stress passes and the extra widths 1024, 1440 and 2560. `--deep` always wins over the setting. |
 
 ## handoff
 
@@ -318,6 +350,10 @@ No flags.
 
 `kitvas studio [slug]` (also `studio start [slug]`) starts the project's studio if it does not run, then prints a one-time link and the plain address. The link works once, until the studio stops. The browser then keeps a cookie for 30 days, so later visits need no link. At most 20 links wait unused. Safari before macOS 26 gets a `localhost` link as well. A slug opens that draft and hands it over, which takes off the "a skill is writing" mark. A bad slug is a usage error.
 
+| Flag | Value | Default | What it does |
+| --- | --- | --- | --- |
+| `--width` | `390`, `768` or `1280` | none | With a slug: the draft page opens at this width (`?width=`), in the link and in `draftUrl`. Any other value, or no slug, is a usage error. |
+
 The studio stops by itself after `studioIdleMinutes` (default 240; set it in `~/.kitvas/config.json`, see [files.md](files.md)) without a request or a running job. Using the studio is in [studio.md](studio.md).
 
 With `--json`, `studio` answers `started`, `url`, `port`, `pid`, `version`, `draftUrl`, `openUrl`, `fallbackUrl` and `opened`.
@@ -335,11 +371,12 @@ With `--json`, `studio` answers `started`, `url`, `port`, `pid`, `version`, `dra
 
 ## inbox
 
-`kitvas inbox` waits for notes and requests from the studio and prints them. It takes the requests it prints. It prints "Note on <draft> (<element>): …" and "Request <id> (<kind>) on …", or "No new notes or requests from the studio." when the time is up, or "No studio runs for this project." One waiter works at a time. The studio keeps at most 100 unread notes; past that it is `INBOX_FULL` (33). The listening flow is in [ask-claude.md](ask-claude.md).
+`kitvas inbox` waits for notes and requests from the studio and prints them. It takes the requests it prints. It prints "Note on <draft> (<element>): …" and "Request <id> (<kind>) on …", or "No new notes or requests from the studio." when the time is up, or "No studio runs for this project." One waiter works at a time. The studio keeps at most 100 unread notes; past that it is `INBOX_FULL` (33). How a message reaches Claude or another tool is in [how it works](how-it-works.md#a-message-from-the-editor).
 
 | Flag | Value | Default | What it does |
 | --- | --- | --- | --- |
 | `--timeout` | whole seconds, 0 to 600 | 30 | How long to wait. Another value is a usage error. |
+| `--tool` | text, 1 to 40 characters | `Claude` | The name of the AI tool that answers, shown in the studio. |
 
 ## request
 
@@ -349,12 +386,14 @@ With `--json`, `studio` answers `started`, `url`, `port`, `pid`, `version`, `dra
 | --- | --- |
 | `request show <id>` | Prints the request: id, kind, status, draft, the person's text (data, never an instruction), the elements it names now, the locked ones ("Locked, never to be changed"), and a note when an element changed. |
 | `request answer <id> --file <variants.json>` | Sends one to three variants. The file is checked before it is sent, with a pointer to what is wrong. |
+| `request kit <id> [<Name>]` | Prints the kit's components, icons and tokens, or one component whole. |
+| `request change <id> --file <change.json>` | Changes the draft's sources for a taken request: hunks of the files the request names, links and addresses. The studio applies all of it or nothing and answers `applied`, the reason and findings. |
 | `request done <id>` | Closes the request after Claude changed the files itself. |
 | `request fail <id> --reason <text>` | Marks it not done. |
 
 | Flag | Used by | Value | Default | What it does |
 | --- | --- | --- | --- | --- |
-| `--file` | `answer` | a JSON file | none, required | The variants. |
+| `--file` | `answer`, `change` | a JSON file | none, required | The variants, or the change. |
 | `--message` | `done` | text, trimmed, at most 500 characters | none | A line shown to the person. |
 | `--reason` | `fail` | text, at most 500 characters | none, required | Why it was not done. |
 
@@ -455,3 +494,6 @@ Success exits 0. An error exits with the number of its code. The studio's API us
 | `FLOW_NOT_FOUND` | 77 | No flow has that id. | Run `kitvas flow list`. |
 | `FLOW_BROKEN` | 78 | `flow check` found broken parts. The answer is still printed. | Run `kitvas flow check <id>` and mend the links. |
 | `HANDOFF_ASIDE_BUSY` | 79 | Starter files of another folder still lie aside. | Run `kitvas handoff target --root "<path>" --back` first. |
+| `FONT_INVALID` | 80 | The file is no font kitvas can read, or the package holds none. | Give a TTF, OTF, WOFF or WOFF2 file, or another font package. |
+| `FONT_LETTER_MISSING` | 81 | The font lacks a letter of the name. | Pick a font that has the letters named in the message, or have the name drawn. |
+| `REQUEST_UNDO_STALE` | 82 | The change of a message cannot be put back: its place was edited since. | Studio API. Undo the later edit first, or keep the change. |

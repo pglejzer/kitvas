@@ -1,0 +1,6 @@
+// DateRange: the two fields share the row, each at least as wide as a date.
+.kit-range-dates {
+  & .kit-field {
+    flex: 1 1 10rem;
+  }
+}

@@ -1,7 +1,7 @@
 // Where kitvas keeps things: the plugin folder, the user folder, a project's workspace, the data folder.
 
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const PLUGIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -15,6 +15,8 @@ export const catalogDir = (cwd: string, kitId: string): string =>
   join(workspaceDir(cwd), 'cache', 'catalog', kitId);
 /** Where an installed package is bundled for a reference run: `.kitvas/cache/reference`. */
 export const referenceDir = (cwd: string): string => join(workspaceDir(cwd), 'cache', 'reference');
+/** Where the type reader writes its tsconfig and probe: `.kitvas/cache/types`. */
+export const typesDir = (cwd: string): string => join(workspaceDir(cwd), 'cache', 'types');
 /** Where a new project's starter files wait while its generator runs: `.kitvas/cache/handoff-aside`. */
 export const handoffAsideDir = (cwd: string): string =>
   join(workspaceDir(cwd), 'cache', 'handoff-aside');
@@ -31,6 +33,19 @@ export function resolveDataDir({ flag, env, home }: DataDirInput): string {
     if (saved) return saved;
   }
   return join(userDir(home), 'data');
+}
+
+/** Two absolute folders are one, in the letter case the system reads them in. */
+export const sameFolder = (a: string, b: string): boolean =>
+  process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
+
+/**
+ * `path` from `folder`, with forward slashes ('' for the folder itself); undefined when it lies
+ * outside. Both are read as written: a caller that may hold a link or a short name settles it first.
+ */
+export function pathInside(folder: string, path: string): string | undefined {
+  const rel = relative(folder, path).replaceAll('\\', '/');
+  return rel === '..' || rel.startsWith('../') || isAbsolute(rel) ? undefined : rel;
 }
 
 /** A folder as the file system knows it, links and letter case settled; undefined when it is not there. */

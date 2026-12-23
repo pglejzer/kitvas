@@ -1,4 +1,4 @@
-// The AI tab's requests as data (spec 4d, goals 1 and 2; plan 17, task B): the GET answer read
+// The Chat tab's requests as data (spec 4d, goals 1 and 2; plan 17, task B): the GET answer read
 // with care, the `requests` event, the order of the list, and the bodies the tab posts. The
 // lists and limits are the server's own (ADR 0080).
 
@@ -7,9 +7,9 @@ import { test } from 'node:test';
 import {
   againRequest,
   improveRequest,
+  listedRequests,
   MAX_REQUEST_ELEMENTS,
   MAX_REQUEST_TEXT,
-  orderRequests,
   readRequest,
   readRequests,
   requestsSlugOf,
@@ -42,6 +42,15 @@ function request(overrides: Partial<RequestView> = {}): RequestView {
     note: null,
     stale: false,
     answer: null,
+    ai: null,
+    follows: null,
+    images: [],
+    steps: [],
+    changed: false,
+    decision: null,
+    by: null,
+    team: false,
+    parts: [],
     ...overrides,
   };
 }
@@ -65,7 +74,11 @@ test('a good answer is read as it is, and what it reads is what the server sends
   const answered = request({ status: 'answered', answer: VARIANTS });
   const body = {
     requests: [answered, request({ id: 'b', kind: 'why' })],
-    listening: { state: 'listening', since: '2026-11-24T10:00:00.000Z' },
+    listening: {
+      state: 'listening',
+      since: '2026-11-24T10:00:00.000Z',
+      tool: { name: 'Painter', picksModel: true },
+    },
   };
   const read = readRequests(JSON.parse(JSON.stringify(body)));
   assert.deepEqual(read, body);
@@ -79,12 +92,43 @@ test('a good answer is read as it is, and what it reads is what the server sends
 test('a malformed request is left out; an answer without the listening state is none', () => {
   const body = {
     requests: [request(), { ...request(), status: 'lost' }, { ...request(), context: {} }],
-    listening: { state: 'off', since: null },
+    listening: { state: 'off', since: null, tool: null },
   };
   assert.equal(readRequests(body)?.requests.length, 1);
   assert.equal(readRequests({ requests: [] }), null);
-  assert.equal(readRequests({ requests: [], listening: { state: 'asleep', since: null } }), null);
+  const asleep = { state: 'asleep', since: null, tool: null };
+  assert.equal(readRequests({ requests: [], listening: asleep }), null);
   assert.equal(readRequests('nothing'), null);
+});
+
+test('a message of the talk is read whole; one with a part of another shape is left out', () => {
+  const message = request({
+    status: 'taken',
+    ai: { model: 'opus', effort: 'high' },
+    follows: '1c1f0f7e-0c55-4c8e-9b8e-0f2a1c3d4e5f',
+    images: ['mood.png'],
+    steps: ['reading', 'changing'],
+    changed: true,
+    decision: 'kept',
+    by: 'Painter',
+    team: true,
+    parts: [{ title: 'Prices', elements: [ID], state: 'working', step: 'changing' }],
+  });
+  assert.deepEqual(readRequest(message), message);
+  for (const wrong of [
+    { ai: { model: 'giant', effort: 'high' } },
+    { ai: undefined },
+    { follows: 4 },
+    { images: 'mood.png' },
+    { steps: ['resting'] },
+    { changed: 'yes' },
+    { decision: 'maybe' },
+    { by: 'x'.repeat(41) },
+    { team: 'yes' },
+    { parts: [{ title: 'Prices', elements: [ID], state: 'resting', step: null }] },
+  ]) {
+    assert.equal(readRequest({ ...message, ...wrong }), undefined, JSON.stringify(wrong));
+  }
 });
 
 test("a request's option value is read; one from before options is every option", () => {
@@ -121,18 +165,18 @@ test('a `requests` event names its draft; any other event or bad data names none
   assert.equal(requestsSlugOf({ event: 'requests', data: '[]' }), undefined);
 });
 
-test('requests about the selection come first, newest first; dropped ones are not listed', () => {
-  const mine = request({ id: 'a', elements: [ID] });
-  const elsewhere = request({ id: 'b', elements: [OTHER] });
-  const older = request({ id: 'c', elements: [OTHER, ID] });
-  const dropped = request({ id: 'd', status: 'dropped' });
-  const order = orderRequests([mine, elsewhere, older, dropped], [ID]);
-  const ids = (list: RequestView[]): string[] => list.map((one) => one.id);
-  assert.deepEqual(ids(order.selected), ['a', 'c']);
-  assert.deepEqual(ids(order.others), ['b']);
-  const none = orderRequests([mine, elsewhere], []);
-  assert.deepEqual(none.selected, []);
-  assert.equal(none.others.length, 2);
+test('the oldest request comes first; a dropped one stays only while its changes do', () => {
+  const sent = [
+    request({ id: 'e' }),
+    request({ id: 'd', status: 'dropped' }),
+    request({ id: 'c', status: 'dropped', changed: true }),
+    request({ id: 'b', status: 'dropped', changed: true, decision: 'undone' }),
+    request({ id: 'a', status: 'answered' }),
+  ];
+  assert.deepEqual(
+    listedRequests(sent).map((one) => one.id),
+    ['a', 'c', 'e'],
+  );
 });
 
 test('Send makes a `say` request of the selection: trimmed, bounded, never empty', () => {

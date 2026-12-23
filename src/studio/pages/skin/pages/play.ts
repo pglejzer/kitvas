@@ -1,5 +1,5 @@
-// The player and the start page's flows (flows design): `/play/<slug>` is one frame under a slim
-// bar, and the window never scrolls; the flows' section on the start page is the drafts' grid.
+// The player (flows design): `/play/<slug>` is one frame under a slim bar, and the window never
+// scrolls.
 // Studio tokens only (`--st-*`); shared classes are `../` (`k-`). The bar is the shared `.k-bar`.
 
 export const SKIN_PLAY = `
@@ -17,6 +17,7 @@ export const SKIN_PLAY = `
 .play-flow { color: var(--st-color-ink-mid); }
 .play-screen { display: flex; align-items: baseline; gap: var(--st-space-8); min-width: 0; font-weight: var(--st-font-weight-medium); }
 .play-screen > .k-meta { font-weight: normal; }
+.play-address { color: var(--st-color-ink-mid); }
 /* Over the frame at the bottom, so a note the press leaves never moves the page under it. */
 .play-note {
   position: fixed;
@@ -30,10 +31,8 @@ export const SKIN_PLAY = `
   font-size: var(--st-font-size-sm);
 }
 .play-note:empty { display: none; }
-/* Below 768 px the words give way to their icons, and the step to the title. */
+/* Below 768 px the words give way to their icons, and the step and the address to the title. */
 @media (max-width: 767.98px) {
-  .play-bar .k-bar-word, .play-step, .play-flow { display: none; }
+  .play-bar .k-bar-word, .play-step, .play-flow, .play-address { display: none; }
 }
-.flow-list { display: grid; gap: var(--st-space-12); min-width: 0; }
-.flow-list .gallery-head { margin-bottom: 0; }
 `;

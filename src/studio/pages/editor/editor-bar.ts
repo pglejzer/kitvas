@@ -176,12 +176,12 @@ function modeSwitch(input: BarInput): Html {
   return html`<div class="k-seg bar-modes" role="group" aria-label="${t('studio.edit.shell.mode')}"><button type="button" data-shell-mode="preview" aria-pressed="true">${t('studio.edit.shell.preview')}</button><button type="button" data-shell-mode="edit" aria-pressed="false"${off}>${t('studio.edit.shell.edit')}</button></div>`;
 }
 
-/** The state dot of the findings: a tone when there is one to say, green when all is good. */
+/** The state dot of the findings: a tone when there is one to say, green only when every check ran. */
 function findingsDot(status: DraftStatus): 'fix' | 'review' | 'good' | null {
   if (status.kind !== 'checked') return null;
   if (status.fix > 0 || status.away === 'fix') return 'fix';
   if (status.review > 0 || status.away === 'review') return 'review';
-  return 'good';
+  return status.partly ? null : 'good';
 }
 
 /** What the checks found, as the Checks pane shows it; a click opens that pane (C8). */
@@ -208,7 +208,7 @@ function notesButton(t: Translate): Html {
  * "Play from here": the player at this screen and state. Always there and an icon alone, as an
  * editor's Present button is: a first link plays with no reload, and the bar keeps its widths. In
  * no mode group and on a phone too; `client/studio/draft/page.ts` follows the state shown and the
- * options row the values. It plays the option values and the version the page shows.
+ * options menu the values. It plays the option values and the version the page shows.
  */
 function playLink(input: BarInput): Html {
   const { t, draft, choice } = input;

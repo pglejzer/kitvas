@@ -6,7 +6,7 @@ import type { ComparedEntry, LookEntry, OriginalEntry } from './kit-verify.ts';
 export type Drawn = { component: string; why: 'notDrawn' | 'partial' };
 
 /** The component of an example key, `Button.1`. */
-const componentOf = (key: string): string => key.slice(0, key.lastIndexOf('.'));
+export const componentOf = (key: string): string => key.slice(0, key.lastIndexOf('.'));
 
 /**
  * `app` when one of its examples was scored against a picture from the app; else `package` when

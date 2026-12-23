@@ -211,6 +211,36 @@ test('placeholder-media is silent for one box, text, an image, a small box, a od
   assert.deepEqual(run('ui/placeholder-media', []), []);
 });
 
+/** `count` neutral 300 x 300 boxes, each holding one svg of `side` px and `beside` after it. */
+function iconBoxes(side: number, count = 2, beside: Partial<FactNode> | null = null): FactNode[] {
+  return Array.from({ length: count }, (_, at) => {
+    const parent = at * (beside ? 3 : 2);
+    return [
+      slab(null, { box: [10, 10, 300, 300] }),
+      node({ parent, tag: 'svg', box: [20, 20, side, side] }),
+      ...(beside ? [node({ parent, box: [20, 60, 100, 20], ...beside })] : []),
+    ];
+  }).flat();
+}
+
+test('placeholder-media fires on boxes whose only content is a small icon', () => {
+  assert.equal(run('ui/placeholder-media', iconBoxes(32)).length, 2);
+});
+
+test('placeholder-media is silent where an svg takes 40% of the width or the height', () => {
+  assert.deepEqual(run('ui/placeholder-media', iconBoxes(150)), []);
+  const tall = iconBoxes(32).map((entry) =>
+    entry.tag === 'svg' ? { ...entry, box: [20, 20, 32, 150] as FactNode['box'] } : entry,
+  );
+  assert.deepEqual(run('ui/placeholder-media', tall), []);
+  assert.equal(run('ui/placeholder-media', iconBoxes(110)).length, 2);
+});
+
+test('placeholder-media is silent where a small svg stands beside text or an image', () => {
+  assert.deepEqual(run('ui/placeholder-media', iconBoxes(32, 2, { text: text('Caption') })), []);
+  assert.deepEqual(run('ui/placeholder-media', iconBoxes(32, 2, { tag: 'img' })), []);
+});
+
 /** An ol of bars: each a neutral li in the same parent, `heights` tall, bottoms on one line. */
 function bars(heights: number[], bottoms: number[] = heights.map(() => 500)): FactNode[] {
   return [
@@ -272,6 +302,16 @@ test('wireframe lists the signals when 3 or more fire', () => {
       widths: [390],
     },
   ]);
+});
+
+test('wireframe counts its media signal for boxes with a small icon', () => {
+  const nodes = [
+    ...iconBoxes(32),
+    copy('Lorem ipsum dolor sit amet', 16),
+    copy('A longer line of real words about the product', 24),
+    copy('Another line, a little shorter', 14),
+  ];
+  assert.equal(run('ui/wireframe', nodes)[0]?.message.params.signals, 'media,copy,weight');
 });
 
 test('wireframe counts a whole-text placeholder word and a flat page as signals', () => {

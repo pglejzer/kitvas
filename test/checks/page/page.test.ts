@@ -6,6 +6,8 @@ import {
   buildPath,
   consoleText,
   formatConsole,
+  isDeprecation,
+  isNotice,
   type PageReport,
   runtimeFindings,
 } from '../../../src/checks/domain/page/page.ts';
@@ -225,4 +227,28 @@ test('a message with no arguments, or fewer than its placeholders, is left as wr
 test('the console text keeps no stack lines after the arguments are filled in', () => {
   const filled = formatConsole('%s\n    at Select (file:///w/build/js/index.js:1:1)', ['Boom']);
   assert.equal(consoleText(filled), 'Boom');
+});
+
+test('a console line that says something is deprecated is a deprecation, any other is not', () => {
+  assert.equal(isDeprecation('Warning: Old is deprecated.'), true);
+  assert.equal(isDeprecation('`<Group.Item />` IS DEPRECATED and will go'), true);
+  // A package may call the same thing legacy.
+  assert.equal(isDeprecation('Warning: [Rack] `Rack.Slot` is legacy usage, use `items`.'), true);
+  assert.equal(isDeprecation('The `size` prop IS LEGACY.'), true);
+  assert.equal(isDeprecation('The legacy root threw: value is not defined'), false);
+  assert.equal(isDeprecation('ReferenceError: value is not defined'), false);
+  assert.equal(isDeprecation('Use of deprecatedThing is unsafe'), false);
+});
+
+test('a deprecation, a permissions policy violation and a script tag React renders are notices; any other console line is not', () => {
+  for (const notice of [
+    'Warning: Old is deprecated.',
+    'Permissions policy violation: unload is not allowed in this document.',
+    '[Violation] Permissions policy violation: fullscreen is not allowed.',
+    'Encountered a script tag while rendering React component. Scripts inside React components are never executed when rendering on the client.',
+  ]) {
+    assert.equal(isNotice(notice), true, notice);
+  }
+  assert.equal(isNotice('ReferenceError: value is not defined'), false);
+  assert.equal(isNotice('In HTML, <script> cannot be a child of <tr>.'), false);
 });

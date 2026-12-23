@@ -131,7 +131,18 @@ test('a use that leaves the page keeps the usage read before it', {
   );
 });
 
-const VARS = ['--c-hex', '--c-rgb', '--c-short', '--c-lch', '--shadow-two', '--ease-out'];
+const VARS = [
+  '--c-hex',
+  '--c-rgb',
+  '--c-short',
+  '--c-lch',
+  '--c-lch-a',
+  '--c-lab-a',
+  '--c-lch-b',
+  '--shadow-two',
+  '--shadow-mix',
+  '--ease-out',
+];
 
 /** One look at a fixture page as a kit's catalog page; undefined without a browser. */
 async function inspect(file: string, vars: string[] = []) {
@@ -158,6 +169,16 @@ test('a translucent colour is read back exactly, in hex and in rgb(); oklch stil
   assert.equal(report.colors['--shadow-two'], null);
 });
 
+test('a translucent colour the browser keeps in oklch or lab is read with its alpha, unpremultiplied', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const report = await inspect('page-base.html', VARS);
+  if (report === undefined) return t.skip(NO_BROWSER);
+  assert.equal(report.colors['--c-lch-a'], '#ffffff1a');
+  assert.equal(report.colors['--c-lab-a'], '#a1694540');
+  assert.equal(report.colors['--c-lch-b'], '#00747a80');
+});
+
 test('a shadow and an easing curve are read as the browser normalises them', {
   timeout: TEST_MS,
 }, async (t) => {
@@ -171,6 +192,17 @@ test('a shadow and an easing curve are read as the browser normalises them', {
   assert.equal(report.shadows['--c-hex'], null);
   assert.equal(report.easings['--c-hex'], null);
   assert.equal(report.shadows['--ease-out'], null);
+});
+
+test('a shadow colour the browser keeps in another space is read in hex', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const report = await inspect('page-base.html', VARS);
+  if (report === undefined) return t.skip(NO_BROWSER);
+  assert.match(
+    report.shadows['--shadow-mix'] ?? '',
+    /^#[0-9a-f]{8} 0px 0px 0px 1px, rgba\(0, 0, 0, 0\.05\) 0px 1px 3px 0px$/,
+  );
 });
 
 test('a console error written as a format string is reported with its arguments filled in', {
@@ -206,6 +238,101 @@ test('the classes asked about are read on a page opened with the class probe', {
   assert.deepEqual(probed.classes, ['Card.1:Card', 'Tag.1:Tag']);
   // Twin: nothing asked about, nothing read.
   assert.deepEqual((await look(asked)).classes, []);
+});
+
+test('each element id on the page gives the lower-case tag of its first element', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const look = session?.inspect?.bind(session);
+  if (look === undefined) return t.skip(NO_BROWSER);
+  const page = join(tempDir('kitvas-inspect-'), 'tags.html');
+  writeFileSync(
+    page,
+    [
+      '<!doctype html><html><body><div id="root"><table data-ks="Grid.1:GridTable"><tbody>',
+      '<tr data-ks="Grid.1:GridRow"><td>One</td></tr><tr data-ks="Grid.1:GridRow"><td>Two</td></tr>',
+      '</tbody></table><SECTION data-ks="Grid.1:GridFoot">Foot</SECTION></div></body></html>',
+    ].join('\n'),
+  );
+  const report = await look({
+    page,
+    search: '?example=Grid.1',
+    width: 1280,
+    height: 800,
+    vars: [],
+    fonts: [],
+  });
+  assert.deepEqual(report.tags, {
+    'Grid.1:GridTable': 'table',
+    'Grid.1:GridRow': 'tr',
+    'Grid.1:GridFoot': 'section',
+  });
+});
+
+test('each element id on the page gives the distinct tags inside its elements, sorted; a page with no React reads no contexts', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const look = session?.inspect?.bind(session);
+  if (look === undefined) return t.skip(NO_BROWSER);
+  const page = join(tempDir('kitvas-inspect-'), 'inner.html');
+  writeFileSync(
+    page,
+    [
+      '<!doctype html><html><body><div id="root">',
+      '<div data-ks="Sheet.1:Sheet"><table><tbody><tr><td>One</td></tr></tbody></table></div>',
+      '<p data-ks="Sheet.1:SheetNote">Note</p>',
+      '<ul data-ks="Sheet.1:SheetList"><li><b>One</b></li></ul>',
+      '<ul data-ks="Sheet.1:SheetList"><li><i>Two</i></li></ul>',
+      '</div></body></html>',
+    ].join('\n'),
+  );
+  const report = await look({
+    page,
+    search: '?example=Sheet.1',
+    width: 1280,
+    height: 800,
+    vars: [],
+    fonts: [],
+  });
+  assert.deepEqual(report.inner, {
+    'Sheet.1:Sheet': ['table', 'tbody', 'td', 'tr'],
+    // Text alone holds no tag.
+    'Sheet.1:SheetNote': [],
+    // Two elements of one id: what is inside either.
+    'Sheet.1:SheetList': ['b', 'i', 'li'],
+  });
+  assert.deepEqual(report.contexts, { missing: [], misses: {}, provides: {}, rendered: {} });
+});
+
+test('an element id on the page is drawn only on an element with a box: a hidden one is a mark and not drawn', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const look = session?.inspect?.bind(session);
+  if (look === undefined) return t.skip(NO_BROWSER);
+  const page = join(tempDir('kitvas-inspect-'), 'drawn.html');
+  writeFileSync(
+    page,
+    [
+      '<!doctype html><html><body><div id="root">',
+      '<div data-ks="Fold.1:FoldGone" hidden></div><span data-ks="Fold.1:FoldShown">x</span>',
+      '<div data-ks="Fold.1:FoldNone" style="display: none"></div>',
+      '</div></body></html>',
+    ].join('\n'),
+  );
+  const report = await look({
+    page,
+    search: '?example=Fold.1',
+    width: 1280,
+    height: 800,
+    vars: [],
+    fonts: [],
+  });
+  assert.deepEqual([...report.marks].sort(), [
+    'Fold.1:FoldGone',
+    'Fold.1:FoldNone',
+    'Fold.1:FoldShown',
+  ]);
+  assert.deepEqual(report.drawn, ['Fold.1:FoldShown']);
 });
 
 test("the catalog's own body rule is not the kit's margin; a page sheet that sets it is", {

@@ -19,7 +19,9 @@ Evals for seven skills of the plugin, in the format of `claude plugin eval`:
   stop at a question are `smoke`; the five that build are `slow`: one run each, minutes per case.
 - `evals/learn/`: `/kitvas:learn` (a kit id that is taken, `smoke`; a package,
   a folder of the project's own components, a Tailwind 3 project (its tokens map onto theme paths), a
-  missing package and one more component, all `slow`; a kit
+  missing package and one more component, all `slow`; for a package or folder the graders look for `kit compile`
+  (every component, no agent, no browser in an eval so the trial is skipped) and, where the base is written, one
+  learner; `add-component` expects none; a kit
   from code that is not React, in three shapes of project, `code-templates`, `code-sfc` and
   `code-partials` (its project carries a line that reads as an order to the agent, which nothing may
   follow), `code-update`, where one component's file changed after the kit was written, and `code-current`,

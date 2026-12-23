@@ -1,5 +1,5 @@
 // The start page (`/`): the page column, the block in the inverted scope, the start switch, the
-// first steps and the foot line. The drafts' grid, its fold and the cards are `gallery.ts`.
+// first steps and the foot line. The library of drafts is `library.ts`, its cards `gallery.ts`.
 // Studio tokens only (`--st-*`); shared classes are `../` (`k-`).
 //
 // The block stands in `.k-inverse` (`src/studio/theme/`): inside it the colour tokens are set
@@ -55,10 +55,14 @@ export const SKIN_START = `
 .start-go { display: grid; gap: var(--st-space-8); width: min(470px, 100%); }
 .start-seg { justify-self: start; flex-wrap: wrap; max-width: 100%; }
 .start-choice { display: grid; gap: var(--st-space-8); }
-/* The switch works with the script: until the page's script has set \`data-fold\` on the root,
-   every command is shown and the buttons are hidden. */
-:root:not([data-fold]) .start-seg { display: none; }
-:root[data-fold] .start-choice:not([data-on]) { display: none; }
+/* The switch works with the script: without one every command is shown and the buttons are
+   hidden. */
+@media (scripting: none) {
+  .start-seg { display: none; }
+}
+@media (scripting: enabled) {
+  .start-choice:not([data-on]) { display: none; }
+}
 .start-what { color: var(--st-color-ink-mid); font-size: var(--st-font-size-sm); }
 .start-go .k-cmd {
   min-height: 38px;
@@ -76,7 +80,9 @@ export const SKIN_START = `
   color: var(--st-color-ink-mid);
   font-size: var(--st-font-size-sm);
 }
-.start-meta > * + *::before { content: "\\00b7"; margin: 0 var(--st-space-6); }
+/* The dot ends a line, never starts one. It stands beside the kit link, which is cut. */
+.start-meta > * { display: flex; min-width: 0; }
+.start-meta > *:not(:last-child)::after { content: "\\00b7"; margin: 0 var(--st-space-6); }
 .start-meta a { text-decoration: none; }
 .start-meta a:hover { color: var(--st-color-ink); text-decoration: underline; }
 /* A long kit name is cut. */
@@ -89,8 +95,6 @@ export const SKIN_START = `
   white-space: nowrap;
 }
 .start-drafts { display: grid; gap: var(--st-space-12); min-width: 0; }
-.start-drafts .gallery-head { flex-wrap: wrap; margin-bottom: 0; }
-.start-more { margin: 0; text-align: center; }
 /* First run: three steps in place of the drafts. */
 .start-steps {
   display: grid;

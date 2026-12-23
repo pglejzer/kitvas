@@ -1,5 +1,6 @@
 // `kitvas craft …`: start a craft draft (a component, icon or logo in three sketches), draw its rough
-// shapes on one sheet, pick a sketch, add the final to a kit, or export its files.
+// shapes on one sheet, set a logo's name in a typeface, pick a sketch, add the final to a kit, or
+// export its files.
 
 import { resolve } from 'node:path';
 import type { RoughSheet, StartCraftInput, StartCraftResult } from '../../../checks/index.ts';
@@ -7,6 +8,8 @@ import {
   CRAFT_SUBJECTS,
   type CraftSubject,
   type DraftStore,
+  type LettersInput,
+  type LettersWritten,
   markWriting,
   pickedFinal,
   pickSketch,
@@ -31,6 +34,8 @@ export type CraftCommandDeps = {
   start(project: string, input: StartCraftInput, t: Translate): Promise<StartCraftResult>;
   /** `craft rough`: the checks module's roughSheet, with its browser. */
   rough(project: string, slug: string, t: Translate): Promise<RoughSheet>;
+  /** `craft letters`: the drafts module's writeLetters, with its font reader. */
+  letters(project: string, input: LettersInput, t: Translate): Promise<LettersWritten>;
   /** `craft export`: the checks module's craftSvgs, over the render tools and the browser. */
   svgs(
     project: string,
@@ -41,6 +46,8 @@ export type CraftCommandDeps = {
 export type CraftView =
   | ({ view: 'new' } & StartCraftResult)
   | ({ view: 'rough' } & RoughSheet)
+  /** `warning` when kitvas cannot tell the font's licence. */
+  | ({ view: 'letters'; warning: string | null } & LettersWritten)
   | { view: 'pick'; slug: string; picked: string; version: number }
   | ({ view: 'add' } & CraftAdded)
   | {
@@ -60,6 +67,11 @@ function renderView(data: CraftView, t: Translate): string {
       return t('craft.new.created', { slug: data.draft.slug, path: data.path });
     case 'rough':
       return t('craft.rough.ok', { shapes: data.shapes, slug: data.slug, sheet: data.sheet });
+    case 'letters': {
+      const { font, weight, json, svg, licence, warning } = data;
+      const done = t('craft.letters.ok', { font, weight, json, svg });
+      return `${done} ${warning ?? t('craft.letters.licence', { licence: licence ?? '' })}`;
+    }
     case 'pick':
       return t('craft.pick.ok', { slug: data.slug, sketch: data.picked, version: data.version });
     case 'add':
@@ -110,6 +122,23 @@ export function createCraftCommand(deps: CraftCommandDeps): Command {
         case 'rough': {
           const slug = slugAt(ctx, 1);
           return { view: 'rough', ...(await deps.rough(ctx.cwd, slug, ctx.t)) };
+        }
+        case 'letters': {
+          const slug = slugAt(ctx, 1);
+          const text = ctx.flags.text?.trim();
+          const { font } = ctx.flags;
+          const weight = Number(ctx.flags.weight ?? 700);
+          if (!text) throw usage(ctx, 'craft.usage.text');
+          if (font === undefined) throw usage(ctx, 'craft.usage.font');
+          if (!Number.isInteger(weight) || weight < 1 || weight > 1000) {
+            throw usage(ctx, 'craft.usage.weight');
+          }
+          const written = await deps.letters(ctx.cwd, { slug, text, font, weight }, ctx.t);
+          const warning =
+            written.licence === null
+              ? ctx.t('craft.letters.noLicence', { font: written.font })
+              : null;
+          return { view: 'letters', ...written, warning };
         }
         case 'pick': {
           const slug = slugAt(ctx, 1);

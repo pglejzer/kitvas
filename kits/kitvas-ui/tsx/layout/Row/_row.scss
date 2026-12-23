@@ -1,0 +1,30 @@
+// A label and its control. The label column is at least `--kit-size-label` wide, so short
+// labels line up down a list; a longer label takes the room it needs, up to half the row.
+.kit-row {
+  display: grid;
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--kit-space-8);
+  min-height: var(--kit-size-row);
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    min-width: var(--kit-size-label);
+  }
+
+  &__label {
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-label);
+  }
+
+  &__hint {
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-sm);
+    line-height: var(--kit-line-height-normal);
+  }
+
+  &__control {
+    min-width: 0;
+  }
+}

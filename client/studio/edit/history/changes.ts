@@ -203,7 +203,7 @@ export function mountChanges(ctx: EditorContext): void {
   /** What follows `busy` and the stacks without drawing the rail again (focus stays put). */
   function renderFoot(): void {
     const state = ctx.store.get();
-    const said = footNote(state.undo, (state.edit?.session ?? null) !== null);
+    const said = footNote(state.changes, (state.edit?.session ?? null) !== null);
     note.textContent = said === null ? '' : text(said.key, said.params);
     all.disabled = undoing || state.busy || state.undo.length === 0;
     const undo = steps.querySelector<HTMLButtonElement>('button[data-changes-undo]');

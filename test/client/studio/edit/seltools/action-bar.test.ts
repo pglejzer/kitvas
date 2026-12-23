@@ -54,7 +54,7 @@ function state(selection: string[], more: Partial<EditorState> = {}): EditorStat
       elements: [
         entry(ROOT, { parent: null, root: 'section', movable: 'section-root' }),
         entry(BUTTON, { component: 'Button' }),
-        entry(TEXT),
+        entry(TEXT, { text: 'Plans for every team' }),
       ],
       sections: [],
     },
@@ -63,7 +63,7 @@ function state(selection: string[], more: Partial<EditorState> = {}): EditorStat
   return store.get();
 }
 
-test("a kit component is named by the component, a plain element by its layer's name", () => {
+test('a kit component is named by the component, a plain element by its written text', () => {
   assert.deepEqual(selectionName(state([BUTTON])), { name: 'Button', component: true, count: 1 });
   assert.deepEqual(selectionName(state([TEXT])), {
     name: 'Plans for every team',

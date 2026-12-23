@@ -43,10 +43,11 @@ export function acmeKitJson(): Record<string, unknown> {
 }
 
 /** The theme fields of a kit without themes or added tokens; a function, so no fake shares a list. */
-const noThemes = (): Pick<LoadedKit, 'themes' | 'themeTokens' | 'addedTokens'> => ({
+const noThemes = (): Pick<LoadedKit, 'themes' | 'themeTokens' | 'addedTokens' | 'swaps'> => ({
   themes: { default: 'default', list: [] },
   themeTokens: {},
   addedTokens: [],
+  swaps: {},
 });
 
 export type LoadedOptions = {
@@ -69,6 +70,7 @@ export function acmeLoaded(
     issues: [],
     hash: 'a'.repeat(64),
     project: PROJECT,
+    workspace: PROJECT,
     cssVarMap: options.cssVarMap ?? {},
     additions: [],
     additionsDir: undefined,
@@ -87,6 +89,7 @@ export function tinyLoaded(): LoadedKit {
     issues: [],
     hash: 'b'.repeat(64),
     project: undefined,
+    workspace: undefined,
     cssVarMap: {},
     additions: [],
     additionsDir: undefined,
@@ -113,6 +116,7 @@ export function writtenLoaded(reference: string | null = REFERENCE): LoadedKit {
     issues: [],
     hash: 'c'.repeat(64),
     project: PROJECT,
+    workspace: PROJECT,
     cssVarMap: {},
     additions: [],
     additionsDir: undefined,
@@ -129,7 +133,7 @@ export const ACME_CATALOG = catalogDir(PROJECT, 'acme');
 export const componentsOf = (json: Record<string, unknown>) =>
   json.components as {
     name: string;
-    import: { from: string; name?: string; default?: boolean };
+    import: { from: string; name?: string; default?: boolean; member?: string };
     props: Record<string, unknown>[];
     examples: { title: string; code: string; imports: string[] }[];
   }[];
@@ -244,7 +248,29 @@ export const report = (over: Partial<InspectReport> = {}): InspectReport => ({
   // A page that sets the body's margin and font, so only a test of the base says otherwise.
   base: { margin: true, font: true },
   marks: [],
+  // Every element id the page holds is drawn, unless a test says otherwise.
+  drawn: over.marks ?? [],
+  tags: {},
+  contexts: { missing: [], misses: {}, provides: {}, rendered: {} },
+  hosts: {},
+  silent: [],
+  roles: {},
+  effects: {},
+  expands: false,
+  inner: {},
+  // Every variable the page reads resolves, unless a test says otherwise.
+  unresolved: 0,
+  lightness: 1,
+  counts: { spacing: [], radii: [], shadows: [] },
+  matched: [],
+  stays: [],
+  images: 0,
+  lowContrast: [],
   classes: [],
+  // The page shows something, unless a test says otherwise.
+  content: true,
+  // No visible text, unless a test says otherwise.
+  text: '',
   fonts: {},
   ...over,
 });
@@ -333,6 +359,7 @@ export function codeLoaded(change: (json: Record<string, unknown>) => void = () 
     issues: [],
     hash: 'd'.repeat(64),
     project: PROJECT,
+    workspace: PROJECT,
     cssVarMap: {},
     additions: [],
     additionsDir: undefined,

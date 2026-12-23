@@ -1,0 +1,85 @@
+@use "../../../scss/core/mixins";
+@use "../../../scss/shared/slider-thumb" as *;
+
+// RangeSlider: one rail drawn by the track, filled between the thumbs (`--_from`, `--_to`, set by
+// the component). The two inputs lie over it with no track of their own and take no pointer, so
+// only their thumbs do.
+.kit-range-slider {
+  --_from: 0%;
+  --_to: 100%;
+
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  &__track {
+    position: relative;
+    height: var(--kit-size-target);
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: calc((var(--kit-size-target) - 8px) / 2) 0;
+      box-sizing: border-box;
+      border: 1px solid #{mixins.rim()};
+      border-radius: var(--kit-radius-full);
+      background: linear-gradient(
+        to right,
+        #{mixins.rest(mixins.quiet())} var(--_from),
+        var(--kit-color-accent) var(--_from),
+        var(--kit-color-accent) var(--_to),
+        #{mixins.rest(mixins.quiet())} var(--_to)
+      );
+    }
+
+    &:hover::before {
+      border-color: var(--kit-color-ink);
+    }
+  }
+
+  &__input {
+    appearance: none;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    background: transparent;
+    cursor: inherit;
+    pointer-events: none;
+
+    &::-webkit-slider-runnable-track {
+      height: 8px;
+      background: transparent;
+    }
+
+    &::-moz-range-track {
+      height: 8px;
+      background: transparent;
+    }
+
+    &::-webkit-slider-thumb {
+      @include thumb;
+
+      appearance: none;
+      margin-top: -4px;
+      cursor: pointer;
+      pointer-events: auto;
+    }
+
+    &::-moz-range-thumb {
+      @include thumb;
+
+      cursor: pointer;
+      pointer-events: auto;
+    }
+
+    &:focus-visible::-webkit-slider-thumb {
+      @include mixins.focus-ring;
+    }
+
+    &:focus-visible::-moz-range-thumb {
+      @include mixins.focus-ring;
+    }
+  }
+}

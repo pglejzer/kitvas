@@ -1,6 +1,6 @@
 // Ask Claude as a request (spec 4d, goal 1; plan 17, task B): a refused edit goes to Claude as an
 // `ask` request of the draft, with the ops the person wanted, their words and the edit context,
-// within the request's limits, so the AI tab shows it and its answer.
+// within the request's limits, so the Chat tab shows it and its answer.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

@@ -7,6 +7,7 @@ import type { Palette, Structure } from '../../../../src/studio/api/edit/structu
 import type { TreeNode } from '../../../channel/edit-protocol.ts';
 import type { Place } from '../../../channel/structure-protocol.ts';
 import { drawnRoots } from '../structure/roots.ts';
+import { sectionName } from './groups.ts';
 
 /** Where a click puts the new thing, relative to the selected element. */
 export type Where = 'before' | 'after' | 'inside';
@@ -62,7 +63,8 @@ export function filterPalette(palette: Palette, query: string): Filtered {
     ),
     icons: names.filter((name) => has(name, words)),
     sections: palette.sections.filter(
-      (section) => has(section.section, words) || has(section.purpose, words),
+      ({ section, purpose }) =>
+        has(section, words) || has(sectionName(section), words) || has(purpose, words),
     ),
   };
 }
@@ -70,7 +72,8 @@ export function filterPalette(palette: Palette, query: string): Filtered {
 /** The JSX a component is inserted as: its first example, else bare; `null` when it needs props. */
 export function codeOf(component: PaletteComponent): string | null {
   const [example] = component.examples;
-  if (example) return example.code;
+  // An example whose first line is a hook call needs that statement; it cannot sit in a page's JSX.
+  if (example) return example.code.startsWith('const ') ? null : example.code;
   if (component.required.length > 0) return null;
   return component.accepts ? `<${component.name}></${component.name}>` : `<${component.name} />`;
 }

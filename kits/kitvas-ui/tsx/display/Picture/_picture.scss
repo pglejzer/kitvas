@@ -1,0 +1,66 @@
+// A picture in a box of fixed proportions (`--_ratio`), and the place for it when there is none.
+// The box is a container, so a narrow one drops the words under its icon.
+.kit-picture {
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--kit-space-8);
+  box-sizing: border-box;
+  inline-size: 100%;
+  aspect-ratio: var(--_ratio);
+  overflow: hidden;
+  container-type: inline-size;
+  border-radius: var(--kit-radius-lg);
+  background: var(--kit-color-raised-strong);
+  color: var(--kit-color-ink-mid);
+  font-family: var(--kit-font-body);
+
+  &--square {
+    border-radius: 0;
+  }
+
+  &__label {
+    max-inline-size: 100%;
+    padding-inline: var(--kit-space-8);
+    font-size: var(--kit-font-size-sm);
+    text-align: center;
+
+    @container (max-width: 7.5rem) {
+      display: none;
+    }
+  }
+
+  // Out of the flow, so a picture smaller than the box fills it too.
+  &__image {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  &--contain &__image {
+    object-fit: contain;
+  }
+
+  // The light ground of the theme in every theme, with the picture multiplied over it: a photo made
+  // on white shows no seam, and a print is ink on paper.
+  &--print:has(.kit-picture__image),
+  &--white:has(.kit-picture__image) {
+    isolation: isolate;
+    background: var(--kit-inverse-ink);
+
+    &:where([data-opt-theme^="dark"] *) {
+      background: var(--kit-inverse-canvas);
+    }
+
+    .kit-picture__image {
+      mix-blend-mode: multiply;
+    }
+  }
+
+  &--print &__image {
+    filter: grayscale(1) contrast(1.4);
+  }
+}

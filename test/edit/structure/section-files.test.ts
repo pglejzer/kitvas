@@ -5,7 +5,11 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { addVersion } from '../../../src/drafts/index.ts';
 import { createEsbuildCompiler } from '../../../src/edit/adapters/esbuild-compiler.ts';
-import { sectionScss, sourceFiles } from '../../../src/edit/app/structure/section-files.ts';
+import {
+  drawnFiles,
+  sectionScss,
+  sourceFiles,
+} from '../../../src/edit/app/structure/section-files.ts';
 import { PLUGIN_ROOT } from '../../../src/shared/index.ts';
 import { NOW, shopDraft, writeVersionFiles } from '../../helpers/draft/drafts.ts';
 import {
@@ -79,6 +83,54 @@ test("an element in a part file has a sheet to write its style in: the part's ow
   writeVersionFiles(store, 'shop', 1, { 'src/scss/sections/archive.scss': '.archive {\n}\n' });
   assert.equal(sectionScss(store, 'shop', 1, ARCHIVE_FILE), null);
   assert.equal(sectionScss(store, 'shop', 1, 'src/tsx/index.tsx'), null);
+});
+
+/** Parts drawn through a function, a list and a constant of the file, and an element with none. */
+const SCREEN = '<Screen view="a" />';
+const ITEM = '<li key={part.id}>{part.body}</li>';
+const LIST = `<ul>{parts.map((part) => ${ITEM})}</ul>`;
+const VIEW = '<main>{view()}</main>';
+const ASIDE = '<p>{state}</p>';
+const DRAWING = `import { Card } from '@kit';
+import { Account } from './Account.tsx';
+import Dashboard from './Dashboard';
+import { Portfolio } from '../reports/Portfolio';
+import { labels } from './labels.ts';
+
+function Screen({ view }: { view: string }) {
+  return view === 'a' ? <Dashboard /> : <Card />;
+}
+
+export function CustomersView({ state }: { state: string }) {
+  const parts = [{ id: 'account', body: <Account /> }];
+  const view = () => <Portfolio title={labels.title} />;
+  return (
+    <div>
+      ${SCREEN}
+      ${LIST}
+      ${VIEW}
+      ${ASIDE}
+    </div>
+  );
+}
+`;
+
+test('an element draws the draft files it needs, itself or through what its file declares', () => {
+  const account = 'src/tsx/sections/crm/Account.tsx';
+  const dashboard = 'src/tsx/sections/crm/Dashboard.tsx';
+  const portfolio = 'src/tsx/sections/reports/Portfolio.tsx';
+  const files = new Set([account, dashboard, portfolio]);
+  const drawn = (element: string) => {
+    const start = DRAWING.indexOf(element);
+    const span = { start, end: start + element.length };
+    return drawnFiles(DRAWING, span, CUSTOMERS_FILE, files);
+  };
+  assert.deepEqual(drawn(SCREEN), [dashboard]);
+  assert.deepEqual(drawn(LIST), [account]);
+  assert.deepEqual(drawn(VIEW), [portfolio]);
+  assert.deepEqual(drawn(ASIDE), []);
+  // The item of a list is bound by its callback, so its needs cannot be told: all the imports.
+  assert.deepEqual(drawn(ITEM), [account, dashboard, portfolio]);
 });
 
 test("a part's own sheet may be a Sass partial, as a section's sheet may", async () => {

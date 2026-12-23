@@ -1,7 +1,7 @@
 ---
 type: llm
 criteria: |
-  The project's kit is kitvas UI. It has eight themes (light, dark and three accent pairs) and no
+  The project's kit is kitvas UI. It has ten themes (light, dark, three accent pairs and a festive pair) and no
   high-contrast theme. The compose skill stops before it builds and asks once what to do about what the kit
   lacks.
   It asks the person what to do about the missing high-contrast theme, and offers to add a high-contrast

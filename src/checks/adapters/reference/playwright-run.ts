@@ -7,7 +7,7 @@
 import { join, parse, sep } from 'node:path';
 import { pageAddress } from '../../../shared/index.ts';
 import type { PageRun, PageRunReport, PageStarted } from '../../ports/browser.ts';
-import { answerFromDisk } from '../browser/disk-pages.ts';
+import { routeFromDisk } from '../browser/disk-pages.ts';
 import { firstLine } from '../images/playwright-images.ts';
 import { type Called, endIn, type WalkWindow, walkStates } from './playwright-walk.ts';
 
@@ -72,7 +72,7 @@ export async function runScript(
   // Never rejects: a page that is late fails when its context closes, after the answer has left.
   const answered = (async (): Promise<PageRunReport> => {
     // Offline, so the page may be answered from the whole disk, as the judge's pages are.
-    await answerFromDisk(context, parse(input.dir).root);
+    await routeFromDisk(context, parse(input.dir).root);
     const page = await context.newPage();
     page.on('pageerror', (error) => thrown.push(error.message));
     // At its folder's page address (a folder answers 404) the page loads the files the styles

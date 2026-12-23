@@ -20,6 +20,7 @@ import {
   type KitStore,
   type KitWriter,
   type LoadedKit,
+  swapColors,
   syncGeneratedEntry,
   tokenSheet,
 } from '../../kit/index.ts';
@@ -69,12 +70,22 @@ export type RenderDeps = {
  * Bump when the shape of the build output changes, so old outputs are rebuilt (6: two parts; 7:
  * Fast Refresh, ADR 0103; 8: Tailwind 4 classes read whole and the fonts of its sheet inlined;
  * 9: a mapped token keeps its own value where the system has no variable, and a provider takes
- * props per theme).
+ * props per theme; 10: the project's colour swaps in the kit's CSS).
  */
-const OUTPUT_FORMAT = 9;
+const OUTPUT_FORMAT = 10;
 
 /** What the entry imports as `kitvas-frame`: the prototype's end of the studio channel. */
 const FRAME_RUNTIME = join(PLUGIN_ROOT, 'client', 'frame', 'runtime.ts');
+
+/** The vendor part's first module: `findDOMNode` back in react-dom before any module reads it. */
+const FIND_DOM_NODE_RUNTIME = join(
+  PLUGIN_ROOT,
+  'client',
+  'frame',
+  'page',
+  'react',
+  'find-dom-node.ts',
+);
 
 /** The first module of the vendor part: React Refresh, before react-dom starts (ADR 0103). */
 const REFRESH_PROLOGUE = join(PLUGIN_ROOT, 'client', 'frame', 'refresh', 'prologue.ts');
@@ -207,6 +218,7 @@ export async function buildDraft(deps: RenderDeps, slug: string): Promise<BuildR
       shared: readSharedValues(drafts, slug, base),
       things: drawnThings(drafts, slug, base).length > 0,
       themes: kit.themes.list,
+      unmarked: kit.kit.components.filter((c) => c.unmarked === true).map((c) => c.name),
       // A page takes a later build in place only from the runtime that runs it (ADR 0058).
       runtime: sourceHash(fs, {
         format: OUTPUT_FORMAT,
@@ -238,7 +250,7 @@ export async function buildDraft(deps: RenderDeps, slug: string): Promise<BuildR
     if (part.errors.length > 0) return { part, stamp };
     const vendor = await vendorPart({ bundler, styles, fs }, kit, {
       ...common,
-      modules: part.outside,
+      modules: [FIND_DOM_NODE_RUNTIME, ...part.outside],
       key: vendorKey(inputs, part),
       prologue: REFRESH_PROLOGUE,
     });
@@ -289,11 +301,11 @@ export async function buildDraft(deps: RenderDeps, slug: string): Promise<BuildR
   }
 
   // Tokens and themes, utility CSS, the kit's style files with what the vendor part's modules
-  // imported, what the draft's own modules imported, the draft.
+  // imported, what the draft's own modules imported, the draft. The project's colour swaps are for
+  // the design system's part alone.
   const css = joinSheets([
     tokenSheet(kit),
-    utility?.css ?? '',
-    vendor.css,
+    swapColors(joinSheets([utility?.css ?? '', vendor.css]), kit.swaps),
     part.css,
     draftSheets.css,
   ]);

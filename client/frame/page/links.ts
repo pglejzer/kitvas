@@ -4,10 +4,18 @@
 // link loads nothing. A link to a place on the same page still scrolls there, and a page opened on
 // its own, or by a check, follows its links as any page does.
 
+import { isPageAddress } from '../../channel/protocol.ts';
+
 /** What the guard reads of the element a press landed on. */
 export type Pressed = {
   closest(selector: string): { getAttribute(name: string): string | null } | null;
 };
+
+/** The nearest link's `href` as written, when it is an address of the prototype; else `null`. */
+export function pageAddress(pressed: Pressed): string | null {
+  const href = pressed.closest('a[href], area[href]')?.getAttribute('href');
+  return typeof href === 'string' && isPageAddress(href) ? href : null;
+}
 
 /**
  * Whether the press is on a link that would load another document than `page`: any address but

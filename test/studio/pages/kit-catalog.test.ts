@@ -19,7 +19,7 @@ function kitPageOf(kits: KitStore, project: string | undefined, id: string): str
     t,
     skin: '/* skin */',
     frame: { port: 5001, key: 'k3y' },
-    version: '1.6.0',
+    version: '1.7.0',
     projectKit: () => 'kitvas-ui',
   });
   const route = routes.find((candidate) => candidate.id === 'kit');
@@ -39,11 +39,7 @@ const SOURCE =
 
 test('without a stamp the page is missing its catalog and shows the building note', () => {
   const text = kitPageOf(builtinKits(), tempDir('kitvas-project-'), 'kitvas-ui');
-  assert.ok(
-    text.includes(
-      '<main class="k-page start kit-page" data-kit="kitvas-ui" data-catalog="missing">',
-    ),
-  );
+  assert.ok(text.includes('data-kit="kitvas-ui" data-catalog="missing"'));
   assert.ok(
     text.includes(
       '<p class="k-quiet" data-catalog-note="building">The examples are being built.</p>',
@@ -72,9 +68,7 @@ test('with a stamp a shown example gets a sandboxed frame on the prototype origi
   const project = tempDir('kitvas-project-');
   writeCatalog(project);
   const text = kitPageOf(builtinKits(), project, 'kitvas-ui');
-  assert.ok(
-    text.includes('<main class="k-page start kit-page" data-kit="kitvas-ui" data-catalog="ready">'),
-  );
+  assert.ok(text.includes('data-kit="kitvas-ui" data-catalog="ready"'));
   assert.ok(text.includes('<p class="k-quiet" data-catalog-note="building" hidden>'));
   const frames = text.match(FRAME) ?? [];
   assert.equal(frames.length, 1, 'only the shown example');

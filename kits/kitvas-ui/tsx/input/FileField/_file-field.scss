@@ -1,0 +1,147 @@
+@use "../../../scss/core/mixins";
+
+// Fields that take more than a line of text. Each keeps its real form control in the page (a file
+// input, one text input, one password input) and draws around it, so the browser's own paste,
+// autofill and screen-reader behaviour stay. The field's label, note and error are `_field.scss`.
+
+// A field of files. The real file input is visually hidden but focusable; its label is the box
+// (or the button), so a press and the keyboard both open the dialog, and its focus shows on the box.
+.kit-files {
+  &__area {
+    position: relative;
+  }
+
+  &__input {
+    @include mixins.visually-hidden;
+  }
+
+  &__box {
+    cursor: pointer;
+
+    &--drop {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--kit-space-8);
+      box-sizing: border-box;
+      padding: var(--kit-space-24) var(--kit-space-16);
+      border: 1px dashed #{mixins.rim()};
+      border-radius: var(--kit-radius-sm);
+      background: mixins.rest(mixins.quiet());
+      color: var(--kit-color-ink);
+      font-size: var(--kit-font-size-md);
+      text-align: center;
+      transition:
+        border-color var(--kit-motion-fast) var(--_ease-out),
+        background-color var(--kit-motion-fast) var(--_ease-out);
+
+      &:hover {
+        border-color: var(--kit-color-ink);
+      }
+    }
+
+    // Files are held over the box: the edge turns to `ink` and the fill takes the next step.
+    &--over,
+    &--over:hover {
+      border-color: var(--kit-color-ink);
+      background: #{mixins.quiet-strong()};
+    }
+  }
+
+  &__input:focus-visible + &__box {
+    @include mixins.focus-ring;
+  }
+
+  &__input:disabled + &__box {
+    @include mixins.disabled;
+  }
+
+  &__words {
+    color: var(--kit-color-ink-mid);
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--kit-space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: var(--kit-space-8);
+    min-height: var(--kit-size-target);
+    color: var(--kit-color-ink);
+    font-size: var(--kit-font-size-md);
+  }
+
+  &__preview {
+    flex: none;
+    width: var(--kit-size-control-md);
+    height: var(--kit-size-control-md);
+    border-radius: var(--kit-radius-sm);
+    object-fit: cover;
+  }
+
+  &__name {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__size {
+    flex: none;
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-sm);
+  }
+
+  &__remove {
+    @include mixins.hit;
+
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--kit-radius-sm);
+    background: transparent;
+    color: var(--kit-color-ink-mid);
+    cursor: pointer;
+    transition:
+      background-color var(--kit-motion-fast) var(--_ease-out),
+      border-color var(--kit-motion-fast) var(--_ease-out);
+
+    &:hover:not(:disabled) {
+      background: #{mixins.quiet-strong()};
+      color: var(--kit-color-ink);
+    }
+
+    &:active:not(:disabled) {
+      border-color: var(--kit-color-ink-mid);
+      color: var(--kit-color-ink);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+
+    &:disabled {
+      @include mixins.disabled;
+    }
+  }
+
+  // A live region: it takes no room until a refusal is in it.
+  &__refused:empty {
+    position: absolute;
+  }
+
+  &__refusal {
+    color: var(--kit-color-fix);
+  }
+}

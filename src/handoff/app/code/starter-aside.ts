@@ -4,7 +4,7 @@
 // (ADR 0152).
 
 import { join } from 'node:path';
-import { KitvasError, z } from '../../../shared/index.ts';
+import { KitvasError, sameFolder, z } from '../../../shared/index.ts';
 import { isStarter, type NewFolderDeps, readNewFolder } from './new-folder.ts';
 
 export type AsideDeps = NewFolderDeps;
@@ -15,9 +15,6 @@ const Aside = z.object({
   root: z.string(),
   files: z.array(z.string().refine(isStarter)),
 });
-
-export const samePath = (a: string, b: string): boolean =>
-  process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
 
 const unreadable = (at: 'aside' | 'back', name: string): never => {
   throw new KitvasError('HANDOFF_INVALID', { at, reason: name });
@@ -76,7 +73,7 @@ export function bringBack(
   const aside = readAside(deps, asideDir);
   const answer = { back: [] as string[], replaced: [] as string[], merged: [] as string[] };
   if (aside === undefined) return answer;
-  if (!samePath(aside.root, root)) throw busy(aside.root);
+  if (!sameFolder(aside.root, root)) throw busy(aside.root);
   const kept = aside.files.map((name) => ({
     name,
     bytes: deps.files.readBytes(join(asideDir, 'files', name)) ?? unreadable('back', name),

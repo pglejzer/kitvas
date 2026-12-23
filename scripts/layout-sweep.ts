@@ -42,12 +42,25 @@ function readDrawn(): Drawn {
     ...document.querySelectorAll('button, a[href], [role="tab"], summary, input, select, textarea'),
   ];
   const view = { width: window.innerWidth, height: window.innerHeight };
-  const shown = all.filter((el) => {
+  // A control in a line that scrolls sideways (and not down) counts with the part the line shows:
+  // the rest is reached by scrolling the line.
+  const boxOf = (el: Element): DOMRect => {
     const r = el.getBoundingClientRect();
+    for (let up = el.parentElement; up !== null && up !== document.body; up = up.parentElement) {
+      if (!/auto|scroll/.test(getComputedStyle(up).overflowX)) continue;
+      if (up.scrollWidth <= up.clientWidth || up.scrollHeight > up.clientHeight) continue;
+      const line = up.getBoundingClientRect();
+      const x = Math.max(r.x, line.x);
+      return new DOMRect(x, r.y, Math.max(0, Math.min(r.right, line.right) - x), r.height);
+    }
+    return r;
+  };
+  const shown = all.filter((el) => {
+    const r = boxOf(el);
     return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
   });
   const controls = shown.map((el, index) => {
-    const r = el.getBoundingClientRect();
+    const r = boxOf(el);
     const cx = r.x + r.width / 2;
     const cy = r.y + r.height / 2;
     const inside = cx >= 0 && cx <= view.width && cy >= 0 && cy <= view.height;

@@ -8,6 +8,8 @@ export type Flags = {
   title: string | undefined;
   section: string | undefined;
   timeout: string | undefined;
+  /** `inbox --tool <name>`: the AI tool that reads the notes and requests. */
+  tool: string | undefined;
   /** `kit new --from npm:<package>|repo:<folder>`. */
   from: string | undefined;
   /** `kit scan --url <page>`, repeatable; empty when absent. */
@@ -58,12 +60,14 @@ export type Flags = {
   deleted: boolean;
   /** `draft purge --all`: every deleted draft, for good. */
   all: boolean;
-  /** `decisions add|replace --text <one line>`: the decision to keep. */
+  /** `decisions add|replace --text <one line>`: the decision to keep; `craft letters --text <name>`: the name to set. */
   text: string | undefined;
   /** `decisions replace --old <line>`: the decision it swaps. */
   old: string | undefined;
   /** `handoff figma --widths 1280,390`: the widths of the frames. */
   widths: string | undefined;
+  /** `studio <slug> --width 1280`: the preset width the draft page opens at. */
+  width: string | undefined;
   /** `handoff figma|compare --state <state>`: the state of the draft to send or compare. */
   state: string | undefined;
   /** `handoff figma --sections a,b`: send only these sections. */
@@ -104,6 +108,14 @@ export type Flags = {
   remove: boolean;
   /** `flow new --start <slug>`: the draft the flow starts at. */
   start: string | undefined;
+  /** `kit scale --draft <slug>`: add the counts of this rework draft's original. */
+  draft: string | undefined;
+  /** `kit colors --theme <theme>`: judge this theme of the kit on its examples. */
+  theme: string | undefined;
+  /** `craft letters --font <file or npm:package>`: the font the name is set in. */
+  font: string | undefined;
+  /** `craft letters --weight 700`. */
+  weight: string | undefined;
 };
 
 export type ParsedArgs = {
@@ -126,6 +138,7 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
         title: { type: 'string' },
         section: { type: 'string' },
         timeout: { type: 'string' },
+        tool: { type: 'string' },
         from: { type: 'string' },
         url: { type: 'string', multiple: true },
         'allow-private': { type: 'boolean' },
@@ -154,6 +167,7 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
         text: { type: 'string' },
         old: { type: 'string' },
         widths: { type: 'string' },
+        width: { type: 'string' },
         state: { type: 'string' },
         sections: { type: 'string' },
         resume: { type: 'boolean' },
@@ -174,6 +188,10 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
         list: { type: 'boolean' },
         remove: { type: 'boolean' },
         start: { type: 'string' },
+        draft: { type: 'string' },
+        theme: { type: 'string' },
+        font: { type: 'string' },
+        weight: { type: 'string' },
       },
     });
     const [command, ...rest] = positionals;
@@ -186,6 +204,7 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
         title: values.title,
         section: values.section,
         timeout: values.timeout,
+        tool: values.tool,
         from: values.from,
         url: values.url ?? [],
         allowPrivate: values['allow-private'] === true,
@@ -214,6 +233,7 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
         text: values.text,
         old: values.old,
         widths: values.widths,
+        width: values.width,
         state: values.state,
         sections: values.sections,
         resume: values.resume === true,
@@ -234,6 +254,10 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
         list: values.list === true,
         remove: values.remove === true,
         start: values.start,
+        draft: values.draft,
+        theme: values.theme,
+        font: values.font,
+        weight: values.weight,
       },
     };
   } catch (cause) {

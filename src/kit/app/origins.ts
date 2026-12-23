@@ -14,25 +14,24 @@ import {
 } from '../domain/origins.ts';
 import type { KitStore } from '../ports/kit-store.ts';
 import type { KitWriter } from '../ports/kit-writer.ts';
-import type { ProjectFiles, ProjectSetup } from '../ports/project-files.ts';
+import type { ProjectSetup } from '../ports/project-files.ts';
 import { loadKit, ownKit } from './load-kit.ts';
 
 export type OriginsDeps = {
   kits: KitStore;
   /** Reads and writes `origins.json` in the kit folder. */
   kitWriter: Pick<KitWriter, 'readText' | 'writeText'>;
-  /** The project's files and installed packages. */
-  files: Pick<ProjectSetup, 'readBytes'> & Pick<ProjectFiles, 'packageVersion'>;
+  /** The files and installed packages of the project a kit is made from. */
+  projectFiles(project: string): OriginFiles;
 };
+
+type OriginFiles = Pick<ProjectSetup, 'readBytes' | 'packageVersion'>;
 
 const sha256 = (value: unknown): string =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 /** The hash of what the project has for a component now; `undefined` when a file or package is missing. */
-function projectHash(
-  files: OriginsDeps['files'],
-  project: KitComponent['project'],
-): string | undefined {
+function projectHash(files: OriginFiles, project: KitComponent['project']): string | undefined {
   if (project === undefined) return undefined;
   if (project.package !== undefined) {
     const version = files.packageVersion(project.package);
@@ -64,16 +63,19 @@ function copyHash(
   ]);
 }
 
-/** What the kit's components with a `project` hash to now, in the kit's order. */
+/** What the kit's components with a `project` hash to now, in the kit's order; [] for a built-in kit. */
 function nowHashes(deps: OriginsDeps, id: string): NowHashes[] {
-  const kit = ownKit(loadKit(deps.kits, id));
+  const loaded = loadKit(deps.kits, id);
+  if (loaded.project === undefined) return [];
+  const files = deps.projectFiles(loaded.project);
+  const kit = ownKit(loaded);
   const components = deps.kits.readTree?.(id, 'components') ?? {};
   const originals = deps.kits.readTree?.(id, 'originals') ?? {};
   return kit.components
     .filter((component) => component.project !== undefined)
     .map((component) => ({
       name: component.name,
-      project: projectHash(deps.files, component.project),
+      project: projectHash(files, component.project),
       copy: copyHash(component, components, originals),
     }));
 }

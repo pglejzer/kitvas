@@ -2,7 +2,7 @@
 // in the action bar's place while the selected element has an answered request: previous,
 // "Variant 1 of 2", next, Discard and Apply. On showing it holds the first ready variant on the
 // canvas; previous and next (and the left and right arrows) hold the neighbour, round the ends;
-// pointing at another card of the request in the Claude tab moves the pill to it, as the canvas
+// pointing at another card of the request in the Chat tab moves the pill to it, as the canvas
 // then shows it. Apply is the tab's Apply: one gesture, one undo step. Discard lets the variant go
 // and closes the pill until the selection changes (or Claude answers again); the request stays in
 // the tab. A variant that is not ready is named, and Apply is off with its card's reason.
@@ -22,7 +22,7 @@ export type PillInput = {
   open: boolean;
   /** The selection as one key: another key is another selection. */
   selection: string;
-  /** `variantsFor(selection)` of the Claude tab's control. */
+  /** `variantsFor(selection)` of the Chat tab's control. */
   refs: readonly VariantRef[];
   /** The variant the canvas shows now (`store.variant`), whoever asked for it. */
   shown: { request: string; index: number } | null;
@@ -81,7 +81,7 @@ function firstReady(refs: readonly VariantRef[]): number {
 /**
  * The pill after any change: which variant it names, and what the canvas should hold. A new
  * request, or another selection, starts at its first ready variant. When the canvas has moved to
- * another variant of the request since last time (a card pointed at in the Claude tab), the pill
+ * another variant of the request since last time (a card pointed at in the Chat tab), the pill
  * follows it; a step of the pill's own is not undone by what the canvas still shows.
  */
 export function pillOf(memory: PillMemory, input: PillInput): PillOutcome {
@@ -141,7 +141,6 @@ export type VariantPill = {
 export function createVariantPill(ports: PillPorts): VariantPill {
   const element = el('div', 'k-pop k-pill var-pill');
   element.setAttribute('role', 'toolbar');
-  element.setAttribute('aria-label', text('seltools.pill'));
   const mac = isMac(navigator.platform);
   const say = (key: string): string => text(key);
   const prevWords = text('seltools.prev');
@@ -185,6 +184,7 @@ export function createVariantPill(ports: PillPorts): VariantPill {
   return {
     element,
     render(view, busy) {
+      element.setAttribute('aria-label', text('seltools.pill'));
       count.textContent = text('seltools.of', { n: view.index + 1, count: view.count });
       count.title = view.ref.label;
       const alone = view.count < 2;

@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { KitvasError, themePathOf } from '../../shared/index.ts';
 import { ADDITIONS_DIR, mergeAdditions, parseAdditions } from '../domain/additions.ts';
+import { layColors, type ThemeSwaps } from '../domain/colors/swaps.ts';
 import { type Kit, parseKit } from '../domain/contract.ts';
 import { readCssVarMap } from '../domain/css-vars.ts';
 import { GENERATED_ENTRY } from '../domain/generated-entry.ts';
@@ -24,11 +25,13 @@ export type LoadedKit = {
   issues: KitIssue[];
   /**
    * sha256 of kit.json, the token file, the cssVars map and the theme files, and of the project's
-   * additions.json and token files when there are some: changes when the kit's data changes.
+   * additions.json, token and colour files when there are some: changes when the kit's data changes.
    */
   hash: string;
-  /** From KitFiles.project: the project folder of a kit in `.kitvas/kits/`; undefined for built-in kits. */
+  /** From KitFiles.project: the folder whose code the kit is made from; undefined for built-in kits. */
   project: string | undefined;
+  /** From KitFiles.workspace: the folder that holds `.kitvas/`; undefined for built-in kits. */
+  workspace: string | undefined;
   /** tokens.cssVars.map read from its file: token path with dots -> native variable; {} when none. */
   cssVarMap: Record<string, string>;
   /** Names of the components merged from the project's additions (C7), in catalog order. */
@@ -46,6 +49,8 @@ export type LoadedKit = {
   themeTokens: Record<string, FlatToken[]>;
   /** Dot paths of the tokens from the project's additions (`tokens.json`). */
   addedTokens: string[];
+  /** Per theme the project designs, new values for the colours of the kit's styles; `{}` for none. */
+  swaps: ThemeSwaps;
 };
 
 const fileMissing = (path: string, file: string): KitIssue => ({
@@ -114,11 +119,10 @@ export const ownsGeneratedEntry = (kit: Kit, project: string | undefined): boole
   isProjectKit(kit) && project !== undefined;
 
 /**
- * Reads a kit and the files it names inside its folder, and merges the project's additions after
- * its own components. Pure of the project: the checks against the project's files and packages are
- * `projectIssues`.
+ * The kit without its hash, and what the hash is made of: `hashed` comes before a written kit's
+ * own files, `hashedLast` after them.
  */
-export function loadKit(store: KitStore, id: string): LoadedKit {
+function readParts(store: KitStore, id: string) {
   const files = store.read(id);
   if (!files) throw new KitvasError('KIT_NOT_FOUND', { id });
   const own = memoOf(parsedKits, files.kitJson, () => parseKit(files.kitJson, id));
@@ -209,30 +213,26 @@ export function loadKit(store: KitStore, id: string): LoadedKit {
       theme.file === undefined ? [] : [[theme.id, readThemeFile(store, id, theme.file)]],
     ),
   );
+  const additionsAt = `.kitvas/${ADDITIONS_DIR}/${id}`;
   const laid = layCached({
     kit: own,
     base: rawTokens,
     baseTokens,
     themeFiles,
     additions: stored?.tokens ?? {},
-    additionsAt: `.kitvas/${ADDITIONS_DIR}/${id}`,
+    additionsAt,
   });
-  issues.push(...laid.issues);
+  const ownThemes = new Set((own.tokens.themes?.list ?? []).map((theme) => theme.id));
+  const colors = layColors(stored?.colors ?? {}, laid.themes, ownThemes, additionsAt);
+  issues.push(...laid.issues, ...colors.issues);
 
-  if (isWrittenKit(own)) {
-    // The components are the kit's data: editing one makes verify.json stale. Pushed last, so the
-    // kits that have no such folder keep the hash they had.
-    // A missing reference image is not checked here: it must not stop builds and drafts. The
-    // `look` step of `kit verify` reports it at its example.
-    hashed.push(store.readTree?.(id, 'components') ?? {});
-    // The originals of a `code` kit are its data too, hashed after the components.
-    if (own.source.type === 'code') hashed.push(store.readTree?.(id, 'originals') ?? {});
-  }
   // The project's additions change the kit its drafts see, and the theme files its sheet; a kit
   // without them keeps its hash. A missing theme file is left out of the JSON.
-  if (stored?.json !== undefined) hashed.push({ additions: stored.json });
-  if (Object.keys(themeFiles).length > 0) hashed.push({ themes: themeFiles });
-  if (stored?.tokens !== undefined) hashed.push({ tokens: stored.tokens });
+  const hashedLast: unknown[] = [];
+  if (stored?.json !== undefined) hashedLast.push({ additions: stored.json });
+  if (Object.keys(themeFiles).length > 0) hashedLast.push({ themes: themeFiles });
+  if (stored?.tokens !== undefined) hashedLast.push({ tokens: stored.tokens });
+  if (stored?.colors !== undefined) hashedLast.push({ colors: stored.colors });
 
   const ownEntry = join(files.dir, ...own.runtime.entry.split('/'));
   const entry =
@@ -240,14 +240,13 @@ export function loadKit(store: KitStore, id: string): LoadedKit {
       ? join(stored.dir, ...GENERATED_ENTRY.split('/'))
       : ownEntry;
 
-  const hash = createHash('sha256').update(JSON.stringify(hashed)).digest('hex');
-  return {
+  const read: Omit<LoadedKit, 'hash'> = {
     kit,
     dir: files.dir,
     tokens: laid.tokens,
     issues,
-    hash,
     project: files.project,
+    workspace: files.workspace,
     cssVarMap,
     additions,
     additionsDir: stored?.dir,
@@ -255,7 +254,36 @@ export function loadKit(store: KitStore, id: string): LoadedKit {
     themes: laid.themes,
     themeTokens: laid.themeTokens,
     addedTokens: laid.addedTokens,
+    swaps: colors.swaps,
   };
+  return { read, hashed, hashedLast };
+}
+
+/**
+ * Reads a kit and the files it names inside its folder, and merges the project's additions after
+ * its own components. Pure of the project: the checks against the project's files and packages are
+ * `projectIssues`. It gives no hash and so leaves a written kit's components and originals unread:
+ * for a caller that never compares the kit.
+ */
+export function readKit(store: KitStore, id: string): Omit<LoadedKit, 'hash'> {
+  return readParts(store, id).read;
+}
+
+/** `readKit` with the kit's hash, taken from the files as they are now. */
+export function loadKit(store: KitStore, id: string): LoadedKit {
+  const { read, hashed, hashedLast } = readParts(store, id);
+  if (isWrittenKit(read.kit)) {
+    // The components are the kit's data: editing one makes verify.json stale. Pushed after the
+    // tokens and the map, so the kits that have no such folder keep the hash they had.
+    // A missing reference image is not checked here: it must not stop builds and drafts. The
+    // `look` step of `kit verify` reports it at its example.
+    hashed.push(store.readTree?.(id, 'components') ?? {});
+    // The originals of a `code` kit are its data too, hashed after the components.
+    if (read.kit.source.type === 'code') hashed.push(store.readTree?.(id, 'originals') ?? {});
+  }
+  hashed.push(...hashedLast);
+  const hash = createHash('sha256').update(JSON.stringify(hashed)).digest('hex');
+  return { ...read, hash };
 }
 
 /** Like loadKit, but a kit with any problem is refused. For callers that build from the kit. */

@@ -1,0 +1,199 @@
+@use "../../../scss/core/mixins";
+@use "../../../scss/shared/pick-panel" as *;
+
+.kit-color {
+  &__button {
+    display: flex;
+    align-items: center;
+    gap: var(--kit-space-8);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  &__swatch {
+    flex: none;
+    box-sizing: border-box;
+    width: var(--kit-size-icon);
+    height: var(--kit-size-icon);
+    border: 1px solid #{mixins.rim()};
+    border-radius: var(--kit-radius-sm);
+    background: var(--_swatch);
+  }
+
+  &__panel {
+    @include panel;
+
+    width: calc(var(--kit-size-control-lg) * 6);
+
+    &:popover-open {
+      display: flex;
+      flex-direction: column;
+      gap: var(--kit-space-12);
+    }
+  }
+
+  &__plane {
+    position: relative;
+    height: calc(var(--kit-size-control-lg) * 3);
+    border: 1px solid #{mixins.rim()};
+    border-radius: var(--kit-radius-sm);
+    background:
+      linear-gradient(to top, hsl(0 0% 0%), hsl(0 0% 0% / 0%)),
+      linear-gradient(to right, hsl(0 0% 100%), hsl(var(--_hue) 100% 50%));
+    cursor: crosshair;
+    touch-action: none;
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+  }
+
+  &__thumb {
+    position: absolute;
+    top: var(--_y);
+    left: var(--_x);
+    box-sizing: border-box;
+    width: var(--kit-size-icon);
+    height: var(--kit-size-icon);
+    border: 2px solid hsl(0 0% 100%);
+    border-radius: var(--kit-radius-full);
+    outline: 1px solid hsl(0 0% 0%);
+    translate: -50% -50%;
+    pointer-events: none;
+  }
+
+  &__hue {
+    appearance: none;
+    align-self: stretch;
+    box-sizing: content-box;
+    height: var(--kit-space-12);
+    margin: 0;
+    border: 1px solid #{mixins.rim()};
+    border-radius: var(--kit-radius-full);
+    background: linear-gradient(
+      to right,
+      hsl(0 100% 50%),
+      hsl(60 100% 50%),
+      hsl(120 100% 50%),
+      hsl(180 100% 50%),
+      hsl(240 100% 50%),
+      hsl(300 100% 50%),
+      hsl(360 100% 50%)
+    );
+    cursor: pointer;
+
+    &::-webkit-slider-runnable-track {
+      height: 100%;
+      background: transparent;
+    }
+
+    &::-moz-range-track {
+      height: 100%;
+      background: transparent;
+    }
+
+    &::-webkit-slider-thumb {
+      appearance: none;
+      box-sizing: border-box;
+      width: var(--kit-size-icon);
+      height: var(--kit-size-icon);
+      margin-top: calc((var(--kit-space-12) - var(--kit-size-icon)) / 2);
+      border: 2px solid hsl(0 0% 100%);
+      border-radius: var(--kit-radius-full);
+      outline: 1px solid hsl(0 0% 0%);
+      background: transparent;
+    }
+
+    &::-moz-range-thumb {
+      box-sizing: border-box;
+      width: var(--kit-size-icon);
+      height: var(--kit-size-icon);
+      border: 2px solid hsl(0 0% 100%);
+      border-radius: var(--kit-radius-full);
+      outline: 1px solid hsl(0 0% 0%);
+      background: transparent;
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+  }
+
+  &__row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--kit-space-8);
+
+    .kit-field {
+      flex: 1;
+    }
+  }
+
+  &__pick {
+    @include mixins.boundary;
+
+    display: grid;
+    flex: none;
+    place-items: center;
+    box-sizing: border-box;
+    width: var(--kit-size-control);
+    height: var(--kit-size-control);
+    padding: 0;
+    border-radius: var(--kit-radius-sm);
+    background: mixins.rest(mixins.quiet());
+    color: var(--kit-color-ink);
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--kit-color-ink);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+  }
+
+  &__swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kit-space-8);
+  }
+
+  &__chip {
+    position: relative;
+    box-sizing: border-box;
+    width: var(--kit-size-control);
+    height: var(--kit-size-control);
+    padding: 0;
+    border: 1px solid #{mixins.rim()};
+    border-radius: var(--kit-radius-sm);
+    background: var(--_swatch);
+    cursor: pointer;
+
+    &:hover,
+    &[aria-pressed="true"] {
+      border-color: var(--kit-color-ink);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+  }
+
+  // The mark of the chosen swatch: on the pop ground, so it reads on any colour.
+  &__check {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: var(--kit-size-icon);
+    height: var(--kit-size-icon);
+    border: 1px solid var(--kit-color-line);
+    border-radius: var(--kit-radius-full);
+    background: var(--kit-color-pop);
+    color: var(--kit-color-ink);
+    translate: -50% -50%;
+  }
+}

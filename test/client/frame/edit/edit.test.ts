@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   addsToSelection,
   EDIT_KEYS,
+  type EditFrameMessage,
   parseEditFrame,
 } from '../../../../client/channel/edit-protocol.ts';
 import { createEdit, type Edit } from '../../../../client/frame/edit/edit.ts';
@@ -14,7 +15,7 @@ import {
   type TargetLike,
 } from '../../../../client/frame/edit/pick.ts';
 import { isLensHost, LENS_HOST } from '../../../../client/frame/lens/pins.ts';
-import { Marked, type Part, type Step, withPage } from '../fake-page.ts';
+import { Marked, type Part, type Step, standing, withPage } from '../fake-page.ts';
 
 const press = (key: string, held: Partial<KeyLike> = {}): KeyLike => ({
   key,
@@ -171,11 +172,11 @@ const HEAD = { kitvas: 1 as const, channel: 'probe' };
 const row = (top: number, log: Step[]): Marked =>
   new Marked('x:Row', { left: 0, top, width: 100, height: 20 }, log);
 
-/** Edit mode, turned on over the page that stands. */
-function editing(): Edit {
+/** Edit mode, turned on over the page that stands; `posted` takes what goes to the studio. */
+function editing(posted: EditFrameMessage[] = []): Edit {
   const edit = createEdit({
     channel: HEAD.channel,
-    post: () => undefined,
+    post: (message) => posted.push(message),
     preview: { apply: () => undefined, clear: () => undefined },
   });
   edit.handle({ ...HEAD, type: 'edit', on: true });
@@ -238,6 +239,67 @@ test('a selected element the pointer is on is listed once, as selected', () => {
     assert.equal(outlines.length, 300, 'no copy twice, none cut');
     assert.ok(outlines.every((part) => part.dataset.kind === 'select'));
     assert.equal(showing(page.parts, 'label').length, 0, 'no copy is named as hovered');
+  });
+});
+
+test('a held page draws no outline and shows the progress pointer; its end draws the selection', () => {
+  const log: Step[] = [];
+  withPage(log, [row(40, log)], (page) => {
+    const edit = editing();
+    const cursors = (): boolean => page.parts.some((part) => part.text.includes('progress'));
+    edit.handle({ ...HEAD, type: 'select', ids: ['x:Row'] });
+    edit.handle({ ...HEAD, type: 'held', on: true });
+    assert.equal(showing(page.parts, 'box').length, 0);
+    assert.equal(showing(page.parts, 'label').length, 0);
+    assert.ok(cursors());
+    // A selection told meanwhile is kept, not drawn; no new pick is needed after the hold.
+    edit.handle({ ...HEAD, type: 'select', ids: ['x:Row'] });
+    assert.equal(showing(page.parts, 'box').length, 0);
+    edit.handle({ ...HEAD, type: 'held', on: false });
+    assert.deepEqual(
+      showing(page.parts, 'box').map((part) => part.dataset.kind),
+      ['select'],
+    );
+    assert.ok(!cursors());
+  });
+});
+
+test('a held page takes a press and an editor key and tells nothing; the arrows scroll it', () => {
+  const heard = new Map<string, (event: unknown) => void>();
+  const window = {
+    addEventListener: (type: string, listener: (event: unknown) => void) => {
+      heard.set(type, listener);
+    },
+    removeEventListener: () => undefined,
+  };
+  /** Sends an event to the page; whether the page's own answer to it was prevented. */
+  const fire = (type: string, fields: Record<string, unknown>): boolean => {
+    let prevented = false;
+    const preventDefault = (): void => {
+      prevented = true;
+    };
+    heard.get(type)?.({ type, target: null, preventDefault, stopPropagation: () => 0, ...fields });
+    return prevented;
+  };
+  withPage([], [], () => {
+    standing({ window, Element: Marked }, () => {
+      const posted: EditFrameMessage[] = [];
+      const edit = editing(posted);
+      edit.handle({ ...HEAD, type: 'held', on: true });
+      assert.equal(fire('click', { detail: 1 }), true, 'a link of the page does nothing');
+      assert.equal(fire('dblclick', { detail: 2 }), true);
+      assert.equal(fire('keydown', press('Delete')), true);
+      assert.equal(fire('keydown', press('z', { ctrlKey: true })), true);
+      assert.equal(fire('keydown', press('ArrowDown')), false, 'the page scrolls');
+      assert.equal(posted.length, 0);
+      edit.handle({ ...HEAD, type: 'held', on: false });
+      fire('click', { detail: 1 });
+      fire('keydown', press('Delete'));
+      assert.deepEqual(
+        posted.map((message) => message.type),
+        ['pick', 'key'],
+      );
+    });
   });
 });
 

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Modules</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; font: 16px/24px sans-serif; color: #111111; background: #ffffff; }
+      h1, h2, h3, h4, p, ul { margin: 0; padding: 0; font: inherit; }
+      ul { list-style: none; }
+      section { padding: 40px; }
+      .menu ul { display: flex; gap: 8px; }
+      .menu a { display: block; width: 200px; height: 80px; }
+      .boxed { width: 320px; padding: 24px; border: 1px solid #cccccc; }
+      .band { background: #f0f0f0; }
+      .grid { display: grid; grid-template-columns: repeat(3, 300px); gap: 20px 30px; }
+      .card { border: 1px solid #cccccc; border-radius: 8px; background: #ffffff; }
+      .body { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
+      .body h3 { font: 600 20px/24px sans-serif; }
+      .body button { height: 40px; padding: 0; border: 0; font: 600 16px/24px sans-serif; color: #ffffff; background: #0044cc; }
+      .plans { display: flex; align-items: flex-start; gap: 24px; }
+      .plan { width: 260px; padding: 20px; border: 2px solid #222222; }
+      .inner { margin-top: 12px; padding: 20px; border: 1px solid #cccccc; }
+      .figures { display: flex; }
+      .figure { flex: none; width: 300px; padding: 0 24px; }
+      .figure + .figure { border-left: 1px solid #cccccc; }
+      .figure span { display: block; }
+      .figure .number { font: 700 40px/48px sans-serif; }
+      .frame { width: 360px; }
+      .buy { display: grid; gap: 12px; padding: 24px; border-radius: 12px; background: #fafafa; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
+      .buy h2 { font: 600 24px/32px sans-serif; }
+      .buy input { width: 100%; height: 40px; font: inherit; color: inherit; }
+      .buy a { height: 44px; color: #0044cc; }
+      .tiles { display: flex; gap: 16px; }
+      .tile { width: 200px; padding: 16px; }
+      dialog { position: static; margin: 0; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="boxed"><h2>Free delivery</h2><p>On every order this week.</p><a href="#terms">Terms</a></div>
+      <nav class="menu">
+        <ul>
+          <li><a href="#mugs">Mugs</a></li>
+          <li><a href="#plates">Plates</a></li>
+          <li><a href="#bowls">Bowls</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>The pottery</h1>
+      <nav class="menu">
+        <ul>
+          <li><a href="#new">New</a></li>
+          <li><a href="#popular">Popular</a></li>
+          <li><a href="#sale">Sale</a></li>
+        </ul>
+      </nav>
+      <section class="band">
+        <h2>Popular</h2>
+        <ul class="grid">
+          <li><div class="card"><div class="body"><img src="/photo.png" alt="A mug" width="266" height="100" /><h3>Blue mug</h3><p>12.00</p><button type="button">Add to cart</button></div></div></li>
+          <li><div class="card"><div class="body"><img src="/photo.png" alt="A plate" width="266" height="100" /><h3>Flat plate</h3><p>18.00</p><p>Last one left</p><button type="button">Add to cart</button></div></div></li>
+          <li><div class="card"><div class="body"><img src="/photo.png" alt="A bowl" width="266" height="100" /><h3>Deep bowl</h3><p>16.00</p><button type="button">Add to cart</button></div></div></li>
+          <li><div class="card"><div class="body"><img src="/photo.png" alt="A jug" width="266" height="100" /><h3>Tall jug</h3><p>24.00</p><button type="button">Add to cart</button></div></div></li>
+        </ul>
+      </section>
+      <section>
+        <h2>Classes</h2>
+        <div class="plans">
+          <article class="plan"><h3>Morning</h3><p>Two hours</p><div class="inner"><h4>Includes</h4><p>Clay</p></div></article>
+          <article class="plan"><h3>Evening</h3><p>Two hours</p><div class="inner"><h4>Includes</h4><p>Clay</p></div></article>
+          <article class="plan"><h3>Weekend</h3><p>Four hours</p><div class="inner"><h4>Includes</h4><p>Glaze</p></div></article>
+        </div>
+      </section>
+      <section>
+        <h2>In numbers</h2>
+        <div class="figures">
+          <div class="figure"><span class="number">30</span><span>years of work</span></div>
+          <div class="figure"><span class="number">4</span><span>kilns</span></div>
+          <div class="figure"><span class="number">900</span><span>pots a month</span></div>
+        </div>
+      </section>
+      <section>
+        <h2>Order</h2>
+        <div class="frame">
+          <aside class="buy"><h2>Blue mug</h2><p>12.00</p><input type="text" aria-label="Engraving" /><a href="#buy">Buy now</a></aside>
+        </div>
+        <div style="display: none"><aside class="buy"><h2>Red mug</h2><p>14.00</p><a href="#red">Buy now</a></aside></div>
+        <div class="boxed"><img src="/photo.png" alt="A kiln" width="200" height="100" /><button type="button" aria-label="Next"></button></div>
+      </section>
+      <section>
+        <div>
+          <h3>Mugs</h3>
+          <div class="tiles">
+            <div class="tile"><h4>Small</h4><p>For espresso</p></div>
+            <div class="tile"><h4>Medium</h4><p>For coffee</p></div>
+            <div class="tile"><h4>Large</h4><p>For tea</p></div>
+          </div>
+        </div>
+        <div>
+          <h3>Plates</h3>
+          <div class="tiles">
+            <div class="tile"><h4>Side</h4><p>For bread</p></div>
+            <div class="tile"><h4>Dinner</h4><p>For mains</p></div>
+            <div class="tile"><h4>Oval</h4><p>For serving</p></div>
+          </div>
+        </div>
+        <div>
+          <h3>Bowls</h3>
+          <div class="tiles">
+            <div class="tile"><h4>Dip</h4><p>For sauces</p></div>
+            <div class="tile"><h4>Soup</h4><p>For soup</p></div>
+            <div class="tile"><h4>Salad</h4><p>For sharing</p></div>
+          </div>
+        </div>
+      </section>
+      <dialog open class="boxed"><h2>Newsletter</h2><p>News from the kiln.</p><button type="button">Join</button></dialog>
+    </main>
+    <footer>
+      <div class="boxed"><h2>Visit</h2><p>Open every day.</p><a href="#map">Map</a></div>
+    </footer>
+  </body>
+</html>

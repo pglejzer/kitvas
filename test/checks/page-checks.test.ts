@@ -42,7 +42,7 @@ function fakeBrowser(report: Partial<PageReport> = {}) {
   return { browser, visits, closed: () => closed };
 }
 
-test('every state is visited at both widths and a screenshot is listed for each', async () => {
+test('every state is visited at every width and a screenshot is listed for each', async () => {
   const fake = fakeBrowser({
     violations: [
       {
@@ -67,9 +67,11 @@ test('every state is visited at both widths and a screenshot is listed for each'
         ['filled', 390, 844],
         ['filled', 1280, 900],
         ['filled', 768, 1024],
+        ['filled', 1920, 1080],
         ['empty', 390, 844],
         ['empty', 1280, 900],
         ['empty', 768, 1024],
+        ['empty', 1920, 1080],
       ],
     );
     assert.equal(fake.visits[0]?.page, join(version, 'build', 'html', 'index.html'));
@@ -91,8 +93,10 @@ test('every state is visited at both widths and a screenshot is listed for each'
       [
         'build/shots/filled-390.png',
         'build/shots/filled-1280.png',
+        'build/shots/filled-1920.png',
         'build/shots/empty-390.png',
         'build/shots/empty-1280.png',
+        'build/shots/empty-1920.png',
       ],
     );
     assert.equal(report.findings.length, 1);

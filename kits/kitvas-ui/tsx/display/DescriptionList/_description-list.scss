@@ -1,0 +1,68 @@
+// Facts about one thing: a description list, a compact meter and a figure with its name. None has a
+// ground of its own; they go into a card or a table.
+
+.kit-facts {
+  --_gap: var(--kit-space-8);
+
+  margin: 0;
+  color: var(--kit-color-ink);
+  font-family: var(--kit-font-body);
+  font-size: var(--kit-font-size-md);
+
+  &__term {
+    margin: 0;
+    color: var(--kit-color-ink-mid);
+  }
+
+  &__value {
+    min-width: 0;
+    margin: 0;
+  }
+
+  // A summary: the value at the end of the line; the total has a line above it.
+  &--between {
+    display: grid;
+    gap: var(--_gap);
+  }
+
+  &--between &__item {
+    display: flex;
+    gap: var(--kit-space-16);
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
+  &--between &__item--strong {
+    padding-top: var(--_gap);
+    border-top: 1px solid var(--kit-color-line);
+    font-weight: var(--kit-font-weight-medium);
+  }
+
+  &--between &__item--strong &__term {
+    color: var(--kit-color-ink);
+  }
+
+  // Terms in one column, values in the next.
+  &--beside {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--_gap) var(--kit-space-24);
+  }
+
+  &--beside &__item {
+    display: contents;
+  }
+
+  // The pairs side by side, wrapping; each value under its term.
+  &--above {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kit-space-16) var(--kit-space-32);
+  }
+
+  &--above &__item {
+    display: grid;
+    gap: var(--kit-space-2);
+    min-width: 0;
+  }
+}

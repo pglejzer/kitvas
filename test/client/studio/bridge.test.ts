@@ -231,6 +231,12 @@ test('the edit card that loads while Edit is on is asked for its tree again', ()
     assert.deepEqual(types(phone.posted), ['edit', 'tree']);
     ready(tablet);
     assert.deepEqual(types(tablet.posted), ['edit'], 'only the edit card answers a tree');
+    // A hold goes to every card, and a card that takes a build meanwhile is held again.
+    bridge.send({ type: 'held', on: true });
+    tablet.posted.length = 0;
+    ready(tablet);
+    assert.deepEqual(types(tablet.posted), ['edit', 'held']);
+    assert.equal(tablet.posted[1]?.on, true);
   } finally {
     Reflect.deleteProperty(globalThis, 'window');
   }

@@ -75,6 +75,7 @@ export type Bridge = {
 /** What every card gets; the frame answers these to the edit card only. */
 const BROADCAST = new Set([
   'edit',
+  'held',
   'select',
   'hover',
   'tree',
@@ -90,6 +91,7 @@ const BROADCAST = new Set([
 /** What a card that loads is told again, in this order: edit mode before what it draws. */
 const REPLAYED = [
   'edit',
+  'held',
   'structure',
   'tokens',
   'hide',

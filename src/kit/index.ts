@@ -1,12 +1,14 @@
 // Public API of the kit module. Adapters are wired in src/main.ts, not exported here.
 
 export { type BriefKitDeps, type BriefReport, briefKit } from './app/brief-kit.ts';
+export { compileDescribedKit, type DescribedReport } from './app/compile-described.ts';
 export {
   type CompileKitDeps,
   type CompileReport,
   compileKit,
   type ReferenceReport,
 } from './app/compile-kit.ts';
+export { type TrialReport, trialKit } from './app/compile-trial.ts';
 export * from './app/craft-add.ts';
 export * from './app/describe.ts';
 export * from './app/detect.ts';
@@ -18,8 +20,12 @@ export * from './app/new-kit.ts';
 export { type AddedImages, addImages, type SkippedImage } from './app/new-written-kit.ts';
 export * from './app/origins.ts';
 export * from './app/project-checks.ts';
+export * from './app/source-place.ts';
 export * from './domain/additions.ts';
 export * from './domain/breakpoints.ts';
+export { type CssColor, cssColors, type SwapRole } from './domain/colors/css-colors.ts';
+export { swapColors, swapOf } from './domain/colors/swap-css.ts';
+export { type ColorSwap, swapValues, swapVar, type ThemeSwaps } from './domain/colors/swaps.ts';
 export * from './domain/contract.ts';
 export * from './domain/crop-boxes.ts';
 export * from './domain/css-vars.ts';
@@ -34,8 +40,10 @@ export * from './domain/rules.ts';
 export * from './domain/sources.ts';
 export * from './domain/themes.ts';
 export * from './domain/tokens.ts';
+export type * from './ports/draw.ts';
 export type * from './ports/kit-compiler.ts';
 export type * from './ports/kit-store.ts';
 export type * from './ports/kit-writer.ts';
 export type * from './ports/package-reference.ts';
 export type * from './ports/project-files.ts';
+export type * from './ports/project-root.ts';

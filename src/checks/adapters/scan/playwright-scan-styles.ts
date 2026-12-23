@@ -26,6 +26,8 @@ export type FrameStyles = {
 };
 
 export type StyleOptions = {
+  /** The selector the spacing, radii, shadows and the rest of the elements are counted under. */
+  root: string;
   /** Values each tally keeps from one frame; the merge keeps fewer. */
   keep: number;
   /** Longer values are dropped: they would not fit the facts. */
@@ -39,7 +41,7 @@ export type StyleOptions = {
 };
 
 export function collectStyles(options: StyleOptions): FrameStyles {
-  const { keep, valueMax, familyMax, textMax, elementsMax, varsMax, roleTags } = options;
+  const { root, keep, valueMax, familyMax, textMax, elementsMax, varsMax, roleTags } = options;
 
   const canvas = document.createElement('canvas');
   canvas.width = 1;
@@ -109,7 +111,8 @@ export function collectStyles(options: StyleOptions): FrameStyles {
   ];
 
   const visible = new Set<Element>();
-  for (const element of Array.from(document.querySelectorAll('body *')).slice(0, elementsMax)) {
+  const elements = Array.from(document.querySelectorAll(`${root} *`)).slice(0, elementsMax);
+  for (const element of elements) {
     const rect = element.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) continue;
     if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;

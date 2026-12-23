@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import { cpSync, readdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { createRootReader } from '../../../src/kit/adapters/root-reader.ts';
+import type { RootFacts } from '../../../src/kit/ports/project-root.ts';
+import { PLUGIN_ROOT } from '../../../src/shared/index.ts';
+import { tempDir } from '../../helpers/tmp.ts';
+import { writeText } from '../helpers/project-kit.ts';
+
+const FIXTURES = join(PLUGIN_ROOT, 'test', 'fixtures', 'compile', 'react');
+
+const reader = createRootReader({ roots: [PLUGIN_ROOT] });
+/** A project that holds the workspace too. */
+const read = (project: string) => reader(project, project);
+
+/** A copy of the fixture app; `layout` lays the root layout over it, `main` keeps its `createRoot` file. */
+function app({ layout = false, main = true }: { layout?: boolean; main?: boolean } = {}): string {
+  const project = tempDir('kitvas-root-');
+  cpSync(join(FIXTURES, 'root-app'), project, { recursive: true });
+  if (layout) cpSync(join(FIXTURES, 'root-app-layout'), project, { recursive: true });
+  if (!main) rmSync(join(project, 'src', 'main.tsx'));
+  return project;
+}
+
+const PALETTE = { name: 'palette', value: { from: 'src/theme', name: 'palette' } };
+const MODE = { name: 'mode', value: { text: 'dark' } };
+const STYLES = ['shapes-ui/styles.css', 'src/index.css'];
+
+test('the createRoot file gives its provider, its props as written and its style imports', async () => {
+  const facts: RootFacts | undefined = await read(app());
+  assert.deepEqual(facts, {
+    file: 'src/main.tsx',
+    elements: [{ name: 'PaintProvider', from: 'shapes-ui', props: [PALETTE, MODE] }],
+    styles: STYLES,
+  });
+});
+
+test('a project outside the workspace is read the same, and nothing is written into it', async () => {
+  const project = app();
+  const before = readdirSync(project);
+  const facts = await reader(project, tempDir('kitvas-root-work-'));
+  assert.deepEqual([facts?.file, facts?.styles], ['src/main.tsx', STYLES]);
+  assert.deepEqual(readdirSync(project), before);
+});
+
+test('a layout whose default export renders <html> is a root too, read the same way', async () => {
+  assert.deepEqual(await read(app({ layout: true, main: false })), {
+    file: 'src/app/layout.tsx',
+    elements: [{ name: 'PaintProvider', from: 'shapes-ui', props: [MODE, PALETTE] }],
+    styles: STYLES,
+  });
+});
+
+test('of two root files, the first by path is read', async () => {
+  assert.equal((await read(app({ layout: true })))?.file, 'src/app/layout.tsx');
+});
+
+test('a project with no root file has none; a root under node_modules or a dot folder is not read', async () => {
+  const project = app({ main: false });
+  const call = [
+    "import { createRoot } from 'react-dom/client';",
+    'createRoot(document.body).render(<main />);',
+    '',
+  ].join('\n');
+  writeText(join(project, 'node_modules', 'other-app', 'main.tsx'), call);
+  writeText(join(project, '.cache', 'main.tsx'), call);
+  assert.equal(await read(project), undefined);
+});
+
+test('a hydrateRoot call is a root; a prop that is an expression or a local name is open', async () => {
+  const project = tempDir('kitvas-root-');
+  writeText(
+    join(project, 'src', 'entry.tsx'),
+    [
+      "import { hydrateRoot } from 'react-dom/client';",
+      "import { PaintProvider } from 'shapes-ui';",
+      '',
+      'const dark = true;',
+      "const local = { ink: 'slate' };",
+      '',
+      'hydrateRoot(',
+      '  document,',
+      "  <PaintProvider mode={dark ? 'dark' : 'light'} palette={local}>",
+      '    <main />',
+      '  </PaintProvider>,',
+      ');',
+      '',
+    ].join('\n'),
+  );
+  assert.deepEqual(await read(project), {
+    file: 'src/entry.tsx',
+    elements: [
+      {
+        name: 'PaintProvider',
+        from: 'shapes-ui',
+        props: [
+          { name: 'mode', value: { open: true } },
+          { name: 'palette', value: { open: true } },
+        ],
+      },
+    ],
+    styles: [],
+  });
+});

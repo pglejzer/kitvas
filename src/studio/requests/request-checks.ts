@@ -8,6 +8,7 @@ import type { Translate } from '../../shared/index.ts';
 import { SOURCE_PATH } from '../api/edit/edit-schemas.ts';
 import type { NewRequest, Variant } from '../api/requests/request-schemas.ts';
 import { type ProblemEntry, RequestError } from '../http/problem.ts';
+import type { StoredRequest } from './request-file.ts';
 
 /** `sections/Hero:…` names `src/tsx/sections/Hero.tsx`; a path that would leave `src/tsx/` does not. */
 export const namesSourceFile = (id: string): boolean => SOURCE_PATH.test(fileOfId(id));
@@ -33,8 +34,8 @@ export function newRequestProblems(input: NewRequest, t: Translate): ProblemEntr
   if (needsText && input.text === '') {
     problems.push({ pointer: '/text', detail: t('studio.requests.noText') });
   }
-  // Say and Improve act on the selection.
-  const needsElements = input.kind === 'say' || input.kind === 'improve';
+  // Say and Improve act on the selection; a team's message may be about the whole page.
+  const needsElements = (input.kind === 'say' || input.kind === 'improve') && !input.team;
   if (needsElements && input.elements.length === 0) {
     problems.push({ pointer: '/elements', detail: t('studio.requests.noElements') });
   }
@@ -65,6 +66,18 @@ export function variantProblems(
       return [];
     }),
   );
+}
+
+/** The query `part` names no part of the message. */
+export const badPart = (t: Translate): RequestError =>
+  new RequestError('REQUEST_INVALID', { detail: t('studio.requests.badPart') });
+
+/** The request as the agent of `part` reads it: with that part's elements in the message's place. */
+export function ofPart(request: StoredRequest, part: number, t: Translate): StoredRequest {
+  if (part === 0) return request;
+  const work = request.parts[part - 1];
+  if (work === undefined) throw badPart(t);
+  return { ...request, elements: work.elements };
 }
 
 /** Throws the problems as a refused body (422), when there are any. */

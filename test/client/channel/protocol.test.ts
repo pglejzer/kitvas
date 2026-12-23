@@ -426,6 +426,14 @@ test('a frame takes swap from its channel: a whole build number and nothing else
   }
 });
 
+test('a frame takes leave from its channel with a whole build number', () => {
+  const leave = { kitvas: 1, channel: CHANNEL, type: 'leave', live: 3 };
+  assert.deepEqual(parseStudioMessage(sent({ type: 'leave', live: 3 }), CHANNEL), leave);
+  for (const live of [undefined, -1, 1.5, '3', 1e9 + 1]) {
+    assert.equal(parseStudioMessage(sent({ type: 'leave', live }), CHANNEL), undefined);
+  }
+});
+
 test("a swap names the build's draft script; a name that is not one is left out", () => {
   const script = '0123456789abcdef';
   assert.deepEqual(parseStudioMessage(sent({ type: 'swap', live: 3, script }), CHANNEL), {
@@ -516,5 +524,15 @@ test('the studio takes press from a frame, and refuses one without an id', () =>
   assert.deepEqual(parsed, { kitvas: 1, channel: CHANNEL, type: 'press', id: 'index:button' });
   for (const data of [sent({ type: 'press' }), sent({ type: 'press', id: 'a b' })]) {
     assert.equal(parseFrameMessage(data, CHANNEL), undefined);
+  }
+});
+
+test('a press on a link says its address, only one of this site and not too long', () => {
+  const parsed = parseFrameMessage(sent({ type: 'press', href: '/orders/7?tab=1' }), CHANNEL);
+  const wanted = { kitvas: 1, channel: CHANNEL, type: 'press', href: '/orders/7?tab=1' };
+  assert.deepEqual(parsed, wanted);
+  const refused = ['//elsewhere.example', 'https://elsewhere.example/', `/${'a'.repeat(2000)}`, 7];
+  for (const href of refused) {
+    assert.equal(parseFrameMessage(sent({ type: 'press', href }), CHANNEL), undefined);
   }
 });

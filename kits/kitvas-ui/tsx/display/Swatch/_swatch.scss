@@ -1,0 +1,44 @@
+@use "../../../scss/core/mixins";
+
+// A colour sample. Its edge is a real border of `ink-mid`, so a light colour shows on a light
+// ground. What is selected gets a 2 px mark of the accent, drawn with `outline`, set 2 px out; the
+// focus ring sits farther out so both show at once.
+.kit-swatch {
+  position: relative;
+  display: inline-block;
+  box-sizing: border-box;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--kit-color-ink-mid);
+  border-radius: var(--kit-radius-sm);
+  background: var(--_color);
+  vertical-align: middle;
+
+  &--sm {
+    width: var(--kit-space-12);
+    height: var(--kit-space-12);
+  }
+
+  &--action {
+    @include mixins.hit;
+
+    cursor: pointer;
+  }
+
+  &--selected::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border-radius: var(--kit-radius-sm);
+    outline: 2px solid var(--kit-color-accent);
+    outline-offset: 0;
+  }
+
+  &:focus-visible {
+    @include mixins.focus-ring;
+
+    outline-offset: 6px;
+  }
+}

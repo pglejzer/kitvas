@@ -81,17 +81,20 @@ test('a kit tsc has nothing to say about passes; tsc runs in the catalog folder'
 test('messages about the generated file lead back to the prop, the value and the example', async () => {
   const loaded = acmeLoaded();
   const fs = memoryFs();
-  let lines = { ghost: 0, label: 0, email: 0 };
+  let lines = { ghost: 0, ghostUse: 0, label: 0, email: 0 };
   const types = fakeChecker((input) => {
     // The fake reads what the step wrote, like tsc would.
     const text = fs.files.get(input.entry) ?? '';
     lines = {
       ghost: lineOf(text, ', "variant"> = "ghost";'),
+      ghostUse: lineOf(text, 'variant={"ghost"}'),
       label: lineOf(text, 'label={"x"}'),
       email: lineOf(text, '<TextField label="Email address"'),
     };
     return [
-      tscMessage(OWN, lines.ghost, 'Type \'"ghost"\' is not assignable to type \'"solid"\'.'),
+      // A value is refused when both readings, its type line and its use, have a message.
+      tscMessage(OWN, lines.ghost, 'The type line does not take "ghost".'),
+      tscMessage(OWN, lines.ghostUse, 'Type \'"ghost"\' is not assignable to type \'"solid"\'.'),
       tscMessage(OWN, lines.label, "Type 'string' is not assignable to type 'number'."),
       tscMessage(OWN, lines.email, "Property 'placeholder' does not exist on type 'Props'."),
     ];

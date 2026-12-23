@@ -153,6 +153,22 @@ test('each section problem is reported with the section in its path', () => {
   );
 });
 
+test('a component name in backticks is that name, and a wrong one is reported plain', () => {
+  const read = (line: string) => parseLayout(['## hero', 'Purpose: x', line].join('\n'));
+  for (const line of [
+    'Components: Card, Button',
+    'Components: `Card`, `Button`',
+    'Components: `Card`, Button',
+    '- Components: Card, `Button`',
+  ]) {
+    assert.deepEqual(read(line).sections[0]?.components, ['Card', 'Button']);
+  }
+  assert.deepEqual(
+    layoutIssues(read('Components: `Card`, `Table`'), KNOWN).map((issue) => issue.params),
+    [{ id: 'hero', name: 'Table' }],
+  );
+});
+
 const SECTION = ['## hero', 'Purpose: x', 'Components: Button'];
 
 test('a Screen line above the sections names the kind; case, spaces and a list mark are fine', () => {

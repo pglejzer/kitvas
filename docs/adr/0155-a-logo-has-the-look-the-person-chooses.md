@@ -1,6 +1,6 @@
 # 0155. A logo has the look the person chooses, and starts from rough shapes
 
-Date: 2026-12-17. Status: accepted. Changes `0045-rework-and-craft-draft-kinds.md` (how a craft draft starts) and `0046-project-additions-layer.md` (the kit an addition goes to, the export) in part.
+Date: 2026-12-17. Status: accepted, changed in part by ADR 0170. Changes `0045-rework-and-craft-draft-kinds.md` (how a craft draft starts) and `0046-project-additions-layer.md` (the kit an addition goes to, the export) in part.
 
 ## Context
 

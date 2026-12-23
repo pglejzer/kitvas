@@ -13,15 +13,15 @@ import { NOW, TINY, writeVersionFiles } from '../../../helpers/draft/drafts.ts';
 import { BUTTON, flowsOf, LINK, linkedDrafts } from '../../../helpers/studio/flows.ts';
 import { t } from '../../../helpers/translate.ts';
 
-const FLOW = { id: 'checkout', name: 'Checkout', start: { draft: 'shop' } };
+const FLOW = { id: 'checkout', name: 'Checkout', start: { draft: 'shop' }, routes: [] };
 
-function play(store: DraftStore, slug: string, query = ''): string {
+function play(store: DraftStore, slug: string, query = '', flows = flowsOf(FLOW)): string {
   const deps: PlayPageDeps = {
     drafts: store,
     t,
     skin: '/* skin */',
     frame: { port: 5001, key: 'k3y' },
-    flows: flowsOf(FLOW),
+    flows,
   };
   return playPage(deps, slug, {
     query: new URLSearchParams(query),
@@ -67,10 +67,10 @@ test('the frame is named by its channel, so Back loads it afresh', () => {
   }
 });
 
-test("a link with no state leads to the target's default one, and without a flow carries none", () => {
+test("a link with no state leads to the target's default one, and with no flow carries none", () => {
   const store = linkedDrafts();
   setLink(store, 'shop', LINK, { draft: 'cart' }, NOW);
-  const links = linksOf(play(store, 'shop')) as Record<string, unknown>;
+  const links = linksOf(play(store, 'shop', '', flowsOf())) as Record<string, unknown>;
   assert.deepEqual(links[LINK], { href: '/play/cart?state=filled' });
 });
 
@@ -171,9 +171,46 @@ test('the bar says which step of the flow the screen is, and offers restart only
   assert.ok(second.includes(t('studio.play.step', { step: 2, count: 2 })));
   assert.ok(second.includes('Checkout'));
   assert.match(second, /data-play-restart href="\/play\/shop\?state=filled&amp;flow=checkout"/);
-  const alone = play(store, 'cart', 'state=empty');
+  const alone = play(store, 'cart', 'state=empty', flowsOf());
   assert.ok(!alone.includes('data-play-restart'));
+  assert.ok(!alone.includes('data-routes'));
   assert.ok(!alone.includes('Step '));
+});
+
+test('with no flow asked, the first flow that holds the draft is played', () => {
+  const page = play(linkedDrafts(), 'cart', 'state=empty');
+  assert.ok(page.includes(t('studio.play.step', { step: 2, count: 2 })));
+  assert.match(page, /data-play-restart href="\/play\/shop\?state=filled&amp;flow=checkout"/);
+});
+
+const routed = flowsOf({
+  ...FLOW,
+  routes: [
+    { path: '/cart', to: { draft: 'cart' } },
+    { path: '/cart/empty', to: { draft: 'cart', state: 'empty' } },
+    { path: '/old', to: { draft: 'away' } },
+  ],
+});
+
+test("the page carries the flow's routes as player addresses, a gone screen marked", () => {
+  const page = play(linkedDrafts(), 'shop', '', routed);
+  const raw = / data-routes="([^"]*)"/.exec(page)?.[1];
+  assert.deepEqual(JSON.parse(attributeText(raw ?? 'null')), [
+    { path: '/cart', href: '/play/cart?state=filled&flow=checkout' },
+    { path: '/cart/empty', href: '/play/cart?state=empty&flow=checkout' },
+    { path: '/old', gone: true },
+  ]);
+  assert.match(page, /data-missing="No screen has the address \{address\}\."/);
+});
+
+test("the bar shows the screen's address: the one of this state, else the one with no state", () => {
+  const address = (query: string) =>
+    /<span class="play-address[^"]*">([^<]*)</.exec(
+      play(linkedDrafts(), 'cart', query, routed),
+    )?.[1] ?? null;
+  assert.equal(address('state=empty'), '/cart/empty');
+  assert.equal(address('state=filled'), '/cart');
+  assert.doesNotMatch(play(linkedDrafts(), 'shop', '', routed), /play-address/);
 });
 
 test('a screen that is not in the flow shows no step', () => {

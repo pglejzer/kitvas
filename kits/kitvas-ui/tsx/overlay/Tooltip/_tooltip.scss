@@ -1,0 +1,19 @@
+@use "../../../scss/core/mixins";
+@use "../../../scss/shared/floating" as *;
+
+.kit-tooltip {
+  position: relative;
+  display: inline-flex;
+  font-family: var(--kit-font-body);
+
+  &__bubble {
+    @include mixins.pop;
+    @include floating;
+
+    max-width: min(240px, calc(100vw - 2 * var(--kit-space-16)));
+    padding: var(--kit-space-4) var(--kit-space-8);
+    font-size: var(--kit-font-size-sm);
+    line-height: var(--kit-line-height-tight);
+    pointer-events: none;
+  }
+}
