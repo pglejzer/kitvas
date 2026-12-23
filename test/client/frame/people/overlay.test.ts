@@ -76,6 +76,29 @@ test('a pointer keeps its node from place to place, and an empty list takes the 
   });
 });
 
+test('a pointer at a place in an element follows it, and is off while it is not there', () => {
+  const marked = rows();
+  onStage(marked, (stage) => {
+    const overlay = createOverlay();
+    overlay.draw([person(1, { at: { ...third, x: 0.5, y: 0.5 } })]);
+    const [pointer] = stage.all('who');
+    assert.equal(pointer?.style.translate, '170px 325px');
+    const moved = marked[2];
+    if (moved) moved.box = { left: 20, top: 400, width: 100, height: 50 };
+    stage.scrolled();
+    assert.equal(pointer?.style.translate, '70px 425px');
+    const [gone] = marked.splice(2, 1);
+    overlay.update();
+    assert.equal(pointer?.classes.has('off'), true);
+    if (gone) marked.push(gone);
+    overlay.update();
+    assert.equal(pointer?.classes.has('off'), false);
+    if (gone) gone.box = { left: 0, top: 0, width: 0, height: 0 };
+    overlay.update();
+    assert.equal(pointer?.classes.has('off'), true);
+  });
+});
+
 test('a name is written as text, whatever it holds', () => {
   onStage(rows(), (stage) => {
     const overlay = createOverlay();

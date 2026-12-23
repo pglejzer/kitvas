@@ -8,6 +8,7 @@ import { isRecord } from '../../src/shared/values/guards.ts';
 import { MAX_LIST_PLACE } from '../../src/shared/values/paths.ts';
 import {
   type ElementRef,
+  type ElementSpot,
   MAX_COMMENTS,
   MAX_GUEST_NAME,
   MAX_GUESTS,
@@ -17,12 +18,15 @@ import { type FrameBox, frameBox } from './canvas-protocol.ts';
 import { isId, isText, itemUpTo, ours } from './guards.ts';
 import { cleanScroll, type Scroll } from './protocol.ts';
 
-/** Somebody as a frame draws them: a pointer in the page's own pixels (`tap`: a finger), and an outline. */
+/**
+ * Somebody as a frame draws them: a pointer in the page's own pixels or at a place in an element
+ * (`tap`: a finger), and an outline.
+ */
 export type FramePerson = {
   /** The person's place in `PEOPLE_TONES`; each person has their own. */
   tone: number;
   name: string;
-  at: Scroll | null;
+  at: Scroll | ElementSpot | null;
   tap: boolean;
   element: ElementRef | null;
 };
@@ -42,8 +46,8 @@ export type PeopleStudioBody =
   | { type: 'reveal'; element: ElementRef };
 
 export type PeopleFrameBody =
-  /** Whole pixels of the page, its scroll counted in. */
-  | { type: 'point'; at: Scroll | null; tap: boolean }
+  /** `at`: whole pixels of the page, its scroll counted in. `over`: the element under it. */
+  | { type: 'point'; at: Scroll | null; over: ElementSpot | null; tap: boolean }
   /** What a click picked; `null`: nothing. */
   | { type: 'taken'; element: ElementRef | null }
   /** Where it lies in the view now; `null`: not there. */
@@ -79,10 +83,24 @@ function placeIn(value: unknown): Scroll | null | undefined {
   return isRecord(value) ? cleanScroll(value.x, value.y) : undefined;
 }
 
+const isShare = (value: unknown): value is number =>
+  typeof value === 'number' && value >= 0 && value <= 1;
+
+/** A place in an element: `null` for none, `undefined` for one that is odd. */
+function spotIn(value: unknown): ElementSpot | null | undefined {
+  if (value === null) return null;
+  if (!isRecord(value)) return undefined;
+  const element = elementIn(value);
+  const { x, y } = value;
+  return element && isShare(x) && isShare(y) ? { ...element, x, y } : undefined;
+}
+
 function personIn(value: unknown): FramePerson | undefined {
   if (!isRecord(value)) return undefined;
   const { tone, name, tap } = value;
-  const at = placeIn(value.at);
+  // Only a place in an element names one.
+  const inElement = isRecord(value.at) && value.at.id !== undefined;
+  const at = inElement ? spotIn(value.at) : placeIn(value.at);
   const element = elementIn(value.element);
   if (!isTone(tone) || !isText(name, MAX_GUEST_NAME) || typeof tap !== 'boolean') return undefined;
   if (at === undefined || element === undefined) return undefined;
@@ -165,8 +183,10 @@ function studioBody(message: Record<string, unknown>): PeopleStudioBody | undefi
 function frameSays(message: Record<string, unknown>): PeopleFrameBody | undefined {
   if (message.type === 'point') {
     const at = placeIn(message.at);
+    const over = spotIn(message.over);
     const { tap } = message;
-    return at === undefined || typeof tap !== 'boolean' ? undefined : { type: 'point', at, tap };
+    if (at === undefined || over === undefined || typeof tap !== 'boolean') return undefined;
+    return { type: 'point', at, over, tap };
   }
   if (message.type === 'taken') {
     const element = elementIn(message.element);

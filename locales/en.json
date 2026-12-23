@@ -749,6 +749,7 @@
   "studio.guest.access": "Your access has ended.",
   "studio.guest.notShared": "This screen is not shared.",
   "studio.guest.people": "People",
+  "studio.guest.view": "Host's view",
   "studio.guest.you": "You",
   "studio.guest.name": "Your name",
   "studio.guest.name.taken": "Somebody else has that name.",

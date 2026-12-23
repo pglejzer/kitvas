@@ -13,6 +13,7 @@ import { worldPoint } from '../board/place.ts';
 import type { Canvas } from '../canvas/canvas.ts';
 import type { CardList } from '../canvas/card-list.ts';
 import { contentCorner } from '../canvas/frame-link.ts';
+import { widthCards } from '../canvas/together.ts';
 import { type Frame, frameMessage, peopleMessage, sendPeople } from '../frames.ts';
 import { swapPorts } from '../live/swap/page-ports.ts';
 import { createPeople, type Spot } from './people.ts';
@@ -75,7 +76,8 @@ export function mountOnCanvas(io: {
   };
 
   function tell(frame: Frame): void {
-    const drawn = people.frame(spotOf(frame));
+    const widths = frame === lead ? widthCards(list).map((card) => list.widthOf(card)) : undefined;
+    const drawn = people.frame(spotOf(frame), widths);
     const sign = JSON.stringify(drawn);
     if (sent.get(frame) === sign) return;
     sent.set(frame, sign);
@@ -157,7 +159,11 @@ export function mountOnCanvas(io: {
     } else if (message.type !== 'point') return;
     else if (message.at === null) pointers.move(null, frame.channel);
     else {
-      const at: Place = { ...spotOf(frame), ...message.at };
+      const spot = spotOf(frame);
+      const at: Place =
+        spot.on === 'card'
+          ? { ...spot, ...message.at, ...(message.over ? { over: message.over } : {}) }
+          : { ...spot, ...message.at };
       if (message.tap) pointers.tap(at, frame.channel);
       else pointers.move(at, frame.channel);
     }

@@ -37,6 +37,29 @@ test('an element goes to every frame and a pointer only to the frame it is in', 
   assert.deepEqual(people.of('tom'), { element: ELEMENT, at: null });
 });
 
+const OVER = { id: 'Card:div', x: 0.5, y: 0.25 };
+
+test('the card of the width draws the pointer at its pixels, and no other card does', () => {
+  const { people } = setup();
+  people.hear({ type: 'pointer', who: 'tom', at: { ...AT, over: OVER } });
+  assert.deepEqual(people.frame(CARD, [1280, 390])[0]?.at, { x: 10, y: 20 });
+  assert.deepEqual(people.frame({ on: 'card', width: 390 }, [390, 1280]), []);
+});
+
+test('with no card of the width, the first card alone draws it at its place in the element', () => {
+  const { people } = setup();
+  people.hear({ type: 'pointer', who: 'tom', at: { ...AT, over: OVER } });
+  assert.deepEqual(people.frame({ on: 'card', width: 390 }, [390, 768])[0]?.at, OVER);
+  assert.deepEqual(people.frame({ on: 'card', width: 768 }), []);
+  assert.deepEqual(people.frame({ on: 'thing', name: 'Card2' }), []);
+});
+
+test('a place with no element draws nothing on a page without its width', () => {
+  const { people } = setup();
+  people.hear({ type: 'pointer', who: 'tom', at: AT });
+  assert.deepEqual(people.frame({ on: 'card', width: 390 }, [390]), []);
+});
+
 test('somebody away leaves nothing, a lost line takes everybody, your second tab draws nothing', () => {
   const { people } = setup('You');
   people.hear({ type: 'pointer', who: 'anna', at: AT });

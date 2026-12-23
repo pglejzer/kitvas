@@ -91,6 +91,12 @@ test("the comments' button has its word and a count, and the block every text of
   }
 });
 
+test("the host's view has a button that is off at first, ahead of the other actions", () => {
+  const button = '<button type="button" class="k-btn" data-guest="view" aria-pressed="false">';
+  const actions = /<span class="guest-actions">(.*?)<\/span>/.exec(render())?.[1] ?? '';
+  assert.ok(actions.startsWith(`${button}${escapeHtml(t('studio.guest.view'))}</button>`), actions);
+});
+
 test("the bar's logo is the brand's", () => {
   assert.ok(render().includes('class="k-logo k-logo-brand"'));
 });

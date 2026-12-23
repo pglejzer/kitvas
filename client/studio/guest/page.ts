@@ -33,6 +33,7 @@ import { mountGuestComments } from './comments.ts';
 import { createFollow } from './follow.ts';
 import { createNote } from './note.ts';
 import { mountGuestPeople } from './people.ts';
+import { createPhoneView } from './phone.ts';
 import { mountThings } from './things.ts';
 import { words } from './words.ts';
 
@@ -49,13 +50,16 @@ function partsOf(main: HTMLElement) {
   const comments = slot('comments');
   const open = document.querySelector<HTMLButtonElement>('button[data-guest="open-comments"]');
   const leave = document.querySelector<HTMLButtonElement>('button[data-guest="leave"]');
+  const view = document.querySelector<HTMLButtonElement>('button[data-guest="view"]');
+  const room = main.querySelector<HTMLElement>('[data-canvas="scroll"]');
   const world = main.querySelector<HTMLElement>('[data-canvas="world"]');
   const board = world?.querySelector<HTMLElement>('[data-board]');
   const lead = findFrames(main)[0];
   if (!said || !note || !leave || !world || !board || !lead) return undefined;
   if (!bar || !count || !list || !rows || !nowhere || !comments || !open) return undefined;
+  if (!view || !room) return undefined;
   const people = { bar, count, list, rows, said: nowhere };
-  return { said, people, note, leave, comments, open, world, board, lead };
+  return { said, people, note, leave, comments, open, view, room, world, board, lead };
 }
 
 /** What the server drew into the page. */
@@ -77,6 +81,37 @@ export function startGuestPage(main: HTMLElement): void {
   if (!parts) return;
   const { said, note: noteSlot, leave, world, board, lead } = parts;
   const list = createCardList(lead);
+  const leadFigure = lead.element.closest('figure');
+  const leadSize = leadFigure?.querySelector<HTMLElement>('[data-card-size]');
+  const first = drawn(main);
+  const phone = createPhoneView({
+    main,
+    room: parts.room,
+    button: parts.view,
+    changed(switched) {
+      follow.again();
+      if (switched) canvas?.fit();
+    },
+  });
+
+  /** What this window shows: the host's, in the phone's own width while that holds. */
+  function seen(shown: Shown): Shown {
+    const own = phone.size();
+    return own ? { ...shown, width: own.width, cards: 1 } : shown;
+  }
+
+  function sizeLead(shown: Shown): void {
+    const { width } = seen(shown);
+    const chosen = chooseWidth(readShown(main.dataset.width, null), width);
+    main.dataset.width = String(chosen.width);
+    if (chosen.view === null) delete main.dataset.view;
+    else main.dataset.view = String(chosen.view);
+    sizeFrame(lead.element, width, phone.size()?.height);
+    if (leadSize) leadSize.textContent = cardSize(width, words);
+  }
+
+  // Before the canvas: its first fit is of the size this window shows.
+  sizeLead(first);
   const canvas = mountCanvas(main, [lead], list);
   if (!canvas) return;
   const comments = mountGuestComments({
@@ -107,14 +142,11 @@ export function startGuestPage(main: HTMLElement): void {
   });
   let you: string | undefined;
 
-  const first = drawn(main);
   let now = first;
   /** The host's name, once the room told who is here. */
   let host: string | undefined;
   const extras = new Map<number, WidthCard>();
   const things = mountThings(board, lead, list, canvas);
-  const leadFigure = lead.element.closest('figure');
-  const leadSize = leadFigure?.querySelector<HTMLElement>('[data-card-size]');
 
   /** A frame's address for a build of what is shown, with the host's options in it. */
   function address(frame: Frame, live: number): string | undefined {
@@ -156,12 +188,7 @@ export function startGuestPage(main: HTMLElement): void {
     now = shown;
     main.dataset.version = String(shown.version);
     main.dataset.state = shown.state;
-    const { width, view } = chooseWidth(readShown(main.dataset.width, null), shown.width);
-    main.dataset.width = String(width);
-    if (view === null) delete main.dataset.view;
-    else main.dataset.view = String(view);
-    sizeFrame(lead.element, shown.width);
-    if (leadSize) leadSize.textContent = cardSize(shown.width, words);
+    sizeLead(shown);
     say();
   }
 
@@ -199,8 +226,9 @@ export function startGuestPage(main: HTMLElement): void {
       beside(shown, sharedThings) {
         const from = address(lead, 0);
         if (from === undefined) return;
-        showCards(shown, from);
-        things.show(sharedThings, from);
+        showCards(seen(shown), from);
+        // The board's things lie beside the host's widths: the phone's own has no place for them.
+        things.show(phone.size() ? [] : sharedThings, from);
       },
     },
     first,

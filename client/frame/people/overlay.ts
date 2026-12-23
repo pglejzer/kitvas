@@ -4,15 +4,20 @@
 // in the page's coordinates. Its box is cut to the page, so it adds no scroll. The colours are the
 // people's own (`PEOPLE_TONES`), not the studio's tones; names are written as text only.
 
-import { type ElementRef, PEOPLE_TONES } from '../../../src/shared/values/share.ts';
+import {
+  type ElementRef,
+  type ElementSpot,
+  PEOPLE_TONES,
+} from '../../../src/shared/values/share.ts';
 import { POINTER_RULES } from '../../../src/studio/pages/brand/person.ts';
 import type { FramePerson } from '../../channel/people-protocol.ts';
+import type { Scroll } from '../../channel/protocol.ts';
 import { copyAt } from '../edit/items.ts';
 import { createFollow } from '../page/follow/follow.ts';
 import { overlayHostStyle, setPlace } from '../page/overlay/host.ts';
 import { placeRing } from '../page/place.ts';
 import { pageRect } from '../page/rect.ts';
-import { flipsOf, placePointer, placeTab, type Size } from './place.ts';
+import { flipsOf, placeInBox, placePointer, placeTab, type Size } from './place.ts';
 import { pointerNode } from './pointer.ts';
 
 const SHEET = `
@@ -42,7 +47,13 @@ export type Overlay = {
   scale(value: number): void;
 };
 
-type Pointer = { node: HTMLElement; at: { x: number; y: number }; name: string; tap: boolean };
+type Pointer = {
+  node: HTMLElement;
+  at: Scroll | ElementSpot;
+  name: string;
+  tap: boolean;
+  element?: Element | undefined;
+};
 /** One outline and the names of those who picked the same copy. */
 type Outline = {
   ref: ElementRef;
@@ -88,8 +99,11 @@ export function createOverlay(): Overlay {
       if (!at) continue;
       here.add(tone);
       const had = pointers.get(tone);
-      if (had && had.name === name && had.tap === tap) had.at = at;
-      else {
+      if (had && had.name === name && had.tap === tap) {
+        had.at = at;
+        // `page.watch` forgets what was observed: the element is observed again.
+        had.element = undefined;
+      } else {
         had?.node.remove();
         pointers.set(tone, { node: pointerNode({ tone, name, tap }), at, name, tap });
       }
@@ -148,6 +162,15 @@ export function createOverlay(): Overlay {
     setPlace(outline.row, tab.left - host.left, tab.top - host.top);
   }
 
+  /** Where an element's place lies now; `undefined` while the element is not on screen. */
+  function inElement(pointer: Pointer, spot: ElementSpot): Scroll | undefined {
+    const element = copyAt(spot.id, spot.item);
+    if (element && element !== pointer.element) page.observe(element);
+    pointer.element = element;
+    const rect = element && pageRect(element);
+    return rect && (rect.width > 0 || rect.height > 0) ? placeInBox(rect, spot) : undefined;
+  }
+
   function placeOne(
     box: HTMLElement,
     pointer: Pointer,
@@ -155,7 +178,10 @@ export function createOverlay(): Overlay {
     size: Size,
   ): void {
     const { node, tap } = pointer;
-    const at = placePointer(pointer.at, tap, size, scale);
+    const where = 'id' in pointer.at ? inElement(pointer, pointer.at) : pointer.at;
+    node.classList.toggle('off', !where);
+    if (!where) return;
+    const at = placePointer(where, tap, size, scale);
     node.style.translate = `${at.x - host.left}px ${at.y - host.top}px`;
     node.style.scale = String(scale);
     // Added with its place already on it, and before any layout is read: a new one does not glide.

@@ -73,6 +73,21 @@ test('a pointer asks the card of its width; the board moves at once; nothing ans
   assert.equal(await where.show('nobody'), false);
 });
 
+test('a place of a width no frame has is shown by its element, without one not at all', async () => {
+  const over = { ...ELEMENT, x: 0.5, y: 0.5 };
+  const at = { on: 'card', width: 768, x: 1, y: 2 } as const;
+  const { where, lead } = setup({
+    anna: { element: null, at: { ...at, over } },
+    tom: { element: null, at },
+  });
+  assert.equal(await where.show('tom'), false);
+  assert.equal(lead.asked.length, 0);
+  const shown = where.show('anna');
+  assert.deepEqual(lead.asked[0]?.element, over);
+  where.revealed(lead.frame, BOX);
+  assert.equal(await shown, true);
+});
+
 test('an answer to the press before does not move the canvas', async () => {
   const { where, lead, moved } = setup({
     anna: { element: ELEMENT, at: null },

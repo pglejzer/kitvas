@@ -10,9 +10,13 @@ import { frameHeight } from '../width.ts';
 
 export type WidthCard = { width: number; figure: HTMLElement; frame: Frame };
 
-export function sizeFrame(element: HTMLIFrameElement, width: number): void {
+export function sizeFrame(
+  element: HTMLIFrameElement,
+  width: number,
+  height = frameHeight(width),
+): void {
   element.style.width = `${width}px`;
-  element.style.height = `${frameHeight(width)}px`;
+  element.style.height = `${height}px`;
   element.width = String(width);
 }
 

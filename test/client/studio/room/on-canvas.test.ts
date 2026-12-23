@@ -59,12 +59,21 @@ function setup(zoom: number, left: number, you?: string) {
     clientTop: 0,
     getBoundingClientRect: () => ({ left, top: 0 }),
     getClientRects: () => [{}],
+    dataset: {},
   };
   const frame: Frame = {
     role: 'current',
     channel: 'abc123',
     element: element as unknown as HTMLIFrameElement,
     ready: true,
+  };
+  const widths = new Map([[frame, 1280]]);
+  let changed = (): void => undefined;
+  /** Another card of the page, still loading. */
+  const addCard = (width: number): void => {
+    const card = { ...frame, channel: `w${width}`, ready: false };
+    widths.set(card, width);
+    changed();
   };
   const region = new Target();
   const said: Move[] = [];
@@ -75,10 +84,13 @@ function setup(zoom: number, left: number, you?: string) {
     } as unknown as HTMLElement,
     lead: frame,
     list: {
-      frames: () => [frame],
+      frames: () => [...widths.keys()],
       thing: () => null,
-      widthOf: () => 1280,
-      onChange: () => () => undefined,
+      widthOf: (card: Frame) => widths.get(card),
+      onChange: (listener: () => void) => {
+        changed = listener;
+        return () => undefined;
+      },
     } as unknown as Parameters<typeof mountOnCanvas>[0]['list'],
     canvas: {
       worldBox: (_frame, box) => box,
@@ -99,7 +111,7 @@ function setup(zoom: number, left: number, you?: string) {
   const draw = (): void => {
     for (const run of painted.splice(0)) run();
   };
-  return { here, heard, said, region, speak, draw };
+  return { here, heard, said, region, speak, draw, addCard };
 }
 
 const lists = (heard: Record<string, unknown>[]) => heard.filter((one) => one.type === 'people');
@@ -164,6 +176,33 @@ test("the numbers' own messages move no pointer and select nothing", (context) =
   here.end();
 });
 
+const OVER = { id: 'Card:div', x: 0.5, y: 0.25 };
+
+test("a card's place is said with the element under the pointer", (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const { here, said, speak } = setup(1, 0);
+  speak({ type: 'point', at: { x: 7, y: 8 }, over: OVER, tap: false });
+  context.mock.timers.tick(50);
+  assert.deepEqual(said, [
+    { type: 'pointer', at: { on: 'card', width: 1280, x: 7, y: 8, over: OVER } },
+  ]);
+  here.end();
+});
+
+test('the first card draws a place of a width no card has, until a card of it comes', () => {
+  const { here, heard, draw, addCard } = setup(1, 0);
+  here.hear({ type: 'people', people: [{ id: 'g', name: 'Anna', tone: 1, state: 'here' }] });
+  const at = { on: 'card', width: 390, x: 1, y: 2, over: OVER } as const;
+  here.hear({ type: 'pointer', who: 'g', at });
+  draw();
+  const drawn = { tone: 1, name: 'Anna', at: OVER, tap: false, element: null };
+  assert.deepEqual(lists(heard).at(-1)?.people, [drawn]);
+  addCard(390);
+  draw();
+  assert.deepEqual(lists(heard).at(-1)?.people, []);
+  here.end();
+});
+
 test('pointers at two zooms name the same content point, and a card place is as the frame told', (context) => {
   context.mock.timers.enable({ apis: ['setTimeout'] });
   const told = [
@@ -173,7 +212,7 @@ test('pointers at two zooms name the same content point, and a card place is as 
     const { region, said, speak } = setup(zoom, left);
     region.fire('pointermove', { pointerType: 'mouse', clientX: x, clientY: y });
     context.mock.timers.tick(50);
-    speak({ type: 'point', at: { x: 7, y: 8 }, tap: false });
+    speak({ type: 'point', at: { x: 7, y: 8 }, over: null, tap: false });
     context.mock.timers.tick(50);
     return said;
   });

@@ -4,7 +4,7 @@
 // click's: it comes last, so a menu of the editor or of the draft takes it first. No timer: the
 // browser gives one move a frame, and the page holds the rate.
 
-import type { ElementRef } from '../../../src/shared/values/share.ts';
+import type { ElementRef, ElementSpot } from '../../../src/shared/values/share.ts';
 import type { PeopleFrameBody } from '../../channel/people-protocol.ts';
 import { copyOfPick } from '../edit/items.ts';
 import { idOf, MARKED, POINTER_EVENTS } from '../edit/pick.ts';
@@ -14,12 +14,24 @@ export type Telling = {
   watch(pointer: boolean, pick: boolean): void;
 };
 
-/** The element and copy around `target`; `null` outside every marked element. */
-function elementAt(target: EventTarget | null): ElementRef | null {
-  const at = target instanceof Element ? target : null;
-  const id = idOf(at);
-  if (id === null) return null;
-  return { id, ...copyOfPick(at?.closest(MARKED) ?? null, id, null) };
+/** The marked element around `target` and its name for the others; `null` outside every one. */
+function elementAt(target: EventTarget | null): { node: Element; ref: ElementRef } | null {
+  const node = target instanceof Element ? target.closest(MARKED) : null;
+  const id = idOf(node);
+  if (node === null || id === null) return null;
+  return { node, ref: { id, ...copyOfPick(node, id, null) } };
+}
+
+const share = (value: number): number => Math.round(Math.min(1, Math.max(0, value)) * 1000) / 1000;
+
+/** Where in an element the pointer is; `null` outside every one, and in one without a size. */
+function spotAt(event: MouseEvent): ElementSpot | null {
+  const found = elementAt(event.target);
+  if (!found) return null;
+  const { left, top, width, height } = found.node.getBoundingClientRect();
+  if (width <= 0 || height <= 0) return null;
+  const x = share((event.clientX - left) / width);
+  return { ...found.ref, x, y: share((event.clientY - top) / height) };
 }
 
 export function createTelling(post: (body: PeopleFrameBody) => void): Telling {
@@ -42,12 +54,12 @@ export function createTelling(post: (body: PeopleFrameBody) => void): Telling {
       x: Math.round(event.clientX + scrollX),
       y: Math.round(event.clientY + scrollY),
     };
-    post({ type: 'point', at, tap });
+    post({ type: 'point', at, over: spotAt(event), tap });
   };
 
   function ask(event: MouseEvent): void {
     if (event.defaultPrevented) return;
-    const element = elementAt(event.target);
+    const element = elementAt(event.target)?.ref ?? null;
     // Outside every element the browser's own menu comes.
     if (element === null) return;
     event.preventDefault();
@@ -68,7 +80,7 @@ export function createTelling(post: (body: PeopleFrameBody) => void): Telling {
     listen('pointerout', (event) => {
       // No related target: the pointer left the frame.
       if (event.pointerType !== 'touch' && event.relatedTarget === null) {
-        post({ type: 'point', at: null, tap: false });
+        post({ type: 'point', at: null, over: null, tap: false });
       }
     });
     listen('click', (event) => {
@@ -82,7 +94,8 @@ export function createTelling(post: (body: PeopleFrameBody) => void): Telling {
     // `pointerdown` is left alone: preventing it would keep `mousedown` from coming at all.
     if (event.type === 'pointerdown' || event.type === 'pointerup') return;
     event.preventDefault();
-    if (event.type === 'click') post({ type: 'taken', element: elementAt(event.target) });
+    if (event.type !== 'click') return;
+    post({ type: 'taken', element: elementAt(event.target)?.ref ?? null });
   }
 
   return {

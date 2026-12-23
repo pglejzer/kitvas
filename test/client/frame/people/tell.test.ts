@@ -12,8 +12,12 @@ type Listener = (event: unknown) => void;
 /** An element of the draft: `id` is its `data-ks`; `null` for one beside every marked element. */
 class Target {
   id: string | null;
+  box = { left: 0, top: 0, width: 100, height: 40 };
   constructor(id: string | null) {
     this.id = id;
+  }
+  getBoundingClientRect(): Target['box'] {
+    return this.box;
   }
   closest(): Target | null {
     return this.id === null ? null : this;
@@ -89,9 +93,39 @@ test('a place is told with the scroll counted in and rounded, and leaving tells 
     page.fire('pointerout', { ...mouse, relatedTarget: {} });
     page.fire('pointerout', { ...mouse, relatedTarget: null });
     assert.deepEqual(page.posted, [
-      { type: 'point', at: { x: 13, y: 508 }, tap: false },
-      { type: 'point', at: null, tap: false },
+      { type: 'point', at: { x: 13, y: 508 }, over: null, tap: false },
+      { type: 'point', at: null, over: null, tap: false },
     ]);
+  });
+});
+
+test('a pointer over an element says where in it, as shares of its box cut to 0 to 1', () => {
+  const copies = [new Target('index:li'), new Target('index:li')];
+  const second = copies[1] as Target;
+  second.box = { left: 1, top: 2, width: 7, height: 4 };
+  on(copies, (page) => {
+    page.telling.watch(true, false);
+    page.fire('pointermove', { ...mouse, target: second });
+    assert.deepEqual(page.posted[0], {
+      type: 'point',
+      at: { x: 13, y: 508 },
+      over: { id: 'index:li', item: 1, x: 0.343, y: 1 },
+      tap: false,
+    });
+  });
+});
+
+test('an element without a size and a place beside every element have none', () => {
+  const flat = new Target('index:li');
+  flat.box = { left: 0, top: 0, width: 0, height: 40 };
+  on([flat], (page) => {
+    page.telling.watch(true, false);
+    page.fire('pointermove', { ...mouse, target: flat });
+    page.fire('pointermove', { ...mouse, target: new Target(null) });
+    assert.deepEqual(
+      page.posted.map((body) => body.type === 'point' && body.over),
+      [null, null],
+    );
   });
 });
 
@@ -103,7 +137,9 @@ test("a finger's move tells nothing, and its click tells a tap", () => {
     page.fire('pointerout', { ...finger, relatedTarget: null });
     assert.deepEqual(page.posted, []);
     const click = page.fire('click', { ...finger, detail: 1 });
-    assert.deepEqual(page.posted, [{ type: 'point', at: { x: 13, y: 508 }, tap: true }]);
+    assert.deepEqual(page.posted, [
+      { type: 'point', at: { x: 13, y: 508 }, over: null, tap: true },
+    ]);
     assert.equal(click.prevented, false);
   });
 });

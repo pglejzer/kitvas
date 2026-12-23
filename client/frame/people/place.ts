@@ -14,6 +14,11 @@ const DOT = { width: 10, height: 10 };
 const NAME_LEFT = 13;
 const NAME_TOP = { arrow: 16, dot: 7 };
 
+/** The place at these shares of the box's width and height. */
+export function placeInBox(box: Rect, share: Scroll): Scroll {
+  return { x: box.left + share.x * box.width, y: box.top + share.y * box.height };
+}
+
 /** A pointer's place: the arrow and the dot stop at the page's right edge and bottom. */
 export function placePointer(at: Scroll, tap: boolean, page: Size, scale: number): Scroll {
   const reach = tap ? DOT : ARROW;

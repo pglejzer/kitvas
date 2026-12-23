@@ -64,6 +64,11 @@ export function createFollow(io: FollowIo, first: Shown) {
       if (relinked) for (const frame of io.frames()) if (frame.ready) io.links(frame, links);
       if (begun) io.beside(now, things);
     },
+    /** This window shows the same thing another way: the page again, and no frame hears of it. */
+    again(): void {
+      io.paint(now);
+      if (begun) io.beside(now, things);
+    },
     /** A frame shows a new render, loaded or taken in place, with this state and these options. */
     ready(frame: Frame, has: { state: string; choice: OptionChoice }): void {
       if (io.cards().includes(frame) && has.state !== now.state) io.state(frame, now.state);

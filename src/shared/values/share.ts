@@ -69,14 +69,20 @@ export type SharedThing = Pick<Thing, 'name' | 'box' | 'card' | 'x' | 'y' | 'fit
 /** Somebody who joined. Who was only invited is the host's to see (`GuestView`). */
 export type Person = { id: string; name: string; tone: number; state: 'here' | 'away' };
 
-/** Where a pointer is: in a card's page (its width names the card), in a thing's page, or on the board. */
+/**
+ * Where a pointer is: in a card's page (its width names the card), in a thing's page, or on the
+ * board. `over`: for a page that has no card of this width.
+ */
 export type Place =
-  | { on: 'card'; width: number; x: number; y: number }
+  | { on: 'card'; width: number; x: number; y: number; over?: ElementSpot }
   | { on: 'thing'; name: string; x: number; y: number }
   | { on: 'board'; x: number; y: number };
 
 /** An element by its id in the shown version, and which copy of a list's item (the first without). */
 export type ElementRef = { id: string; item?: number };
+
+/** A place inside an element: `x` and `y` are shares of its width and height, 0 to 1. */
+export type ElementSpot = ElementRef & { x: number; y: number };
 
 /** What somebody does to the comments; `done` is the host's alone. */
 export type CommentAct =

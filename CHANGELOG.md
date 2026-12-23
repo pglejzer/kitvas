@@ -10,7 +10,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - **Share a draft with a link:** Press Share in a draft and send somebody a link to it. They open it in a browser, on a computer or a phone, with nothing to install and no account.
   - **You say who gets in:** First you read what will happen and tick that you know what you show and to whom. Every person then gets a link of their own, for at most ten people. A link opens at once, or asks for a code that you tell them another way.
-  - **They watch it change:** A change made by you or by Claude shows on their screen as it is made. They see the version, the width and the state that you are looking at.
+  - **They watch it change:** A change made by you or by Claude shows on their screen as it is made. They see the version, the width and the state that you are looking at. On a phone the draft fits the phone's own screen, and one press shows it at your width.
   - **Everybody's pointer:** Each pointer carries a name, and you see what each person selected. Press "Show" to go to where somebody is.
   - **Comments on the page:** Right-click anything on the page to write a comment about it; on a phone, press and hold it. Each comment stands there as a number in its author's colour, and the pointer over it opens what was written, to reply or give a thumbs up. One click hides the numbers on your own screen. Everyone edits and deletes their own, and you can also delete any comment or mark it as done. The comments stay on your computer, and Claude does not read them.
   - **Your draft stays yours:** Guests cannot change it, open your other drafts or reach Claude. You can remove one person or stop the whole sharing at once, and it also ends when the studio stops.

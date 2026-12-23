@@ -1,7 +1,13 @@
 // Who is where in a shared draft, from what the room says (plan 69): what each frame draws, what is
 // drawn over the empty board, and where one person is. No DOM.
 
-import type { ElementRef, Person, Place, RoomMessage } from '../../../src/shared/values/share.ts';
+import type {
+  ElementRef,
+  ElementSpot,
+  Person,
+  Place,
+  RoomMessage,
+} from '../../../src/shared/values/share.ts';
 import type { FramePerson } from '../../channel/people-protocol.ts';
 
 /** How long the place of a tap shows. */
@@ -21,12 +27,21 @@ export type Located = { element: ElementRef | null; at: Place | null };
 
 type Pointer = { at: Place; tap: boolean };
 
-/** `at` when it is a place in the page `spot` names, in that page's own pixels. */
-function within(at: Place, spot: Spot): { x: number; y: number } | null {
-  const here =
-    (at.on === 'card' && spot.on === 'card' && at.width === spot.width) ||
-    (at.on === 'thing' && spot.on === 'thing' && at.name === spot.name);
-  return here ? { x: at.x, y: at.y } : null;
+/**
+ * Where the frame of `spot` draws `at`: in that page's own pixels when it is a place in it. `widths`
+ * is for the page's first card, which draws a place of a width no card has by its element.
+ */
+function within(
+  at: Place,
+  spot: Spot,
+  widths: readonly number[] | undefined,
+): { x: number; y: number } | ElementSpot | null {
+  if (at.on === 'thing') {
+    return spot.on === 'thing' && at.name === spot.name ? { x: at.x, y: at.y } : null;
+  }
+  if (at.on !== 'card' || spot.on !== 'card') return null;
+  if (at.width === spot.width) return { x: at.x, y: at.y };
+  return widths && !widths.includes(at.width) ? (at.over ?? null) : null;
 }
 
 export function createPeople(io: {
@@ -87,10 +102,11 @@ export function createPeople(io: {
       own = null;
       io.changed();
     },
-    frame(spot: Spot): FramePerson[] {
+    /** `widths`: for the page's first card, the widths of all its cards. */
+    frame(spot: Spot, widths?: readonly number[]): FramePerson[] {
       return people.flatMap((person) => {
         const pointer = pointers.get(person.id);
-        const at = pointer ? within(pointer.at, spot) : null;
+        const at = pointer ? within(pointer.at, spot, widths) : null;
         const mine = person.id === me && io.you !== undefined;
         const element = mine ? own : (selections.get(person.id) ?? null);
         if (!at && !element) return [];

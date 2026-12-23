@@ -30,6 +30,7 @@ import {
   clampZoom,
   fitZoom,
   fromFramePoint,
+  NO_PAD,
   PAD,
   type Placement,
   type Point,
@@ -73,6 +74,8 @@ export type Canvas = {
   view(): View;
   /** Shows `to`, Fit off; not a jump. */
   go(to: View): void;
+  /** Fit, from the cards' top: a jump. */
+  fit(): void;
   /** Hears each jump (Fit, zoom to selection, Every width, the minimap, a saved view) first. */
   onJump(listener: (from: View) => void): () => void;
 };
@@ -88,19 +91,15 @@ type Gathering = {
 };
 
 /** The canvas's three parts; `null` on a page without them. */
-function partsOf(
-  main: HTMLElement,
-): { scroll: HTMLElement; sizer: HTMLElement; world: HTMLElement } | null {
+function partsOf(main: HTMLElement) {
   const scroll = main.querySelector<HTMLElement>('[data-canvas="scroll"]');
   const sizer = main.querySelector<HTMLElement>('[data-canvas="sizer"]');
   const world = main.querySelector<HTMLElement>('[data-canvas="world"]');
   return scroll && sizer && world ? { scroll, sizer, world } : null;
 }
 
-/**
- * `frames`: the page's frames (the current one, and the compared one); `cards`: every width card,
- * the edit card first (stage 4c). Compare scrolls only `frames` together.
- */
+/** `frames`: the page's frames (the current one, and the compared one), which Compare scrolls
+ * together; `cards`: every width card, the edit card first (stage 4c). */
 export function mountCanvas(
   main: HTMLElement,
   frames: readonly Frame[],
@@ -137,6 +136,8 @@ export function mountCanvas(
   const worldSize = (): Size => ({ width: world.offsetWidth, height: world.offsetHeight });
   /** While the board shows, the area holds the things and the view (plan 31). */
   const boarded = (): boolean => things !== null;
+  /** The room kept free around the cards: none while `<main>` has `data-own`. */
+  const pad = () => (main.hasAttribute('data-own') ? NO_PAD : PAD);
 
   /** The world box the scroller shows, at the zoom and the place it was drawn with. */
   function shown(): Box {
@@ -152,7 +153,7 @@ export function mountCanvas(
   function draw(seen: Box = shown()): void {
     const size = worldSize();
     const own: Box = { x: 0, y: 0, ...size };
-    cardsPlace = placeWorld(room(), size, zoom);
+    cardsPlace = placeWorld(room(), size, zoom, pad());
     things = readThings();
     if (things !== null) {
       const content = unionBox([own, ...things]) ?? own;
@@ -241,10 +242,8 @@ export function mountCanvas(
     for (const listener of [...listeners]) listener(zoom);
   }
 
-  /**
-   * A zoom the person picked: Fit goes off. `anchor` (page pixels) is the point that stays still,
-   * the middle of the canvas without one.
-   */
+  /** A zoom the person picked: Fit goes off. `anchor` (page pixels) is the point that stays still,
+   * the middle of the canvas without one. */
   function setZoom(next: number, anchor?: Point): void {
     const to = clampZoom(next);
     const from = zoom;
@@ -280,7 +279,7 @@ export function mountCanvas(
   /** The room or the world changed size: Fit fits the cards to it and shows them where they would
    * be without the board's things; any other zoom keeps, and so does what shows. */
   function follow(): void {
-    const next = fitted ? fitZoom(room(), worldSize()) : zoom;
+    const next = fitted ? fitZoom(room(), worldSize(), pad()) : zoom;
     const changed = next !== zoom;
     zoom = next;
     if (!fitted) measure();
@@ -311,7 +310,7 @@ export function mountCanvas(
     fitted = true;
     follow();
     measure();
-    scroll.scrollTop = place.top - PAD.top;
+    scroll.scrollTop = place.top - pad().top;
   }
 
   /** Asks the edit card (the current frame) where the selected element is; `located` answers. */
@@ -494,6 +493,7 @@ export function mountCanvas(
     sections: async (frame) => (await sections.ask(frame)).map((box) => worldBox(frame, box)),
     view,
     go,
+    fit,
     onJump: jumps.onJump,
   };
 }

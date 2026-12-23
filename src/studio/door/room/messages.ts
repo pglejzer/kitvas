@@ -34,8 +34,24 @@ export const NameSchema = z
   .transform(cleanName)
   .pipe(z.string().min(1).max(MAX_GUEST_NAME));
 
+/** An element and which copy of a list's item. */
+export const ElementSchema = z.strictObject({
+  id: elementId,
+  // A frame that gets a higher number of a copy refuses the whole list of people.
+  item: z.number().int().min(0).max(MAX_LIST_PLACE).exactOptional(),
+});
+
+const share = z.number().min(0).max(1);
+const SpotSchema = z.strictObject({ ...ElementSchema.shape, x: share, y: share });
+
 const PlaceSchema = z.discriminatedUnion('on', [
-  z.strictObject({ on: z.literal('card'), width, x: at, y: at }),
+  z.strictObject({
+    on: z.literal('card'),
+    width,
+    x: at,
+    y: at,
+    over: SpotSchema.exactOptional(),
+  }),
   z.strictObject({ on: z.literal('thing'), name: z.string().regex(THING_NAME), x: at, y: at }),
   z.strictObject({ on: z.literal('board'), x: at, y: at }),
 ]);
@@ -44,13 +60,6 @@ const PointerSchema = z.strictObject({
   type: z.literal('pointer'),
   at: PlaceSchema.nullable(),
   tap: z.literal(true).exactOptional(),
-});
-
-/** An element and which copy of a list's item. */
-export const ElementSchema = z.strictObject({
-  id: elementId,
-  // A frame that gets a higher number of a copy refuses the whole list of people.
-  item: z.number().int().min(0).max(MAX_LIST_PLACE).exactOptional(),
 });
 
 const SelectSchema = z.strictObject({

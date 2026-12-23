@@ -66,6 +66,18 @@ test('no other card and no thing is made before the first card is ready', () => 
   assert.deepEqual(since(), ['links lead []'], 'a later render makes nothing again');
 });
 
+test("a change of this window's view paints again and tells no frame", () => {
+  const { lead, follow, ready, since } = setup();
+  follow.hear(says({ state: 'empty', choice: { theme: 'dark' } }, ['app.tsx:a'], [CARD1]));
+  since();
+  follow.again();
+  assert.deepEqual(since(), ['paint'], 'nothing beside before the first card is ready');
+  ready(lead, { state: 'empty', choice: { theme: 'dark' } });
+  since();
+  follow.again();
+  assert.deepEqual(since(), ['paint', 'beside 1 [Card1]']);
+});
+
 test('another version is taken once, with nothing sent to the page that goes', () => {
   const { lead, follow, ready, since } = setup();
   ready(lead);

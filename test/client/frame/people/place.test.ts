@@ -2,7 +2,12 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { flipsOf, placePointer, placeTab } from '../../../../client/frame/people/place.ts';
+import {
+  flipsOf,
+  placeInBox,
+  placePointer,
+  placeTab,
+} from '../../../../client/frame/people/place.ts';
 
 const page = { width: 1000, height: 2000 };
 const pill = { width: 60, height: 21 };
@@ -11,6 +16,12 @@ test('a pointer in the middle of the page is where it is, its name right under i
   const at = { x: 100, y: 100 };
   assert.deepEqual(placePointer(at, false, page, 1), at);
   assert.deepEqual(flipsOf(at, false, pill, page, 1), { left: false, up: false });
+});
+
+test('a share of a box is a place in the page', () => {
+  const box = { left: 20, top: 100, width: 200, height: 40 };
+  assert.deepEqual(placeInBox(box, { x: 0, y: 1 }), { x: 20, y: 140 });
+  assert.deepEqual(placeInBox(box, { x: 0.5, y: 0.25 }), { x: 120, y: 110 });
 });
 
 test('at the right edge the name stands left of the arrow', () => {

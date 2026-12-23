@@ -84,6 +84,8 @@ export function createShowWhere(io: {
           ? list.thing(frame) === at.name
           : list.thing(frame) === null && list.widthOf(frame) === at.width,
       );
+      // No card of that width here: the element says where.
+      if (at.on === 'card' && at.over && frames.length === 0) return reveal(at.over);
       return ask(frames, { type: 'reveal', at: { x: at.x, y: at.y } });
     },
     revealed(frame: Frame, box: FrameBox | null): void {

@@ -26,6 +26,7 @@ test('each message of the studio goes through its reader whole', () => {
     { ...head, type: 'people', people: [anna] },
     { ...head, type: 'people', people: [] },
     { ...head, type: 'people', people: [{ ...anna, at: null, element: null, tap: true }] },
+    { ...head, type: 'people', people: [{ ...anna, at: { id: 'index:main', x: 0.5, y: 1 } }] },
     { ...head, type: 'reveal', at: { x: 0, y: 900 } },
     { ...head, type: 'reveal', element: { id: 'index:main' } },
   ];
@@ -34,8 +35,15 @@ test('each message of the studio goes through its reader whole', () => {
 
 test('each message of a frame goes through its reader whole', () => {
   const messages = [
-    { ...head, type: 'point', at: { x: 3, y: 4 }, tap: false },
-    { ...head, type: 'point', at: null, tap: false },
+    { ...head, type: 'point', at: { x: 3, y: 4 }, over: null, tap: false },
+    {
+      ...head,
+      type: 'point',
+      at: { x: 3, y: 4 },
+      over: { id: 'index:main', item: 1, x: 0, y: 0.125 },
+      tap: true,
+    },
+    { ...head, type: 'point', at: null, over: null, tap: false },
     { ...head, type: 'taken', element: { id: 'index:main', item: 0 } },
     { ...head, type: 'taken', element: null },
     { ...head, type: 'revealed', box: { x: -5, y: 2, width: 0, height: 0 } },
@@ -68,6 +76,9 @@ test('one odd part of a person refuses the whole list', () => {
     { tap: 'yes' },
     { at: { x: Number.NaN, y: 1 } },
     { at: { x: '1', y: 1 } },
+    { at: { id: 'index:main', x: 1.5, y: 0 } },
+    { at: { id: 'index:main', x: 0, y: -0.1 } },
+    { at: { id: 'a b', x: 0, y: 0 } },
     { element: { id: 'x"],*' } },
     { element: { id: 'index:main', item: -1 } },
   ];
@@ -134,8 +145,12 @@ test('an odd message, an unknown type and another channel are refused', () => {
   for (const message of studio) assert.equal(readPeopleStudio(message, 'c1'), undefined);
   const frame: unknown[] = [
     { ...head, type: 'pointed' },
-    { ...head, type: 'point', at: { x: 1, y: Infinity }, tap: false },
-    { ...head, type: 'point', at: null },
+    { ...head, type: 'point', at: { x: 1, y: Infinity }, over: null, tap: false },
+    { ...head, type: 'point', at: null, over: null },
+    { ...head, type: 'point', at: null, tap: false },
+    { ...head, type: 'point', at: null, over: { id: 'index:main', x: 2, y: 0 }, tap: false },
+    { ...head, type: 'point', at: null, over: { id: 'index:main', y: 0 }, tap: false },
+    { ...head, type: 'point', at: null, over: { id: 'a b', x: 0, y: 0 }, tap: false },
     { ...head, type: 'taken', element: { id: 'a b' } },
     { ...head, type: 'revealed', box: { x: 1, y: 1, width: -1, height: 0 } },
     { ...head, type: 'revealed' },
