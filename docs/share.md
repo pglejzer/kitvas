@@ -65,12 +65,16 @@ They cannot edit the draft, open your other drafts, reach Claude or follow a lin
 
 ## Comments
 
-Write about an element or about the whole draft, reply, and give a thumbs up. You find them in the **Comments** pane on the left; guests have them in a column on the right, or in a sheet on a phone.
+While you share, you and your guests write comments on the page itself. Right-click an element and pick **Add comment**. On a phone, a long press opens the list to write about that element. One element takes as many comments as people write.
 
-- A comment or a reply has at most 500 characters, and a draft holds at most 500 of both.
-- Everyone edits and deletes their own. You can also delete anybody's and mark a comment as done; you cannot change somebody else's words.
-- Guests also see the comments that were there before the sharing.
-- They stay on your computer, in kitvas's data folder and not in your project, so Claude does not read them. They stay after the sharing ends. Deleting the draft for good deletes them.
+- **Numbers.** Every open comment stands on the page as a number in its author's colour, at the top right corner of its element. 1 is the oldest. In a list of cards or rows, the number stands at the one card or row it is about. More than four on one element show as three numbers and a count of the rest, such as "+2".
+- **Read and reply.** Put the pointer over a number to open a small window with who wrote, when, the words, the replies, thumbs up and a field for one more. Press the number to keep the window open. Esc closes it, and so does a press elsewhere, unless it holds words you have not sent.
+- **Edit and delete.** Right-click an element with your own comments for **Edit comment 3** or **Delete comment 3**, where 3 is the comment's number. Everyone edits and deletes their own. You can also delete anybody's and mark a comment as done; you cannot change somebody else's words. A done comment leaves the page and stays in the list with its number.
+- **Hide the numbers.** The eye at the top of the list hides them and shows them again, only on the screen of the person who presses it, until they close the tab. **Add comment** shows them again too.
+- **The list.** Yours is the **Comments** pane on the left. Guests have a column on the right, or a sheet on a phone. The newest comment comes first, with the field at the top. The field writes about the element you selected; the cross beside the element's name makes it about the whole draft. Each comment names its element, and a press on that name takes you to it. On a phone, a tap on a number opens the list at that comment.
+- **After the sharing.** The numbers stay. You can still answer, edit, delete and mark as done, but a new comment waits for the next sharing.
+- **Limits.** A comment or a reply has at most 500 characters, and a draft holds at most 500 of both.
+- **Where they are kept.** They stay on your computer, in kitvas's data folder and not in your project, so Claude does not read them. Guests also see the ones that were there before the sharing. Deleting the draft for good deletes them.
 
 ## End it
 

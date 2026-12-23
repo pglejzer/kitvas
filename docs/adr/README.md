@@ -181,3 +181,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0174](0174-a-flow-has-a-table-of-addresses.md) | A flow has a table of addresses | 2026-12-22 | accepted (owner decision) |
 | [0175](0175-a-draft-is-not-trusted.md) | A draft is not trusted | 2026-12-23 | accepted (owner decision) |
 | [0176](0176-guests-come-in-by-a-door-of-their-own.md) | Guests come in by a door of their own | 2026-12-23 | accepted (owner decision) |
+| [0177](0177-a-comment-is-a-number-on-the-page.md) | A comment is a number on the page | 2026-12-23 | accepted (owner decision) |

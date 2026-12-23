@@ -248,7 +248,7 @@ Zooming never changes the prototype's real width.
 
 ### Panels
 
-Left of the canvas are Drafts, Screens, Layers, Insert, Why, Notes and Comments; right are Properties, Changes, Checks, Chat, and Sketches for a craft draft. The left panel starts folded and the right starts on Checks. In Preview, Properties says "Switch to Edit and select an element to see its properties." The editing panes are in [editor](editor.md), [properties](properties.md), [history](history.md) and [claude](ask-claude.md). The Comments pane lists what you and your guests wrote about the draft; see [share](share.md#comments).
+Left of the canvas are Drafts, Screens, Layers, Insert, Why, Notes and Comments; right are Properties, Changes, Checks, Chat, and Sketches for a craft draft. The left panel starts folded and the right starts on Checks. In Preview, Properties says "Switch to Edit and select an element to see its properties." The editing panes are in [editor](editor.md), [properties](properties.md), [history](history.md) and [claude](ask-claude.md). The Comments pane lists what you and your guests wrote about the draft, and their numbers stand on the page; see [share](share.md#comments).
 
 | Do | Result |
 | --- | --- |

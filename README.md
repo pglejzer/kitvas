@@ -83,7 +83,7 @@ Select an element and change it, as in a design tool. The change goes into the d
 
 You can also select an element, write what to change, and [Claude changes it on the page while you watch](docs/ask-claude.md). For a bigger change, several agents can share out the page between them.
 
-To show a draft to somebody, [send them a link](docs/share.md). They open it in a browser with no account, watch it change and leave comments, and they cannot edit it.
+To show a draft to somebody, [send them a link](docs/share.md). They open it in a browser with no account, watch it change and leave comments on the page itself, and they cannot edit it.
 
 ## Then into your project
 
