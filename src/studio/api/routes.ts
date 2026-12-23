@@ -17,6 +17,8 @@ import type { Inbox } from '../inbox/inbox.ts';
 import type { Jobs } from '../jobs/jobs.ts';
 import type { PalettePreviews } from '../previews/answer.ts';
 import type { OpenLinks } from '../security/open-links.ts';
+import type { Comments } from '../share/comments/comments.ts';
+import type { Sharing } from '../share/sharing.ts';
 import { type EditDeps, editRoutes } from './edit/edit-routes.ts';
 import { kitLensRoutes } from './edit/kit-lens-routes.ts';
 import { optionsRoutes } from './edit/options-routes.ts';
@@ -47,6 +49,8 @@ import {
   VersionSchema,
 } from './schemas.ts';
 import { settingsRoutes } from './settings/settings-routes.ts';
+import { commentRoutes } from './share/comment-routes.ts';
+import { shareRoutes } from './share/share-routes.ts';
 import { trashRoutes } from './trash/trash-routes.ts';
 import { versionChecks } from './version-checks.ts';
 import { viewRoutes } from './view/view-routes.ts';
@@ -87,6 +91,10 @@ export type ApiDeps = {
   live?: { settle(slug: string): Promise<void> };
   /** The Insert pane's kit previews and where they are served (ADR 0075); none without them. */
   previews?: PalettePreviews;
+  /** The one draft shared with a link, or none. */
+  sharing: Sharing;
+  /** The comments of the drafts, shared or not. */
+  comments: Comments;
 };
 
 const draftPath = (slug: string): string => `/api/v1/drafts/${slug}`;
@@ -220,6 +228,9 @@ export function apiRoutes(deps: ApiDeps): ApiRoute[] {
     ...settingsRoutes(deps),
     // Delete a draft, with a way back (plan 18b).
     ...trashRoutes(deps),
+    // Share one draft with a link (plan 69).
+    ...shareRoutes(deps),
+    ...commentRoutes(deps),
   ];
   routes.push(
     apiRoute({

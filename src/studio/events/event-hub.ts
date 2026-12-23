@@ -15,6 +15,9 @@ import { RequestError } from '../http/problem.ts';
  *   flows file).
  * `change`: an AI tool changed a draft's files for a message, or that was put back, data
  *   `ChangeEvent` (`api/requests/change-schemas.ts`).
+ * `sharing`: a sharing started, ended, or its guests or the host's name changed, data
+ *   `SharingView` (`api/share/share-schemas.ts`).
+ * `comments`: a draft's comments changed, data `{slug}` alone: the page asks for the list.
  */
 export type EventType =
   | 'job'
@@ -26,7 +29,9 @@ export type EventType =
   | 'locks'
   | 'drafts'
   | 'flows'
-  | 'change';
+  | 'change'
+  | 'sharing'
+  | 'comments';
 
 export type StudioEvent = { id: number; type: EventType | 'reset'; data: unknown };
 

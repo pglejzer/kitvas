@@ -51,6 +51,17 @@ test('a bundle is made once per name and kept', async (context) => {
   assert.equal(one, two);
 });
 
+test('a script names no folder of the computer', async (context) => {
+  const skip = esbuildMissing();
+  if (skip) return context.skip(skip);
+  const clientDir = join(tempDir(), 'private-folder', 'client');
+  mkdirSync(join(clientDir, 'studio'), { recursive: true });
+  writeFileSync(join(clientDir, 'studio', 'guest.ts'), "console.log('hello');\n");
+  const text = await createEsbuildAssets({ roots, clientDir }).script('guest');
+  assert.ok(text.includes('// client/studio/guest.ts'), text);
+  assert.ok(!text.includes('private-folder'), text);
+});
+
 test('a bundle that fails throws an internal error with the first message, and is tried again', async (context) => {
   const skip = esbuildMissing();
   if (skip) return context.skip(skip);

@@ -17,6 +17,7 @@ import {
 } from '../../../drafts/index.ts';
 import {
   deleteViaStudio,
+  dropComments,
   type LifecycleDeps,
   purgeViaStudio,
   restoreViaStudio,
@@ -70,6 +71,20 @@ export async function restoreIn(
   return restoreDraft(drafts, slug);
 }
 
+/** With no studio to do it, the comments of what was purged on the files go here. */
+function dropCommentsOf(
+  client: TrashClientDeps | undefined,
+  drafts: DraftStore,
+  purged: DeletedDraft[],
+): DeletedDraft[] {
+  if (client) {
+    for (const slug of new Set(purged.map((copy) => copy.slug))) {
+      dropComments(client.lifecycle.files.comments, drafts, slug);
+    }
+  }
+  return purged;
+}
+
 /** Removes the deleted copies of one slug for good. DRAFT_NOT_DELETED when the trash holds none. */
 export async function purgeIn(
   studio: TrashStudio | undefined,
@@ -80,7 +95,7 @@ export async function purgeIn(
   const copies = requireDeleted(drafts, slug);
   const client = clientOf(studio, cwd);
   if (client && (await purgeViaStudio(client, slug)) !== undefined) return copies;
-  return purgeDeleted(drafts, slug);
+  return dropCommentsOf(client, drafts, purgeDeleted(drafts, slug));
 }
 
 /** Removes every deleted draft for good, one slug at a time through the studio when one runs. */
@@ -91,12 +106,13 @@ export async function purgeAllIn(
 ): Promise<DeletedDraft[]> {
   const copies = listDeleted(drafts);
   const client = clientOf(studio, cwd);
-  if (!client || copies.length === 0) return purgeAllDeleted(drafts);
+  const onFiles = () => dropCommentsOf(client, drafts, purgeAllDeleted(drafts));
+  if (!client || copies.length === 0) return onFiles();
   const slugs = [...new Set(copies.map((copy) => copy.slug))];
   for (const [index, slug] of slugs.entries()) {
     const done = await purgeViaStudio(client, slug);
     // No studio answered the first call: the files do all of it.
-    if (done === undefined && index === 0) return purgeAllDeleted(drafts);
+    if (done === undefined && index === 0) return onFiles();
   }
   return copies;
 }

@@ -3,8 +3,7 @@
 // the only one; the route raises its own body limit (`bodyLimit`).
 
 import { IMAGE_TYPES, type ImageType, MAX_IMAGE_BYTES } from '../../../drafts/index.ts';
-import { IMAGE_FILE } from '../../../edit/index.ts';
-import { SLUG, type Zod, z } from '../../../shared/index.ts';
+import { IMAGE_FILE, SLUG, type Zod, z } from '../../../shared/index.ts';
 
 /** The upload route's body limit: the base64 of the largest file and its name. */
 export const IMAGE_BODY_LIMIT = Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 4 * 1024;

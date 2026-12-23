@@ -15,7 +15,7 @@ import {
   type TrialReport,
   trialKit,
 } from '../../../kit/index.ts';
-import { catalogDir, type Translate } from '../../../shared/index.ts';
+import { catalogDir, ownPath, type Translate } from '../../../shared/index.ts';
 import type { CommandContext } from '../../registry.ts';
 import { disposeRenderTools } from '../draft/build.ts';
 import type { KitDeps } from './kit.ts';
@@ -86,7 +86,7 @@ export async function compileView(
     };
   }
   // What the compiler rewrote is no agent's fix: the next verify starts the log's comparison anew.
-  rmSync(join(catalogDir(ctx.cwd, id), FIX_BASE_FILE), { force: true });
+  rmSync(ownPath(join(catalogDir(ctx.cwd, id), FIX_BASE_FILE)), { force: true });
   return view;
 }
 

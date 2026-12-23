@@ -95,6 +95,7 @@ export function trashRoutes(deps: ApiDeps): ApiRoute[] {
       response: { status: 200, schema: DraftPurgedSchema },
       handle: ({ params }) => {
         const purged = purgeDeleted(deps.drafts, params.slug);
+        deps.comments.drop(params.slug);
         tell({ slug: params.slug, change: 'purged' });
         return { status: 200, body: { purged: purged.map(itemOf) } };
       },

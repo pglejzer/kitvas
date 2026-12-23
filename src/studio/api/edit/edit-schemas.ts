@@ -11,7 +11,6 @@ import {
   EditOpSchema,
   ElementIdSchema,
   HASH,
-  IMAGE_FILE,
   MAX_IMAGES,
   MAX_OPS,
   MAX_TEXT,
@@ -22,7 +21,14 @@ import {
   StyleContextSchema,
   TOKEN_VAR,
 } from '../../../edit/index.ts';
-import { MAX_LIST_DEPTH, MAX_LIST_PLACE, MAX_THINGS, type Zod, z } from '../../../shared/index.ts';
+import {
+  IMAGE_FILE,
+  MAX_LIST_DEPTH,
+  MAX_LIST_PLACE,
+  MAX_THINGS,
+  type Zod,
+  z,
+} from '../../../shared/index.ts';
 import { LiveCodeFindingSchema } from './live-schemas.ts';
 
 /** A path inside the version: `src/tsx/sections/Hero.tsx`, `src/scss/sections/hero.scss`. */

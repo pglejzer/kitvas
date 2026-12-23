@@ -37,7 +37,7 @@ test('status names the plugin version and the prototype port', async () => {
   const { run } = setup();
   assert.deepEqual((await run('getStatus')).body, {
     name: 'kitvas',
-    version: '1.7.0',
+    version: '1.8.0',
     startedAt: NOW.toISOString(),
     framePort: 5001,
   });
@@ -109,10 +109,12 @@ test('the route table: unique ids, API paths, a policy and schemas on every rout
   for (const route of routes) {
     assert.equal(route.kind, 'api', route.id);
     assert.ok(route.path.startsWith('/api/v1/'), route.id);
-    assert.ok(route.policy === 'read' || route.policy === 'write', route.id);
+    assert.ok(['read', 'write', 'person'].includes(route.policy), route.id);
     assert.ok(route.params, route.id);
     assert.ok(route.response.schema, route.id);
-    if (route.policy === 'write') assert.ok(route.request, `${route.id} reads a body`);
+    if (route.policy !== 'read' && route.method !== 'GET') {
+      assert.ok(route.request, `${route.id} reads a body`);
+    }
     if (route.method === 'GET') assert.equal(route.request, null, route.id);
   }
 });

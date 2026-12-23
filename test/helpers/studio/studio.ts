@@ -48,10 +48,11 @@ export async function studioOver(
     {
       drafts,
       project,
+      commentsDir: tempDir('kitvas-comments-'),
       kits: builtinKits(),
       t,
       assets: fakeAssets,
-      version: '1.7.0',
+      version: '1.8.0',
       onError: (error) => errors.push(error),
       ...extra,
     },

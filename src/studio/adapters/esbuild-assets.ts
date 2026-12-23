@@ -2,7 +2,7 @@
 // And the files of its typeface, read from the font package on first use.
 
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { KitvasError, loadDep, resolveDep } from '../../shared/index.ts';
 import type { ScriptName, StudioAssets } from '../pages/asset-routes.ts';
 import { FONT_PACKAGE, type FontFile } from '../pages/fonts.ts';
@@ -33,6 +33,9 @@ export function createEsbuildAssets({ roots, clientDir }: EsbuildAssetsOptions):
     try {
       const result = await build({
         entryPoints: [join(clientDir, 'studio', `${name}.ts`)],
+        // A script names its files from here, never the folders of the computer on the way: a guest of a
+        // shared draft reads it.
+        absWorkingDir: dirname(clientDir),
         bundle: true,
         write: false,
         format: 'esm',

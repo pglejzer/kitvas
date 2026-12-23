@@ -23,6 +23,7 @@ export * from './commands/project/map.ts';
 export * from './commands/project/status.ts';
 export * from './commands/studio/inbox.ts';
 export * from './commands/studio/request.ts';
+export * from './commands/studio/share.ts';
 export * from './commands/studio/studio.ts';
 export * from './registry.ts';
 export * from './run.ts';

@@ -7,7 +7,6 @@
 import {
   EditOpSchema,
   ELEMENT_ID,
-  IMAGE_FILE,
   PROP_NAME,
   PropValueSchema,
   STYLE_PROPERTIES,
@@ -16,7 +15,7 @@ import {
   UTILITY,
 } from '../../../edit/index.ts';
 import { ComponentSchema } from '../../../kit/index.ts';
-import { RouteSchema, type Zod, z } from '../../../shared/index.ts';
+import { IMAGE_FILE, RouteSchema, type Zod, z } from '../../../shared/index.ts';
 import { InspectSchema } from '../edit/edit-schemas.ts';
 import {
   AI_EFFORTS,

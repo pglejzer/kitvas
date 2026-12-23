@@ -8,6 +8,7 @@ import {
   loadSettings,
   type Translate,
 } from '../shared/index.ts';
+import { escapeUnseen, withoutUnseen } from '../shared/values/said.ts';
 import { parseCliArgs } from './args.ts';
 import type { Command } from './registry.ts';
 
@@ -33,13 +34,18 @@ function toKitvasError(cause: unknown): KitvasError {
 }
 
 export async function runCli(argv: string[], commands: Command[], io: Io): Promise<number> {
+  // Words may hold a stranger's text (a draft of a cloned project), which a terminal must not obey.
+  const people = {
+    out: (text: string) => io.out(withoutUnseen(text)),
+    err: (text: string) => io.err(withoutUnseen(text)),
+  };
   let json = argv.includes('--json');
   let t = createTranslator(loadMessages(io.localesDir, 'en'));
   try {
     const args = parseCliArgs(argv);
     json = args.json;
     if (args.help || args.command === undefined) {
-      io.out(usage(commands, t));
+      people.out(usage(commands, t));
       return args.help ? 0 : 2;
     }
     const command = commands.find((candidate) => candidate.name === args.command);
@@ -59,19 +65,22 @@ export async function runCli(argv: string[], commands: Command[], io: Io): Promi
       positionals: args.positionals,
       flags: args.flags,
       t,
-      err: json ? () => undefined : io.err,
+      err: json ? () => undefined : people.err,
     });
-    io.out(json ? JSON.stringify({ ok: true, data }) : command.render(data, t));
+    if (json) io.out(escapeUnseen(JSON.stringify({ ok: true, data })));
+    else people.out(command.render(data, t));
     const failure = command.failure?.(data);
     if (failure) {
-      if (!json) io.err(t(`error.${failure.code}`, failure.params));
+      if (!json) people.err(t(`error.${failure.code}`, failure.params));
       return exitCodeOf(failure.code);
     }
     return 0;
   } catch (cause) {
     const error = toKitvasError(cause);
     const message = t(`error.${error.code}`, error.params);
-    io.err(json ? JSON.stringify({ ok: false, error: { code: error.code, message } }) : message);
+    if (json)
+      io.err(escapeUnseen(JSON.stringify({ ok: false, error: { code: error.code, message } })));
+    else people.err(message);
     return exitCodeOf(error.code);
   }
 }

@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { initCommand, runCli, statusCommand } from '../../src/cli/index.ts';
-import { PLUGIN_ROOT } from '../../src/shared/index.ts';
+import { defineCommand, initCommand, runCli, statusCommand } from '../../src/cli/index.ts';
+import { KitvasError, PLUGIN_ROOT } from '../../src/shared/index.ts';
 import { tempDir } from '../helpers/tmp.ts';
 
 function harness() {
@@ -34,7 +34,7 @@ test('status --json reports version, node, settings and a missing workspace', as
     };
   };
   assert.equal(payload.ok, true);
-  assert.equal(payload.data.version, '1.7.0');
+  assert.equal(payload.data.version, '1.8.0');
   assert.equal(payload.data.node, process.version);
   assert.equal(payload.data.language, 'en');
   assert.equal(payload.data.kit, 'kitvas-ui');
@@ -44,7 +44,7 @@ test('status --json reports version, node, settings and a missing workspace', as
 test('status in words tells the user to run init', async () => {
   const h = harness();
   await h.run('status');
-  assert.match(h.out[0] ?? '', /kitvas 1\.7\.0/);
+  assert.match(h.out[0] ?? '', /kitvas 1\.8\.0/);
   assert.match(h.out[0] ?? '', /run "kitvas init"/);
 });
 
@@ -77,6 +77,39 @@ test('no command prints usage and exits 2; --help exits 0', async () => {
   assert.match(h.out[0] ?? '', /Usage: kitvas/);
   assert.match(h.out[0] ?? '', /status/);
   assert.equal(await h.run('--help'), 0);
+});
+
+/** A stranger's title: a clipboard write, a one-byte escape, a turned text, a tab and two lines. */
+const PLANTED = 'Shop\u001b]52;c;aGk=\u0007\u009b2J\u202e\tone\ntwo';
+
+const say = defineCommand({
+  name: 'say',
+  summary: 'cli.usage',
+  run: ({ positionals, err }) => {
+    if (positionals[0] === 'fail') throw new KitvasError('USAGE', { detail: PLANTED });
+    err(PLANTED);
+    return { title: PLANTED };
+  },
+  render: (data) => data.title,
+});
+
+test('no line holds a mark a terminal obeys, and the JSON lines read back as they were', async () => {
+  const h = harness();
+  const run = (...argv: string[]) => runCli(argv, [say], h.io);
+  assert.equal(await run('say'), 0);
+  assert.equal(await run('say', 'fail'), 2);
+  const clean = 'Shop]52;c;aGk=2J\tone\ntwo';
+  assert.deepEqual(h.out, [clean]);
+  assert.deepEqual(h.err, [clean, `Usage error: ${clean}`]);
+  await run('say', '--json');
+  await run('say', 'fail', '--json');
+  const [answer, failure] = [h.out[1] ?? '', h.err[2] ?? ''];
+  for (const line of [answer, failure]) assert.doesNotMatch(line, /[\u009b\u202e]/);
+  assert.deepEqual((JSON.parse(answer) as { data: unknown }).data, { title: PLANTED });
+  assert.equal(
+    (JSON.parse(failure) as { error: { message: string } }).error.message,
+    `Usage error: ${PLANTED}`,
+  );
 });
 
 test('broken settings give CONFIG_INVALID and exit code 3', async () => {

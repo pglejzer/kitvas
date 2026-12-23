@@ -97,6 +97,15 @@ export const ERROR_TABLE = {
   FONT_LETTER_MISSING: { exit: 81, http: 422 },
   // Undo of a message to an AI tool: the place it changed was edited since.
   REQUEST_UNDO_STALE: { exit: 82, http: 409 },
+  // Plan 69: a draft shared with a link.
+  SHARE_TOOL_MISSING: { exit: 83, http: 409 },
+  SHARE_TUNNEL_FAILED: { exit: 84, http: 502 },
+  SHARE_NOT_BUILT: { exit: 85, http: 409 },
+  SHARE_ON: { exit: 86, http: 409 },
+  SHARE_OFF: { exit: 87, http: 409 },
+  SHARE_FULL: { exit: 88, http: 409 },
+  // A link inside a project's `.kitvas/`, where kitvas was about to write.
+  WORKSPACE_LINK: { exit: 89, http: 409 },
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_TABLE;

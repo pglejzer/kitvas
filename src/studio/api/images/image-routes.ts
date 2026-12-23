@@ -10,8 +10,7 @@ import {
   safeImageName,
   sniffImageType,
 } from '../../../drafts/index.ts';
-import { IMAGE_FILE } from '../../../edit/index.ts';
-import { KitvasError, type Translate } from '../../../shared/index.ts';
+import { IMAGE_FILE, KitvasError, type Translate } from '../../../shared/index.ts';
 import { RequestError } from '../../http/problem.ts';
 import { type ApiRoute, apiRoute } from '../../http/router.ts';
 import { EmptyBody, SlugParams } from '../schemas.ts';
