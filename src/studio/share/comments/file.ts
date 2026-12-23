@@ -1,0 +1,91 @@
+// A draft's comments on disk: `<slug>.json` in a folder of kitvas's data folder, never in the
+// project, so a guest's words stay where no command and no tool of Claude reads them.
+
+import { readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { type DraftStore, loadDraft } from '../../../drafts/index.ts';
+import { type Zod, z } from '../../../shared/index.ts';
+import { writeWhole } from '../../run/state-file.ts';
+
+const said = {
+  id: z.string(),
+  /** The person's id in that sharing: it never leaves the file. */
+  who: z.string(),
+  by: z.string(),
+  tone: z.number().int(),
+  at: z.string(),
+  text: z.string(),
+  edited: z.boolean(),
+};
+
+const ReplySchema = z.strictObject(said);
+
+const CommentSchema = z.strictObject({
+  ...said,
+  /** The version it was written on: `element` is named as that one named it at `at`. */
+  version: z.number().int().min(1),
+  element: z.string().nullable(),
+  done: z.boolean(),
+  thumbs: z.array(z.string()),
+  replies: z.array(ReplySchema),
+});
+
+const CommentsFileSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  /** The draft's own, so a later draft of the same name does not take these over. */
+  createdAt: z.string(),
+  comments: z.array(CommentSchema),
+});
+
+export type Reply = Zod.infer<typeof ReplySchema>;
+export type Comment = Zod.infer<typeof CommentSchema>;
+
+const fileOf = (dir: string, slug: string): string => join(dir, `${slug}.json`);
+
+/**
+ * `undefined` only where there is no file. One that cannot be read (another program may hold it for
+ * a moment) or is no comments file throws: taken for none, the next comment is written over what the
+ * person has.
+ */
+function kept(dir: string, slug: string): Zod.infer<typeof CommentsFileSchema> | undefined {
+  let text: string;
+  try {
+    text = readFileSync(fileOf(dir, slug), 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
+  }
+  return CommentsFileSchema.parse(JSON.parse(text));
+}
+
+/** The comments of the draft made at `createdAt`, the oldest first. */
+export function readComments(dir: string, slug: string, createdAt: string): Comment[] {
+  const file = kept(dir, slug);
+  return file?.createdAt === createdAt ? file.comments : [];
+}
+
+export function writeComments(
+  dir: string,
+  slug: string,
+  createdAt: string,
+  comments: readonly Comment[],
+): void {
+  writeWhole(fileOf(dir, slug), { schemaVersion: 1, createdAt, comments });
+}
+
+/** After a purge: the file goes, unless it is the one of a draft of that name that lives. */
+export function dropComments(dir: string, drafts: DraftStore, slug: string): void {
+  let live: string | undefined;
+  try {
+    live = loadDraft(drafts, slug).createdAt;
+  } catch {
+    live = undefined;
+  }
+  try {
+    if (live !== undefined && kept(dir, slug)?.createdAt === live) return;
+  } catch {
+    // The purge is done by now. A file that does not read may be the living draft's: it stays.
+    return;
+  }
+  rmSync(fileOf(dir, slug), { force: true });
+}
