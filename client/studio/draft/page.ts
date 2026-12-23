@@ -20,7 +20,7 @@ import { isLiveFrame } from '../../channel/live-protocol.ts';
 import type { ElementSnapshot } from '../../channel/protocol.ts';
 import { type Canvas, mountCanvas } from '../canvas/canvas.ts';
 import { createCardList, frameWidth } from '../canvas/card-list.ts';
-import { type Cards, mountCards } from '../canvas/cards.ts';
+import { type Cards, mountCards } from '../canvas/cards/cards.ts';
 import { mountFit } from '../canvas/fit/mount.ts';
 import { mountCompare } from '../canvas/overlay.ts';
 import { mountWidth, type WidthControl } from '../canvas/width-control.ts';
@@ -40,11 +40,14 @@ import {
 import { type LensPage, mountLens } from '../lens/mount.ts';
 import { reloadWhenJobsEnd } from '../live/live.ts';
 import { mountOptions } from '../options/menu.ts';
+import { ownPage } from '../own-page.ts';
 import { mountDraftBoard } from './board-mount.ts';
+import { mountDraftComments } from './comments.ts';
 import { diffElements, type ElementDiff, removedMarks } from './diff.ts';
 import { markStateOption, sameOriginHref, stateLinkOf, swapSections, writeSummary } from './dom.ts';
 import { mountMarksToggle, pageMarks } from './marks.ts';
 import type { Opening } from './opening.ts';
+import { mountDraftShare } from './share.ts';
 
 /** How long the current frame has to show a new state before the page is loaded the plain way. */
 const SHOWN_TIMEOUT_MS = 3_000;
@@ -176,27 +179,12 @@ function waitForShown(page: Page, state: string): Promise<boolean> {
 }
 
 /**
- * The server's page as inert markup. A `DOMParser` document takes this page's CSP, so the fresh
- * page's `<style>` (another nonce) would log a violation; a template's content applies nothing.
- */
-async function fetchPage(href: string): Promise<DocumentFragment> {
-  const response = await fetch(href, {
-    credentials: 'same-origin',
-    headers: { accept: 'text/html' },
-  });
-  if (!response.ok) throw new Error(`The page answered ${response.status}.`);
-  const template = document.createElement('template');
-  template.innerHTML = await response.text();
-  return template.content;
-}
-
-/**
  * Takes the regions of the view at `href` from the server (the findings, the links), then marks
  * the prototype again. `false` when the page could not be read or has other markup.
  */
 async function swapFrom(page: Page, href: string, stale: () => boolean): Promise<boolean> {
   try {
-    const fresh = await fetchPage(href);
+    const fresh = await ownPage(href);
     if (stale()) return true;
     if (!swapSections(page.main, fresh, page.state)) return false;
   } catch {
@@ -416,6 +404,14 @@ export function startDraftPage(main: HTMLElement, opening: Opening): void {
   // The top bars make room for each other by steps (`../canvas/fit/`). After every pill is drawn,
   // the lens pill too, so the first pass measures what the person will see.
   mountFit(main);
+  mountDraftShare(
+    main,
+    opening,
+    current && list && canvas && !page.compare
+      ? { lead: current, list, canvas, store: editor?.store }
+      : undefined,
+  );
+  if (list && !page.compare) mountDraftComments(main, { list, editor });
   window.addEventListener('message', (event) => {
     const extras = extraFrames(page);
     const things = board?.things().map((view) => view.frame) ?? [];
