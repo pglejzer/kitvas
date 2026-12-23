@@ -113,7 +113,8 @@ function inverseLines(theme: Theme): string[] {
 /**
  * The token sheet. Light is the base; a dark system picks dark while the person has chosen no
  * theme; `data-theme` overrides both ways. After each theme's set comes the same set for
- * `.k-inverse` inside it.
+ * `.k-inverse` inside it. `.k-dark` holds the dark theme's set in either theme, for a picture that
+ * is always dark.
  */
 export function themeCss(): string {
   const accents = ACCENTS.filter((accent) => accent !== DEFAULT_ACCENT).map((accent) =>
@@ -127,6 +128,7 @@ export function themeCss(): string {
   return [
     block(':root', [...scaleLines(), ...accentLines(DEFAULT_ACCENT), ...light]),
     block(':root .k-inverse', lightScope),
+    block(':root .k-dark', dark),
     ...accents,
     `@media (prefers-color-scheme: dark) {\n${system}}\n`,
     block(':root[data-theme="dark"]', dark),

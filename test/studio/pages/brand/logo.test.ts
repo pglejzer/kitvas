@@ -97,6 +97,14 @@ test('the skin turns the loose parts, sways the full stop, nudges the joint', ()
   assert.equal(LOGO_SWAY_MS, 1200);
 });
 
+test("the guests' logo takes the copper of the brand file, whatever the accent", () => {
+  const white = readFileSync(join(PLUGIN_ROOT, 'docs', 'brand', 'kitvas-logo-white.svg'), 'utf8');
+  const copper = /<g fill="(#[0-9a-f]{6})"/.exec(white)?.[1] ?? '';
+  assert.notEqual(copper, '');
+  const rule = `.k-logo-brand .k-logo-icon, .k-logo-brand .k-logo-dot { fill: ${copper}; }`;
+  assert.ok(SKIN_LOGO.includes(rule));
+});
+
 test('with a label the logo is an image with that name; without one it is decoration', () => {
   const named = logo('full', { label: 'kitvas, all drafts' }).text;
   assert.ok(named.includes(' role="img" aria-label="kitvas, all drafts"'));

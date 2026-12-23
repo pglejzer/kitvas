@@ -121,6 +121,11 @@ test('the sheet gives both themes the same names, and each accent its own values
   assert.doesNotMatch(css, /:root\[data-accent="copper"\]/);
 });
 
+test('the dark scope holds the dark theme in either theme', () => {
+  const scope = /:root \.k-dark \{([^}]*)\}/.exec(themeCss())?.[1] ?? '';
+  assert.ok(scope.includes(`--st-color-canvas: ${THEME_COLORS.dark.canvas};`));
+});
+
 test('rules read the public names only', () => {
   const names = themeNames();
   for (const name of ['--st-color-accent', '--st-space-8', '--st-shadow-pop', '--st-motion-fast']) {
