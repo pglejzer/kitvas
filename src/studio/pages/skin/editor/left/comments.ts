@@ -101,10 +101,10 @@ ${NUMBER_RULES}
 .comments-place, .comments-where {
   min-width: 0;
   margin-left: auto;
-  margin-right: calc(-1 * var(--st-space-8));
+  margin-right: calc(-1 * var(--st-space-6));
+  padding: 0 var(--st-space-6);
   font-size: var(--st-font-size-xs);
 }
-.comments-where { padding: 0 var(--st-space-8); }
 /* The shared rules fill a pressed button like a hovered one: a step more, so it still answers. */
 .comments-thumb[aria-pressed="true"]:hover, .comments-done[aria-pressed="true"]:hover {
   background: var(--st-color-raised-strong);
