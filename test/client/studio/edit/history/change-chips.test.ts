@@ -1,10 +1,9 @@
 // The Changes pane's decisions (plan 18f, task 3): a change as chips with the old value struck, the
-// filter and its counts, how long ago, and what a line records of its one value.
+// filter and its counts, and what a line records of its one value.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  agoOf,
   changeChips,
   countChanges,
   cut,
@@ -107,15 +106,6 @@ test('the recorded values survive the kept history', () => {
   assert.equal(kept?.after, 'lg');
   assert.equal(readChange({ ...line({}), after: 3 }), null);
   assert.equal(readChange(JSON.parse(JSON.stringify(line({}))))?.after, undefined);
-});
-
-test('how long ago: now, minutes, hours and days', () => {
-  const at = 10_000_000;
-  assert.deepEqual(agoOf(at, at + 30_000), { unit: 'now', n: 0 });
-  assert.deepEqual(agoOf(at, at + 2 * 60_000 + 5), { unit: 'min', n: 2 });
-  assert.deepEqual(agoOf(at, at + 3 * 3_600_000), { unit: 'hour', n: 3 });
-  assert.deepEqual(agoOf(at, at + 2 * 86_400_000), { unit: 'day', n: 2 });
-  assert.deepEqual(agoOf(at, at - 5), { unit: 'now', n: 0 });
 });
 
 test('a text change wears the text icon, a whole file a section, any other the component', () => {

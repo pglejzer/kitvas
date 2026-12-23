@@ -1,5 +1,6 @@
 // Headers on every response of the two origins, errors included.
 
+import { MARKUP_POLICY } from '../../shared/values/names.ts';
 import { HOST_NAMES } from './host-names.ts';
 
 const COMMON = {
@@ -12,7 +13,7 @@ const COMMON = {
 };
 
 /** `port` under every name the studio answers to: a page frames the host name it came to. */
-const loopback = (port: number): string =>
+export const loopback = (port: number): string =>
   HOST_NAMES.map((name) => `http://${name}:${port}`).join(' ');
 
 /** The studio's pages and API: inline style and script only with the response's nonce. */
@@ -28,6 +29,9 @@ export function studioHeaders(nonce: string, framePort: number): Record<string, 
     "frame-ancestors 'self'",
     "base-uri 'none'",
     "form-action 'self'",
+    // The browser itself refuses to turn text into markup or code outside that one policy.
+    "require-trusted-types-for 'script'",
+    `trusted-types ${MARKUP_POLICY}`,
   ].join('; ');
   return {
     ...COMMON,
@@ -42,10 +46,9 @@ export function studioHeaders(nonce: string, framePort: number): Record<string, 
  * cross-origin requests: the resource policy has to allow that, and the frame key guards them.
  * A page frames only this origin's files. Who frames one is guarded by the key alone, which only
  * the studio knows: `frame-ancestors` cannot name a sandboxed page's opaque origin, so it would
- * refuse a draft's frames of its own files.
+ * refuse a draft's frames of its own files. `self` is the origin itself, as a list of sources.
  */
-export function frameHeaders(framePort: number): Record<string, string> {
-  const self = loopback(framePort);
+export function frameHeaders(self: string): Record<string, string> {
   const csp = [
     'sandbox allow-scripts',
     "default-src 'none'",

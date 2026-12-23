@@ -8,9 +8,9 @@ import type {
   NewRequest,
   RequestView,
 } from '../../../../../src/studio/api/requests/request-schemas.ts';
+import { agoWords } from '../../../ui/ago.ts';
 import { icon } from '../../../ui/icon.ts';
 import { gateAsk, gateChoice } from '../../ask/model.ts';
-import { agoWords } from '../../history/entry-view.ts';
 import { thumbnailUrl } from '../../insert/images/image-list.ts';
 import { el } from '../../props/controls/controls.ts';
 import { text } from '../../texts.ts';
