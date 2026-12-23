@@ -483,7 +483,7 @@ Success exits 0. An error exits with the number of its code. The studio's API us
 | `NOTE_NOT_FOUND` | 58 | The draft has no note with that id. | Check the id. |
 | `NOTE_LIMIT` | 59 | The draft holds 500 notes. | Delete some first. |
 | `DOCTOR_FAILED` | 60 | A doctor check failed. The report is still printed. | Run `kitvas doctor --report` for text to paste into an issue; see [troubleshooting.md](troubleshooting.md). |
-| `DRAFT_LOCKED` | 61 | Another program holds the draft's files, so it cannot be moved. | Close it there and try again. |
+| `DRAFT_LOCKED` | 61 | Another program holds the draft's files, so it cannot be moved or removed. | Close it there and try again. |
 | `DRAFT_NOT_DELETED` | 62 | The slug is not in the trash. | Run `kitvas draft list --deleted`. |
 | `IMAGE_NOT_FOUND` | 63 | The latest version has no such image. | Check the file name. |
 | `PREVIEWS_FAILED` | 64 | The kit's examples do not build, so no previews can be shot. | Run `kitvas kit build <id>` to see why. |

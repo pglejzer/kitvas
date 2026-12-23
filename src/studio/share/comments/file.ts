@@ -4,7 +4,7 @@
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { type DraftStore, loadDraft } from '../../../drafts/index.ts';
-import { type Zod, z } from '../../../shared/index.ts';
+import { KitvasError, type Zod, z } from '../../../shared/index.ts';
 import { writeWhole } from '../../run/state-file.ts';
 
 const said = {
@@ -75,19 +75,21 @@ export function writeComments(
   writeWhole(fileOf(dir, slug), { schemaVersion: 1, createdAt, comments });
 }
 
-/** After a purge: the file goes, unless it is the one of a draft of that name that lives. */
+/**
+ * For a purge, before it: the file goes, unless it is the one of a draft of that name that lives.
+ * DRAFT_LOCKED when it cannot go.
+ */
 export function dropComments(dir: string, drafts: DraftStore, slug: string): void {
-  let live: string | undefined;
   try {
-    live = loadDraft(drafts, slug).createdAt;
-  } catch {
-    live = undefined;
+    const { createdAt } = loadDraft(drafts, slug);
+    if (kept(dir, slug)?.createdAt === createdAt) return;
+  } catch (error) {
+    // A living draft or a file that does not read may belong together: the file stays.
+    if (!(error instanceof KitvasError && error.code === 'DRAFT_NOT_FOUND')) return;
   }
   try {
-    if (live !== undefined && kept(dir, slug)?.createdAt === live) return;
+    rmSync(fileOf(dir, slug), { force: true });
   } catch {
-    // The purge is done by now. A file that does not read may be the living draft's: it stays.
-    return;
+    throw new KitvasError('DRAFT_LOCKED', { slug });
   }
-  rmSync(fileOf(dir, slug), { force: true });
 }

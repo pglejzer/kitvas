@@ -24,7 +24,7 @@ export type CommentsDeps = {
 export type Comments = {
   /** The comments of the draft `slug` made at `createdAt`. */
   of(slug: string, createdAt: string): SharedComments;
-  /** After a purge of a deleted draft `slug`. */
+  /** For a purge of the deleted draft `slug`, before it. */
   drop(slug: string): void;
 };
 

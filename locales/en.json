@@ -1941,7 +1941,7 @@
   "error.DRAFT_NOT_FOUND": "Draft \"{slug}\" was not found. Run \"kitvas draft list\" to see the drafts.",
   "error.DRAFT_EXISTS": "Draft \"{slug}\" already exists.",
   "error.DRAFT_INVALID": "Draft \"{slug}\" is not valid: {detail}",
-  "error.DRAFT_LOCKED": "Draft \"{slug}\" could not be moved because another program is using its files. Close it there and try again.",
+  "error.DRAFT_LOCKED": "Another program is using the files of draft \"{slug}\". Close it there and try again.",
   "error.SECTION_NOT_FOUND": "Draft \"{slug}\" has no section \"{section}\".",
   "error.WORKSPACE_MISSING": "This folder has no kitvas workspace. Run \"kitvas init\" first.",
   "error.BROWSER_MISSING": "No browser to run the checks in. Run \"kitvas browser install\".",
