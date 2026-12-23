@@ -512,3 +512,4 @@ Success exits 0. An error exits with the number of its code. The studio's API us
 | `SHARE_OFF` | 87 | No draft is shared. | Studio API. Start sharing first. |
 | `SHARE_FULL` | 88 | The sharing holds its most guests. | Studio API. Remove a guest first. |
 | `WORKSPACE_LINK` | 89 | A file or folder inside `.kitvas/` is a link, which may lead to your other files. | Delete the link and run the command again. |
+| `STUDIO_NOT_STOPPED` | 90 | The studio is busy and still runs. | Try again in a moment, or end the process named in the message. |

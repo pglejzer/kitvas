@@ -106,6 +106,8 @@ export const ERROR_TABLE = {
   SHARE_FULL: { exit: 88, http: 409 },
   // A link inside a project's `.kitvas/`, where kitvas was about to write.
   WORKSPACE_LINK: { exit: 89, http: 409 },
+  // A studio too busy to answer did not end, and its pid is not sure enough to end by force.
+  STUDIO_NOT_STOPPED: { exit: 90, http: 503 },
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_TABLE;

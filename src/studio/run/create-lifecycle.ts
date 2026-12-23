@@ -61,13 +61,12 @@ export function createLifecycle(input: LifecycleInput): LifecycleDeps {
           path: '/api/v1/status',
           timeoutMs: CALL_TIMEOUT_MS,
         });
-        const body = answer.body as { name?: unknown; version?: unknown } | undefined;
-        if (answer.status !== 200 || body?.name !== 'kitvas') return undefined;
-        return typeof body.version === 'string' ? { version: body.version } : undefined;
+        const body = answer.body as { name?: unknown } | undefined;
+        return answer.status === 200 && body?.name === 'kitvas' ? { answered: true } : undefined;
       } catch (error) {
         // A studio that is gone refuses at once: one that says nothing in time is at work.
         const late = (error as NodeJS.ErrnoException).code === 'ETIMEDOUT';
-        return late && isAlive(state.pid) ? { version: state.version } : undefined;
+        return late && isAlive(state.pid) ? { answered: false } : undefined;
       }
     },
     shutdown: async (state) => {

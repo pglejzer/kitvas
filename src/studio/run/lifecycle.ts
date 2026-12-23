@@ -21,8 +21,12 @@ export type LifecycleDeps = {
   spawnServer(): number;
   isAlive(pid: number): boolean;
   forceKill(pid: number): void;
-  /** The status route; `undefined` when nothing answers as kitvas with this token. */
-  probe(state: StudioState): Promise<{ version: string } | undefined>;
+  /**
+   * The status route. `answered`: it answered as kitvas with this token; `false`: its port took
+   * the call and said nothing in time, while its process lives. `undefined`: nothing of kitvas is
+   * there.
+   */
+  probe(state: StudioState): Promise<{ answered: boolean } | undefined>;
   /** The shutdown route; true when the studio accepted. */
   shutdown(state: StudioState): Promise<boolean>;
   /** The link route: a one-time link to `path`, a studio page. */
@@ -61,27 +65,32 @@ async function waitFor<T>(
   return undefined;
 }
 
+type Running = { state: StudioState; answered: boolean };
+
 /** The studio that runs for this project. The file of one that is gone is removed. */
-async function findStudio(deps: LifecycleDeps): Promise<StudioState | undefined> {
+async function findStudio(deps: LifecycleDeps): Promise<Running | undefined> {
   const state = deps.readState();
   if (!state) return undefined;
-  if (await deps.probe(state)) return state;
+  const found = await deps.probe(state);
+  if (found) return { state, answered: found.answered };
   // Its process is left alone: with nobody at its port the pid may be another program's by now.
   deps.removeState(state.pid);
   return undefined;
 }
 
 /** Stops a studio that runs: its own route first, by force once the wait is over. */
-async function stopRunning(deps: LifecycleDeps, state: StudioState): Promise<void> {
-  // A port that says nothing counts as running, yet after a crash the pid may be another program's:
-  // by force goes only what answered the request to stop.
-  const answered = await deps.shutdown(state);
+async function stopRunning(deps: LifecycleDeps, { state, answered }: Running): Promise<void> {
+  // After a crash the pid may be another program's: by force goes only what answered as kitvas,
+  // to the probe or to the request to stop.
+  const known = (await deps.shutdown(state)) || answered;
   const gone = await waitFor(deps, STOP_TIMEOUT_MS, () =>
     deps.isAlive(state.pid) ? undefined : true,
   );
-  if (answered && !gone) deps.forceKill(state.pid);
+  // The state file stays, so the next call finds the studio again.
+  if (!gone && !known) throw new KitvasError('STUDIO_NOT_STOPPED', { pid: state.pid });
+  if (!gone) deps.forceKill(state.pid);
   // A browser its studio did not end goes too; the pid is as fresh as the studio's answer.
-  if (answered && state.browserPid !== undefined && deps.isAlive(state.browserPid)) {
+  if (known && state.browserPid !== undefined && deps.isAlive(state.browserPid)) {
     deps.forceKill(state.browserPid);
   }
   deps.removeState(state.pid);
@@ -91,7 +100,9 @@ export async function ensureStudio(
   deps: LifecycleDeps,
 ): Promise<StudioView & { started: boolean }> {
   const running = await findStudio(deps);
-  if (running && running.version === deps.version) return { ...viewOf(running), started: false };
+  if (running && running.state.version === deps.version) {
+    return { ...viewOf(running.state), started: false };
+  }
   if (running) await stopRunning(deps, running);
   const pid = deps.spawnServer();
   const state = await waitFor(deps, START_TIMEOUT_MS, async () => {
@@ -109,7 +120,7 @@ export async function ensureStudio(
 
 export async function studioStatus(deps: LifecycleDeps): Promise<StudioView | undefined> {
   const running = await findStudio(deps);
-  return running ? viewOf(running) : undefined;
+  return running ? viewOf(running.state) : undefined;
 }
 
 /** The state of this project's studio, when one answers. */
@@ -124,12 +135,12 @@ export async function stopStudio(deps: LifecycleDeps): Promise<StudioView | unde
   const running = await findStudio(deps);
   if (!running) return undefined;
   await stopRunning(deps, running);
-  return viewOf(running);
+  return viewOf(running.state);
 }
 
 /** A one-time link to `path` in this project's studio, which must answer. */
 export async function openLink(deps: LifecycleDeps, path: string): Promise<StudioLink> {
   const running = await findStudio(deps);
   if (!running) throw new KitvasError('STUDIO_START_FAILED', { log: deps.files.log });
-  return deps.link(running, path);
+  return deps.link(running.state, path);
 }

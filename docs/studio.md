@@ -15,7 +15,7 @@ The studio is kitvas's local web app: your drafts, their checks, your kits and a
 | `kitvas studio --kit <id>` | Opens that kit's page (`/kit/<id>`). |
 | `kitvas studio --open` | Also opens the link in your default browser. |
 | `kitvas studio status` | Prints the address, the version and the process id, or "No studio runs for this project." |
-| `kitvas studio stop` | Stops it ("The studio (process N) stopped.") or says that none runs. |
+| `kitvas studio stop` | Stops it ("The studio (process N) stopped.") or says that none runs. A studio too busy to stop is an error that names its process. |
 
 Every flag and the `--json` answer are in [commands](commands.md).
 

@@ -2533,6 +2533,7 @@
   "error.REQUEST_UNDO_STALE": "This cannot be undone: the same place was changed again since. Nothing was changed.",
   "error.REQUEST_LIMIT": "Draft \"{slug}\" has {max} open requests. Wait for Claude to answer some, or drop some.",
   "error.STUDIO_NOT_RUNNING": "No studio runs for this project. Start it with \"kitvas studio\".",
+  "error.STUDIO_NOT_STOPPED": "The studio (process {pid}) is busy and did not stop. Try again in a moment. If it stays, end that process.",
   "error.NOTE_LIMIT": "A draft keeps at most {max} notes. Delete some first.",
   "error.DOCTOR_FAILED": "{count} checks failed. Run kitvas doctor --report for text to paste into an issue.",
   "error.NOTE_NOT_FOUND": "Draft \"{slug}\" has no note \"{id}\".",

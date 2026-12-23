@@ -13,6 +13,8 @@ export type FakeOptions = {
   silent?: number[];
   /** The shutdown route answers, but the process keeps running. */
   stubborn?: boolean;
+  /** The port takes every call and says nothing in time. */
+  busy?: boolean;
   /** Started processes never write their state file. */
   neverStarts?: boolean;
 };
@@ -46,9 +48,10 @@ export function fakeLifecycle(options: FakeOptions = {}) {
       alive.delete(pid);
     },
     probe: async (current) =>
-      alive.has(current.pid) && !silent.has(current.pid) ? { version: current.version } : undefined,
+      alive.has(current.pid) && !silent.has(current.pid) ? { answered: !options.busy } : undefined,
     shutdown: async (current) => {
       calls.push(`shutdown ${current.pid}`);
+      if (options.busy) return false;
       if (!options.stubborn) alive.delete(current.pid);
       return true;
     },
