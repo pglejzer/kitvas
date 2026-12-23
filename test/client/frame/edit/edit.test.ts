@@ -14,7 +14,8 @@ import {
   pickOf,
   type TargetLike,
 } from '../../../../client/frame/edit/pick.ts';
-import { isLensHost, LENS_HOST } from '../../../../client/frame/lens/pins.ts';
+import { LENS_HOST } from '../../../../client/frame/lens/pins.ts';
+import { NUMBERS_HOST } from '../../../../client/frame/people/numbers.ts';
 import { Marked, type Part, type Step, standing, withPage } from '../fake-page.ts';
 
 const press = (key: string, held: Partial<KeyLike> = {}): KeyLike => ({
@@ -143,18 +144,18 @@ test('an id the studio would refuse picks nothing', () => {
   assert.equal(idOf(inside('A:ul/$/li')), 'A:ul/$/li');
 });
 
-test('the pick leaves a press on a lens pin alone: the pins host is no element to pick', () => {
-  // Outside the pins' closed shadow root, a press on a pin targets the overlay's host.
-  const host = { localName: LENS_HOST, closest: () => null };
-  assert.equal(LENS_HOST, 'kitvas-lens-pins');
-  assert.ok(isLensHost(host));
-  assert.ok(leavesPointer(host), 'no pick, no deselect, no inline edit');
-  // Without that guard the press would pick nothing, which the studio takes as a deselect.
-  assert.deepEqual(pickOf(host, false, false), { id: null, add: false, double: false });
+test('the pick leaves a press on a lens pin or a comment number alone: the host is no element', () => {
+  // Outside an overlay's closed shadow root, a press in it targets the overlay's host.
+  for (const name of [LENS_HOST, NUMBERS_HOST]) {
+    const host = { localName: name, closest: () => null };
+    assert.ok(leavesPointer(host), 'no pick, no deselect, no inline edit');
+    // Without that guard the press would pick nothing, which the studio takes as a deselect.
+    assert.deepEqual(pickOf(host, false, false), { id: null, add: false, double: false });
+  }
   for (const target of [inside('A:main'), inside(null), null, { localName: 'kitvas-edit' }]) {
     assert.equal(leavesPointer(target), false);
   }
-  assert.equal(isLensHost('kitvas-lens-pins'), false, 'a name is no element');
+  assert.equal(leavesPointer('kitvas-lens-pins'), false, 'a name is no element');
 });
 
 test('every pick is a message the studio accepts', () => {

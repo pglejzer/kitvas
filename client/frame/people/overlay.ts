@@ -9,7 +9,7 @@ import { POINTER_RULES } from '../../../src/studio/pages/brand/person.ts';
 import type { FramePerson } from '../../channel/people-protocol.ts';
 import { copyAt } from '../edit/items.ts';
 import { createFollow } from '../page/follow/follow.ts';
-import { overlayHostStyle, setPlace } from '../page/overlay-host.ts';
+import { overlayHostStyle, setPlace } from '../page/overlay/host.ts';
 import { placeRing } from '../page/place.ts';
 import { pageRect } from '../page/rect.ts';
 import { flipsOf, placePointer, placeTab, type Size } from './place.ts';
@@ -66,7 +66,8 @@ function createLayer(): Layer {
   return { host, box };
 }
 
-function toned(kind: string, tone: number): HTMLElement {
+/** A node of class `kind` in a person's colour (`--who`). */
+export function inColour(kind: string, tone: number): HTMLElement {
   const node = document.createElement('div');
   node.className = kind;
   node.style.setProperty('--who', PEOPLE_TONES[tone] ?? PEOPLE_TONES[0]);
@@ -111,11 +112,11 @@ export function createOverlay(): Overlay {
       const copy = `${element.id} ${element.item ?? 0}`;
       let outline = byCopy.get(copy);
       if (!outline) {
-        outline = { ref: element, ring: toned('ring', tone), row: toned('tabs', tone) };
+        outline = { ref: element, ring: inColour('ring', tone), row: inColour('tabs', tone) };
         box.append(outline.ring, outline.row);
         byCopy.set(copy, outline);
       }
-      const tab = toned('tab', tone);
+      const tab = inColour('tab', tone);
       tab.textContent = name;
       outline.row.append(tab);
     }

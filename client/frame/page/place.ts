@@ -41,6 +41,32 @@ export function placeDots({ element, widths, host, pageWidth }: DotsInput): Poin
   return points;
 }
 
+const overlaps = (a: Rect, b: Rect): boolean =>
+  a.left < b.left + b.width &&
+  b.left < a.left + a.width &&
+  a.top < b.top + b.height &&
+  b.top < a.top + a.height;
+
+/** The top of `box` once it covers none of `taken`: moved below what it covers, `gap` apart. */
+export function clearTop(box: Rect, taken: readonly Rect[], gap: number): number {
+  let { top } = box;
+  // Only a box that shares this one's columns can be in its way; the highest first.
+  const column = taken
+    .filter((rect) => rect.left < box.left + box.width && box.left < rect.left + rect.width)
+    .sort((a, b) => a.top - b.top);
+  // Each move goes below a box it covered, so it ends after at most one move per box.
+  let moved = true;
+  while (moved) {
+    moved = false;
+    for (const rect of column) {
+      if (!overlaps({ ...box, top }, rect)) continue;
+      top = rect.top + rect.height + gap;
+      moved = true;
+    }
+  }
+  return top;
+}
+
 /**
  * The box an outline is drawn around: the element's own box, cut to the page's width.
  * `undefined` when nothing of it is on the page.

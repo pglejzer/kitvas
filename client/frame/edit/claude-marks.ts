@@ -23,7 +23,7 @@ import { PART_D, PART_TURN } from '../../../src/studio/pages/brand/part.ts';
 import { TEAM_TONES } from '../../../src/studio/pages/brand/team.ts';
 import { LOGO_SWAY_MS } from '../../../src/studio/pages/skin/logo.ts';
 import type { ClaudeMark } from '../../channel/edit-protocol.ts';
-import { overlayHostStyle } from '../page/overlay-host.ts';
+import { overlayHostStyle } from '../page/overlay/host.ts';
 import { type Point, placeRing, type Rect } from '../page/place.ts';
 import { pageRect } from '../page/rect.ts';
 import { toned } from '../tones/tones.ts';

@@ -1,16 +1,17 @@
 // The frame's part of a shared draft's people (plan 69), for the runtime: it hears what the page
 // asks (`people-protocol.ts`), tells what the person does (`tell.ts`), draws the others
-// (`overlay.ts`) and the comment counts (`bubbles.ts`), both off the page while a drag runs, and
+// (`overlay.ts`) and the comment numbers (`numbers.ts`), both off the page while a drag runs, and
 // brings a place into view (`reveal.ts`).
 
 import type {
   CommentMark,
   FramePerson,
+  PeopleFrameBody,
   PeopleFrameMessage,
   PeopleStudioBody,
 } from '../../channel/people-protocol.ts';
 import { hushed } from '../page/hush.ts';
-import { createBubbles } from './bubbles.ts';
+import { createNumbers } from './numbers.ts';
 import { createOverlay } from './overlay.ts';
 import { reveal } from './reveal.ts';
 import { createTelling } from './tell.ts';
@@ -34,10 +35,11 @@ export function createPeople({
 }): People {
   const head = { kitvas: 1 as const, channel };
   const overlay = createOverlay();
-  const telling = createTelling((body) => post({ ...head, ...body }));
+  const tell = (body: PeopleFrameBody): void => post({ ...head, ...body });
+  const telling = createTelling(tell);
   const shown = hushed<FramePerson[]>((people) => overlay.draw(people), []);
-  const bubbles = createBubbles();
-  const counted = hushed<CommentMark[]>((marks) => bubbles.draw(marks), []);
+  const numbers = createNumbers(tell);
+  const counted = hushed<CommentMark[]>((marks) => numbers.draw(marks), []);
   return {
     handle(message) {
       if (message.type === 'watch') telling.watch(message.pointer, message.pick);
@@ -51,15 +53,15 @@ export function createPeople({
     },
     follow(until) {
       overlay.follow(until);
-      bubbles.follow(until);
+      numbers.follow(until);
     },
     update() {
       overlay.update();
-      bubbles.update();
+      numbers.update();
     },
     scale(value) {
       overlay.scale(value);
-      bubbles.scale(value);
+      numbers.scale(value);
     },
   };
 }

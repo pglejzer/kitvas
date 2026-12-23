@@ -8,7 +8,7 @@
 import type { Mark, Tone } from '../../channel/protocol.ts';
 import { toned } from '../tones/tones.ts';
 import { createFollow } from './follow/follow.ts';
-import { firstById, overlayHostStyle, setPlace } from './overlay-host.ts';
+import { firstById, overlayHostStyle, setPlace } from './overlay/host.ts';
 import { DOT, placeDots, placeRing } from './place.ts';
 import { pageRect } from './rect.ts';
 

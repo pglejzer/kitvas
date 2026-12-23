@@ -33,8 +33,9 @@ type Run = {
 function on(marked: Target[], run: (page: Run) => void): void {
   let listeners: [string, Listener][] = [];
   const window = {
-    addEventListener: (type: string, listener: Listener, options: { capture: boolean }) => {
-      assert.equal(options.capture, true);
+    addEventListener: (type: string, listener: Listener, options?: { capture: boolean }) => {
+      // The right click comes after whoever may take it; the rest before the page's handlers.
+      assert.equal(options?.capture, type === 'contextmenu' ? undefined : true);
       listeners.push([type, listener]);
     },
     removeEventListener: (type: string, listener: Listener) => {
@@ -127,6 +128,32 @@ test("a press on a button of the draft picks it and runs nothing of the page's",
     assert.deepEqual([press.stopped, press.prevented], [true, true]);
     assert.deepEqual([click.stopped, click.prevented], [true, true]);
     assert.deepEqual(page.posted, [{ type: 'taken', element: { id: 'index:li/button', item: 2 } }]);
+  });
+});
+
+test('a right click on a copy asks about that copy and keeps the browser menu away', () => {
+  const copies = [1, 2, 3].map(() => new Target('index:li/button'));
+  on(copies, (page) => {
+    page.telling.watch(true, false);
+    const click = page.fire('contextmenu', { ...mouse, target: copies[2] });
+    assert.equal(click.prevented, true);
+    assert.deepEqual(page.posted, [
+      { type: 'asked', element: { id: 'index:li/button', item: 2 }, at: { x: 3, y: 8 } },
+    ]);
+  });
+});
+
+test('a right click already taken, or beside every element, asks nothing', () => {
+  const copies = [new Target('index:li')];
+  on(copies, (page) => {
+    page.telling.watch(true, false);
+    page.fire('contextmenu', { ...mouse, target: copies[0], defaultPrevented: true });
+    const beside = page.fire('contextmenu', { ...mouse, target: new Target(null) });
+    assert.equal(beside.prevented, false);
+    assert.deepEqual(page.posted, []);
+    page.telling.watch(false, false);
+    page.fire('contextmenu', { ...mouse, target: copies[0] });
+    assert.deepEqual(page.posted, []);
   });
 });
 

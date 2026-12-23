@@ -37,6 +37,9 @@ export class Node {
   };
   offsetWidth = 40;
   offsetHeight = 16;
+  /** Where the node lies in the view, as a test says it. */
+  box: Box = { left: 0, top: 0, width: 0, height: 0 };
+  listeners: [string, (event: unknown) => void][] = [];
 
   constructor(tag: string) {
     this.tag = tag;
@@ -89,9 +92,18 @@ export class Node {
     return this;
   }
   getBoundingClientRect(): Box {
-    return { left: 0, top: 0, width: 0, height: 0 };
+    return this.box;
+  }
+  addEventListener(type: string, listener: (event: unknown) => void): void {
+    this.listeners.push([type, listener]);
+  }
+  emit(type: string, event: Record<string, unknown>): void {
+    for (const [at, listener] of this.listeners) if (at === type) listener(event);
   }
 }
+
+/** What became of an event a test fired at the window. */
+export type Fired = { stopped: boolean; prevented: boolean };
 
 export type Stage = {
   /** The nodes on the page now that have this class. */
@@ -100,6 +112,10 @@ export type Stage = {
   scrolled(): void;
   /** What listens to the page's scroll. */
   listening(): number;
+  /** The first node on the page with this tag. */
+  tag(name: string): Node | undefined;
+  /** An event at the window, heard in the order the listeners were added. */
+  fire(type: string, event: Record<string, unknown>): Fired;
 };
 
 /** Runs `run` on a page 1000 by 2000 that holds `marked`. */
@@ -107,6 +123,7 @@ export function onStage(marked: Marked[], run: (stage: Stage) => void): void {
   const body = new Node('body');
   const onScroll = new Set<() => void>();
   let due: (() => void)[] = [];
+  const heard: [string, (event: unknown) => void][] = [];
   const all = (from: Node): Node[] => [from, ...from.children.flatMap(all)];
   const globals = {
     document: {
@@ -122,7 +139,12 @@ export function onStage(marked: Marked[], run: (stage: Stage) => void): void {
         if (type === 'scroll') onScroll.delete(listener);
       },
     },
-    window: { addEventListener: () => undefined, removeEventListener: () => undefined },
+    window: {
+      addEventListener: (type: string, listener: (event: unknown) => void) => {
+        heard.push([type, listener]);
+      },
+      removeEventListener: () => undefined,
+    },
     scrollX: 0,
     scrollY: 0,
     requestAnimationFrame: (callback: () => void): number => due.push(callback),
@@ -137,6 +159,24 @@ export function onStage(marked: Marked[], run: (stage: Stage) => void): void {
         for (const callback of callbacks) callback();
       },
       listening: () => onScroll.size,
+      tag: (name) => all(body).find((node) => node.tag === name),
+      fire(type, event) {
+        const sent = { type, stopped: false, prevented: false };
+        let ended = false;
+        const full = {
+          ...event,
+          type,
+          stopImmediatePropagation() {
+            ended = true;
+            sent.stopped = true;
+          },
+          preventDefault() {
+            sent.prevented = true;
+          },
+        };
+        for (const [at, listener] of heard) if (at === type && !ended) listener(full);
+        return sent;
+      },
     });
   });
 }

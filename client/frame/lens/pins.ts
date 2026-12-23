@@ -8,14 +8,13 @@
 // a build or a draft file.
 //
 // The one difference (spec goal 9): a pin takes the pointer, and a click on it is reported to the
-// studio. A press or a click on a pin does nothing else. Outside a closed shadow root every listener
-// sees the host as the event's target, so this overlay listens on the window from the start, before
-// the editor and the gestures add theirs, and there stops every pointer event whose target is its
-// host: no pick, drag, rectangle, inline edit, menu, handler of the draft or link under the pin
-// hears it, in Preview as in Edit.
+// studio. A press or a click on a pin does nothing else (`../page/overlay/own-pointer.ts`): no pick, drag,
+// rectangle, inline edit, menu, handler of the draft or link under the pin hears it, in Preview as
+// in Edit.
 
 import type { LensPin } from '../../channel/lens-protocol.ts';
-import { firstById, overlayHostStyle, setPlace } from '../page/overlay-host.ts';
+import { firstById, overlayHostStyle, setPlace } from '../page/overlay/host.ts';
+import { ownPointer } from '../page/overlay/own-pointer.ts';
 import { placeRing, type Rect } from '../page/place.ts';
 import { pageRect } from '../page/rect.ts';
 import { toned } from '../tones/tones.ts';
@@ -23,16 +22,6 @@ import { CARD_WIDTH, PIN_HEIGHT, pinAt, placeLensPin, type Size } from './place.
 
 /** The overlay's host element: what the frame's other listeners see as the target of a pin's press. */
 export const LENS_HOST = 'kitvas-lens-pins';
-
-/** Whether an event's target is the lens pins' host: a press on a pin, seen from outside. */
-export function isLensHost(target: unknown): boolean {
-  return (
-    typeof target === 'object' &&
-    target !== null &&
-    'localName' in target &&
-    target.localName === LENS_HOST
-  );
-}
 
 export type LensPins = {
   /** Draws `pins` in place of the ones drawn before; an empty list takes the overlay away. */
@@ -92,18 +81,6 @@ small { font-size: 11px; color: var(--kv-ink-mid, CanvasText); overflow-wrap: an
 `;
 
 const HOST_STYLE = overlayHostStyle(2147483645);
-
-/** Stopped at the window when the target is a pin: nothing of the page or the editor hears it. */
-const POINTER_EVENTS = [
-  'pointerdown',
-  'mousedown',
-  'pointerup',
-  'mouseup',
-  'click',
-  'dblclick',
-  'auxclick',
-  'contextmenu',
-] as const;
 
 type Pinned = {
   pin: LensPin;
@@ -230,12 +207,6 @@ export function createLensPins({ report }: LensPinsDeps): LensPins {
   }
 
   function onPointer(event: MouseEvent): void {
-    if (!layer || !attached || event.target !== layer.host) return;
-    // Nothing else hears a press on a pin (the header of this file says why).
-    event.stopImmediatePropagation();
-    // No text selection, focus move, menu or link: the pointer events keep their default, so the
-    // mouse events and the click still come.
-    if (event.type !== 'pointerdown' && event.type !== 'pointerup') event.preventDefault();
     // One report per click: a double click's second click and its `dblclick` say nothing more.
     if (event.type !== 'click' || event.button !== 0 || event.detail > 1) return;
     const boxes = pinned.map((one) =>
@@ -245,11 +216,8 @@ export function createLensPins({ report }: LensPinsDeps): LensPins {
     if (hit) report(hit.pin.key);
   }
 
-  // From the start, before the editor's listeners and the gestures' (`runtime.ts` makes this
-  // overlay first): listeners of one target run in the order they were added.
-  if (typeof window !== 'undefined') {
-    for (const type of POINTER_EVENTS) window.addEventListener(type, onPointer, { capture: true });
-  }
+  // `runtime.ts` makes this overlay first, before the editor's listeners and the gestures'.
+  ownPointer(() => layer?.host, onPointer);
 
   function attach(): Layer {
     layer ??= createLayer();

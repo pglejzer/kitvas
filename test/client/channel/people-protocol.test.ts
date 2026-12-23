@@ -40,6 +40,15 @@ test('each message of a frame goes through its reader whole', () => {
     { ...head, type: 'taken', element: null },
     { ...head, type: 'revealed', box: { x: -5, y: 2, width: 0, height: 0 } },
     { ...head, type: 'revealed', box: null },
+    {
+      ...head,
+      type: 'marked',
+      element: { id: 'index:main', item: 2 },
+      box: { x: 1, y: 2, width: 40, height: 22 },
+      press: true,
+    },
+    { ...head, type: 'unmarked' },
+    { ...head, type: 'asked', element: { id: 'index:main' }, at: { x: 5, y: 6 } },
   ];
   for (const message of messages) assert.deepEqual(readPeopleFrame(message, 'c1'), message);
 });
@@ -74,27 +83,41 @@ test('two people of one tone, and more people than there can be, refuse the whol
 });
 
 const marks = (list: unknown) => readPeopleStudio({ ...head, type: 'comments', marks: list }, 'c1');
-const mark = { id: 'index:main/ul/li', count: 2 };
+const numbers = [
+  { n: 1, tone: 1 },
+  { n: 3, tone: 0 },
+];
+const mark = { element: { id: 'index:main/ul/li' }, numbers };
 
-test('the comment marks go through their reader whole, an empty list too', () => {
-  for (const list of [[mark, { id: 'index:main', count: MAX_COMMENTS }], []]) {
+test('the comment marks go through their reader whole, each copy its own, an empty list too', () => {
+  const third = { element: { id: 'index:main/ul/li', item: 2 }, numbers: [{ n: 2, tone: 1 }] };
+  for (const list of [[mark, third], []]) {
     assert.deepEqual(marks(list), { ...head, type: 'comments', marks: list });
   }
 });
 
-test('one odd mark, an id twice and a list too long refuse the whole message', () => {
+test('one odd mark, a copy twice and a list too long refuse the whole message', () => {
+  const numbered = (...list: unknown[]) => [{ ...mark, numbers: list }];
   const odd: unknown[] = [
     'all',
     [null],
-    [{ ...mark, id: 'a b' }],
+    [{ ...mark, element: null }],
+    [{ ...mark, element: { id: 'a b' } }],
     [mark, mark],
-    [{ ...mark, count: 0 }],
-    [{ ...mark, count: 1.5 }],
-    [{ ...mark, count: '2' }],
-    [{ ...mark, count: MAX_COMMENTS + 1 }],
-    Array.from({ length: MAX_COMMENTS + 1 }, (_, at) => ({ id: `index:li.${at}`, count: 1 })),
+    [mark, { ...mark, element: { id: 'index:main/ul/li', item: 0 } }],
+    numbered(),
+    numbered({ n: 0, tone: 1 }),
+    numbered({ n: 1.5, tone: 1 }),
+    numbered({ n: '2', tone: 1 }),
+    numbered({ n: MAX_COMMENTS + 1, tone: 1 }),
+    numbered({ n: 2, tone: PEOPLE_TONES.length }),
+    numbered({ n: 2, tone: 1 }, { n: 2, tone: 1 }),
+    Array.from({ length: MAX_COMMENTS + 1 }, (_, at) => ({
+      element: { id: `index:li.${at}` },
+      numbers,
+    })),
   ];
-  for (const list of odd) assert.equal(marks(list), undefined);
+  for (const list of odd) assert.equal(marks(list), undefined, JSON.stringify(list).slice(0, 200));
 });
 
 test('an odd message, an unknown type and another channel are refused', () => {
@@ -116,6 +139,22 @@ test('an odd message, an unknown type and another channel are refused', () => {
     { ...head, type: 'taken', element: { id: 'a b' } },
     { ...head, type: 'revealed', box: { x: 1, y: 1, width: -1, height: 0 } },
     { ...head, type: 'revealed' },
+    {
+      ...head,
+      type: 'marked',
+      element: null,
+      box: { x: 1, y: 1, width: 1, height: 1 },
+      press: true,
+    },
+    { ...head, type: 'marked', element: { id: 'index:main' }, box: null, press: true },
+    {
+      ...head,
+      type: 'marked',
+      element: { id: 'index:main' },
+      box: { x: 1, y: 1, width: 1, height: 1 },
+    },
+    { ...head, type: 'asked', element: null, at: { x: 1, y: 1 } },
+    { ...head, type: 'asked', element: { id: 'index:main' }, at: null },
   ];
   for (const message of frame) assert.equal(readPeopleFrame(message, 'c1'), undefined);
 });

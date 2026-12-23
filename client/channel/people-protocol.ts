@@ -27,11 +27,11 @@ export type FramePerson = {
   element: ElementRef | null;
 };
 
-/** How many open comments an element has. */
-export type CommentMark = { id: string; count: number };
+/** The open comments on one element: each one's number and its author's colour, rising. */
+export type CommentMark = { element: ElementRef; numbers: { n: number; tone: number }[] };
 
 export type PeopleStudioBody =
-  /** The comment counts to draw; `[]` takes them away. */
+  /** The comment numbers to draw; `[]` takes them away. */
   | { type: 'comments'; marks: CommentMark[] }
   /** Tell where the pointer is; a click selects. */
   | { type: 'watch'; pointer: boolean; pick: boolean }
@@ -47,7 +47,13 @@ export type PeopleFrameBody =
   /** What a click picked; `null`: nothing. */
   | { type: 'taken'; element: ElementRef | null }
   /** Where it lies in the view now; `null`: not there. */
-  | { type: 'revealed'; box: FrameBox | null };
+  | { type: 'revealed'; box: FrameBox | null }
+  /** The pointer is on the numbers of an element, or pressed them; `box`: where they lie in the frame's view. */
+  | { type: 'marked'; element: ElementRef; box: FrameBox; press: boolean }
+  /** The pointer left them. */
+  | { type: 'unmarked' }
+  /** A right click on an element or on its numbers, at this place of the frame's view. */
+  | { type: 'asked'; element: ElementRef; at: Scroll };
 
 type Head = { kitvas: 1; channel: string };
 export type PeopleStudioMessage = Head & PeopleStudioBody;
@@ -55,7 +61,7 @@ export type PeopleFrameMessage = Head & PeopleFrameBody;
 
 const isTone = itemUpTo(PEOPLE_TONES.length - 1);
 const isItem = itemUpTo(MAX_LIST_PLACE);
-const isMarkCount = itemUpTo(MAX_COMMENTS);
+const isNumber = itemUpTo(MAX_COMMENTS);
 
 /** An element as a message carries it: `null` for none, `undefined` for one that is odd. */
 function elementIn(value: unknown): ElementRef | null | undefined {
@@ -97,17 +103,35 @@ function peopleIn(value: unknown): FramePerson[] | undefined {
   return read;
 }
 
-/** Each element once, with a count from 1. */
-function marksIn(value: unknown): CommentMark[] | undefined {
-  if (!Array.isArray(value) || value.length > MAX_COMMENTS) return undefined;
-  const read = new Map<string, number>();
+/** At least one number, each from 1 and above the one before it. */
+function numbersIn(value: unknown): CommentMark['numbers'] | undefined {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_COMMENTS) return undefined;
+  const read: CommentMark['numbers'] = [];
+  let before = 0;
   for (const one of value) {
     if (!isRecord(one)) return undefined;
-    const { id, count } = one;
-    if (!isId(id) || read.has(id) || !isMarkCount(count) || count === 0) return undefined;
-    read.set(id, count);
+    const { n, tone } = one;
+    if (!isNumber(n) || n <= before || !isTone(tone)) return undefined;
+    before = n;
+    read.push({ n, tone });
   }
-  return Array.from(read, ([id, count]) => ({ id, count }));
+  return read;
+}
+
+/** Each element once, and each copy of a list's item is its own. */
+function marksIn(value: unknown): CommentMark[] | undefined {
+  if (!Array.isArray(value) || value.length > MAX_COMMENTS) return undefined;
+  const read = new Map<string, CommentMark>();
+  for (const one of value) {
+    if (!isRecord(one)) return undefined;
+    const element = elementIn(one.element);
+    const numbers = numbersIn(one.numbers);
+    if (!element || !numbers) return undefined;
+    const copy = `${element.id} ${element.item ?? 0}`;
+    if (read.has(copy)) return undefined;
+    read.set(copy, { element, numbers });
+  }
+  return [...read.values()];
 }
 
 /** A place or an element, never both and never none. */
@@ -147,6 +171,19 @@ function frameSays(message: Record<string, unknown>): PeopleFrameBody | undefine
   if (message.type === 'taken') {
     const element = elementIn(message.element);
     return element === undefined ? undefined : { type: 'taken', element };
+  }
+  if (message.type === 'unmarked') return { type: 'unmarked' };
+  if (message.type === 'marked') {
+    const element = elementIn(message.element);
+    const box = frameBox(message.box);
+    const { press } = message;
+    if (!element || !box || typeof press !== 'boolean') return undefined;
+    return { type: 'marked', element, box, press };
+  }
+  if (message.type === 'asked') {
+    const element = elementIn(message.element);
+    const at = placeIn(message.at);
+    return element && at ? { type: 'asked', element, at } : undefined;
   }
   if (message.type !== 'revealed') return undefined;
   const box = frameBox(message.box);
