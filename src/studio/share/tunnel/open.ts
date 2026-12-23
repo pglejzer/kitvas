@@ -10,7 +10,10 @@ import type { ToolView } from '../../../shared/values/share.ts';
 export type Tunnel = {
   /** `quiet-lake-1234.trycloudflare.com`: new for each tunnel. */
   name: string;
-  /** Settles once a guest can reach `name`, seconds or many minutes later; never when the tunnel ends first. */
+  /**
+   * Settles once a guest can reach `name`, seconds or many minutes later, or after a few minutes
+   * where this computer cannot reach the edge at all; never when the tunnel ends first.
+   */
   ready: Promise<void>;
   /** Settles when the program is gone, whoever ended it. */
   ended: Promise<void>;

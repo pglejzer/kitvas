@@ -94,7 +94,7 @@ The next sharing has a new address, so old links are dead. `kitvas share` says w
 | "Connecting again" | Wait. The connection comes back by itself. |
 | "No connection. The sharing may be over." | Check with the person who shared it. |
 | "The tunnel did not open." | The message says why. When `cloudflared` ended by itself, try again in a few minutes. When it did not reach Cloudflare, check your internet connection: a company network may block tunnels. |
-| **Starting** stays | Wait: starting again gets a new address, and its wait begins again. When it stays for more than half an hour, your network may block `trycloudflare.com`: try another one. |
+| **Starting** stays | Wait: starting again gets a new address, and its wait begins again. When your network blocks `trycloudflare.com`, kitvas cannot see whether the address works, so after a few minutes it lets you add guests anyway, and the first link may need some minutes more. |
 
 ## What to be careful about
 

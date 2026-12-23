@@ -16,6 +16,14 @@ const ASK_MS = 1_000;
  * request passes.
  */
 const PASSES_IN_A_ROW = 5;
+/** How long one request has, the making of its connection included. */
+const ANSWER_MS = 5_000;
+/**
+ * After this many requests in a row with no answer at all, one to six minutes, the wait ends as
+ * after the passes: nothing here reaches the edge, so this computer cannot tell when the name works,
+ * and the host is not kept waiting.
+ */
+const SILENT_IN_A_ROW = 60;
 
 const notYet = (error: unknown): boolean =>
   error instanceof Error &&
@@ -46,7 +54,15 @@ async function zoneKnows(name: string, signal: AbortSignal): Promise<void> {
 function edgeStatus(name: string, signal: AbortSignal): Promise<number | undefined> {
   return new Promise((resolve) => {
     const asked = request(
-      { host: ZONE, servername: name, path: '/', headers: { host: name }, agent: false, signal },
+      {
+        host: ZONE,
+        servername: name,
+        path: '/',
+        headers: { host: name },
+        agent: false,
+        // The request's own `timeout` would start only once the connection is made.
+        signal: AbortSignal.any([signal, AbortSignal.timeout(ANSWER_MS)]),
+      },
       (answer) => {
         answer.resume();
         resolve(answer.statusCode);
@@ -59,10 +75,12 @@ function edgeStatus(name: string, signal: AbortSignal): Promise<number | undefin
 
 async function edgePasses(name: string, signal: AbortSignal): Promise<void> {
   let passes = 0;
+  let silent = 0;
   for (;;) {
     const status = await edgeStatus(name, signal);
     passes = status !== undefined && status !== UNKNOWN_TO_EDGE ? passes + 1 : 0;
-    if (passes === PASSES_IN_A_ROW) return;
+    silent = status === undefined ? silent + 1 : 0;
+    if (passes === PASSES_IN_A_ROW || silent === SILENT_IN_A_ROW) return;
     await sleep(ASK_MS, undefined, { signal });
   }
 }
