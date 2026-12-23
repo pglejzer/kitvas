@@ -35,6 +35,11 @@ export type BundleOutput = {
 export type DraftPartInput = Omit<BundleInput, 'script'> & {
   /** Absolute folder whose modules the part holds: the version's `src/`. */
   own: string;
+  /**
+   * The module the kit's icons come from by name (`iconPackageOf`), which may lie in the project's
+   * own code; null for none.
+   */
+  icons: string | null;
 };
 
 export type DraftPartOutput = BundleOutput & {
@@ -90,7 +95,8 @@ export interface Bundler {
   /**
    * A draft's own part (ADR 0102): every import that leads outside `own` is read at run time from
    * the vendor part (`__KITVAS_VENDOR__`), and its file is named in `outside`. Each module of code
-   * registers its components with React Refresh after its own text (ADR 0103).
+   * registers its components with React Refresh after its own text (ADR 0103). A module of `own`
+   * takes in only `own`, the kit and installed packages; any other file is an error (ADR 0175).
    */
   draftPart(input: DraftPartInput): Promise<DraftPartOutput>;
   /**

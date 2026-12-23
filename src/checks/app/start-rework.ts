@@ -218,7 +218,7 @@ async function surveyAll(
   const policy = scanPolicy(deps.lookup, allowPrivate);
   const folder = join(deps.drafts.dir(slug), BEFORE_DIR);
   const surveyed: Surveyed[] = [];
-  const session = await deps.browser.open();
+  const session = await deps.browser.open('web');
   try {
     const { survey } = session;
     if (!survey) throw new KitvasError('BROWSER_MISSING');

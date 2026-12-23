@@ -27,6 +27,7 @@ export * from './values/class-probe.ts';
 export * from './values/colour.ts';
 export * from './values/flows.ts';
 export * from './values/guards.ts';
+export * from './values/import-line.ts';
 export * from './values/named-colors.ts';
 export * from './values/names.ts';
 export * from './values/numbers.ts';

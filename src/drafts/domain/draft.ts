@@ -1,6 +1,6 @@
 // draft.json: what a draft is and which versions it has.
 
-import { KitvasError, SLUG, type Zod, z } from '../../shared/index.ts';
+import { KIT_ID, KitvasError, SLUG, type Zod, z } from '../../shared/index.ts';
 
 const text = z.string().min(1);
 
@@ -21,7 +21,11 @@ export const DraftSchema = z
     title: text,
     kind: z.enum(DRAFT_KINDS),
     /** The kit the draft was started from. `hash` tells whether the kit changed since. */
-    kit: z.strictObject({ id: text, version: text, hash: z.string().regex(/^[0-9a-f]{64}$/) }),
+    kit: z.strictObject({
+      id: z.string().regex(KIT_ID),
+      version: text,
+      hash: z.string().regex(/^[0-9a-f]{64}$/),
+    }),
     createdAt: text,
     versions: z.array(z.strictObject({ number: z.number().int().min(1), createdAt: text })).min(1),
     rework: z.strictObject({ source: z.enum(REWORK_SOURCES) }).optional(),

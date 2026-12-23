@@ -55,7 +55,7 @@ async function fetchAll(
 ): Promise<Map<string, Uint8Array>> {
   const policy = scanPolicy(deps.lookup, allowPrivate);
   const found = new Map<string, Uint8Array>();
-  const session = await deps.browser.open();
+  const session = await deps.browser.open('web');
   try {
     const { fetchPictures } = session;
     if (!fetchPictures) throw new KitvasError('BROWSER_MISSING');

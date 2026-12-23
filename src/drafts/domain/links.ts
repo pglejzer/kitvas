@@ -2,15 +2,14 @@
 // beside `notes.json`, and follow their element to later versions through the rename log. Pure: no
 // files here; `app/links/links.ts` reads and writes them.
 
-import { LinkTargetSchema, type Zod, z } from '../../shared/index.ts';
-import { ELEMENT_PATTERN } from './notes.ts';
+import { ELEMENT_ID, LinkTargetSchema, type Zod, z } from '../../shared/index.ts';
 
 export const LINKS_FILE = 'links.json';
 export const MAX_LINKS = 200;
 
 export const DraftLinkSchema = z.strictObject({
   /** The element as it was named on `version`. */
-  element: z.string().max(200).regex(ELEMENT_PATTERN),
+  element: z.string().max(200).regex(ELEMENT_ID),
   /** The version it was made or last moved on. */
   version: z.number().int().min(1),
   /** ISO date and time. */

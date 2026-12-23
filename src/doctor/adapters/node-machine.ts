@@ -11,6 +11,7 @@ import type { Machine } from '../ports/machine.ts';
 /** What kitvas loads through the shared loader: a package, or a file of one. */
 const LOADED = [
   'zod',
+  'ws',
   'esbuild',
   'sass-embedded',
   'fontkit',

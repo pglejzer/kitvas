@@ -20,7 +20,7 @@ import {
   sectionBlock,
   versionFolder,
 } from '../../../drafts/index.ts';
-import { KitvasError } from '../../../shared/index.ts';
+import { IMPORT_LINE, KitvasError } from '../../../shared/index.ts';
 import type { EditOp } from '../../domain/ops.ts';
 import type { Refusal } from '../../domain/types.ts';
 
@@ -51,8 +51,6 @@ const LAYOUT = 'md/layout.md';
 const MAX_SECTION = 48;
 /** How far `freeId` counts: `plans-2` up to `plans-99`. */
 const MAX_COPIES = 99;
-/** `import [type] [clause from] 'source'` at the start of a line, as the ds check reads imports. */
-const IMPORT = /^[ \t]*import\s+(type\s+)?(?:([\w$*{}\s,]+?)\s+from\s+)?['"]([^'"]+)['"]/gm;
 
 const tsxPath = (id: string): string => `src/tsx/sections/${pascalCase(id)}.tsx`;
 /** A section's SCSS file: `<id>.scss`, or the partial `_<id>.scss` (`section-files.ts`). */
@@ -221,7 +219,7 @@ function kitImportNames(text: string, clause: string): string[] {
  * other draft saw, would not build here (`kit-mismatch`).
  */
 function importRefusal(tsx: string, kitNames: ReadonlySet<string>): Refusal | null {
-  for (const match of tsx.matchAll(IMPORT)) {
+  for (const match of tsx.matchAll(IMPORT_LINE)) {
     const source = match[3] ?? '';
     if (source === 'react') continue;
     if (source !== '@kit') return 'scope';

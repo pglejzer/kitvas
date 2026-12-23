@@ -176,6 +176,19 @@ test('a finding gone with no file changed is no fix', () => {
   assert.deepEqual(v.log.fixes, []);
 });
 
+test('a finding that names a file outside src/ puts nothing of it into the log or the base', () => {
+  const v = version();
+  const outside = 'src/../../secret.txt';
+  const color = { ...rawColor(), file: outside };
+  const size = { ...rawSize(), file: outside };
+  v.put(outside, "the person's own line\n");
+  v.last([color, size]);
+  v.base({ [outside]: 'old\n' });
+  v.check([size]);
+  assert.deepEqual(v.log.fixes, []);
+  assert.deepEqual(v.saved().files, {});
+});
+
 test('a finding whose file was deleted is no fix', () => {
   const v = version();
   v.last([rawColor()]);

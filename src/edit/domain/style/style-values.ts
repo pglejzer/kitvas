@@ -4,11 +4,10 @@
 // and nothing else: no remote address, no gradient. Token properties take a token or a raw value
 // as in stage 4a and are not checked here. Pure: the caller says which images the version has.
 
+import { IMAGE_FILE } from '../../../shared/values/names.ts';
 import type { StyleValue } from '../ops.ts';
 import { isKeywordProperty, keywordsOf, kindOf, type Refusal } from '../types.ts';
 
-/** A file of the version's `src/img` that a style may name: no folder, quote, space or bracket. */
-export const IMAGE_FILE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
 /** The most image names the inspect answer lists for the picker. */
 export const MAX_IMAGES = 200;
 

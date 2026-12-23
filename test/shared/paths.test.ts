@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import {
   hookDataDir,
+  linkOnTheWay,
+  ownPath,
   PLUGIN_ROOT,
   pathInside,
   resolveDataDir,
   userDir,
   workspaceDir,
 } from '../../src/shared/env/paths.ts';
+import { KitvasError } from '../../src/shared/errors/errors.ts';
 import { tempDir } from '../helpers/tmp.ts';
 
 test('PLUGIN_ROOT is the repo root', () => {
@@ -29,6 +32,61 @@ test('a path inside a folder is named from it, one outside is undefined', () => 
   assert.equal(pathInside(folder, join(folder, '..ui')), '..ui');
   assert.equal(pathInside(folder, resolve('/work')), undefined);
   assert.equal(pathInside(folder, resolve('/work/shop-two')), undefined);
+});
+
+test('the first link below a folder on the way to a path is named; what is not there is none', () => {
+  const folder = tempDir();
+  mkdirSync(join(folder, 'v1', 'src'), { recursive: true });
+  writeFileSync(join(folder, 'v1', 'src', 'a.txt'), 'a');
+  const link = join(folder, 'v1', 'linked');
+  // A junction on Windows, which needs no rights; elsewhere the type is ignored.
+  symlinkSync(tempDir(), link, 'junction');
+  assert.equal(linkOnTheWay(folder, join(folder, 'v1', 'src', 'a.txt')), undefined);
+  assert.equal(linkOnTheWay(folder, join(folder, 'v2', 'new', 'a.txt')), undefined);
+  assert.equal(linkOnTheWay(folder, join(link, 'new', 'a.txt')), link);
+  assert.equal(linkOnTheWay(folder, link), link);
+  // The folder itself and what leads to it are not looked at.
+  assert.equal(linkOnTheWay(link, join(link, 'a.txt')), undefined);
+});
+
+test('ownPath refuses a link inside .kitvas, but not a first folder of the person or a kit', () => {
+  const project = tempDir();
+  const elsewhere = tempDir();
+  // Junctions: a linked file needs a right Windows does not give, so a file's case is one too.
+  const link = (...parts: string[]): string => {
+    const path = join(project, '.kitvas', ...parts);
+    mkdirSync(dirname(path), { recursive: true });
+    symlinkSync(elsewhere, path, 'junction');
+    return path;
+  };
+  const refused = (path: string, named: string): void =>
+    assert.throws(
+      () => ownPath(path),
+      (error: unknown) =>
+        error instanceof KitvasError &&
+        error.code === 'WORKSPACE_LINK' &&
+        error.params.path === named,
+    );
+  const catalog = link('cache', 'catalog');
+  const draft = link('drafts', 'shop');
+  const decisions = link('decisions.md');
+
+  const outside = join(project, 'src', 'a.txt');
+  assert.equal(ownPath(outside), outside);
+  const real = join(project, '.kitvas', 'cache', 'types', 'a.json');
+  assert.equal(ownPath(real), real);
+  refused(join(catalog, 'tiny', 'a.json'), catalog);
+  refused(join(draft, 'draft.json'), draft);
+  refused(decisions, decisions);
+
+  // The person's own link in place of a first folder, and a kit's code.
+  const own = join(link('kits', 'own'), 'kit.json');
+  assert.equal(ownPath(own), own);
+  const other = tempDir();
+  mkdirSync(join(other, '.kitvas'));
+  symlinkSync(elsewhere, join(other, '.kitvas', 'cache'), 'junction');
+  const kept = join(other, '.kitvas', 'cache', 'types', 'a.json');
+  assert.equal(ownPath(kept), kept);
 });
 
 test('data dir: flag, then env, then pointer file, then default', () => {

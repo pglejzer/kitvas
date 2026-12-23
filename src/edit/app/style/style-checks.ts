@@ -7,10 +7,10 @@
 // byte, the hunks undo the request.
 
 import { versionFolder } from '../../../drafts/index.ts';
+import { IMAGE_FILE } from '../../../shared/index.ts';
 import { fileOfId, inverseAll, isBaseContext, type SimpleOp } from '../../domain/ops.ts';
 import {
   applyScss,
-  IMAGE_FILE,
   type ScssOptions,
   shorthandsOf,
   styleValueRefusal,

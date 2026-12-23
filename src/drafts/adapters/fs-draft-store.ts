@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import { KitvasError } from '../../shared/index.ts';
+import { KitvasError, linkOnTheWay } from '../../shared/index.ts';
 import { isSlug } from '../domain/names.ts';
 import type { DraftStore } from '../ports/draft-store.ts';
 import { createFsDraftTrash, type TrashIo } from './fs-draft-trash.ts';
@@ -133,9 +133,12 @@ export function createFsDraftStore(
     return target === dir || target.startsWith(dir + sep) ? target : undefined;
   };
 
+  /** A path to write: inside the draft, through real folders only, the draft's own folder too. */
   const required = (slug: string, relPath: string): string => {
     const target = inside(slug, relPath);
-    if (!target) throw new KitvasError('DRAFT_INVALID', { slug, detail: relPath });
+    if (!target || linkOnTheWay(resolve(root), target) !== undefined) {
+      throw new KitvasError('DRAFT_INVALID', { slug, detail: relPath });
+    }
     return target;
   };
 
@@ -210,6 +213,8 @@ export function createFsDraftStore(
       const seen = new Set<string>();
       const targets = files.map(({ relPath, text }) => {
         const file = required(slug, relPath);
+        // The text is written here first, so it is a write of its own.
+        required(slug, `${relPath}${REPLACE_SUFFIX}`);
         if (seen.has(file)) throw new KitvasError('DRAFT_INVALID', { slug, detail: relPath });
         seen.add(file);
         return { file, text };

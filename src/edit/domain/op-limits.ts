@@ -1,11 +1,10 @@
 // What an operation may hold (spec 4a, decision 5): the patterns and limits the schemas of
 // `ops.ts` are built from, the states a style may be set for and the places an element may go.
-// It imports nothing, so the studio page and the frame read it as it is (ADR 0080); `ops.ts`
+// It imports no package, so the studio page and the frame read it as it is (ADR 0080); `ops.ts`
 // re-exports every name.
 
-/** An element id as the build makes it: `sections/Pricing:section/Stack/Card.2` (render/domain/sites.ts). */
-export const ELEMENT_ID =
-  /^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*:[A-Za-z0-9_.$-]+(?:\/[A-Za-z0-9_.$-]+)*$/;
+export { ELEMENT_ID } from '../../shared/values/names.ts';
+
 /** A prop name as JSX writes it: `variant`, `aria-label`, `data-x`. Never `className`, `key`, `ref`. */
 export const PROP_NAME = /^(?!className$|key$|ref$|style$)[A-Za-z_][A-Za-z0-9_-]{0,63}$/;
 /** A CSS class name kitvas may read or write. */

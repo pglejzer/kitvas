@@ -3,21 +3,19 @@
 // exists: an element's id changes through the rename log of each version (ADR 0052). Pure: no
 // files here; `app/waivers.ts` reads and writes them.
 
-import { type Zod, z } from '../../shared/index.ts';
+import { ELEMENT_ID, type Zod, z } from '../../shared/index.ts';
 
 export const WAIVERS_FILE = 'waivers.json';
 export const MAX_WAIVER_REASON = 300;
 export const MAX_WAIVERS = 500;
 
-/** Copy of `ELEMENT_ID` in `src/edit/domain/ops.ts`: this module cannot import the edit module. */
-const ELEMENT = /^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*:[A-Za-z0-9_.$-]+(?:\/[A-Za-z0-9_.$-]+)*$/;
 /** A rule id as findings carry it: `<check>/<name>`. */
 const RULE = /^[a-z0-9]+\/[A-Za-z0-9-]{1,60}$/;
 
 export const DraftWaiverSchema = z.strictObject({
   rule: z.string().regex(RULE),
   /** The element as it was named on `version`; `null` for a finding with no element. */
-  element: z.string().max(200).regex(ELEMENT).nullable(),
+  element: z.string().max(200).regex(ELEMENT_ID).nullable(),
   reason: z.string().trim().min(1).max(MAX_WAIVER_REASON),
   /** The version it was made on. */
   version: z.number().int().min(1),

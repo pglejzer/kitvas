@@ -12,6 +12,7 @@ import { dirname, extname, sep } from 'node:path';
 import type { Loader, Plugin, PluginBuild } from 'esbuild';
 import { VENDOR_GLOBAL } from '../domain/parts.ts';
 import { refreshFooter } from '../domain/refresh.ts';
+import { inPackage } from './missing-package.ts';
 import { CODE, FROM_PROJECT } from './project-packages.ts';
 import { realPath, relativeFile } from './real-path.ts';
 
@@ -42,19 +43,39 @@ async function plainCode(
   }
 }
 
+/** The answer to a file the draft may not take; esbuild adds the place of the import. */
+const refused = (path: string): { errors: { text: string }[] } => ({
+  errors: [
+    {
+      text: `"${path}" is outside this draft. A draft takes in its own files, its kit and installed packages.`,
+    },
+  ],
+});
+
 /**
  * Takes the imports of code that lead outside `own`; their files go into `outside`. Every file the
- * part loads goes into `read`.
+ * part loads goes into `read`. A file that is neither the draft's, its kit's (the build's aliases
+ * and `icons`) nor a package's is an error (ADR 0175).
  */
-export function draftPartPlugin(own: string, outside: Set<string>, read: Set<string>): Plugin {
+export function draftPartPlugin(
+  own: string,
+  icons: string | null,
+  outside: Set<string>,
+  read: Set<string>,
+): Plugin {
   // One spelling for both sides: a folder given in its short form comes back in its long one.
   const root = `${realPath(own)}${sep}`;
   return {
     name: VENDOR,
     setup(build) {
+      const kitNames = new Set([...Object.keys(build.initialOptions.alias ?? {}), icons]);
       build.onResolve({ filter: /.*/ }, async (args) => {
-        const asked = args.pluginData === ASKING || args.pluginData === FROM_PROJECT;
-        if (asked || !CODE.has(args.kind)) return undefined;
+        if (args.pluginData === ASKING || args.pluginData === FROM_PROJECT) return undefined;
+        // The entry is generated beside `own` and names the kit's providers by their full paths.
+        const byDraft = realPath(args.importer).startsWith(root);
+        // Before anyone looks for it: Windows opens a share named so, and signs the person in there.
+        if (byDraft && args.path.includes('\\')) return refused(args.path);
+        if (!CODE.has(args.kind)) return undefined;
         const found = await build.resolve(args.path, {
           kind: args.kind,
           importer: args.importer,
@@ -68,7 +89,10 @@ export function draftPartPlugin(own: string, outside: Set<string>, read: Set<str
         if (found.errors.length > 0 || found.external || found.namespace !== 'file') {
           return undefined;
         }
-        if (realPath(found.path).startsWith(root)) return undefined;
+        const file = realPath(found.path);
+        if (file.startsWith(root)) return undefined;
+        // A whole name of the kit only: `@kit/../x` leads anywhere.
+        if (byDraft && !inPackage(file) && !kitNames.has(args.path)) return refused(args.path);
         outside.add(found.path);
         return { path: vendorId(found.path), namespace: VENDOR };
       });
@@ -76,8 +100,13 @@ export function draftPartPlugin(own: string, outside: Set<string>, read: Set<str
         contents: `module.exports = globalThis.${VENDOR_GLOBAL}.modules[${JSON.stringify(path)}];\n`,
         loader: 'js',
       }));
-      // Every other file is the draft's own, or a file its styles load.
+      // Every other file is the draft's own, or a package's that its styles load. The load is what
+      // holds this: esbuild lists the files of a name put together at run time without `onResolve`.
       build.onLoad({ filter: /.*/, namespace: 'file' }, async ({ path }) => {
+        const file = realPath(path);
+        if (!file.startsWith(root) && !inPackage(file)) {
+          return refused(relativeFile(dirname(own), path));
+        }
         read.add(path);
         const loader = SCRIPTS[extname(path)];
         if (loader === undefined) return undefined;

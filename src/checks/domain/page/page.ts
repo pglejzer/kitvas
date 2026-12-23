@@ -124,12 +124,14 @@ export function isDeprecation(text: string): boolean {
 }
 
 /**
- * A console line that is no error of the example: a deprecation, the browser's line about the
- * page's permissions policy, and React's line that a script it renders in the browser never runs.
+ * A console line that is no error of the example: a deprecation, the browser's line about a request
+ * that failed (the request is reported on its own), its line about the page's permissions policy,
+ * and React's line that a script it renders in the browser never runs.
  */
 export function isNotice(text: string): boolean {
   return (
     isDeprecation(text) ||
+    LOAD_FAILED.test(text) ||
     /\bpermissions policy violation\b/i.test(text) ||
     text.includes('Encountered a script tag while rendering React component')
   );

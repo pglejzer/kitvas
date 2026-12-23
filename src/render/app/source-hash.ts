@@ -16,6 +16,13 @@ export type HashInput = {
   settings?: unknown;
 };
 
+/** A path on another computer: Windows signs the person in there to answer anything about it. */
+const onShare = (path: string): boolean => /^[\\/]{2}/.test(path);
+
+/** Whether the files a stamp lists may be read for its key. A stamp may come with a cloned project, so one of a project on this computer names no file of another. */
+export const mayRead = (files: readonly string[], folder: string): boolean =>
+  onShare(folder) || !files.some(onShare);
+
 export function sourceHash(fs: BuildFs, input: HashInput): string {
   const hash = createHash('sha256').update(
     JSON.stringify([input.format, input.kitHash, input.settings ?? null]),

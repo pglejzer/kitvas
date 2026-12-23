@@ -27,8 +27,12 @@ type Slotted = { span: Span; slot: string | number; kind: ChildKind; text: strin
 
 /** A string an attribute can hold in quotes as it is: no entity, no brace, no tag, one line. */
 const PLAIN = /^[^"&\\<>{}\r\n]*$/;
-/** A `{…}` that holds nothing but comments makes no child. */
-const EMPTY = /^\{(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)*\}$/;
+/**
+ * A `{…}` that holds nothing but comments makes no child. A block comment here ends at its first
+ * closing mark and a line comment at its line's end, so the pattern has one way to read a text and
+ * ends on a hostile one.
+ */
+const EMPTY = /^\{(?:\s|\/\*[^*]*\*+(?:[^/*][^*]*\*+)*\/|\/\/[^\n]*\n)*\}$/;
 
 /** `value` as an expression: JSON for a plain value, `[…]`, `{…}` and `<Name …>` for the rest. */
 function codeOf(value: ReadValue): string {

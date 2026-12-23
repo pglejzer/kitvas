@@ -62,7 +62,7 @@ export async function matchPage(deps: MatchDeps, input: MatchInput): Promise<Mat
   const policy = matchPolicy(deps.lookup, allowPrivate);
   const url = parse(input.url);
   if (url === undefined || !(await policy(url))) return { state: 'blocked', url: input.url };
-  const session = await deps.browser.open();
+  const session = await deps.browser.open('web');
   try {
     if (!session.match) throw new KitvasError('BROWSER_MISSING');
     return await session.match({ ...match, policy });

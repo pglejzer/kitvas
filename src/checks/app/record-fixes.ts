@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { serializeJson } from '../../drafts/index.ts';
 import type { LoadedKit } from '../../kit/index.ts';
 import type { BuildFs } from '../../render/index.ts';
+import { pathInside } from '../../shared/index.ts';
 import type { IdEntry } from '../domain/code/ids.ts';
 import { ChecksFileSchema } from '../domain/findings/checks-file.ts';
 import { CHECKS, type ChecksFile, type Finding } from '../domain/findings/finding.ts';
@@ -141,7 +142,8 @@ export function recordDraftFixes(input: DraftFixInput): void {
   const texts = new Map<string, string | undefined>();
   // The draft's own sources only; a file that is gone has nothing to compare.
   const entries = (file: string | null): Entry[] => {
-    if (file === null || !file.startsWith('src/')) return [];
+    if (file === null || pathInside(join(versionDir, 'src'), join(versionDir, file)) === undefined)
+      return [];
     if (!texts.has(file)) texts.set(file, fs.readText(join(versionDir, ...file.split('/'))));
     const text = texts.get(file);
     return text === undefined ? [] : [[file, text]];

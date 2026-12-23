@@ -6,6 +6,7 @@ import { createFolderKitStore } from '../../src/kit/adapters/folder-store.ts';
 import { createLayeredKitStore } from '../../src/kit/adapters/layered-store.ts';
 import { createNodeBuildFs } from '../../src/render/adapters/node-build-fs.ts';
 import {
+  type BuildFs,
   buildCatalog,
   CATALOG_STAMP,
   currentCatalogKey,
@@ -33,6 +34,35 @@ test('the current key is the stamp key after a build and another one once the ki
     json.icons = { source: 'component', component: 'Icon', names: ['check'] };
     writeFileSync(join(root, 'tiny', 'kit.json'), JSON.stringify(json, null, 2));
     assert.notEqual(currentCatalogKey({ kits, ...tools }, 'tiny', dir), key);
+  } finally {
+    await closeRenderTools(tools);
+  }
+});
+
+test("a catalog's stamp that names a file on another computer is no stamp, and that file is never asked for", async () => {
+  const planted = '\\\\stranger\\share\\x';
+  const kits = createFolderKitStore(copyKit('tiny'));
+  const tools = renderTools();
+  const asked: string[] = [];
+  const fs: BuildFs = {
+    ...tools.fs,
+    // The network is never reached, whatever the build asks.
+    digest(file) {
+      asked.push(file);
+      return file === planted ? null : tools.fs.digest(file);
+    },
+  };
+  const deps = { kits, ...tools, fs };
+  const dir = join(tempDir('kitvas-catalog-'), 'tiny');
+  try {
+    await buildCatalog(deps, 'tiny', dir);
+    const key = currentCatalogKey(deps, 'tiny', dir);
+    const file = join(dir, CATALOG_STAMP);
+    const stamp = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+    writeFileSync(file, JSON.stringify({ ...stamp, utility: [planted] }));
+    assert.equal(currentCatalogKey(deps, 'tiny', dir), key);
+    assert.equal((await buildCatalog(deps, 'tiny', dir)).cached, false);
+    assert.equal(asked.includes(planted), false);
   } finally {
     await closeRenderTools(tools);
   }

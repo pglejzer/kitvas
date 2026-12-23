@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { literalize, literalText, restoreReads } from '../../../src/edit/domain/carry/literals.ts';
 import { readNeeds } from '../../../src/edit/domain/carry/reads.ts';
 import { isReadValue, type ReadValue, type Recorded } from '../../../src/shared/index.ts';
+import { inTime } from '../../helpers/in-time.ts';
 import { KIT, ROW, ROW_BADGE, SEATS, spanOf } from './sections.ts';
 
 type Read = { at: number; slot: string | number; value: ReadValue };
@@ -153,6 +154,32 @@ test('a child `{…}` beside a text the copy does not hold is written as null, n
   const made = literal(ROW, SEATS, reads);
   assert.equal(made.source, '<Text>Seat {null} of {null}</Text>');
   assert.equal(restoreReads(made.source, made.replaced), SEATS);
+});
+
+// Failed while 40 comments in one `{…}` kept the pattern of an empty child busy without end.
+test('a `{…}` of comments alone is no child, and many comments are read in time', () => {
+  /** The written `<Text>` with `held` before the name it reads, given `reads` by child index. */
+  const made = (held: string, slot: number): string => {
+    const element = `<Text>${held}{member.name}</Text>`;
+    const text = [
+      "import { personOf } from '../people.ts';",
+      'export function Row(p: { c: string }) {',
+      '  const member = personOf(p.c);',
+      `  return ${element};`,
+      '}',
+      '',
+    ].join('\n');
+    const reads: Read[] = [{ at: text.indexOf('<Text>'), slot, value: 'Ann' }];
+    return literal(text, element, reads).source;
+  };
+  const empty = '{/* a * b **/ // c\n}';
+  assert.equal(made(empty, 0), `<Text>${empty}{"Ann"}</Text>`);
+  assert.equal(made('{/* a */ "x"}', 1), '<Text>{/* a */ "x"}{"Ann"}</Text>');
+  const hostile = `{${'/* a */ '.repeat(40)}"x"}`;
+  assert.equal(
+    inTime(() => made(hostile, 1)),
+    `<Text>${hostile}{"Ann"}</Text>`,
+  );
 });
 
 // Failed while a needed place with no read refused the carry as scope.

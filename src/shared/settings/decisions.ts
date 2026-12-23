@@ -2,6 +2,8 @@
 // sections, one dated bullet per decision. Text in, text out: nothing here reads or writes a file.
 // A write keeps every other byte of the text, including its own line ends and a leading BOM.
 
+import { KIT_ID } from '../values/names.ts';
+
 /** `Handoff` came with plans 21 and 22; a file written before them has no such heading. */
 export const DECISION_SECTIONS = ['Kits', 'Copy', 'Layout', 'Checks', 'Handoff', 'Other'] as const;
 export type DecisionSection = (typeof DECISION_SECTIONS)[number];
@@ -27,7 +29,7 @@ export const DEFAULT_DECISION_SETTINGS: DecisionSettings = {
 export const MAX_DECISION_LENGTH = 300;
 
 const VALUE_PATTERNS: Record<SettingKey, RegExp> = {
-  kit: /^[a-z0-9][a-z0-9-]{0,62}$/,
+  kit: KIT_ID,
   copy: /^[a-z]{2}(-[A-Z]{2})?$/,
   check: /^(normal|deep)$/,
 };

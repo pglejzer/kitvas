@@ -1,8 +1,9 @@
 // Where kitvas keeps things: the plugin folder, the user folder, a project's workspace, the data folder.
 
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { KitvasError } from '../errors/errors.ts';
 
 export const PLUGIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -46,6 +47,36 @@ export const sameFolder = (a: string, b: string): boolean =>
 export function pathInside(folder: string, path: string): string | undefined {
   const rel = relative(folder, path).replaceAll('\\', '/');
   return rel === '..' || rel.startsWith('../') || isAbsolute(rel) ? undefined : rel;
+}
+
+/**
+ * The first part of `path` below `folder` that is a link (a symbolic link or a junction, as a cloned
+ * repository or an unpacked archive may hold); undefined when there is none. A part that is not
+ * there is no link. `path` lies inside `folder`.
+ */
+export function linkOnTheWay(folder: string, path: string): string | undefined {
+  let at = folder;
+  for (const part of relative(folder, path).split(sep)) {
+    at = join(at, part);
+    if (lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink()) return at;
+  }
+  return undefined;
+}
+
+/** The folder a path in a project's `.kitvas/` is checked from: `.kitvas/` itself, or its first folder for a path below one. */
+const KEPT = /^.*[\\/]\.kitvas(?![\\/](?:kits|additions)(?:[\\/]|$))(?:[\\/][^\\/]+(?=[\\/]))?/;
+
+/**
+ * `path` as it was given, refused when a part of it inside a project's `.kitvas/` is a link: a
+ * cloned repository may hold a link that leads to the person's other files. The first folders
+ * (`drafts`, `cache`, `trash`) may be links of the person's own, and a kit is the project's own
+ * code.
+ */
+export function ownPath(path: string): string {
+  const folder = KEPT.exec(path)?.[0];
+  const link = folder === undefined ? undefined : linkOnTheWay(folder, path);
+  if (link !== undefined) throw new KitvasError('WORKSPACE_LINK', { path: link });
+  return path;
 }
 
 /** A folder as the file system knows it, links and letter case settled; undefined when it is not there. */

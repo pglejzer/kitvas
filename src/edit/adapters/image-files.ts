@@ -4,11 +4,10 @@
 // to the studio. A missing folder or a read error lists nothing.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve, sep } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { type DraftStore, versionFolder } from '../../drafts/index.ts';
-import { KitvasError } from '../../shared/index.ts';
+import { IMAGE_FILE, KitvasError, linkOnTheWay } from '../../shared/index.ts';
 import type { ImageFiles } from '../app/inspect.ts';
-import { IMAGE_FILE } from '../domain/style/style-values.ts';
 
 export function createImageFiles(drafts: DraftStore): ImageFiles {
   return (slug, version) => {
@@ -36,12 +35,18 @@ export type ImageStoreFiles = {
 /** A stored name: lower case, digits and hyphens, one of the five extensions, no folders. */
 const STORED_NAME = /^[a-z0-9][a-z0-9-]{0,99}\.(?:png|jpg|webp|avif|gif)$/;
 
-/** The path of a plain file in a version's `src/img`, or `null` for a name that is anything else. */
+/**
+ * The path of a plain file in a version's `src/img`, or `null` for a name that is anything else or
+ * a path through a link.
+ */
 function imagePath(drafts: DraftStore, slug: string, version: number, file: string): string | null {
   if (!IMAGE_FILE.test(file)) return null;
-  const folder = resolve(drafts.dir(slug), versionFolder(version), 'src', 'img');
+  const draft = resolve(drafts.dir(slug));
+  const folder = resolve(draft, versionFolder(version), 'src', 'img');
   const target = resolve(folder, file);
-  return target.startsWith(`${folder}${sep}`) ? target : null;
+  const real =
+    target.startsWith(`${folder}${sep}`) && linkOnTheWay(dirname(draft), target) === undefined;
+  return real ? target : null;
 }
 
 /** The text of every file under `folder`, in subfolders too; nothing when it is not there. */
@@ -82,10 +87,9 @@ export function createImageStore(drafts: DraftStore): ImageStoreFiles {
       if (!STORED_NAME.test(file)) throw new KitvasError('USAGE', { detail: file });
       const root = join(drafts.dir(slug), versionFolder(version));
       if (!existsSync(root)) throw new KitvasError('VERSION_NOT_FOUND', { slug, version });
-      const folder = resolve(root, 'src', 'img');
-      const target = resolve(folder, file);
-      if (!target.startsWith(`${folder}${sep}`)) throw new KitvasError('USAGE', { detail: file });
-      mkdirSync(folder, { recursive: true });
+      const target = imagePath(drafts, slug, version, file);
+      if (target === null) throw new KitvasError('USAGE', { detail: file });
+      mkdirSync(dirname(target), { recursive: true });
       // `wx`: never over a file that is there (a second upload of the same name).
       writeFileSync(target, bytes, { flag: 'wx' });
     },

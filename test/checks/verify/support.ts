@@ -215,6 +215,7 @@ export function memoryFs(): MemoryFs {
         .filter((file) => file.startsWith(join(dir, '/')))
         .map((file) => file.slice(dir.length + 1).replaceAll('\\', '/'))
         .sort(),
+    linkIn: () => undefined,
     readBytes: (file) => new TextEncoder().encode(files.get(file) ?? ''),
     digest: (file) => {
       const text = files.get(file);

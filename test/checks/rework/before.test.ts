@@ -104,6 +104,37 @@ test('a broken file of before/ is DRAFT_INVALID, and so is a folder without sour
   assert.throws(() => readBefore(empty, 'page'), failsWith('DRAFT_INVALID', /source\.json/));
 });
 
+test('a file name in before/ that leads out of its folder is DRAFT_INVALID', () => {
+  const store = drafts();
+  writeBefore(store, 'page', { source: SOURCE });
+  const picture = {
+    src: 'https://example.com/a.png',
+    natural: null,
+    drawn: [40, 30],
+    near: '',
+    widths: [390],
+    file: '..\\..\\x.png',
+  };
+  store.writeText(
+    'page',
+    BEFORE_FILES.inventory,
+    JSON.stringify({ items: [], pictures: [picture] }),
+  );
+  assert.throws(
+    () => readBefore(store, 'page'),
+    failsWith('DRAFT_INVALID', /^before\/inventory\.json pictures\.0\.file: /),
+  );
+  store.writeText(
+    'page',
+    BEFORE_FILES.source,
+    JSON.stringify({ ...SOURCE, files: ['../../x.png'] }),
+  );
+  assert.throws(
+    () => readBefore(store, 'page'),
+    failsWith('DRAFT_INVALID', /^before\/source\.json files\.0: /),
+  );
+});
+
 test('writeBefore checks every part first: one wrong part writes nothing', () => {
   const store = drafts();
   const wrong: Protected = {

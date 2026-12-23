@@ -4,7 +4,7 @@
 // built again only when its key changes.
 
 import { createHash } from 'node:crypto';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import {
   checkLayout,
   DEFAULT_STATES,
@@ -17,6 +17,7 @@ import {
   serializeJson,
 } from '../../drafts/index.ts';
 import {
+  iconPackageOf,
   type KitStore,
   type KitWriter,
   type LoadedKit,
@@ -44,7 +45,7 @@ import {
   utilityBuild,
   writeTailwindFile,
 } from './project-kit.ts';
-import { sourceHash } from './source-hash.ts';
+import { mayRead, sourceHash } from './source-hash.ts';
 import { type VendorPart, vendorPart, writeVendorPart } from './vendor-part.ts';
 
 export type RenderDeps = {
@@ -70,9 +71,10 @@ export type RenderDeps = {
  * Bump when the shape of the build output changes, so old outputs are rebuilt (6: two parts; 7:
  * Fast Refresh, ADR 0103; 8: Tailwind 4 classes read whole and the fonts of its sheet inlined;
  * 9: a mapped token keeps its own value where the system has no variable, and a provider takes
- * props per theme; 10: the project's colour swaps in the kit's CSS).
+ * props per theme; 10: the project's colour swaps in the kit's CSS; 11: no file from outside the
+ * draft, its kit and packages, ADR 0175).
  */
-const OUTPUT_FORMAT = 10;
+const OUTPUT_FORMAT = 11;
 
 /** What the entry imports as `kitvas-frame`: the prototype's end of the studio channel. */
 const FRAME_RUNTIME = join(PLUGIN_ROOT, 'client', 'frame', 'runtime.ts');
@@ -102,7 +104,8 @@ type Stamp = {
   part: PartStamp | undefined;
 };
 
-function readStamp(text: string | undefined): Stamp | undefined {
+/** The stamp of the version's last build; one whose files may not be read is no stamp. */
+function readStamp(text: string | undefined, versionDir: string): Stamp | undefined {
   if (text === undefined) return undefined;
   try {
     const raw = JSON.parse(text) as {
@@ -119,6 +122,7 @@ function readStamp(text: string | undefined): Stamp | undefined {
         ? (raw.utility as string[])
         : [];
     const part = readPartStamp(raw.part);
+    if (!mayRead([...utility, ...(part?.read ?? [])], versionDir)) return undefined;
     return { key: raw.key, elements: raw.elements, utility, script: raw.script, part };
   } catch {
     return undefined;
@@ -144,13 +148,21 @@ export async function buildDraft(deps: RenderDeps, slug: string): Promise<BuildR
   const { draft, version, base, kit, issues } = inspectLayout(drafts, kits, slug);
   const first = issues[0];
   if (first) throw new KitvasError('DRAFT_INVALID', { slug, detail: first.path });
+  // A build writes, copies and deletes in this folder: through a link it would do so elsewhere.
+  const draftDir = drafts.dir(slug);
+  const versionDir = join(draftDir, base);
+  const link = fs.linkIn(versionDir);
+  if (link !== undefined) {
+    const path = relative(draftDir, link).split(sep).join('/');
+    const detail = `${path} is a link; a draft holds only real files and folders`;
+    throw new KitvasError('DRAFT_INVALID', { slug, detail });
+  }
   deps.kitGate?.(kit);
   // Writes src/tsx/index.tsx and src/scss/index.scss from the layout.
   checkLayout(drafts, kits, slug);
   // A project kit's entry is generated from its catalog; it must be current before it is hashed.
   if (deps.kitWriter) syncGeneratedEntry(deps.kitWriter, kit);
 
-  const versionDir = join(drafts.dir(slug), base);
   const sourceDir = join(versionDir, 'src');
   const tsxDir = join(sourceDir, 'tsx');
   const out = join(versionDir, 'build');
@@ -187,7 +199,7 @@ export async function buildDraft(deps: RenderDeps, slug: string): Promise<BuildR
       files: utilityFiles,
     });
   const inputs = kitInputs();
-  const previous = readStamp(fs.readText(stampFile));
+  const previous = readStamp(fs.readText(stampFile), versionDir);
   const before = keyOf(inputs, previous?.utility ?? []);
   if (previous?.key === before && fs.exists(page)) {
     // Another process may have damaged the images since: they are brought level on every build.
@@ -245,7 +257,7 @@ export async function buildDraft(deps: RenderDeps, slug: string): Promise<BuildR
     stamp: PartStamp;
     vendor?: VendorPart;
   }> => {
-    const input = { ...common, entry, own: sourceDir };
+    const input = { ...common, entry, own: sourceDir, icons: iconPackageOf(kit.kit) };
     const { part, stamp } = await draftPart({ bundler, fs }, input, made, previous?.part, ownFile);
     if (part.errors.length > 0) return { part, stamp };
     const vendor = await vendorPart({ bundler, styles, fs }, kit, {
@@ -275,7 +287,7 @@ export async function buildDraft(deps: RenderDeps, slug: string): Promise<BuildR
       tsxFiles.map((relPath) => join(tsxDir, relPath)),
       probeNames(kit),
     ),
-    styles.compile([join(sourceDir, 'scss', 'index.scss')], versionDir),
+    styles.compile([join(sourceDir, 'scss', 'index.scss')], versionDir, sourceDir),
   ]);
 
   const ids: ElementId[] = [];

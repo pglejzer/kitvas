@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  IMAGE_FILE,
   imageOfUrl,
   imageUrl,
   isKeywordProperty,
@@ -17,6 +16,7 @@ import {
   styleValueRefusal,
   tokenTypeOf,
 } from '../../../src/edit/index.ts';
+import { IMAGE_FILE } from '../../../src/shared/values/names.ts';
 
 const hasHero = (file: string): boolean => file === 'hero.png';
 

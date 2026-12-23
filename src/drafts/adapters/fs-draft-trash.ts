@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
-import { KitvasError } from '../../shared/index.ts';
+import { KitvasError, ownPath } from '../../shared/index.ts';
 import { isSlug } from '../domain/names.ts';
 import { parseTrashEntry, TRASH_FILE } from '../domain/trash.ts';
 import type { DraftTrash } from '../ports/draft-store.ts';
@@ -86,7 +86,7 @@ export function createFsDraftTrash(
       if (!file.startsWith(dir + sep)) {
         throw new KitvasError('DRAFT_INVALID', { slug: entry, detail: relPath });
       }
-      mkdirSync(dirname(file), { recursive: true });
+      mkdirSync(dirname(ownPath(file)), { recursive: true });
       writeFileSync(file, text);
     },
     put(slug, entry) {

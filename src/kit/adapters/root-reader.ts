@@ -5,7 +5,7 @@
 
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, posix, sep } from 'node:path';
-import { KitvasError, loadDep, typesDir } from '../../shared/index.ts';
+import { KitvasError, loadDep, ownPath, typesDir } from '../../shared/index.ts';
 import type { ReadProjectRoot, RootElement, RootFacts, RootValue } from '../ports/project-root.ts';
 import { createProjectFiles } from './project-files.ts';
 
@@ -242,8 +242,8 @@ export function createRootReader({ roots }: { roots: string[] }): ReadProjectRoo
     const ts = await loadDep<SyncApi>('typescript/unstable/sync', roots);
     const { SyntaxKind } = await loadDep<{ SyntaxKind: Kinds }>('typescript/unstable/ast', roots);
     const dir = join(typesDir(realpathSync.native(workspace)), 'root');
+    const configFile = ownPath(join(dir, 'tsconfig.json'));
     mkdirSync(dir, { recursive: true });
-    const configFile = join(dir, 'tsconfig.json');
     const absolute = (path: string): string => slashes(join(home, path));
     const config = {
       // Syntax only: no library, no module followed.

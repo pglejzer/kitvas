@@ -2,7 +2,7 @@
 // images, prices and the brand mark. Read from a live page for `rework` (ADR 0045) and compared
 // with a version by the protected rule.
 
-import { type Zod, z } from '../../../shared/index.ts';
+import { IMAGE_FILE, type Zod, z } from '../../../shared/index.ts';
 
 export const INVENTORY_KINDS = [
   'heading',
@@ -49,7 +49,7 @@ export const PagePictureSchema = z.strictObject({
   near: z.string(),
   widths: z.array(int),
   /** Its file in the version's `src/img/`, once `rework images` saved it. */
-  file: z.string().optional(),
+  file: z.string().regex(IMAGE_FILE).optional(),
 });
 
 export type PagePicture = Zod.infer<typeof PagePictureSchema>;

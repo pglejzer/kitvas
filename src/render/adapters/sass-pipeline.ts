@@ -2,15 +2,18 @@
 // sheets of drafts and kits, and the `.scss` files components import (through `compileFile`,
 // which the esbuild adapter's Sass plugin calls).
 
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadDep, pathTargets } from '../../shared/index.ts';
 import type { BuildError } from '../domain/report.ts';
 import type { CompileStyleText } from '../ports/project-styles.ts';
 import type { StylePipeline } from '../ports/style-pipeline.ts';
-import { relativeFile } from './real-path.ts';
+import { ownSheets } from './own-sheets.ts';
+import { realPath, relativeFile } from './real-path.ts';
 
 type Sass = typeof import('sass-embedded');
 type Compiler = import('sass-embedded').AsyncCompiler;
+type CompileResult = import('sass-embedded').CompileResult;
 
 /** The CSS of one file and the files Sass read for it. */
 export type ScssResult = { css: string; loaded: string[] };
@@ -21,6 +24,8 @@ export type ScssLookup = {
   paths: Record<string, string[]>;
   /** Then these folders: the project's `node_modules`, for `@use "pkg/..."`. */
   loadPaths: string[];
+  /** A draft's `src/`: its sheets load files of this folder and nothing else (ADR 0175). */
+  own?: string | undefined;
 };
 
 /** Rejects with a `ScssFailure`. */
@@ -94,6 +99,24 @@ function pathImporters(
   }));
 }
 
+/** Compiles one file, with its loads looked up as `lookup` says. */
+async function compileSheet(
+  sass: Compiler,
+  file: string,
+  { paths, loadPaths, own }: ScssLookup,
+): Promise<CompileResult> {
+  if (own === undefined) {
+    const importers = pathImporters(paths);
+    return sass.compileAsync(file, { style: 'expanded', importers, loadPaths });
+  }
+  // As a text: Sass opens a file it is given, and what stands beside it, without asking an importer.
+  return sass.compileStringAsync(await readFile(file, 'utf8'), {
+    style: 'expanded',
+    url: pathToFileURL(realPath(file)),
+    importer: ownSheets(own),
+  });
+}
+
 export function createSassPipeline({ roots }: { roots: string[] }): SassPipeline {
   let started: Promise<Compiler> | undefined;
   const compiler = (): Promise<Compiler> => {
@@ -102,13 +125,14 @@ export function createSassPipeline({ roots }: { roots: string[] }): SassPipeline
   };
 
   return {
-    async compile(files, workingDir) {
+    async compile(files, workingDir, own) {
       const sass = await compiler();
       const parts: string[] = [];
       const errors: BuildError[] = [];
       for (const file of files) {
         try {
-          const result = await withTimeout(sass.compileAsync(file, { style: 'expanded' }));
+          const lookup = { paths: {}, loadPaths: [], own };
+          const result = await withTimeout(compileSheet(sass, file, lookup));
           parts.push(result.css);
         } catch (cause) {
           errors.push(toError(cause, file, workingDir));
@@ -117,16 +141,10 @@ export function createSassPipeline({ roots }: { roots: string[] }): SassPipeline
       return { css: parts.join('\n'), errors };
     },
 
-    async compileFile(file, { paths, loadPaths }) {
+    async compileFile(file, lookup) {
       const sass = await compiler();
       try {
-        const result = await withTimeout(
-          sass.compileAsync(file, {
-            style: 'expanded',
-            importers: pathImporters(paths),
-            loadPaths,
-          }),
-        );
+        const result = await withTimeout(compileSheet(sass, file, lookup));
         const loaded = result.loadedUrls
           .filter((url) => url.protocol === 'file:')
           .map((url) => fileURLToPath(url));
