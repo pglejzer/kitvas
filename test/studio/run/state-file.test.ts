@@ -22,6 +22,7 @@ test('one state file per project, written whole, read back, removed only for its
   assert.equal(a.ports, a.state.replace(/\.json$/, '.ports.json'));
   assert.equal(a.secret, a.state.replace(/\.json$/, '.secret'));
   assert.notEqual(a.secret, b.secret);
+  assert.equal(a.comments, a.state.replace(/\.json$/, '.comments'));
   assert.equal(readState(a.state), undefined);
   writeState(a.state, SAMPLE_STATE);
   assert.deepEqual(readState(a.state), SAMPLE_STATE);

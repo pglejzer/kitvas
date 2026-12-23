@@ -2,7 +2,7 @@
 
 import { KitvasError } from '../../shared/index.ts';
 import { studioUrl } from '../security/host-names.ts';
-import type { StudioState } from './state-file.ts';
+import type { StudioFiles, StudioState } from './state-file.ts';
 
 /** How long `kitvas studio` waits for a new studio to write its file and answer. */
 export const START_TIMEOUT_MS = 15_000;
@@ -13,7 +13,7 @@ const POLL_MS = 100;
 export type LifecycleDeps = {
   /** The plugin's version; a studio of another version is replaced. */
   version: string;
-  files: { state: string; log: string };
+  files: Pick<StudioFiles, 'state' | 'log' | 'comments'>;
   readState(): StudioState | undefined;
   /** Removes the state file while it names `pid`; without `pid`, always. */
   removeState(pid?: number): void;
@@ -61,25 +61,27 @@ async function waitFor<T>(
   return undefined;
 }
 
-/** The studio that answers for this project. The file of one that does not answer is removed. */
+/** The studio that runs for this project. The file of one that is gone is removed. */
 async function findStudio(deps: LifecycleDeps): Promise<StudioState | undefined> {
   const state = deps.readState();
   if (!state) return undefined;
   if (await deps.probe(state)) return state;
-  // Its process is left alone: without an answer the pid may belong to another program by now.
+  // Its process is left alone: with nobody at its port the pid may be another program's by now.
   deps.removeState(state.pid);
   return undefined;
 }
 
-/** Stops a studio that answered: its own route first, by force once the wait is over. */
+/** Stops a studio that runs: its own route first, by force once the wait is over. */
 async function stopRunning(deps: LifecycleDeps, state: StudioState): Promise<void> {
-  await deps.shutdown(state);
+  // A port that says nothing counts as running, yet after a crash the pid may be another program's:
+  // by force goes only what answered the request to stop.
+  const answered = await deps.shutdown(state);
   const gone = await waitFor(deps, STOP_TIMEOUT_MS, () =>
     deps.isAlive(state.pid) ? undefined : true,
   );
-  if (!gone) deps.forceKill(state.pid);
+  if (answered && !gone) deps.forceKill(state.pid);
   // A browser its studio did not end goes too; the pid is as fresh as the studio's answer.
-  if (state.browserPid !== undefined && deps.isAlive(state.browserPid)) {
+  if (answered && state.browserPid !== undefined && deps.isAlive(state.browserPid)) {
     deps.forceKill(state.browserPid);
   }
   deps.removeState(state.pid);

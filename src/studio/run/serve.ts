@@ -23,8 +23,11 @@ export type ServeDeps = {
   version: string;
   /** The project's real path, written into the state file. */
   project: string;
-  /** The project's studio files: the state it writes, the ports and the page secret it keeps. */
-  files: Pick<StudioFiles, 'state' | 'ports' | 'secret'>;
+  /**
+   * The project's studio files: the state it writes, the ports and the page secret it keeps, and the
+   * folder of the drafts' comments.
+   */
+  files: Pick<StudioFiles, 'state' | 'ports' | 'secret' | 'comments'>;
   /** Errors kitvas did not raise; a detached studio writes them into its log. */
   log(text: string): void;
   /** Starts the browser the check jobs share; without it each check starts its own. */
@@ -55,6 +58,8 @@ export type ServeDeps = {
   previews?: StudioDeps['previews'];
   /** The build files the warm builder wrote, from `src/main.ts`. */
   buildMemory?: StudioDeps['buildMemory'];
+  /** The tunnel that shares a draft with a link, from `src/main.ts`. */
+  tunnel?: StudioDeps['tunnel'];
 };
 
 /**
@@ -72,6 +77,7 @@ export async function serveStudio(deps: ServeDeps): Promise<StudioState> {
   const studio = await startStudio(
     {
       drafts: deps.drafts,
+      commentsDir: deps.files.comments,
       kits: deps.kits,
       project: deps.project,
       t: deps.t,
@@ -96,6 +102,7 @@ export async function serveStudio(deps: ServeDeps): Promise<StudioState> {
       ...(deps.outdated ? { outdated: deps.outdated } : {}),
       ...(deps.previews ? { previews: deps.previews } : {}),
       ...(deps.buildMemory ? { buildMemory: deps.buildMemory } : {}),
+      ...(deps.tunnel ? { tunnel: deps.tunnel } : {}),
       // The browser's pid goes into the state file: `kitvas studio stop` ends one that lingers.
       onBrowser: (browserPid) => {
         if (!state) return;

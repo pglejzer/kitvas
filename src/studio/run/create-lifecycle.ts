@@ -64,8 +64,10 @@ export function createLifecycle(input: LifecycleInput): LifecycleDeps {
         const body = answer.body as { name?: unknown; version?: unknown } | undefined;
         if (answer.status !== 200 || body?.name !== 'kitvas') return undefined;
         return typeof body.version === 'string' ? { version: body.version } : undefined;
-      } catch {
-        return undefined;
+      } catch (error) {
+        // A studio that is gone refuses at once: one that says nothing in time is at work.
+        const late = (error as NodeJS.ErrnoException).code === 'ETIMEDOUT';
+        return late && isAlive(state.pid) ? { version: state.version } : undefined;
       }
     },
     shutdown: async (state) => {
@@ -129,6 +131,8 @@ export type ServeInput = {
   previews?: ServeDeps['previews'];
   /** The build files the warm builder wrote. */
   buildMemory?: ServeDeps['buildMemory'];
+  /** The tunnel that shares a draft with a link. */
+  tunnel?: ServeDeps['tunnel'];
 };
 
 /** `kitvas studio serve`: errors go to stderr, which is the log file of a detached studio. */
@@ -149,6 +153,7 @@ export function serveProject(input: ServeInput): Promise<StudioState> {
     ...(input.outdated ? { outdated: input.outdated } : {}),
     ...(input.previews ? { previews: input.previews } : {}),
     ...(input.buildMemory ? { buildMemory: input.buildMemory } : {}),
+    ...(input.tunnel ? { tunnel: input.tunnel } : {}),
     // Read on each page: `kit use` may change it while the studio runs. A config that does not
     // read is the doctor's to report; the start page then names the built-in kit.
     projectKit: () => {
