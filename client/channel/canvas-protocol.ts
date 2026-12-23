@@ -155,7 +155,8 @@ const isRatio = (value: unknown): value is number =>
 const isShellKey = (value: unknown): value is ShellKey =>
   typeof value === 'string' && (SHELL_KEYS as readonly string[]).includes(value);
 
-function frameBox(value: unknown): FrameBox | null | undefined {
+/** A box as a message carries it: `null` for none, `undefined` for one that is no box. */
+export function frameBox(value: unknown): FrameBox | null | undefined {
   if (value === null) return null;
   if (!isObject(value)) return undefined;
   const { x, y, width, height } = value;

@@ -19,6 +19,7 @@ const SHEETS = [
   'live/pins.ts',
   'lens/pins.ts',
   'page/marks.ts',
+  'people/bubbles.ts',
 ];
 
 /** The colours of the system: all an overlay may fall back to until the studio says its tones. */

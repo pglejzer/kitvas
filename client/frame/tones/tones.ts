@@ -67,6 +67,7 @@ export const TONE_NAMES = [
   '--kv-ink',
   '--kv-ink-mid',
   '--kv-pop-shadow',
+  '--kv-bubble',
 ] as const;
 
 export type ToneName = (typeof TONE_NAMES)[number];
@@ -85,6 +86,8 @@ export function toneValues({ theme, accent }: Tones): Record<ToneName, string> {
     '--kv-ink': pop.ink,
     '--kv-ink-mid': pop.inkMid,
     '--kv-pop-shadow': pop.shadow,
+    // A comment count is dark over every draft, whatever the studio's theme.
+    '--kv-bubble': THEME_COLORS.dark.pop,
   };
 }
 
