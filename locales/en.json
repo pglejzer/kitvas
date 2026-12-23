@@ -248,7 +248,7 @@
   "checkHint.build": "Fix the code at this place, then run \"kitvas check\" again.",
   "checkHint.kitInternal": "This comes from inside the kit component {component}. Do not restyle it: use another variant or prop, or leave it as a note for the kit's owners.",
   "checkHint.types": "Use only the props and values the kit lists: \"kitvas kit component <Name>\".",
-  "checkHint.foreignImport": "Build the part from kit components instead.",
+  "checkHint.foreignImport": "Build the part from kit components instead. A comment or a text that reads like an import from outside the draft counts too: word it another way.",
   "checkHint.notInCatalog": "Use a component that \"kitvas kit show\" lists.",
   "checkHint.styleImport": "Delete the import line; keep the styles in the section's SCSS file.",
   "checkHint.rawControl": "Use the kit's component, so it looks and behaves like the rest of the kit.",
