@@ -72,4 +72,5 @@ export declare const TinyBadge: Widget<None, None, Default>;
 export declare const TinyDivider: FunctionalComponent<{ label?: string }>;
 export declare const TinyNote: Widget<None, None, Default>;
 export declare const TinySpectrum: Widget<None, None, None>;
+export declare const TinyYears: Widget<None, None, None>;
 export declare const TinyMeter: Widget<None, { gone: () => boolean }, None>;

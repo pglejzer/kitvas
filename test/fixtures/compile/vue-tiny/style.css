@@ -59,6 +59,11 @@
 .tw-meter {
   width: 200px;
 }
+.tw-years {
+  height: 120px;
+  margin: 0;
+  overflow-y: auto;
+}
 .tw-divider {
   border-top: 1px solid #ccd;
   width: 240px;

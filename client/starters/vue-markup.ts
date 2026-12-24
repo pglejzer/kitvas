@@ -4,7 +4,7 @@
 
 import { EXAMPLE_MARK } from '../../src/checks/domain/kit/original-page.ts';
 import { boxless } from './boxes.ts';
-import { keepDrawn } from './canvas.ts';
+import { keepShown } from './kept.ts';
 
 /** The elements of a body that draw nothing, wherever a package puts them. */
 const NOT_DRAWN = new Set(['SCRIPT', 'STYLE', 'LINK', 'TEMPLATE', 'NOSCRIPT']);
@@ -22,8 +22,8 @@ export const movedIn = (host: Element, parts: Element[]): Element[] =>
 
 /**
  * A copy of `root` for its markup: each field holds its live state as its attribute or its text (a
- * property sets only the property), each canvas what it shows, and Vue's comments and the run's mark
- * are left out.
+ * property sets only the property), each element what it shows and no markup holds, and Vue's
+ * comments and the run's mark are left out.
  */
 function copyOf(root: Element): Element {
   const copy = root.cloneNode(true) as Element;
@@ -38,7 +38,7 @@ function copyOf(root: Element): Element {
       else if (own.value !== own.defaultValue) element.setAttribute('value', own.value);
     } else if (own instanceof HTMLOptionElement) element.toggleAttribute('selected', own.selected);
     else if (own instanceof HTMLTextAreaElement) element.textContent = own.value;
-    else if (own instanceof HTMLCanvasElement) keepDrawn(own, element);
+    if (own !== undefined) keepShown(own, element);
   }
   const comments = document.createNodeIterator(copy, NodeFilter.SHOW_COMMENT);
   for (let one = comments.nextNode(); one !== null; one = comments.nextNode())

@@ -9,7 +9,7 @@ import {
   OPENED_MARK,
   SCOPE_MARK,
 } from '../../src/checks/domain/kit/original-page.ts';
-import { keepDrawn } from './canvas.ts';
+import { keepShown } from './kept.ts';
 
 /** The attributes the framework writes only for a person who debugs. */
 const DEBUG = 'ng-reflect-';
@@ -34,7 +34,7 @@ export function markupOf(root: Element, unwrapped?: Element): string {
     const own = live[at];
     if (own instanceof HTMLInputElement) element.toggleAttribute('checked', own.checked);
     else if (own instanceof HTMLOptionElement) element.toggleAttribute('selected', own.selected);
-    else if (own instanceof HTMLCanvasElement) keepDrawn(own, element);
+    if (own !== undefined) keepShown(own, element);
   }
   const inner = unwrapped === undefined ? undefined : copied[live.indexOf(unwrapped)];
   if (inner !== undefined && inner !== copy) inner.replaceWith(...inner.childNodes);

@@ -36,6 +36,7 @@ const COMPONENTS = [
   'TinySpectrum',
   'TinyTab',
   'TinyTabs',
+  'TinyYears',
 ];
 
 type VerifyView = {
@@ -114,6 +115,10 @@ test('a Vue package becomes a kit whose examples look as the package draws them'
     // Failed while the original's canvas stood empty.
     const spectrum = readFileSync(join(kitDir, 'originals', 'TinySpectrum.1.html'), 'utf8');
     assert.match(spectrum, /<canvas [^>]*data-kv-canvas="data:image/);
+
+    // Failed while an original stood at its top, whatever its own code had scrolled it to.
+    const years = readFileSync(join(kitDir, 'originals', 'TinyYears.1.html'), 'utf8');
+    assert.match(years, /<ul [^>]*data-kv-prop-scroll-top="\d+/);
 
     const first = filesOf(kitDir);
     await kitvas(box, ['kit', 'compile', KIT], COMPILE_MS);
