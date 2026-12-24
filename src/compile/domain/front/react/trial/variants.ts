@@ -75,17 +75,17 @@ export const withFlags = (c: DescribedComponent, alone: DescribedExample): Descr
 });
 
 /**
- * `code` with each required number of `c` written 1, each required string the sample source and
- * each required boolean true: the last resort for a package that refuses 0, fetches what a string
+ * `code` with each required number of `c` written `number`, each required string the sample source
+ * and each required boolean true: the last resort for a package that refuses 0, fetches what a string
  * names, or draws only once a required flag is on.
  */
-function requiredSampled(c: DescribedComponent, code: string): string {
+function requiredSampled(c: DescribedComponent, code: string, number = 1): string {
   let out = code;
   for (const p of c.props) {
     if (p.required !== true) continue;
     const swap: [string, string] | undefined =
       p.type === 'number'
-        ? ['{0}', '{1}']
+        ? ['{0}', `{${number}}`]
         : p.type === 'string'
           ? [`"${inWords(p.name)}"`, `"${SRC_SAMPLE}"`]
           : p.type === 'boolean'
@@ -98,15 +98,15 @@ function requiredSampled(c: DescribedComponent, code: string): string {
   return out;
 }
 
-/** `requiredSampled` with each optional number `code` does not write 1 too. */
-const sampled = (c: DescribedComponent, code: string): string =>
+/** `requiredSampled` with each optional number `code` does not write `number` too. */
+const sampled = (c: DescribedComponent, code: string, number = 1): string =>
   withAttrs(
     c.name,
-    requiredSampled(c, code),
+    requiredSampled(c, code, number),
     attrsOf(
       optionalOf(c, 'number')
         .filter((name) => !writes(c, code, name))
-        .map((name) => `${name}={1}`),
+        .map((name) => `${name}={${number}}`),
     ),
   );
 
@@ -119,10 +119,14 @@ export const withRequiredSamples = (
   code: requiredSampled(c, alone.code),
 });
 
-/** `alone` with its samples. */
-export const withSamples = (c: DescribedComponent, alone: DescribedExample): DescribedExample => ({
+/** `alone` with its samples, each number `number`. */
+export const withSamples = (
+  c: DescribedComponent,
+  alone: DescribedExample,
+  number = 1,
+): DescribedExample => ({
   ...alone,
-  code: sampled(c, alone.code),
+  code: sampled(c, alone.code, number),
 });
 
 /** `c` with its samples in its opening. */
@@ -223,6 +227,47 @@ export function braceValue(code: string, name: string): { from: number; to: numb
     to++;
   } while (depth > 0);
   return { from, to, expr: code.slice(from + 1, to - 1) };
+}
+
+/** Each list the full opening of `c` writes and `code` does not, as an attribute; never a state, whose items name others. */
+function listsOf(c: DescribedComponent, code: string): string[] {
+  const { fullOpening } = c;
+  if (fullOpening === null) return [];
+  return c.props
+    .filter(({ name }) => !c.pairs.some((pair) => pair.value === name || pair.default === name))
+    .filter(({ name }) => fullOpening.includes(` ${name}={[`) && !writes(c, code, name))
+    .map(({ name }) => ` ${name}={${braceValue(fullOpening, name).expr}}`);
+}
+
+/** `alone` with `lists` written on it, and the names of the package they use. */
+const listed = (
+  c: DescribedComponent,
+  alone: DescribedExample,
+  lists: string,
+): DescribedExample => ({
+  ...alone,
+  code: withAttrs(c.name, alone.code, lists),
+  imports: [
+    ...new Set([
+      ...alone.imports,
+      ...(c.full?.imports ?? []).filter((one) => new RegExp(`\\b${one}\\b`).test(lists)),
+    ]),
+  ],
+});
+
+/** `alone` with its lists. */
+export const withLists = (c: DescribedComponent, alone: DescribedExample): DescribedExample =>
+  listed(c, alone, listsOf(c, alone.code).join(''));
+
+/** `c` with one of its lists in its opening, once for each. */
+export function withOwnList(c: DescribedComponent): DescribedComponent[] {
+  const { alone, opening } = c;
+  if (alone === null || opening === null) return [];
+  return listsOf(c, opening).map((list) => ({
+    ...c,
+    alone: listed(c, alone, list),
+    opening: withAttrs(c.name, opening, list),
+  }));
 }
 
 /**

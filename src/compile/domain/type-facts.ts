@@ -22,7 +22,7 @@ export type TypeFacts = {
   element: boolean;
   /** It is assignable to React's element type type, and React's component type is assignable to it. */
   elementType: boolean;
-  /** It is `elementType` and a string tag (`'svg'`) is assignable to it: React's element type takes one, a component type does not. */
+  /** It is `elementType` and a string tag (`'svg'`) is assignable to it: React's element type takes one, a component type does not. Or it is no `elementType` and takes a string or a Vue component, as Vue's `<component :is>` does. */
   takesTag: boolean;
   /** It is assignable to React's element type type and takes no plain component: a branch is a component only React makes (a forwarded ref's, a memo's). */
   takesExotic?: true;

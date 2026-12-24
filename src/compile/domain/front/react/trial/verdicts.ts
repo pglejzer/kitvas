@@ -124,7 +124,8 @@ const shownOn = (drawing: Drawing): string =>
   ]);
 
 /**
- * Each component's first variant that drew, shown and clean. A variant that asks for the render
+ * Each component's first variant that drew, shown and clean; when React made only text of the
+ * component there, its first one with an element of it in layout, if any. A variant that asks for the render
  * (`renders`) drew only where React rendered something of the component, or mounted it (a key in
  * `rendered`, with nothing of its own in layout: what holds it may draw the item from a hidden copy)
  * and the page shows its words: a landed mark and the rest prove nothing there, and neither do
@@ -179,8 +180,14 @@ export function chosenVariants(
         (unmarked.has(c.name) && (probed ? drawing.content : drewUnmarked(t, c.name)))
       );
     };
-    const one = tried.find((t) => shownClean(t.drawing) && drew(t));
-    if (one !== undefined) chosen.set(c.name, one);
+    const all = tried.filter((t) => shownClean(t.drawing) && drew(t));
+    const [first] = all;
+    if (first === undefined) continue;
+    const element =
+      first.drawing.rendered[c.name] === '#text'
+        ? all.find((t) => (renderedOf(t.drawing, c.name) ?? '#text') !== '#text')
+        : undefined;
+    chosen.set(c.name, element ?? first);
   }
   const plain = [...chosen.values()].filter(
     (t) => t.opens === undefined && t.server === undefined && t.act === undefined,

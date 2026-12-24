@@ -18,6 +18,21 @@ const project = tempProject(['vue'], {
     'export const Plate = onReact(Own);',
     '',
   ].join('\n'),
+  'kit/Stand.tsx': [
+    "import { onReact } from 'kitvas-vue';",
+    "import { type Component, defineComponent, type FunctionalComponent, type PropType } from 'vue';",
+    '',
+    'type Made = { new (): object } | FunctionalComponent;',
+    'const Own = defineComponent({',
+    '  props: {',
+    '    tag: { type: [String, Object, Function] as PropType<string | Made>, required: true },',
+    '    is: { type: [String, Object] as PropType<string | Component>, required: true },',
+    '    to: { type: [String, Object] as PropType<string | { path: string }>, required: true },',
+    '  },',
+    '});',
+    'export const Stand = onReact(Own);',
+    '',
+  ].join('\n'),
   'work/src/tsx/index.tsx': [
     "import { Plate } from '@kit';",
     '',
@@ -41,6 +56,15 @@ test("the type reader reads a Vue component's props through kitvas-vue", async (
     plate?.signatures.at(-1)?.filter((prop) => state.includes(prop.name)),
     [],
   );
+});
+
+test('a prop that takes a string or a Vue component takes a tag, and one that takes another object does not', async () => {
+  const read = createTypeReader({ roots: [PLUGIN_ROOT] })(project, undefined, project);
+  const { exports } = await read({ kind: 'repo', modules: ['kit/Stand.tsx'] });
+  const props = exports.find((entry) => entry.name === 'Stand')?.signatures.at(-1) ?? [];
+  const takesTag = (name: string): boolean | undefined =>
+    props.find((prop) => prop.name === name)?.type.takesTag;
+  assert.deepEqual(['tag', 'is', 'to'].map(takesTag), [true, true, false]);
 });
 
 test("a draft's types check holds a Vue component's props through kitvas-vue", async () => {

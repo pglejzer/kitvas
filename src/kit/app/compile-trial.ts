@@ -15,6 +15,7 @@ import {
   type DescribedExample,
   type DescribedProvider,
   type Drawing,
+  elementRound,
   endRound,
   familyOf,
   firstRound,
@@ -23,6 +24,7 @@ import {
   nextRound,
   openOf,
   outerHelpers,
+  partRound,
   providerSample,
   putFirst,
   shownIn,
@@ -401,8 +403,8 @@ export async function trialKit(
       round = nextRound(components, trial, unmarked, taking);
     }
     // Once no round is left, the end rounds: the last variants of what is still open, then the
-    // family drawn whole for what is still mounted and empty.
-    for (const last of [endRound, wholeFamily]) {
+    // family drawn whole for what is still mounted and empty, then a part in SVG or beside data.
+    for (const last of [endRound, wholeFamily, partRound]) {
       const ending = taken(last(components, trial, unmarked));
       if (ending.size > 0) await play(ending);
     }
@@ -417,6 +419,10 @@ export async function trialKit(
     // Then an open component React rendered something of, or whose words the page shows, is
     // written unmarked.
     for (const name of lateUnmarked(components, trial, unmarked)) unmarked.add(name);
+    // What each one draws itself, read before one that drew only words is given an element to hold.
+    const looks = shownIn(components, trial, unmarked);
+    const held = elementRound(components, trial, unmarked);
+    if (held.size > 0) await play(held);
 
     // The last write: what drew, else the entry held with names, else the first clean variant, else
     // the compiled example; the page sheet when the page needs one.
@@ -432,7 +438,6 @@ export async function trialKit(
     }
     const open = undrawn.filter((name) => zero.has(name));
     // A component whose category stayed open as `display` takes what its drawing names.
-    const looks = shownIn(components, trial, unmarked);
     for (const { name, open: places } of components) {
       if (!taking.has(name)) continue;
       const look = looks.get(name);

@@ -16,6 +16,7 @@ export { inChain } from './domain/front/react/trial/chains.ts';
 export { endRound, wholeFamily } from './domain/front/react/trial/end-rounds.ts';
 // The trial of the examples the catalog draws.
 export { familyOf } from './domain/front/react/trial/family.ts';
+export { elementRound, partRound } from './domain/front/react/trial/late-rounds.ts';
 export { putFirst, tidyRound } from './domain/front/react/trial/tidy.ts';
 export type {
   Act,

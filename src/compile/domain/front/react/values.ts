@@ -208,6 +208,8 @@ function plainValue(facts: PropFacts, means: Means): Written | undefined {
   // and the tag's props type the children. A component type gets one that draws an element and
   // hands nothing on, as its own props may not be an element's attributes.
   if (prop.type === 'component') return plain(type.takesTag ? '"svg"' : '() => <svg />');
+  // A string beside a Vue component is a tag too, and a `div` shows whatever slot it is given.
+  if (type.takesTag) return plain('"div"');
   if (type.takesExotic) return plain('(() => <svg />) as never');
   if (type.takesStyle) return plain(`{ color: "${COLOR_SAMPLE}" }`);
   const list = listOf(facts, means);

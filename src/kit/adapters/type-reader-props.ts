@@ -165,6 +165,11 @@ const takesArray = ({ checker, ts, none }: Reading, part: TsType): boolean =>
     .getPropertiesOfType(part)
     .some((member) => (member.flags & ts.SymbolFlags.Optional) === 0);
 
+/** Vue's type of a function component, by the option only Vue's components have. */
+const isVueComponent = ({ checker }: Reading, part: TsType): boolean =>
+  part.isObjectType() &&
+  checker.getPropertiesOfType(part).some((member) => member.name === 'inheritAttrs');
+
 export function typeFacts(reading: Reading, raw: TsType): TypeFacts {
   const known = reading.types.get(raw.id);
   if (known !== undefined) return known;
@@ -205,7 +210,9 @@ export function typeFacts(reading: Reading, raw: TsType): TypeFacts {
     node: isNode(reading, type),
     element: isElement(reading, type),
     elementType,
-    takesTag: elementType && checker.isTypeAssignableTo(react.tag, held),
+    takesTag: elementType
+      ? checker.isTypeAssignableTo(react.tag, held)
+      : kinds.has('string') && parts.some((part) => isVueComponent(reading, part)),
     generic: byParameter(type),
     unknown,
     enumeration,
