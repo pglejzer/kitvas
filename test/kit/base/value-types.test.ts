@@ -142,6 +142,14 @@ test('a weight is an integer from 1 to 1000 in a name that holds weight or weigh
   assert.equal(typedValue('--a-body-weight', 'bold'), undefined);
 });
 
+// Left out before: most themes write a line height as a plain number.
+test('a line height is a number up to 4 in a name that holds line-height or line-heights', () => {
+  assert.deepEqual(typedValue('--a-line-height-lg', '1.5'), { type: 'number', value: 1.5 });
+  assert.equal(typedValue('--a-line-heights-short', '1.375')?.type, 'number');
+  assert.equal(typedValue('--a-line-height', '24'), undefined);
+  assert.equal(typedValue('--a-opacity', '0.5'), undefined);
+});
+
 test('a font family is a list of names in a name that ends in font or holds family or fonts', () => {
   assert.deepEqual(typedValue('--a-body-font', 'Inter, "Helvetica Neue", sans-serif'), {
     type: 'fontFamily',

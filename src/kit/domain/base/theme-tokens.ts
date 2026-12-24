@@ -51,6 +51,8 @@ function groupOf(name: string, typed: TypedValue): string {
       return 'duration';
     case 'cubicBezier':
       return 'easing';
+    case 'number':
+      return 'lineHeight';
     case 'dimension':
       if (name.includes('line-height')) return 'lineHeight';
       if (/font-size|size$|-text-(?:\d*x[sl]|sm|base|md|lg)$/.test(name)) return 'fontSize';
@@ -94,7 +96,8 @@ export function themeBase(properties: ThemeProperty[]): ThemeBase {
     const group = groupOf(name, typed);
     const key = name.slice(name.startsWith(prefix) ? prefix.length : '--'.length);
     tokens[group] ??= { $type: typed.type };
-    tokens[group][key] = { $value: typed.value };
+    const own = tokens[group].$type === typed.type ? {} : { $type: typed.type };
+    tokens[group][key] = { ...own, $value: typed.value };
     if (!valueOnly) map[`${group}.${key}`] = name;
     if (typed.type === 'fontWeight') weights.add(typed.value);
     if (typed.type === 'fontFamily') {

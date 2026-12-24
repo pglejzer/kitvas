@@ -10,6 +10,7 @@ export type TypedValue =
   | { type: 'duration'; value: { value: number; unit: 'ms' | 's' } }
   | { type: 'fontFamily'; value: string[] }
   | { type: 'fontWeight'; value: number }
+  | { type: 'number'; value: number }
   | { type: 'shadow'; value: ShadowLayer[] }
   | { type: 'cubicBezier'; value: [number, number, number, number] };
 
@@ -160,7 +161,7 @@ function familyOf(text: string): string[] | undefined {
  * The value of the custom property `name` (with its `--`) as a token value, or `undefined` for a
  * value that is not one: a colour (hex, rgb, hsl, oklch or `color(srgb)`, read as sRGB), a single px or rem
  * length, a duration, a cubic-bezier, a shadow list, an integer weight in a name that holds
- * `weight` or `weights`, or a font family list in a name that ends in `font` or holds `family` or `fonts`.
+ * `weight` or `weights`, a line height written as a number, or a font family list in a name that ends in `font` or holds `family` or `fonts`.
  */
 export function typedValue(name: string, text: string): TypedValue | undefined {
   const color = colorOf(text);
@@ -177,6 +178,11 @@ export function typedValue(name: string, text: string): TypedValue | undefined {
   if (/^\d+$/.test(text) && words.some((word) => /^weights?$/.test(word))) {
     const weight = Number(text);
     return weight >= 1 && weight <= 1000 ? { type: 'fontWeight', value: weight } : undefined;
+  }
+  const factor = /line-heights?(?:-|$)/.test(name) ? number(text) : undefined;
+  if (factor !== undefined) {
+    // More is a count of pixels, and names no unit.
+    return factor > 0 && factor <= 4 ? { type: 'number', value: factor } : undefined;
   }
   if (words.at(-1) === 'font' || words.includes('family') || words.includes('fonts')) {
     const family = familyOf(text);

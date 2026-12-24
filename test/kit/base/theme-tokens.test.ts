@@ -109,6 +109,18 @@ test('the token file is one the kit reads whole, every token at its path', () =>
   );
 });
 
+test('a number among the lengths of its group keeps its own type', () => {
+  const base = themeBase(
+    properties('html { --a-line-height-body: 24px; --a-line-height-title: 1.2; }'),
+  );
+  assert.deepEqual(base.tokens.lineHeight, {
+    $type: 'dimension',
+    body: { $value: { value: 24, unit: 'px' } },
+    title: { $type: 'number', $value: 1.2 },
+  });
+  assert.deepEqual(flattenTokens(base.tokens).issues, []);
+});
+
 test('the prefix stops at a dash, even when one name is the start of another', () => {
   const base = themeBase(properties('html { --acme-primary: #fff; --acme-primary-dim: #eee; }'));
   assert.equal(base.prefix, '--acme-');
