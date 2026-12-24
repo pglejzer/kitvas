@@ -129,7 +129,7 @@ test('a weight is an integer from 1 to 1000 in a name that holds weight', () => 
   assert.equal(typedValue('--a-body-weight', 'bold'), undefined);
 });
 
-test('a font family is a list of names in a name that ends in font or family', () => {
+test('a font family is a list of names in a name that ends in font or holds family', () => {
   assert.deepEqual(typedValue('--a-body-font', 'Inter, "Helvetica Neue", sans-serif'), {
     type: 'fontFamily',
     value: ['Inter', 'Helvetica Neue', 'sans-serif'],
@@ -137,6 +137,10 @@ test('a font family is a list of names in a name that ends in font or family', (
   assert.deepEqual(typedValue('--a-brand-family', 'Roboto'), {
     type: 'fontFamily',
     value: ['Roboto'],
+  });
+  assert.deepEqual(typedValue('--a-font-family-headings', '-apple-system, Segoe UI,\n    serif'), {
+    type: 'fontFamily',
+    value: ['-apple-system', 'Segoe UI', 'serif'],
   });
   assert.equal(typedValue('--a-body-style', 'Inter, sans-serif'), undefined);
   for (const text of ['500 1rem/1.5 Inter', 'var(--a-x), serif', 'Inter, calc(1)']) {

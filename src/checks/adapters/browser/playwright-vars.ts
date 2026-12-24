@@ -8,8 +8,9 @@ import type { InspectReport } from '../../ports/browser.ts';
  * layer, a sheet written at run time). A property counts when a rule declares it whose selector
  * matches `html` or `body` and not the `head`, so a reset for every element does not; after those,
  * the ones of each rule that sets nothing else and whose selector an element of the page matches (a
- * theme on a class). The value is the one computed there, with each `var()` in it resolved. One that
- * some rule reads as a colour's channels (`rgb(var(--x), 0.5)`) gives that colour. The kit's own
+ * theme on a class). The value is the one computed there, with each `var()` in it resolved and a
+ * `calc()` of px and rem calculated. One that some rule reads as a colour's channels
+ * (`rgb(var(--x), 0.5)`) gives that colour. The kit's own
  * `--kit-` names and names with an escaped character are left out.
  */
 export function readRootProperties(): InspectReport['root'] {
@@ -60,8 +61,18 @@ export function readRootProperties(): InspectReport['root'] {
       // A sheet of another origin cannot be read.
     }
   }
+  const probe = document.body.appendChild(document.createElement('div'));
+  /** `value` as the browser calculates it: a length no place on the page changes, else a shadow. */
+  const calculated = (value: string): string => {
+    if (!value.includes('calc(')) return value;
+    const property = CSS.supports('margin-left', value) ? 'margin-left' : 'box-shadow';
+    if (property === 'margin-left' && /\d(?!px|rem)[a-z%]/i.test(value)) return value;
+    if (!CSS.supports(property, value)) return value;
+    probe.style.setProperty(property, value);
+    return getComputedStyle(probe).getPropertyValue(property);
+  };
   const propertyOf = (name: string, holder: Element): InspectReport['root'] => {
-    const value = getComputedStyle(holder).getPropertyValue(name).trim();
+    const value = calculated(getComputedStyle(holder).getPropertyValue(name).trim());
     if (value === '') return [];
     const color = `${calls.get(name)}(${value})`;
     if (calls.has(name) && CSS.supports('color', color)) {
@@ -69,10 +80,12 @@ export function readRootProperties(): InspectReport['root'] {
     }
     return [holder === document.body ? { name, value } : { name, value, valueOnly: true }];
   };
-  return [
+  const properties = [
     ...[...onRoot].flatMap((name) => propertyOf(name, document.body)),
     ...[...onClass].flatMap(([name, holder]) => (onRoot.has(name) ? [] : propertyOf(name, holder))),
   ];
+  probe.remove();
+  return properties;
 }
 
 /**

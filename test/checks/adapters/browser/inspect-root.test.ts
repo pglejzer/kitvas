@@ -151,3 +151,29 @@ test('a theme on a class the components carry: its values, after what the root h
     { name: '--acme-link', value: '#111111', valueOnly: true },
   ]);
 });
+
+test('a value the browser calculates: a length in px and a shadow, not one that depends on its place', {
+  timeout: TEST_MS,
+}, async (t) => {
+  if (browser === undefined) return t.skip(NO_BROWSER);
+  const root = await rootOf(`<style>
+:root {
+  --acme-scale: 1;
+  --acme-gap: calc(0.625rem * var(--acme-scale));
+  --acme-pull: calc(4px * -1);
+  --acme-shadow: 0 calc(0.0625rem * 1) 3px rgba(0, 0, 0, 0.05);
+  --acme-width: calc(100% - 8px);
+  --acme-tracking: calc(0.02em * 1);
+  --acme-count: calc(2 * 3);
+}
+</style>`);
+  assert.deepEqual(root, [
+    { name: '--acme-scale', value: '1' },
+    { name: '--acme-gap', value: '10px' },
+    { name: '--acme-pull', value: '-4px' },
+    { name: '--acme-shadow', value: 'rgba(0, 0, 0, 0.05) 0px 1px 3px 0px' },
+    { name: '--acme-width', value: 'calc(100% - 8px)' },
+    { name: '--acme-tracking', value: 'calc(0.02em * 1)' },
+    { name: '--acme-count', value: 'calc(2 * 3)' },
+  ]);
+});

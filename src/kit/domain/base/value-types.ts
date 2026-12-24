@@ -20,7 +20,7 @@ const DURATION = new RegExp(`^(${NUMBER})(ms|s)$`);
 const HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const CALL = /^([a-z]+)\((.*)\)$/;
 const BEZIER = /^cubic-bezier\(([^()]*)\)$/;
-const FAMILY_NAME = /^(?:"[^"]+"|'[^']+'|[A-Za-z][A-Za-z0-9 _-]*)$/;
+const FAMILY_NAME = /^(?:"[^"]+"|'[^']+'|-?[A-Za-z][A-Za-z0-9 _-]*)$/;
 /** A CSS-wide keyword: the value leaves the property to the page, it names no font. */
 const WIDE_KEYWORD = /^(?:inherit|initial|unset|revert|revert-layer)$/i;
 const ZERO: DimensionValue = { value: 0, unit: 'px' };
@@ -151,7 +151,7 @@ function familyOf(text: string): string[] | undefined {
  * The value of the custom property `name` (with its `--`) as a token value, or `undefined` for a
  * value that is not one: a colour (hex, rgb, hsl or oklch, read as sRGB), a single px or rem
  * length, a duration, a cubic-bezier, a shadow list, an integer weight in a name that holds
- * `weight`, or a font family list in a name that ends in `font` or `family`.
+ * `weight`, or a font family list in a name that ends in `font` or holds `family`.
  */
 export function typedValue(name: string, text: string): TypedValue | undefined {
   const color = colorOf(text);
@@ -169,7 +169,7 @@ export function typedValue(name: string, text: string): TypedValue | undefined {
     const weight = Number(text);
     return weight >= 1 && weight <= 1000 ? { type: 'fontWeight', value: weight } : undefined;
   }
-  if (['font', 'family'].includes(words.at(-1) ?? '')) {
+  if (words.at(-1) === 'font' || words.includes('family')) {
     const family = familyOf(text);
     return family === undefined ? undefined : { type: 'fontFamily', value: family };
   }
