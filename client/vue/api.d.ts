@@ -196,30 +196,45 @@ type Events<P, Emitted extends string, Emit> = {
   >;
 };
 
-type Own<C, Drawn, Emitted extends string> = Given<PropsOf<C>, keyof Slots<C, Drawn>> &
-  Events<Given<PropsOf<C>, never>, Emitted, EmitOf<C>> &
-  Omit<Slots<C, Drawn>, keyof Given<PropsOf<C>, never>> &
+/** The props the types give, and those of `Inherited` they lack, compared by their React names. */
+type Props<C, Inherited, Slotted> = Given<PropsOf<C>, Slotted> &
+  Omit<Given<Inherited, Slotted>, keyof Given<PropsOf<C>, never>>;
+
+type Own<C, Drawn, Emitted extends string, Inherited> = Props<C, Inherited, keyof Slots<C, Drawn>> &
+  Events<Props<C, Inherited, never>, Emitted, EmitOf<C>> &
+  Omit<Slots<C, Drawn>, keyof Props<C, Inherited, never>> &
   Children<SlotsOf<C>, Drawn> &
   RefAttributes<Instance<C>> & { className?: string; style?: CSSProperties };
 
 /** React's names of a field's state: a Vue component takes one only when it declares it. */
 type FieldState = 'checked' | 'defaultChecked' | 'defaultValue' | 'onChange' | 'value';
 
-export type OnReact<C, Drawn = '*', Emitted extends string = never> = FunctionComponent<
-  Own<C, Drawn, Emitted> &
+export type OnReact<
+  C,
+  Drawn = '*',
+  Emitted extends string = never,
+  Inherited = unknown,
+> = FunctionComponent<
+  Own<C, Drawn, Emitted, Inherited> &
     Omit<
       AllHTMLAttributes<HTMLElement>,
-      keyof Own<C, Drawn, Emitted> | Exclude<FieldState, keyof PropsOf<C>> | 'children'
+      | keyof Own<C, Drawn, Emitted, Inherited>
+      | Exclude<FieldState, keyof PropsOf<C> | keyof Inherited>
+      | 'children'
     >
 >;
 
 /**
  * `Drawn` names the slots the component's code draws, `*` when it may draw any, and `Emitted` the
- * events it declares, as Vue has them.
+ * events it declares, as Vue has them. `Inherited` holds the props its bases declare at run time,
+ * which its types may lack.
  */
-export declare function onReact<C, Drawn extends string = '*', Emitted extends string = never>(
-  component: C,
-): OnReact<C, Drawn, Emitted>;
+export declare function onReact<
+  C,
+  Drawn extends string = '*',
+  Emitted extends string = never,
+  Inherited = unknown,
+>(component: C): OnReact<C, Drawn, Emitted, Inherited>;
 
 /** What a composable gives, as a template sees it: a ref is its value. */
 type Seen<T> =

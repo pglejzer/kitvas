@@ -49,6 +49,7 @@ function moduleFacts(
           from,
           exported: 'default',
           props: [],
+          inherited: [],
           defaults: {},
           slots: [],
           events: ['press'],

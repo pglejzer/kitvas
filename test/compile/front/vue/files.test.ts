@@ -11,6 +11,7 @@ const component = (name: string, from: string, exported = name, slots: string[] 
   from,
   exported,
   props: [],
+  inherited: [] as VueFacts['components'][number]['inherited'],
   defaults: {},
   slots,
   events: [] as string[],
@@ -248,6 +249,40 @@ test('a component of a folder runs its own file, its types from the kit, one ask
   const use = { imports: [], consts: [], given: "(app) => app.component('tile', Own)" };
   const own = vueFiles(source, facts({ components }), [use], {}, folder);
   assert.doesNotMatch(textOf(own, 'components/app.ts') ?? '', /component1/);
+});
+
+test("a folder's component hands the props its bases declare at run time to its type, a package's does not", () => {
+  const path = 'src/ui/Field.vue';
+  const from = `../../${path}`;
+  const folder = {
+    files: [{ name: 'Field', path, asks: [], from }],
+    given: new Map<string, never>(),
+    sheets: undefined,
+  };
+  const field = {
+    ...component('Field', `C:/shop/${path}`, 'default'),
+    inherited: [
+      { name: 'model-value', types: ['String', 'Number'], required: false },
+      { name: 'open', types: ['Boolean'], required: true },
+      { name: 'items', types: ['Array', 'Object'], required: false },
+      { name: 'format', types: ['Function'], required: false },
+      { name: 'day', types: ['Date'], required: false },
+      { name: 'extra', types: [''], required: false },
+    ],
+  };
+  const lineOf = (within?: typeof folder) => {
+    const files = vueFiles(SOURCE, facts({ components: [field] }), [], {}, within);
+    return /^export .*$/m.exec(textOf(files, 'components/Field.tsx') ?? '')?.[0];
+  };
+
+  assert.equal(
+    lineOf(folder),
+    "export const Field = onReact<typeof Types, never, never, { 'model-value'?: string | number; " +
+      "'open': boolean; 'items'?: unknown[] | object; " +
+      "'format'?: { call(...args: unknown[]): unknown }['call']; 'day'?: unknown; " +
+      "'extra'?: unknown }>(Own as never);",
+  );
+  assert.equal(lineOf(), 'export const Field = onReact<typeof Own, never, never>(Own);');
 });
 
 test("a name the project's build gives wins over the folder's own, after the sheets of the application", () => {

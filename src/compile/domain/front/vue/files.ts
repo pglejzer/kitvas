@@ -138,6 +138,26 @@ function callFile(source: Source, { exported, from, kind }: VueFacts['calls'][nu
   return lines.join('\n');
 }
 
+/** What a prop declared with a constructor takes. */
+const TYPE_OF = new Map([
+  ['Boolean', 'boolean'],
+  ['String', 'string'],
+  ['Number', 'number'],
+  ['Array', 'unknown[]'],
+  ['Object', 'object'],
+  // Read off a method, so that a person may type the arguments.
+  ['Function', "{ call(...args: unknown[]): unknown }['call']"],
+]);
+
+/** The props the bases of a component declare at run time, as a type: the types may not reach a base. */
+function inheritedType({ inherited }: VueFacts['components'][number]): string {
+  const props = inherited.map(({ name, types, required }) => {
+    const type = types.map((one) => TYPE_OF.get(one) ?? 'unknown').join(' | ');
+    return `'${name}'${required ? '' : '?'}: ${type || 'unknown'}`;
+  });
+  return `{ ${props.join('; ')} }`;
+}
+
 /**
  * `components/<Name>.tsx` for each component, of two with one name the first, `components/<name>.ts`
  * for each call whose name none of them has, and `components/app.ts`. `folder`: of components that are
@@ -174,13 +194,14 @@ export function vueFiles(
           'Own as never',
         ]
       : [`${source.name} ${source.version}`, [importOf(component, 'Own')], 'Own', 'Own'];
+    const inherited = file && component.inherited.length > 0 ? `, ${inheritedType(component)}` : '';
     const lines = [
       `// Compiled from \`${component.name}\` of ${of}.`,
       ...imports,
       "import { onReact } from 'kitvas-vue';",
       "import './app';",
       '',
-      `export const ${name} = onReact<typeof ${types}, ${slots}, ${events}>(${own});`,
+      `export const ${name} = onReact<typeof ${types}, ${slots}, ${events}${inherited}>(${own});`,
       '',
     ];
     files.set(path, lines.join('\n'));

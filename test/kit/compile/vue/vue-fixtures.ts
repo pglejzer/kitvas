@@ -29,6 +29,7 @@ export const factsOf = (
     from: PACKAGE,
     exported: name,
     props: [],
+    inherited: [],
     defaults,
     slots: [],
     events: [],

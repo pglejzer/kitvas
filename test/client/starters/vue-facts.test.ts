@@ -275,6 +275,56 @@ test('slots are those the code draws by a name written out, each once, in its ba
   assert.deepEqual([held?.slots, group?.slots, item?.slots], [['*'], ['*'], ['default']]);
 });
 
+test('a slot a computed value or a method reads by its name is one it draws, and only the drawing code gives `*`', () => {
+  const [tabs, steps, bare] = read({
+    TinyTabs: {
+      extends: { computed: { first: { get: coded('get() { return this.$slots.first(); }') } } },
+      mixins: [{ methods: { drawEnd: coded("drawEnd() { return this.$slots['tab-end']; }") } }],
+      computed: { tabs: coded('tabs() { return this.$slots.default().filter(isTab); }') },
+      methods: { all: coded('all() { return collect(this.$slots, this); }') },
+      render: coded('render() { return h("div", this.tabs); }'),
+    },
+    TinySteps: {
+      methods: { pass: coded('pass() { return collect(this.$slots); }') },
+      render: coded('render() { return h("ol", this.items); }'),
+    },
+    // Its render draws nothing, whatever a method of it reads.
+    TinyBare: {
+      methods: { mark: coded('mark() { return this.$slots.mark; }') },
+      render: coded('function render() { return null; }'),
+    },
+  }).components;
+
+  assert.deepEqual(tabs?.slots.toSorted(), ['default', 'first', 'tab-end']);
+  assert.deepEqual(steps?.slots, []);
+  assert.deepEqual(bare?.slots.toSorted(), ['default', 'mark']);
+});
+
+test('the props a base or a mixin declares are kept with their run-time types, its own are not', () => {
+  const [field, plain] = read({
+    TinyField: {
+      extends: {
+        extends: { props: { name: String, size: { type: Number } } },
+        props: { modelValue: null, name: { type: [String, Number], required: true } },
+      },
+      mixins: [{ props: { open: Boolean, day: Date } }, { props: ['extra'] }],
+      props: { label: String },
+      setup,
+    },
+    TinyPlain: { props: { label: String }, setup },
+  }).components;
+
+  assert.deepEqual(field?.inherited, [
+    { name: 'name', types: ['String', 'Number'], required: true },
+    { name: 'size', types: ['Number'], required: false },
+    { name: 'modelValue', types: [''], required: false },
+    { name: 'open', types: ['Boolean'], required: false },
+    { name: 'day', types: ['Date'], required: false },
+    { name: 'extra', types: [''], required: false },
+  ]);
+  assert.deepEqual(plain?.inherited, []);
+});
+
 test('events are every declared one, a list or an object of them, in its bases too', () => {
   const [card, row, tag] = read({
     TinyCard: {

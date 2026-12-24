@@ -133,10 +133,22 @@ function codeOf(value: unknown): string[] {
   ];
 }
 
+/** The text of the computed values and methods of a component and its bases. */
+const calledOf = (value: object): string =>
+  [value as Fields, ...basesOf(value)]
+    .flatMap(({ computed, methods }) => [computed, methods])
+    .filter(isRecord)
+    .flatMap((group) => Object.values(group))
+    .map((one) => (isRecord(one) ? one.get : one))
+    .filter((one) => typeof one === 'function')
+    .map(String)
+    .join('\n');
+
 /**
  * The slots a component's code draws by a name written out, each once, and `*` where it hands its
  * slots on or reads one by a name it works out: any may be drawn. What a component holds that draws
- * nothing itself is for the parent that reads it.
+ * nothing itself is for the parent that reads it. Its computed values and methods give names only:
+ * a method may hand the slots on to look at them.
  */
 function slotsOf(value: object): string[] {
   const functions = codeOf(value);
@@ -145,6 +157,10 @@ function slotsOf(value: object): string[] {
   for (const form of [RENDERED_SLOT, READ_SLOT, KEYED_SLOT]) {
     for (const match of code.matchAll(form)) names.add(match.groups?.name ?? '');
     code = code.replaceAll(form, '');
+  }
+  const called = calledOf(value);
+  for (const form of [READ_SLOT, KEYED_SLOT]) {
+    for (const match of called.matchAll(form)) names.add(match.groups?.name ?? '');
   }
   const handsOn = /(?<!\w)slots\b/.test(code.replaceAll(DECLARED_SLOTS, ''));
   const handsWhole = (one: string): boolean => HANDS_CONTEXT.test(one) || HANDS_INSTANCE.test(one);
@@ -155,6 +171,19 @@ function slotsOf(value: object): string[] {
 
 const isBoolean = (type: unknown): boolean =>
   type === Boolean || (Array.isArray(type) && type.includes(Boolean));
+
+/** The props a component's bases and mixins declare, with the names of their types. */
+function inheritedOf(value: object): VueFacts['components'][number]['inherited'] {
+  const { extends: base, mixins } = value as Fields;
+  return Array.from(declaredOf({ extends: base, mixins }, 'props'), ([name, rule]) => {
+    const type = isRecord(rule) ? rule.type : rule;
+    return {
+      name,
+      types: [type].flat().map((one) => (typeof one === 'function' ? one.name : '')),
+      required: isRecord(rule) && rule.required === true,
+    };
+  });
+}
 
 function componentOf(
   name: string,
@@ -179,6 +208,7 @@ function componentOf(
     from,
     exported,
     props: [...declared.keys()],
+    inherited: inheritedOf(value),
     defaults,
     slots: slotsOf(value),
     events: [...declaredOf(value, 'emits').keys()],

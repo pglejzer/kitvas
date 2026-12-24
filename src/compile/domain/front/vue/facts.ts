@@ -10,6 +10,8 @@ export type VueFacts = {
     exported: string;
     /** Every prop it declares at run time, its `extends` and `mixins` counted, as declared. */
     props: string[];
+    /** Those its `extends` and `mixins` declare, with the names of the constructors each takes; '' where it names none. */
+    inherited: { name: string; types: string[]; required: boolean }[];
     /** The defaults that are plain values. */
     defaults: Record<string, string | number | boolean>;
     /** The slots its code draws by a name written out, its `extends` and `mixins` counted; `*` when it may draw any. */

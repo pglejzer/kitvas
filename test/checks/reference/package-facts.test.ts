@@ -31,6 +31,7 @@ const ANSWER = {
       from: 'tiny',
       exported: 'default',
       props: ['tone'],
+      inherited: [{ name: 'tone', types: ['String'], required: false }],
       defaults: { tone: 'quiet' },
       slots: ['menu'],
       events: ['hide'],

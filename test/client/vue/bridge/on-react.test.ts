@@ -4,11 +4,13 @@ import type { ComponentProps, FunctionComponent, JSX, ReactElement, ReactNode } 
 import {
   type ComponentOptions,
   type DefineComponent,
+  defineComponent,
   Fragment,
   type FunctionalComponent,
   h,
   type InputHTMLAttributes,
   isVNode,
+  type SlotsType,
   type VNode,
   type VNodeChild,
 } from 'vue';
@@ -143,6 +145,17 @@ test('the types of `onReact` name props, events and slots as React does', () => 
   const tag: ComponentProps<OnReact<Tag>> = { label: 'New', title: 'x' };
   const keepsItsType: number extends (typeof tag)['label'] ? false : true = true;
   assert.deepEqual([input.label, tag.label, keepsItsType], ['Name', 'New', true]);
+});
+
+test('a slot the option `slots` names is a function of its data, and the children stay', () => {
+  const Listed = defineComponent({
+    slots: Object as SlotsType<{ item(scope: { seed: { name: string }; at?: number }): unknown }>,
+  });
+  const listed: ComponentProps<OnReact<typeof Listed, 'item' | 'default'>> = {
+    item: ({ seed, at }) => seed.name.repeat(at ?? 1),
+    children: 'Text',
+  };
+  assert.equal(listed.children, 'Text');
 });
 
 type Table = DefineComponent<{ columns: { key: string; render?: (row: string) => VNodeChild }[] }>;

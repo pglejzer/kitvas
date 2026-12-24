@@ -93,6 +93,28 @@ const project = tempProject(['vue'], {
     "export const Shelf = onReact<typeof Bare, 'heading' | 'menu'>(Bare);",
     '',
   ].join('\n'),
+  'kit/Field.tsx': [
+    "import { onReact } from 'kitvas-vue';",
+    "import type { DefineComponent } from 'vue';",
+    '',
+    "declare const Own: DefineComponent<{ tone?: 'calm' | 'loud'; rowSize?: number }>;",
+    'export const Field = onReact<',
+    '  typeof Own,',
+    "  'label',",
+    "  'update:modelValue',",
+    "  { 'tone'?: string; 'row-size'?: string; 'modelValue'?: string; 'label'?: string;",
+    "    'value': number; 'format'?: { call(...args: unknown[]): unknown }['call'] }",
+    '>(Own);',
+    '',
+  ].join('\n'),
+  'field/src/tsx/index.tsx': [
+    "import { Field } from '@kit';",
+    '',
+    'export const right = <Field value={1} format={(at: number) => at.toFixed()} />;',
+    'export const wrong = <Field value={1} modelValue={2} />;',
+    'export const wrongToo = <Field />;',
+    '',
+  ].join('\n'),
   'kit/Drawer.tsx': [
     "import { onReact } from 'kitvas-vue';",
     "import type { DefineComponent } from 'vue';",
@@ -254,6 +276,40 @@ test('a prop of words that a slot shares its name with takes both, and a slot on
   const shelf = typesOf('Shelf');
   assert.equal(shelf.get('heading')?.node, true);
   assert.equal(shelf.get('menu')?.element, true);
+});
+
+test('a prop only the run knows is taken with its type, and one the types know keeps its own', async () => {
+  const read = createTypeReader({ roots: [PLUGIN_ROOT] })(project, undefined, project);
+  const { exports } = await read({ kind: 'repo', modules: ['kit/Field.tsx'] });
+  const props = exports[0]?.signatures.at(-1) ?? [];
+  const prop = (name: string) => props.find((one) => one.name === name);
+  assert.deepEqual([prop('tone')?.type.literals, prop('tone')?.type.kinds], [['calm', 'loud'], []]);
+  // One prop, however its name is spelled.
+  assert.deepEqual(prop('rowSize')?.type.kinds, ['number']);
+  assert.deepEqual(
+    [prop('modelValue')?.type.kinds, prop('modelValue')?.optional],
+    [['string'], true],
+  );
+  assert.equal(prop('onUpdateModelValue')?.takes, '(value: string) => void');
+  assert.equal(prop('label')?.type.node, true);
+  // A name of a field's state counts as declared.
+  assert.deepEqual([prop('value')?.type.kinds, prop('value')?.optional], [['number'], false]);
+  assert.deepEqual(prop('format')?.type.kinds, ['callable']);
+
+  const workingDir = join(project, 'field');
+  const messages = await createTscChecker({ roots: [PLUGIN_ROOT] }).check({
+    workingDir,
+    entry: join(workingDir, 'src', 'tsx', 'index.tsx'),
+    kitEntry: join(project, 'kit', 'Field.tsx'),
+    project,
+  });
+  assert.deepEqual(
+    messages.map((message) => [message.file, message.line]),
+    [
+      ['src/tsx/index.tsx', 4],
+      ['src/tsx/index.tsx', 5],
+    ],
+  );
 });
 
 test('a component takes children where its types or its code draw them, or neither can say', async () => {
