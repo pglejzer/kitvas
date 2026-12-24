@@ -25,7 +25,8 @@ function isLabel(node: Node, key: string): boolean {
   return key === 'label' || key === 'exported' || key.endsWith('Comments');
 }
 
-function childrenOf(node: Node): Node[] {
+/** The parts of `node` that are more than a name of something. */
+export function childrenOf(node: Node): Node[] {
   const entries: [string, unknown][] = Object.entries(node);
   return entries.flatMap(([key, value]) => {
     if (isLabel(node, key)) return [];
@@ -66,7 +67,8 @@ function cutsOf(object: ObjectNode): Edit[] {
     : [...cuts, { start: endOf(last), end: endOf(end), text: '' }];
 }
 
-type Constants = Map<string, Node>;
+/** What a constant a validator may name is given, by its name in the file. */
+export type Constants = { get: (name: string) => Node | undefined };
 
 /** `as const` and `satisfies` say nothing of the value they follow. */
 const bare = (node: Node | undefined): Node | undefined =>
@@ -78,7 +80,7 @@ const isName = (node: Node, name: string): boolean =>
   node.type === 'Identifier' && node.name === name;
 
 /** A string or a number written out, `-1` too. */
-function literalOf(node: Node | null | undefined): string | number | undefined {
+export function literalOf(node: Node | null | undefined): string | number | undefined {
   if (node?.type === 'StringLiteral' || node?.type === 'NumericLiteral') return node.value;
   if (node?.type !== 'UnaryExpression' || node.operator !== '-') return undefined;
   return node.argument.type === 'NumericLiteral' ? -node.argument.value : undefined;
@@ -94,7 +96,7 @@ function calledOn(node: Node, method: string): { object: Node; argument: Node } 
   return { object: callee.object, argument };
 }
 
-/** The keys of a constant object of the file; one that is not written out has no name. */
+/** The keys of a constant object; one that is not written out has no name. */
 function keysOf(name: Node, constants: Constants): (string | undefined)[] | undefined {
   const object = name.type === 'Identifier' ? bare(constants.get(name.name)) : undefined;
   return object?.type === 'ObjectExpression' ? object.properties.map(keyOf) : undefined;
@@ -123,7 +125,7 @@ function lookedUp(test: Node, value: string, constants: Constants) {
   return call && isName(call.argument, value) ? heldBy(call.object, constants) : undefined;
 }
 
-/** The values a validator accepts, when all it does is look its value up in a list of the file. */
+/** The values a validator accepts, when all it does is look its value up in a constant list. */
 function acceptedBy(member: Node, constants: Constants): (string | number)[] | undefined {
   const made = member.type === 'ObjectProperty' ? member.value : member;
   if (
@@ -151,9 +153,16 @@ const literalType = (value: string | number): string =>
         .slice(1, -1)
         .replaceAll("'", () => "\\'")}'`;
 
+/** `as PropType<…>` after the runtime `type` of a prop. */
+const typedAs = (type: Node, text: string): Edit => ({
+  start: endOf(type),
+  end: endOf(type),
+  text: ` as PropType<${text}>`,
+});
+
 /**
- * `as PropType<…>` after the `type` of a prop whose validator names the strings or numbers it
- * takes: the validator itself is cut, and TypeScript reads the values from the type.
+ * The type of a prop whose validator names the strings or numbers it takes: the validator itself is
+ * cut, and TypeScript reads the values from the type.
  */
 function valuesType(object: ObjectNode, constants: Constants): Edit[] {
   const type = memberOf(object, 'type');
@@ -164,20 +173,20 @@ function valuesType(object: ObjectNode, constants: Constants): Edit[] {
     (kind) => kind?.type === 'Identifier' && /^(?:String|Number)$/.test(kind.name),
   );
   const values = isPlain ? acceptedBy(validator, constants) : undefined;
-  if (values === undefined) return [];
-  const union = values.map(literalType).join(' | ');
-  return [{ start: endOf(type), end: endOf(type), text: ` as PropType<${union}>` }];
+  return values === undefined ? [] : [typedAs(type, values.map(literalType).join(' | '))];
 }
 
 /**
  * The text of `root`, a node of `text`; `rebased` gives a module's name as the new file writes it,
- * and `constants` what a validator's list may be named by.
+ * `constants` what a validator's list may be named by, and `shapes` the type of what a prop holds,
+ * by the node of its runtime `type`.
  */
 export function copied(
   root: Node,
   text: string,
   rebased: (specifier: string) => string,
   constants: Constants = new Map(),
+  shapes: Map<Node, string> = new Map(),
 ): Copied {
   const names = new Set<string>();
   const values = new Set<string>();
@@ -187,6 +196,11 @@ export function copied(
     if (node.type === 'Identifier') {
       names.add(node.name);
       if (!isType) values.add(node.name);
+    }
+    const shape = shapes.get(node);
+    if (shape !== undefined) {
+      names.add('PropType');
+      edits.push(typedAs(node, shape));
     }
     const module =
       node.type === 'TSImportType'
@@ -201,9 +215,9 @@ export function copied(
     if (node.type === 'ObjectExpression') {
       const typed = valuesType(node, constants);
       if (typed.length > 0) names.add('PropType');
-      // Before the cuts: one that takes the validator out starts where the type ends.
-      edits.push(...typed, ...cutsOf(node));
       for (const member of node.properties) if (!runs(member)) visit(member, isType);
+      // The cuts last: one that takes out what follows the type starts where the type ends.
+      edits.push(...typed, ...cutsOf(node));
       return;
     }
     for (const child of childrenOf(node)) visit(child, isType);

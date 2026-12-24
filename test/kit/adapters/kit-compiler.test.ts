@@ -108,9 +108,10 @@ defineSlots<{ default(): unknown }>();
 const TONES = ['neutral', 'info'];
 defineProps({
   tone: { type: String, default: 'info', validator: (value) => TONES.includes(value) },
+  seed: { type: Object, required: true },
 });
 </script>
-<template><b /></template>
+<template><b>{{ seed.maker.name }}</b></template>
 `,
     'kit/components/Tag.tsx': [
       "import type Types from '../generated/vue/src/ui/Tag.vue';",
@@ -147,6 +148,9 @@ defineProps({
   // A runtime prop takes the values its validator asks a list for.
   const tone = propsOf('Tag').find((prop) => prop.name === 'tone');
   assert.deepEqual([...(tone?.type.literals ?? [])].sort(), ['info', 'neutral']);
+  // One that says only `Object` takes the shape the template reads off it.
+  const seed = propsOf('Tag').find((prop) => prop.name === 'seed');
+  assert.equal(seed?.takes, '{ maker: { name: unknown; }; }');
   const props = propsOf('Field');
   const optional = (name: string) => props.find((prop) => prop.name === name)?.optional;
   assert.deepEqual(

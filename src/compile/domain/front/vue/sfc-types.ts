@@ -1,13 +1,15 @@
 // The types file of a `.vue` file: what the component declares, as a module TypeScript reads. It
 // holds the declarations its props, events and slots reach, and none of the code it runs.
 
-import { copied } from './copied.ts';
+import { type Constants, copied } from './copied.ts';
+import { shapesOf } from './reads.ts';
 import {
   type Block,
   constantsOf,
   defaultExport,
   docOf,
   keyOf,
+  keyText,
   type Macro,
   macrosOf,
   memberOf,
@@ -27,9 +29,6 @@ const DEFAULTED =
   'type KitvasDefaulted<P, K> = P extends unknown\n  ? Omit<P, K & keyof P> & Partial<Pick<P, K & keyof P>>\n  : never;';
 /** Events are declared as calls or as a record of what each hands over. */
 const EMIT = 'type KitvasEmit<E> = E extends (...args: never) => unknown ? E : EmitFn<E>;';
-
-const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
-const keyText = (name: string): string => (IDENTIFIER.test(name) ? name : `'${name}'`);
 
 /** The names a statement of a script declares. */
 function declaredBy(statement: Statement): string[] {
@@ -55,16 +54,45 @@ const isOffered = (statement: Statement): boolean =>
   statement.type === 'ExportNamedDeclaration' &&
   (statement.exportKind === 'type' || statement.declaration?.type === 'TSEnumDeclaration');
 
+/** What the constant `name` of the module an import names is given. */
+type ConstantOf = (specifier: string, name: string) => Node | undefined;
+
+/** The constants of the file and those it imports by name; a module is read when one is asked for. */
+function constantsIn(sfc: Sfc, constantOf: ConstantOf): Constants {
+  const own = constantsOf(sfc.blocks);
+  const imported = (name: string): Node | undefined => {
+    for (const statement of sfc.blocks.flatMap(({ body }) => body)) {
+      if (statement.type !== 'ImportDeclaration') continue;
+      for (const one of statement.specifiers) {
+        if (one.type !== 'ImportSpecifier' || one.local.name !== name) continue;
+        const { imported: given } = one;
+        return constantOf(
+          statement.source.value,
+          given.type === 'Identifier' ? given.name : given.value,
+        );
+      }
+    }
+    return undefined;
+  };
+  return { get: (name) => own.get(name) ?? imported(name) };
+}
+
 /**
  * The text of the types file of `path`, a file from the project's root. `rebased` gives a module's
  * name in an import of it as the types file writes it.
  */
-export function sfcTypes(path: string, sfc: Sfc, rebased: (specifier: string) => string): string {
+export function sfcTypes(
+  path: string,
+  sfc: Sfc,
+  rebased: (specifier: string) => string,
+  constantOf: ConstantOf,
+): string {
   const names = new Set<string>();
   const values = new Set<string>();
-  const constants = constantsOf(sfc);
+  const constants = constantsIn(sfc, constantOf);
+  const shapes = shapesOf(sfc);
   const copy = (node: Node, { text }: Block): string => {
-    const piece = copied(node, text, rebased, constants);
+    const piece = copied(node, text, rebased, constants, shapes);
     for (const name of piece.names) names.add(name);
     for (const name of piece.values) values.add(name);
     return piece.text;

@@ -23,6 +23,8 @@ export type Sfc = {
   generic: Block | undefined;
   /** Each name the template looks up when it runs, were nothing of the scripts in its reach. */
   asked: string[];
+  /** The template as the module Vue makes of it: a name of the scripts is a member of `_ctx`. */
+  drawn: Statement[];
 };
 
 type Plugins = NonNullable<VueSfc.SFCScriptCompileOptions['babelParserPlugins']>;
@@ -39,7 +41,11 @@ function blockOf(compiler: SfcCompiler, text: string, lang: string | undefined):
 
 const LOOKED_UP = /_resolveComponent\("([^"]+)"/g;
 
-function askedOf(compiler: SfcCompiler, path: string, source: string): string[] {
+function templateOf(
+  compiler: SfcCompiler,
+  path: string,
+  source: string,
+): Pick<Sfc, 'asked' | 'drawn'> {
   const { code, errors } = compiler.compileTemplate({
     source,
     filename: path,
@@ -48,7 +54,10 @@ function askedOf(compiler: SfcCompiler, path: string, source: string): string[] 
   });
   const [error] = errors;
   if (error !== undefined) throw typeof error === 'string' ? new Error(error) : error;
-  return [...code.matchAll(LOOKED_UP)].map(([, name = '']) => name);
+  return {
+    asked: [...code.matchAll(LOOKED_UP)].map(([, name = '']) => name),
+    drawn: blockOf(compiler, code, 'ts').body,
+  };
 }
 
 /** Reads the text of the file `path`; throws the compiler's error when it does not parse. */
@@ -74,12 +83,15 @@ export function parseSfc(compiler: SfcCompiler, path: string, text: string): Sfc
         ? blockOf(compiler, `function given<${generic}>() {}`, 'ts')
         : undefined,
     // A template in another language than HTML is not read.
-    asked:
-      template === null || template.lang !== undefined
-        ? []
-        : askedOf(compiler, path, template.content),
+    ...(template === null || template.lang !== undefined
+      ? { asked: [], drawn: [] }
+      : templateOf(compiler, path, template.content)),
   };
 }
+
+const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
+/** A name as a member of an object is written. */
+export const keyText = (name: string): string => (IDENTIFIER.test(name) ? name : `'${name}'`);
 
 /** The name of a member written out in an object. */
 export function keyOf(member: Node): string | undefined {
@@ -105,9 +117,9 @@ export function objectOf(node: Node | null | undefined): ObjectNode | undefined 
 }
 
 /** What each `const` of the scripts is given, by its name. */
-export const constantsOf = (sfc: Sfc): Map<string, Node> =>
+export const constantsOf = (blocks: Block[]): Map<string, Node> =>
   new Map(
-    sfc.blocks.flatMap(({ body }) =>
+    blocks.flatMap(({ body }) =>
       body.flatMap((statement) => {
         const node =
           statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
@@ -118,6 +130,21 @@ export const constantsOf = (sfc: Sfc): Map<string, Node> =>
       }),
     ),
   );
+
+/** What the `const` `name` of the script file `path` is given; none when the file does not parse. */
+export function constantIn(
+  compiler: SfcCompiler,
+  path: string,
+  text: string,
+  name: string,
+): Node | undefined {
+  try {
+    const script = blockOf(compiler, text, path.endsWith('.ts') ? 'ts' : 'js');
+    return constantsOf([script]).get(name);
+  } catch {
+    return undefined;
+  }
+}
 
 /** `export default …` of the plain script. */
 export const defaultExport = (sfc: Sfc) =>

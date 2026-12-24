@@ -4,6 +4,7 @@
 import { joined } from '../angular/carry/packs.ts';
 import { kitName } from './files.ts';
 import {
+  constantIn,
   defaultExport,
   keyOf,
   macrosOf,
@@ -112,6 +113,9 @@ function wordsOf(sfc: Sfc): VueFolder['components'][number]['words'] {
   return { description: description ?? '', props };
 }
 
+/** What an import may leave out of the name of a script file, in the order it is tried. */
+const SCRIPT_ENDS = ['', '.ts', '.js', '.mjs', '/index.ts', '/index.js'];
+
 /** The name of the file `target` in an import of the file `from`, both absolute. */
 function between(from: string, target: string): string {
   const folder = from.split('/').slice(0, -1);
@@ -150,16 +154,31 @@ export function readVueFolder(request: VueFolderRequest): VueFolder {
     // Known before it is written: two files may reach each other.
     types.set(path, '');
     const from = inKit(`generated/vue/${path}.ts`);
+    const ownFile = (specifier: string): string | undefined =>
+      specifier.startsWith('.') ? joined(`${project}/${path}`, specifier) : undefined;
+    /** The files of the project an import may name, from its root. */
+    const targets = (specifier: string): string[] =>
+      [ownFile(specifier) ?? aliased(specifier)]
+        .flat()
+        .filter((target) => target.startsWith(`${project}/`))
+        .map((target) => target.slice(project.length + 1));
     const rebased = (specifier: string): string => {
-      const own = specifier.startsWith('.') ? joined(`${project}/${path}`, specifier) : undefined;
-      const component = (own === undefined ? aliased(specifier) : [own])
-        .filter((target) => target.endsWith('.vue') && target.startsWith(`${project}/`))
-        .map((target) => target.slice(project.length + 1))
+      const component = targets(specifier)
+        .filter((target) => target.endsWith('.vue'))
         .find(write);
       if (component !== undefined) return between(from, inKit(`generated/vue/${component}`));
+      const own = ownFile(specifier);
       return own === undefined ? specifier : between(from, own);
     };
-    types.set(path, sfcTypes(path, sfc, rebased));
+    const constantOf = (specifier: string, name: string): Node | undefined => {
+      const files = targets(specifier).flatMap((target) => SCRIPT_ENDS.map((end) => target + end));
+      for (const file of files.filter((one) => /\.(?:ts|js|mjs)$/.test(one))) {
+        const text = read(file);
+        if (text !== undefined) return constantIn(compiler, file, text, name);
+      }
+      return undefined;
+    };
+    types.set(path, sfcTypes(path, sfc, rebased, constantOf));
     return true;
   };
 
