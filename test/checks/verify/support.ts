@@ -263,7 +263,7 @@ export const report = (over: Partial<InspectReport> = {}): InspectReport => ({
   // Every variable the page reads resolves, unless a test says otherwise.
   unresolved: 0,
   lightness: 1,
-  counts: { spacing: [], radii: [], shadows: [] },
+  counts: { spacing: [], radii: [], shadows: [], sizes: [] },
   matched: [],
   stays: [],
   images: 0,

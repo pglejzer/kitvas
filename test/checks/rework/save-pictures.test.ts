@@ -50,7 +50,7 @@ function setup(
         facts: page([], { viewport: [input.width, input.height], scrollWidth: input.width }),
         inventory: [],
         pictures,
-        counts: { spacing: [], radii: [], shadows: [] },
+        counts: { spacing: [], radii: [], shadows: [], sizes: [] },
         modules: [],
         viewportMeta: true,
       }),

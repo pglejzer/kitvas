@@ -104,7 +104,7 @@ A `kit` sub-command that needs an id and gets none, or an unknown sub-command, i
 | `--only` | `verify` | component names, comma separated | all | Only these components go through render, look and original. The record of the run stays the last whole run. |
 | `--current` | `verify` | component names, comma separated | none | Components that were looked at against the project and needed no change. |
 | `--theme` | `colors` | a theme of the kit | none | Shows each colour's new value and opens every example in this theme. A theme the kit lacks is a usage error that names its themes. |
-| `--draft` | `scale` | a draft made by `rework new` | none | Adds the spacing, radii and shadows measured on that draft's original. |
+| `--draft` | `scale` | a draft made by `rework new` | none | Adds the spacing, sizes of type, radii and shadows measured on that draft's original. |
 
 ### Sources of kit new
 
@@ -126,7 +126,7 @@ A source of another shape is a usage error. A folder may be written with `\`, a 
 
 ### kit scale
 
-`kit scale <id> [--draft <slug>]` draws every example of the kit once and counts the spacing, radii and shadows its styles use. With `--draft` it adds those of the original of a rework. A value counts at three uses. It prints, per group (space, radius, shadow), how many the kit has and the values in use, and the tokens it would add; `--json` answers `groups` and `tokens`. A group the kit has is left alone. A kit styled with Tailwind classes answers `classes: true` and no tokens, and opens no browser. Without a browser the command fails with `BROWSER_MISSING`.
+`kit scale <id> [--draft <slug>]` draws every example of the kit once and counts the spacing, sizes of type, radii and shadows its styles use. With `--draft` it adds those of the original of a rework. A value counts at three uses. It prints, per group (space, fontSize, radius, shadow), how many the kit has and the values in use, and the tokens it would add; `--json` answers `groups` and `tokens`. A group the kit has is left alone. A kit styled with Tailwind classes answers `classes: true` and no tokens, and opens no browser. Without a browser the command fails with `BROWSER_MISSING`.
 
 ### kit colors
 

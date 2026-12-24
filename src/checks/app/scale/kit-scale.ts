@@ -1,10 +1,10 @@
-// Use case: `kitvas kit scale`. The spacing, radii and shadows the kit's drawn examples use, counted
-// by value (plus those of a rework's original when a draft is named), and the tokens the kit lacks
-// of them. A kit styled with utility classes has no such tokens to give: it says so, and no browser
-// is opened.
+// Use case: `kitvas kit scale`. The spacing, sizes of type, radii and shadows the kit's drawn
+// examples use, counted by value (plus those of a rework's original when a draft is named), and the
+// tokens the kit lacks of them. A kit styled with utility classes has no such tokens to give: it
+// says so, and no browser is opened.
 
 import type { DraftStore } from '../../../drafts/index.ts';
-import { requireKit } from '../../../kit/index.ts';
+import { cssVarName, requireKit } from '../../../kit/index.ts';
 import { KitvasError, type Translate } from '../../../shared/index.ts';
 import { proposeScale, type ScaleGroup } from '../../domain/scan/scale.ts';
 import { type StyleCounts, sumCounts } from '../../domain/scan/style-counts.ts';
@@ -47,5 +47,6 @@ export async function kitScale(
   }
   const reports = await inspectExamples(deps, project, id, { counts: true });
   const counts = sumCounts([...reports.map(({ report }) => report.counts), ...original]);
-  return { id, examples: reports.length, classes: false, ...proposeScale(counts, loaded.tokens) };
+  const tokens = loaded.tokens.map(({ path, type }) => ({ name: cssVarName(path), type }));
+  return { id, examples: reports.length, classes: false, ...proposeScale(counts, tokens) };
 }

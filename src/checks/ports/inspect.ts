@@ -39,7 +39,7 @@ export type Inspect = {
    * field of `#root`; `fire` makes the page fire each listener and observer a kit component gave it.
    */
   act?: Act;
-  /** Count the spacing, radii and shadows of what `#root` draws (`InspectReport.counts`). */
+  /** Count the spacing, radii, shadows and sizes of type of what `#root` draws (`InspectReport.counts`). */
   counts?: true;
   /** Selectors to look for under the body (`InspectReport.matched`). */
   matches?: readonly string[];

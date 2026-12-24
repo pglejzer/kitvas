@@ -78,7 +78,7 @@ If `schema`, `imports` and `types` passed, offer to use the kit for the project,
 
 If one of the three failed after two rounds, do not run `kit use`. Tell the user which issues remain and ask as in step 10.
 
-For a kit whose styles are not Tailwind classes, ask last whether the kit has the spacing steps, radii and shadows its examples use: read `${CLAUDE_PLUGIN_ROOT}/skills/compose/kit-lacks.md` and follow its part on `kit scale`, and add what the person says yes to before the report. Say in the report what was added.
+For a kit whose styles are not Tailwind classes, ask last if the kit has the spacing, type sizes, radii and shadows its examples use: read `${CLAUDE_PLUGIN_ROOT}/skills/compose/kit-lacks.md` and follow its part on `kit scale`, and add what the person says yes to before the report. Say in the report what was added.
 
 ## 12. Report
 

@@ -96,7 +96,7 @@ export type SurveyReport =
       facts: PageFacts;
       inventory: InventoryItem[];
       pictures: PagePicture[];
-      /** The spacing, radii and shadows the page uses, counted by value. */
+      /** The spacing, radii, shadows and sizes of type the page uses, counted by value. */
       counts: StyleCounts;
       /** The cards, list rows and panels of the page; [] when not asked. */
       modules: PageModule[];

@@ -62,7 +62,7 @@ test('what writeBefore writes, readBefore reads back', () => {
     inventory: { items: [{ kind: 'price', text: '$1,299.00', width: 390, read: 'measured' }] },
     problems: problemsOf(findings),
     protected: { confirmed: true, items: [{ id: 'price-1', kind: 'price', find: '$1,299.00' }] },
-    counts: { spacing: [{ value: '8px', count: 4 }], radii: [], shadows: [] },
+    counts: { spacing: [{ value: '8px', count: 4 }], radii: [], shadows: [], sizes: [] },
     modules: [CARD_MODULE],
   };
   writeBefore(store, 'page', before);

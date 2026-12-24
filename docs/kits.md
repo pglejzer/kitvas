@@ -258,7 +258,7 @@ A whole `kit verify` compares its issues with the last whole run. kitvas keeps t
 | `kit component <Name> [id]` | Props, defaults, examples and accessibility notes. |
 | `kit css [id]` | The token sheet: the base, then each theme. |
 | `kit build [id]`, `kit previews [id]` | The kit page's catalog, and the pictures the editor's Insert pane shows. |
-| `kit scale <id> [--draft <slug>]` | Measures the spacing, radii and shadows the kit's examples use (and those of a rework's original) and proposes the steps the kit lacks, as tokens to add to the project's additions. A Tailwind kit proposes none. |
+| `kit scale <id> [--draft <slug>]` | Measures the spacing, sizes of type, radii and shadows the kit's examples use (and those of a rework's original) and proposes the steps the kit lacks, as tokens to add to the project's additions. A Tailwind kit proposes none. |
 | `kit new <id> --from <source>` | Writes a skeleton. It does not validate. |
 | `kit compile`, `kit brief` | Compiled kits, above. |
 | `kit scan`, `kit images`, `kit crop` | Website and screenshot sources, above. |
