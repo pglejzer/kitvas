@@ -111,6 +111,37 @@ test("the word of the host stands in the host's row and in nobody else's", () =>
   assert.ok(lines()[0]?.includes('comments.hostAway'));
 });
 
+/** The buttons at the end of a row. */
+const actions = (row: Fake | undefined): Fake[] =>
+  row?.children.find((child) => child.className === 'share-do')?.children ?? [];
+
+test("Follow stands in the host's row ahead of Show, and in nobody else's", () => {
+  const { people, rows } = setup();
+  people.paint([person('host', 'Nina', 0), person('t', 'Tom', 2)], 'me');
+  const [host, other] = rows.children.map(actions);
+  assert.deepEqual(
+    host?.map((button) => button.textContent),
+    ['guest.follow', 'guest.show'],
+  );
+  assert.equal(host?.[0], people.follow as unknown as Fake);
+  assert.deepEqual(
+    other?.map((button) => button.textContent),
+    ['guest.show'],
+  );
+});
+
+test("the host's row drawn again holds the same Follow; a host who is away has none", () => {
+  const { people, rows } = setup();
+  const nina = person('host', 'Nina', 0);
+  people.paint([nina], 'me');
+  const first = rows.children[0];
+  people.paint([{ ...nina, name: 'Nora' }], 'me');
+  assert.notEqual(rows.children[0], first);
+  assert.equal(actions(rows.children[0])[0], people.follow as unknown as Fake);
+  people.paint([{ ...nina, state: 'away' }], 'me');
+  assert.deepEqual(actions(rows.children[0]), []);
+});
+
 test('a host whose name is that word has it once', () => {
   const { people, rows } = setup();
   // With no block of texts the word reads as its key.

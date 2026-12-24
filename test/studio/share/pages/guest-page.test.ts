@@ -97,13 +97,6 @@ test("the host's view has a button that is off at first, ahead of the other acti
   assert.ok(actions.startsWith(`${button}${escapeHtml(t('studio.guest.view'))}</button>`), actions);
 });
 
-test("the bar's middle has Follow, not pressed at first", () => {
-  const title = escapeHtml(t('studio.guest.follow.title'));
-  const button = `<button type="button" class="k-btn" data-guest="follow" aria-pressed="false" title="${title}">${escapeHtml(t('studio.guest.follow'))}</button>`;
-  const middle = /<div class="k-bar-mid">(.*?)<\/div>/.exec(render())?.[1] ?? '';
-  assert.ok(middle.endsWith(button), middle);
-});
-
 test("the bar's logo is the brand's", () => {
   assert.ok(render().includes('class="k-logo k-logo-brand"'));
 });

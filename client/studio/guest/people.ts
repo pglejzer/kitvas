@@ -1,6 +1,6 @@
 // Who is in, on a guest's page: the bar's discs, the count of the bottom bar, and the list both
-// open, with "Show" for somebody else who is here, and the guest's own name under the list. A name
-// is a stranger's text: text alone.
+// open, with "Show" for somebody else who is here and "Follow" for the host, and the guest's own
+// name under the list. A name is a stranger's text: text alone.
 
 import { cleanName } from '../../../src/shared/values/said.ts';
 import type { Person } from '../../../src/shared/values/share.ts';
@@ -56,6 +56,19 @@ export function mountGuestPeople(parts: {
     asked = false;
   }
 
+  function rowButton(text: string): HTMLButtonElement {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'k-btn k-btn-sm';
+    button.textContent = text;
+    return button;
+  }
+
+  // One Follow for the page: each new row of the host's takes it, with its listener and its state.
+  const followHost = rowButton(words('guest.follow'));
+  followHost.title = words('guest.follow.title');
+  followHost.setAttribute('aria-pressed', 'false');
+
   async function show(who: string, name: string): Promise<void> {
     parts.said.textContent = '';
     if (await parts.show(who)) parts.list.hidePopover();
@@ -75,20 +88,19 @@ export function mountGuestPeople(parts: {
     const called = mine ? words('guest.you') : name;
     item.append(whoOf(name, person.tone, state, 'k-meta', called));
     if (mine || !here) return item;
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'k-btn k-btn-sm';
-    button.textContent = words('guest.show');
+    const button = rowButton(words('guest.show'));
     button.setAttribute('aria-label', words('guest.where', { name }));
     button.addEventListener('click', () => void show(person.id, name));
     const doing = document.createElement('span');
     doing.className = 'share-do';
+    if (person.tone === 0) doing.append(followHost);
     doing.append(button);
     item.append(doing);
     return item;
   }
 
   return {
+    follow: followHost,
     paint(people: readonly Person[], you: string | undefined): void {
       const ordered = inOrder(people, you);
       const { shown, more } = barDiscs(ordered);

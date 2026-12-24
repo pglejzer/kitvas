@@ -249,6 +249,13 @@ ${TOGETHER_RULES}
 .share-guest-name { display: grid; min-width: 0; line-height: 1.35; }
 .share-guest-word { font-weight: var(--st-font-weight-bold); overflow-wrap: anywhere; }
 .share-do { display: flex; gap: var(--st-space-2); }
+/* The panel has the colour of a button's own fill: a hover and a press need clearer ones. */
+.share-do > button:hover { background: var(--st-color-raised-strong); }
+.share-do > button[aria-pressed="true"] {
+  background: var(--st-color-accent-soft);
+  color: var(--st-color-ink);
+  box-shadow: inset 0 0 0 1px var(--st-color-accent);
+}
 .share-pass {
   display: grid;
   grid-column: 1 / -1;

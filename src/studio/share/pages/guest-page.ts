@@ -59,6 +59,8 @@ const GUEST_KEYS = [
   'you',
   'name',
   'name.taken',
+  'follow',
+  'follow.title',
 ] as const;
 
 /** The words of a person's row, each under `studio.share.guest.`, shared with the host's panel. */
@@ -109,7 +111,7 @@ export function guestPage(
   const people = html`<button type="button" class="k-btn share-people" data-guest="people" popovertarget="guest-people"><span class="share-person"><span class="share-name">${input.name}</span></span></button>`;
   const actions = html`<span class="guest-actions"><button type="button" class="k-btn" data-guest="view" aria-pressed="false">${t('studio.guest.view')}</button><button type="button" class="k-btn" data-guest="open-comments" aria-controls="guest-comments" aria-expanded="false">${t('studio.edit.comments.title')}<span class="k-count"></span></button><button type="button" class="k-btn" data-guest="open-people" popovertarget="guest-people">${t('studio.guest.people')}<span class="k-count" data-guest="count"></span></button><button type="button" class="k-btn" data-guest="leave">${t('studio.guest.leave')}</button></span>`;
   const list = html`<div class="k-pop share-panel" id="guest-people" popover data-guest="list" aria-label="${t('studio.guest.people')}"><header class="share-panel-head"><strong>${t('studio.guest.people')}</strong></header><ul class="share-guests" data-guest="rows"></ul><p class="k-meta guest-nowhere" role="status" data-guest="nowhere"></p></div>`;
-  const bar = html`<header class="k-bar guest-bar"><div class="k-bar-start">${logo('mark', { label: 'kitvas', className: 'k-logo-brand' })}<h1 class="bar-title k-clip" title="${title}">${title}</h1></div><div class="k-bar-mid"><span class="k-meta guest-said k-clip" data-guest="said"></span><button type="button" class="k-btn" data-guest="follow" aria-pressed="false" title="${t('studio.guest.follow.title')}">${t('studio.guest.follow')}</button></div><div class="k-bar-end">${people}<span class="k-sep" aria-hidden="true"></span>${actions}</div></header>`;
+  const bar = html`<header class="k-bar guest-bar"><div class="k-bar-start">${logo('mark', { label: 'kitvas', className: 'k-logo-brand' })}<h1 class="bar-title k-clip" title="${title}">${title}</h1></div><div class="k-bar-mid"><span class="k-meta guest-said k-clip" data-guest="said"></span></div><div class="k-bar-end">${people}<span class="k-sep" aria-hidden="true"></span>${actions}</div></header>`;
   const zoom = html`<div class="stage-foot"><div class="k-pop k-pill pill-zoom" data-dock="zoom" role="group" aria-label="${t('studio.edit.zoom.label')}"></div></div>`;
   const main = html`<main class="guest-page"${attrs}>${bar}<section class="stage-canvas" data-shell="canvas" aria-label="${t('studio.edit.shell.canvas')}">${canvas}${zoom}</section><p class="k-pop guest-note" data-guest="note" role="status"></p><aside class="guest-comments" id="guest-comments" data-guest="comments" aria-label="${t('studio.edit.comments.title')}" hidden></aside>${list}<script type="application/json" id="edit-texts" nonce="${nonce}">${trusted(scriptJson(guestTexts(t)))}</script><script type="module" src="/assets/guest.js" nonce="${nonce}"></script></main>`;
   return page({ title, nonce, skin: deps.skin, nav: null, chrome: 'screen', body: main });

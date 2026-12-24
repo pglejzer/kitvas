@@ -53,16 +53,15 @@ function partsOf(main: HTMLElement) {
   const open = document.querySelector<HTMLButtonElement>('button[data-guest="open-comments"]');
   const leave = document.querySelector<HTMLButtonElement>('button[data-guest="leave"]');
   const view = document.querySelector<HTMLButtonElement>('button[data-guest="view"]');
-  const scroll = document.querySelector<HTMLButtonElement>('button[data-guest="follow"]');
   const room = main.querySelector<HTMLElement>('[data-canvas="scroll"]');
   const world = main.querySelector<HTMLElement>('[data-canvas="world"]');
   const board = world?.querySelector<HTMLElement>('[data-board]');
   const lead = findFrames(main)[0];
   if (!said || !note || !leave || !world || !board || !lead) return undefined;
   if (!bar || !count || !list || !rows || !nowhere || !comments || !open) return undefined;
-  if (!view || !scroll || !room) return undefined;
+  if (!view || !room) return undefined;
   const people = { bar, count, list, rows, said: nowhere };
-  return { said, people, note, leave, comments, open, view, scroll, room, world, board, lead };
+  return { said, people, note, leave, comments, open, view, room, world, board, lead };
 }
 
 /** What the server drew into the page. */
@@ -151,7 +150,7 @@ export function startGuestPage(main: HTMLElement): void {
   const extras = new Map<number, WidthCard>();
   const things = mountThings(board, lead, list, canvas);
   const hostScroll = createHostScroll({
-    button: parts.scroll,
+    button: people.follow,
     cards: () => widthCards(list),
     send: sendScrollTo,
   });
