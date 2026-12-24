@@ -21,10 +21,11 @@ const switched = (c: DescribedComponent, code: string): string[] =>
     .filter((p) => p.type === 'boolean')
     .map((p) => withAttrs(c.name, withoutAttr(c.name, code, p.name), ` ${p.name}`));
 
-/** The value of a model by its kind, as an attribute; '' for a kind with none to write. */
-function given(p: DescribedProp): string {
+/** The value of the model `p` of `c` by its kind, as an attribute, a number for one no type settles; '' for a kind with none to write. */
+function given(c: DescribedComponent, p: DescribedProp): string {
   const own = p.type === 'enum' ? enumValue(p) : undefined;
-  const value = own === undefined ? kindValue(p.type, p.name) : `"${own}"`;
+  const kind = c.open.includes(`props.${p.name}`) ? 'number' : p.type;
+  const value = own === undefined ? kindValue(kind, p.name) : `"${own}"`;
   if (value === undefined) return '';
   return value.startsWith('"') ? ` ${p.name}=${value}` : ` ${p.name}={${value}}`;
 }
@@ -33,7 +34,7 @@ function given(p: DescribedProp): string {
 function valued(c: DescribedComponent, code: string): string[] {
   const attrs = modelsOf(c)
     .filter((p) => p.type !== 'boolean' && p.required !== true)
-    .map(given)
+    .map((p) => given(c, p))
     .join('');
   return attrs === '' ? [] : [withAttrs(c.name, code, attrs)];
 }

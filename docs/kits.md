@@ -243,7 +243,7 @@ Advice needs no fix. A difference says what to change.
 | An example "at <width> px looks <score>/100 like its original" | The picture must match exactly. It catches what numbers do not read, such as an underline, a text shadow or a background picture. |
 | "could not be compared with its original" or "The original of … was not opened" | The comparison did not run. The message gives the detail. |
 | "its original stands in the page … but a file uses the component on a page without it" | A rule of one page among several stays out of the copy. Drop that page from the example. |
-| An example reports an error, is rejected or did not render | Fix the example. |
+| An example reports an error, is rejected or did not render | Fix the example. In a kit that kitvas compiled itself, the component needs data that kitvas could not guess. It stays in the kit with its props, and the rest of the kit works. |
 | A token value differs in the browser, has no value, or a font is not available | Fix the kit's token or the font. A kit page that keeps the browser's own margin or font is reported too. |
 | A component does not pass `...rest` or `className` to its root | The editor cannot pick it, or a draft cannot style it. Pass them on. |
 | A look score is under 90, a reference is missing, or it could not be compared | `look` finds it; a missing reference is advice. |

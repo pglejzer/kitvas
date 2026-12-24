@@ -126,6 +126,20 @@ test('models: one that did not draw clean is given a value for each other model 
   assert.deepEqual(codesOf(clean, 'Dial'), ['<Dial />']);
 });
 
+test('models: one that did not draw clean and whose model no type settles is given a number (Gauge)', () => {
+  const gauge = unit('Gauge', {
+    props: model('modelValue', 'union'),
+    open: ['props.modelValue'],
+  });
+  const draw: Draw = (_name, { example }) =>
+    example.code.includes('modelValue={0}') ? CLEAN : drawing({ shown: true });
+  const after = untilDone([gauge], draw);
+  assert.equal(
+    chosenExamples([gauge], after, NOTHING).get('Gauge')?.code,
+    '<Gauge modelValue={0}>Gauge</Gauge>',
+  );
+});
+
 test('models: the method that shows a component is tried in the same round; a component with neither goes on as before (Balloon, Plain)', () => {
   const show: Push = { of: 'ref', path: ['show'], argument: 'event' };
   const balloon = unit('Balloon', { pushes: [show] });
