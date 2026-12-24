@@ -68,7 +68,21 @@ type Listener<T> = T extends (...args: infer A) => unknown
     ? never
     : T;
 
-type Given<P> = {
+/**
+ * The content a prop takes for the slot of its name, where the prop takes words: content stands in
+ * the place of the value, so in that of a flag, a choice or data it would take the value away.
+ */
+type Content<T, K, Slotted> =
+  string extends NonNullable<T>
+    ? K extends string
+      ? Name<K> extends Slotted
+        ? ReactElement
+        : never
+      : never
+    : never;
+
+/** The declared props; `Slotted` holds the names slots have as props. */
+type Given<P, Slotted> = {
   [K in keyof P as K extends VueOwn
     ? never
     : string extends K
@@ -77,7 +91,9 @@ type Given<P> = {
         ? never
         : K extends string
           ? Name<K>
-          : never]: K extends `on${Capitalize<string>}` ? Listener<P[K]> : P[K];
+          : never]: K extends `on${Capitalize<string>}`
+    ? Listener<P[K]>
+    : P[K] | Content<P[K], K, Slotted>;
 };
 
 type Filled<S> = S extends (...args: infer A) => unknown
@@ -86,17 +102,18 @@ type Filled<S> = S extends (...args: infer A) => unknown
     : ReactElement
   : ReactElement;
 
-/** The slots a prop can name: a `.` or a `:` in a name is for a value of the page's own data. */
-type Named<S, P> = {
-  [K in keyof S as K extends 'default' | `${string}${'.' | ':'}${string}`
+/** The prop of a slot: none for a `.` or a `:` in its name, which is for a value of the page's own data. */
+type SlotName<K> = K extends 'default' | `${string}${'.' | ':'}${string}`
+  ? never
+  : string extends K
     ? never
-    : string extends K
-      ? never
-      : K extends string
-        ? Name<K> extends keyof P
-          ? never
-          : Name<K>
-        : never]?: Filled<NonNullable<S[K]>>;
+    : K extends string
+      ? Name<K>
+      : never;
+type Named<S> = { [K in keyof S as SlotName<K>]?: Filled<NonNullable<S[K]>> };
+/** The slots the types name, and those of `Drawn`, which only the component's code names. */
+type Slots<C, Drawn> = Named<SlotsOf<C>> & {
+  [K in Exclude<SlotName<Drawn>, keyof Named<SlotsOf<C>>>]?: ReactElement;
 };
 
 type Children<S> = S extends { default?: infer D }
@@ -105,20 +122,24 @@ type Children<S> = S extends { default?: infer D }
     }
   : { children?: ReactNode };
 
-type Own<C> = Given<PropsOf<C>> &
-  Named<SlotsOf<C>, Given<PropsOf<C>>> &
+type Own<C, Drawn> = Given<PropsOf<C>, keyof Slots<C, Drawn>> &
+  Omit<Slots<C, Drawn>, keyof Given<PropsOf<C>, never>> &
   Children<SlotsOf<C>> &
   RefAttributes<Instance<C>> & { className?: string; style?: CSSProperties };
 
 /** React's names of a field's state: a Vue component takes one only when it declares it. */
 type FieldState = 'checked' | 'defaultChecked' | 'defaultValue' | 'onChange' | 'value';
 
-export type OnReact<C> = FunctionComponent<
-  Own<C> &
-    Omit<AllHTMLAttributes<HTMLElement>, keyof Own<C> | Exclude<FieldState, keyof PropsOf<C>>>
+export type OnReact<C, Drawn = never> = FunctionComponent<
+  Own<C, Drawn> &
+    Omit<
+      AllHTMLAttributes<HTMLElement>,
+      keyof Own<C, Drawn> | Exclude<FieldState, keyof PropsOf<C>>
+    >
 >;
 
-export declare function onReact<C>(component: C): OnReact<C>;
+/** `Drawn` names the slots the component's code draws, as Vue has them. */
+export declare function onReact<C, Drawn extends string = never>(component: C): OnReact<C, Drawn>;
 
 /** The application of the page: what a package's own application is given. */
 export declare const app: { use(plugin: unknown, ...options: unknown[]): unknown };

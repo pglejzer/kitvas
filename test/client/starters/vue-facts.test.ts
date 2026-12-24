@@ -191,6 +191,45 @@ test('props are every declared one, and defaults the plain values', () => {
   assert.equal(called, 0);
 });
 
+/** A function whose text is `text`, as a bundler left it. */
+const coded = (text: string) => Object.assign(() => null, { toString: () => text });
+
+test('slots are those the code draws by a name written out, each once, in its bases too', () => {
+  const [card, row, tag] = read({
+    TinyCard: {
+      extends: { render: coded('h("p", this.$slots.base())') },
+      mixins: [{ setup: coded('() => slots?.mixed?.()') }],
+      setup: coded("(p, { slots }) => () => [slots.icon?.(), slots['add-icon'], slots.default()]"),
+      render: coded(
+        [
+          '_ctx.$slots.menu ? _renderSlot(_ctx.$slots, "menu", { a: 1 }) : null',
+          '(0, vue.renderSlot)(_ctx.$slots, "foot")',
+          "renderSlot$1($slots, 'head', {}, () => [])",
+          'renderSlot(_ctx.$slots, "default")',
+        ].join('\n'),
+      ),
+    },
+    TinyRow: {
+      render: coded(
+        'renderSlot(_ctx.$slots, "cell-" + name); $slots[name]; slots["cell-" + name]; mySlots.other',
+      ),
+    },
+    TinyTag: Object.assign(coded('(props, { slots }) => slots.mark()'), { props: [] }),
+  }).components;
+
+  assert.deepEqual(card?.slots.toSorted(), [
+    'add-icon',
+    'base',
+    'foot',
+    'head',
+    'icon',
+    'menu',
+    'mixed',
+  ]);
+  assert.deepEqual(row?.slots, []);
+  assert.deepEqual(tag?.slots, ['mark']);
+});
+
 test('a plugin an application must install provides, sets a global property or adds a mixin', () => {
   const found = read({
     provides: plugin((app) => app.provide('key', 1)),

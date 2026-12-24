@@ -11,6 +11,8 @@ export type VueFacts = {
     props: string[];
     /** The defaults that are plain values. */
     defaults: Record<string, string | number | boolean>;
+    /** The slots its code draws by a name written out, its `extends` and `mixins` counted, without `default`. */
+    slots: string[];
   }[];
   /** What an application must install: an export with `install`, or a function that makes such (`make`), whose install does more than register components and directives. */
   plugins: { from: string; exported: string; make: boolean }[];

@@ -52,6 +52,27 @@ const project = tempProject(['vue'], {
     'export const Frame = (props: RefAttributes<HTMLDialogElement>) => null;',
     '',
   ].join('\n'),
+  'kit/Panel.tsx': [
+    "import { onReact } from 'kitvas-vue';",
+    "import type { Component, DefineComponent } from 'vue';",
+    '',
+    'declare const Own: DefineComponent<{',
+    '  heading: string;',
+    '  open?: boolean;',
+    "  tone?: 'calm' | 'loud';",
+    '  mark?: string | Component;',
+    '}> & {',
+    '  new (): {',
+    '    $slots: Record<"heading" | "open" | "tone" | "mark", () => unknown> & {',
+    '      foot(scope: { size: number }): unknown;',
+    '    };',
+    '  };',
+    '};',
+    "export const Panel = onReact<typeof Own, 'heading' | 'foot' | 'add-icon' | 'row.one'>(Own);",
+    'declare const Bare: DefineComponent<{ heading?: string }>;',
+    "export const Shelf = onReact<typeof Bare, 'heading' | 'menu'>(Bare);",
+    '',
+  ].join('\n'),
   'work/src/tsx/index.tsx': [
     "import { Plate } from '@kit';",
     '',
@@ -84,6 +105,35 @@ test('a prop that takes a string or a Vue component takes a tag, and one that ta
   const takesTag = (name: string): boolean | undefined =>
     props.find((prop) => prop.name === name)?.type.takesTag;
   assert.deepEqual(['tag', 'is', 'to'].map(takesTag), [true, true, false]);
+});
+
+test('a prop of words that a slot shares its name with takes both, and a slot only the code draws is a prop', async () => {
+  const read = createTypeReader({ roots: [PLUGIN_ROOT] })(project, undefined, project);
+  const { exports } = await read({ kind: 'repo', modules: ['kit/Panel.tsx'] });
+  const typesOf = (name: string) =>
+    new Map(
+      exports
+        .find((entry) => entry.name === name)
+        ?.signatures.at(-1)
+        ?.map((prop) => [prop.name, prop.type]),
+    );
+  const panel = typesOf('Panel');
+  assert.equal(panel.get('heading')?.node, true);
+  assert.deepEqual([panel.get('mark')?.takesElement, panel.get('mark')?.takesTag], [true, true]);
+  // Content in the place of a flag or of a choice would take its value away.
+  assert.deepEqual(panel.get('open')?.kinds, ['boolean']);
+  assert.deepEqual([panel.get('tone')?.literals, panel.get('tone')?.kinds], [['calm', 'loud'], []]);
+  // The types name `foot`, with what it is handed; only the code names the other.
+  assert.equal(panel.get('foot')?.returns, 'node');
+  assert.equal(panel.get('addIcon')?.element, true);
+  assert.deepEqual(
+    ['add-icon', 'row.one', 'rowOne'].filter((name) => panel.has(name)),
+    [],
+  );
+
+  const shelf = typesOf('Shelf');
+  assert.equal(shelf.get('heading')?.node, true);
+  assert.equal(shelf.get('menu')?.element, true);
 });
 
 test("a component's own method that shows it is read from what its ref is given: `show` before `toggle`, with an event or nothing; one that takes something else and an element's own are not", async () => {

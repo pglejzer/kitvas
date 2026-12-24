@@ -86,6 +86,32 @@ function declaredOf(value: unknown): Map<string, unknown> {
   return declared;
 }
 
+/** `renderSlot(<slots>, "name"`, under the name a bundler gives the function. */
+const RENDERED_SLOT = /renderSlot[\w$]*\)?\([^,]*,\s*(["'`])(?<name>[A-Za-z][\w-]*)\1\s*[,)]/g;
+/** `slots.name` and `$slots.name`. */
+const READ_SLOT = /(?<!\w)slots\??\.(?<name>[A-Za-z]\w*)/g;
+/** `slots["name"]`. */
+const KEYED_SLOT = /(?<!\w)slots(?:\?\.)?\[\s*(["'`])(?<name>[A-Za-z][\w-]*)\1\s*\]/g;
+
+/** The text of the code that draws a component, its bases' first. */
+function codeOf(value: unknown): string {
+  const component = fieldsOf(value);
+  if (component === undefined) return '';
+  return [
+    ...[component.extends, ...mixinsOf(component)].map(codeOf),
+    ...[value, component.setup, component.render].filter((one) => typeof one === 'function'),
+  ].join('\n');
+}
+
+/** The slots a component's code draws by a name written out, each once, without `default`. */
+function slotsOf(value: object): string[] {
+  const code = codeOf(value);
+  const names = [RENDERED_SLOT, READ_SLOT, KEYED_SLOT].flatMap((form) =>
+    Array.from(code.matchAll(form), (match) => match.groups?.name ?? ''),
+  );
+  return [...new Set(names)].filter((name) => name !== 'default');
+}
+
 const isBoolean = (type: unknown): boolean =>
   type === Boolean || (Array.isArray(type) && type.includes(Boolean));
 
@@ -107,7 +133,14 @@ function componentOf(
       defaults[prop] = false;
     }
   }
-  return { name, from, exported, props: [...declared.keys()], defaults };
+  return {
+    name,
+    from,
+    exported,
+    props: [...declared.keys()],
+    defaults,
+    slots: slotsOf(value),
+  };
 }
 
 /**

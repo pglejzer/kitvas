@@ -19,7 +19,14 @@ export const factsOf = (
   names: string[],
   defaults: VueFacts['components'][number]['defaults'] = {},
 ): VueFacts => ({
-  components: names.map((name) => ({ name, from: PACKAGE, exported: name, props: [], defaults })),
+  components: names.map((name) => ({
+    name,
+    from: PACKAGE,
+    exported: name,
+    props: [],
+    defaults,
+    slots: [],
+  })),
   plugins: [],
   skipped: [{ name: 'Mixin', why: 'no render' }],
 });

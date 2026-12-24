@@ -6,12 +6,13 @@ import { type VueFacts, vueFiles } from '../../../../src/compile/index.ts';
 
 const SOURCE = { name: 'acme-widgets', version: '2.1.0' };
 
-const component = (name: string, from: string, exported = name) => ({
+const component = (name: string, from: string, exported = name, slots: string[] = []) => ({
   name,
   from,
   exported,
   props: [],
   defaults: {},
+  slots,
 });
 
 const facts = (part: Partial<VueFacts>): VueFacts => ({
@@ -67,6 +68,14 @@ test('each component has a file that makes a React component of the export', () 
   assert.match(
     textOf(files, 'components/AcmeThing.tsx') ?? '',
     /^import \{ "acme-thing" as Own \} from 'acme-widgets';$/m,
+  );
+});
+
+test('a component whose code draws named slots hands their names to its type', () => {
+  const tile = component('AcmeTile', 'acme-widgets', 'AcmeTile', ['menu', 'add-icon']);
+  assert.match(
+    textOf(vueFiles(SOURCE, facts({ components: [tile] }), []), 'components/AcmeTile.tsx') ?? '',
+    /^export const AcmeTile = onReact<typeof Own, 'menu' \| 'add-icon'>\(Own\);$/m,
   );
 });
 
