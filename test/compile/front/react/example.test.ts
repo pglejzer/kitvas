@@ -52,6 +52,15 @@ test('example: a callback returns its name in a span for a node or an element, t
   }
 });
 
+test('example: a tuple holds a value in each of its places, in a list too', () => {
+  const pair = typeFacts({ kinds: ['array'], tuple: [typeFacts({ kinds: ['number'] }), TEXT] });
+  const code = (type: TypeFacts) =>
+    byName([widget('Chart', [prop('range', { optional: false, type })])], 'Chart').example?.code;
+  assert.equal(code(pair), '<Chart range={[0, "range"]} />');
+  const list = typeFacts({ kinds: ['array'], item: pair });
+  assert.equal(code(list), '<Chart range={[[0, "range"]]} />');
+});
+
 /** Required children of this type. */
 const own = (type: TypeFacts) => prop('children', { optional: false, type });
 

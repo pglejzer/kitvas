@@ -70,6 +70,7 @@ writeFileSync(
     'export declare function Drawn(props: {',
     '  icon: string | [path: string, opacity: number];',
     '  range: [from: number, to: number];',
+    '  spans: readonly (readonly [string, number])[];',
     '}): React.ReactElement;',
     '',
   ].join('\n'),
@@ -147,4 +148,16 @@ test('a tuple that takes no empty array is no kind beside another branch', async
   const drawn = exported(await readUnions(), 'Drawn');
   assert.deepEqual(prop(drawn, 'icon').type.kinds, ['string']);
   assert.deepEqual(prop(drawn, 'range').type.kinds, ['array']);
+});
+
+test('a tuple says what each of its places holds, in a list too', async () => {
+  const drawn = exported(await readUnions(), 'Drawn');
+  assert.deepEqual(
+    prop(drawn, 'range').type.tuple?.map((one) => one.kinds),
+    [['number'], ['number']],
+  );
+  assert.deepEqual(
+    prop(drawn, 'spans').type.item?.tuple?.map((one) => one.kinds),
+    [['string'], ['number']],
+  );
 });

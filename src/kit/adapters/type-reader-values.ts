@@ -19,7 +19,7 @@ import { isOptionalParam, requiredParams, signaturesOf } from './type-reader-sig
 
 export type ValueFacts = Pick<
   TypeFacts,
-  'members' | 'item' | 'constructs' | 'global' | 'takesStyle' | 'handed' | 'result'
+  'members' | 'item' | 'tuple' | 'constructs' | 'global' | 'takesStyle' | 'handed' | 'result'
 >;
 
 /** How many objects deep members and items are read: deeper an example writes `[]` and `{}`. */
@@ -133,6 +133,20 @@ function itemOf(
   return undefined;
 }
 
+/** What each place of a tuple holds, one level down; undefined beside another branch. */
+function tupleOf(
+  reading: Reading,
+  parts: readonly TsType[],
+  level: number,
+): TypeFacts[] | undefined {
+  const { checker } = reading;
+  const [part] = parts;
+  if (part === undefined || parts.length > 1 || !checker.isTupleType(part)) return undefined;
+  return checker
+    .getTypeArguments(part)
+    .map((held) => withValues(reading, typeFacts(reading, held), held, level + 1));
+}
+
 /**
  * An optional member an example may write: a flag of an initial state, an array, a plain string, a
  * union of string literals or of string and number, or a function that returns a node or an element,
@@ -225,12 +239,14 @@ function valuesOf(reading: Reading, facts: TypeFacts, raw: TsType, level: number
   const constructs =
     global === undefined && level <= LEVELS ? constructsOf(reading, objects, level) : undefined;
   const item = level < LEVELS ? itemOf(reading, parts, objects, level) : undefined;
+  const tuple = level < LEVELS ? tupleOf(reading, parts, level) : undefined;
   const members =
     global === undefined && level < LEVELS ? membersOf(reading, objects, level) : undefined;
   const result = givesObject(facts) ? resultOf(reading, type, level) : undefined;
   return {
     ...(members === undefined ? {} : { members }),
     ...(item === undefined ? {} : { item }),
+    ...(tuple === undefined ? {} : { tuple }),
     ...(constructs === undefined ? {} : { constructs }),
     ...(global === undefined ? {} : { global }),
     ...(objects.some((part) => takesStyle(reading, part)) ? { takesStyle: true } : {}),

@@ -46,6 +46,8 @@ export type TypeFacts = {
   members?: PropFacts[];
   /** What an array holds (of several arrays, the first whose item is not `any` or `unknown`), and what a record (`kinds` say `object`) holds under any string key. Omitted for a tuple. */
   item?: TypeFacts;
+  /** What each place of a tuple holds. Omitted beside another branch, where a tuple is no kind. */
+  tuple?: TypeFacts[];
   /** The class of TypeScript's lib whose `new <name>(…)` makes it, with the required parameters of its first construct signature. Omitted where `global` is set: the page makes its elements. */
   constructs?: { name: string; params: PropFacts[] };
   /** A branch TypeScript's DOM lib declares takes the page's body or is the element of one tag (`element`), takes the page's window (`window`), or a ref object's `current` typed by an element's branch does (`ref`). The first of these that holds. */

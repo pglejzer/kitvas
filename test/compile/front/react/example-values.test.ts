@@ -70,7 +70,7 @@ test('one item: a required array holds one item written by its type', () => {
     boxCode([required('rows', listOf(row))]),
     '<Box rows={[{ id: "id", label: "label", count: 0 }]} />',
   );
-  // An array whose item is not read (a tuple) stays empty.
+  // An array whose item is not read stays empty.
   assert.equal(boxCode([required('range', LIST)]), '<Box range={[]} />');
 });
 

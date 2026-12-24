@@ -140,15 +140,18 @@ function itemsOf(item: TypeFacts): TypeFacts[] {
 }
 
 /**
- * An array of one item, in the full example of each of `itemsOf` written differently; undefined for
- * a type that is no array, or an item with no value.
+ * An array of one item, in the full example of each of `itemsOf` written differently, a tuple's with
+ * a value in each place; undefined for a type that is no array, or an item with no value.
  */
 export function listOf(facts: PropFacts, means: Means): Written | undefined {
-  const { kinds, item } = facts.type;
+  const { kinds, item, tuple } = facts.type;
+  const written = (type: TypeFacts) => valueFor({ ...facts, tags: [], type }, means);
+  if (tuple !== undefined) {
+    const places = inRow(tuple.map(written));
+    return places && { ...places, code: `[${places.code}]` };
+  }
   if (!kinds.includes('array') || item === undefined) return undefined;
-  const items = (means.full ? itemsOf(item) : [item]).map((type) =>
-    valueFor({ ...facts, tags: [], type }, means),
-  );
+  const items = (means.full ? itemsOf(item) : [item]).map(written);
   const codes = items.map((one) => one?.code);
   const all = inRow(items.filter((one, index) => codes.indexOf(one?.code) === index));
   return all && { ...all, code: `[${all.code}]` };
