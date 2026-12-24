@@ -152,7 +152,7 @@ test('a reference over the pixel limit is not decoded', { timeout: TEST_MS }, as
   const reference = join(dir, 'huge.png');
   writeFileSync(
     reference,
-    encodePng(2001, 2000, () => [255, 255, 255, 255]),
+    encodePng(4001, 2000, () => [255, 255, 255, 255]),
   );
   const report = await capture({
     page: examplePage(dir, '<div class="box"></div>'),
@@ -162,7 +162,7 @@ test('a reference over the pixel limit is not decoded', { timeout: TEST_MS }, as
     shot: join(dir, 'look', 'Box.1.png'),
     reference,
   });
-  assert.deepEqual(report.errors, ['the reference is 2001 x 2000 px, more than 4000000 pixels']);
+  assert.deepEqual(report.errors, ['the reference is 4001 x 2000 px, more than 8000000 pixels']);
   assert.equal(report.reference, undefined);
   assert.equal(report.rendered?.width, 132);
 });

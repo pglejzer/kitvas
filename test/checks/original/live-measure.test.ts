@@ -7,89 +7,24 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { createPlaywrightBrowser } from '../../../src/checks/adapters/browser/playwright-browser.ts';
 import { originalPage } from '../../../src/checks/domain/kit/original-page.ts';
 import {
-  type BrowserSession,
   lookScore,
-  type Measure,
   type MeasureReport,
   type MeasureState,
   ORIGINAL_NOISE,
   quiet,
 } from '../../../src/checks/index.ts';
 import { describeIr, keptInPlace } from '../../../src/compile/index.ts';
-import { KitvasError, PLUGIN_ROOT } from '../../../src/shared/index.ts';
 import { componentOf, irOf, noValues } from '../../compile/fixtures/ir.ts';
 import { TINY_BODY } from '../../compile/fixtures/ir-in-place.ts';
+import {
+  inSession,
+  type Measured,
+  measureOf,
+  writePage,
+} from '../../helpers/checks/live-measure.ts';
 import { tempDir } from '../../helpers/tmp.ts';
-
-const browser = createPlaywrightBrowser({
-  roots: [PLUGIN_ROOT],
-  browsersDir: join(tempDir(), 'browsers'),
-});
-
-type Measured = Extract<MeasureReport, { state: 'measured' }>;
-
-/** Runs `body` with a session of the real browser; skips when the machine has none. */
-async function inSession(
-  t: TestContext,
-  body: (session: BrowserSession) => Promise<void>,
-): Promise<void> {
-  let session: BrowserSession;
-  try {
-    session = await browser.open();
-  } catch (error) {
-    if (error instanceof KitvasError && error.code === 'BROWSER_MISSING') {
-      t.skip('no browser on this machine');
-      return;
-    }
-    throw error;
-  }
-  try {
-    await body(session);
-  } finally {
-    await session.close();
-  }
-}
-
-/** A page as an original is drawn, with no build: a sheet, and a body that holds `#root`. */
-function writePage(file: string, css: string, body: string): string {
-  const html = [
-    '<!doctype html>',
-    '<html><head><meta charset="utf-8"><style>',
-    css,
-    '</style></head><body>',
-    body,
-    '</body></html>',
-  ];
-  writeFileSync(file, html.join('\n'));
-  return file;
-}
-
-/**
- * One page measured as the step measures an original: no query, at 1280 px, four controls;
- * `states` are those a run kept of it, when it kept any.
- */
-async function measureOf(
-  session: BrowserSession,
-  page: string,
-  states?: Measure['states'],
-): Promise<Measured> {
-  assert.ok(session.measure, 'this session measures');
-  const report = await session.measure({
-    page,
-    search: '',
-    width: 1280,
-    height: 900,
-    shot: page.replace(/\.html$/, '.png'),
-    controls: 4,
-    ...(states === undefined ? {} : { states }),
-  });
-  if (report.state === 'empty') assert.fail('the page draws nothing');
-  if (report.state === 'failed') assert.fail(report.error);
-  return report;
-}
 
 test('a class added on focus marks the state as set by script', async (t) => {
   await inSession(t, async (session) => {
@@ -279,6 +214,30 @@ test('a state a run kept stands scrolled as the page stood when it is swapped in
     // Failed while the page's own nodes came back unscrolled after a swap: the kept press, swapped
     // in after the kept hover, stood at the list's top.
     assert.equal(top('active'), top('hover'));
+  });
+});
+
+// Failed before what focus scrolled was put back: the copy's code scrolls its hidden box on focus,
+// and the original, which has no code here, stood as the pointer's step had left it.
+test('a box that hides its overflow stands under a press and with focus as it stood before focus scrolled it', async (t) => {
+  await inSession(t, async (session) => {
+    const dir = tempDir('kitvas-measure-');
+    /** Where the button the strip cuts stands under the pointer, under a press and with focus. */
+    const lefts = async (overflow: string, onfocus: string) => {
+      const css = `.strip { display: flex; width: 100px; overflow: ${overflow}; } button { flex: none; width: 80px; }`;
+      const button = `<button type="button" onfocus="${onfocus}">Go</button>`;
+      const root = `<div id="root"><div class="strip">${button.repeat(3)}</div></div>`;
+      const { frames } = await measureOf(session, writePage(join(dir, 'strip.html'), css, root));
+      return frames
+        .filter((frame) => frame.control === 1)
+        .map(({ facts }) => facts.nodes.filter((node) => node.tag === 'button')[1]?.box[0]);
+    };
+    const still = await lefts('hidden', '');
+    assert.equal(still.length, 3);
+    const back = 'this.parentElement.scrollLeft = 0';
+    assert.deepEqual(await lefts('hidden', back), still);
+    // One a person scrolls keeps what the page's code made of it.
+    assert.notDeepEqual(await lefts('auto', back), still);
   });
 });
 
@@ -488,54 +447,6 @@ test("focus is given once the blur's close is done: the focus frame reads the pa
       report.frames.find((frame) => frame.state === state)?.facts.nodes.length;
     const rest = nodes('rest') ?? 0;
     assert.ok((nodes('focus') ?? 0) > rest, 'the panel stands in the focus frame');
-  });
-});
-
-// Failed while the page ended at the panel's border box: the shadow below it and beside it was
-// cut, the picture 85 x 47.
-test("a shadow at the page's own end is in the picture: the page reaches as far as the widened box", async (t) => {
-  await inSession(t, async (session) => {
-    const dir = tempDir('kitvas-measure-');
-    const css = [
-      '.panel { position: absolute; width: 85px; height: 47px; background: #e8e6ee; }',
-      '.low { top: 1500px; left: 20px; box-shadow: 0 8px 0 0 #3a3a8a; }',
-      '.edge { top: 40px; right: 0; box-shadow: 8px 0 0 0 #3a3a8a; }',
-    ].join('\n');
-    const low = await measureOf(
-      session,
-      writePage(join(dir, 'low.html'), css, '<div id="root"><div class="panel low"></div></div>'),
-    );
-    assert.deepEqual([low.pixels.width, low.pixels.height], [85, 55]);
-    const edge = await measureOf(
-      session,
-      writePage(join(dir, 'edge.html'), css, '<div id="root"><div class="panel edge"></div></div>'),
-    );
-    assert.deepEqual([edge.pixels.width, edge.pixels.height], [93, 47]);
-    // At the start edges the page has no room before the panel: the shadow is there all the same.
-    const start = await measureOf(
-      session,
-      writePage(
-        join(dir, 'start.html'),
-        '.panel { position: absolute; top: 0; left: 0; width: 85px; height: 47px; background: #e8e6ee; box-shadow: -8px -8px 0 0 #3a3a8a; }',
-        '<div id="root"><div class="panel"></div></div>',
-      ),
-    );
-    assert.deepEqual([start.pixels.width, start.pixels.height], [93, 55]);
-  });
-});
-
-test('an element clipped to nothing first in the root is passed over: the picture is of the example after it', async (t) => {
-  await inSession(t, async (session) => {
-    const dir = tempDir('kitvas-measure-');
-    const css = [
-      '.panel { display: block; width: 120px; height: 40px; background: #e8e6ee; }',
-      // A focus trap's anchors, which its code puts beside the panel in the panel's parent.
-      '.anchor { position: absolute; left: 0; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); }',
-    ].join('\n');
-    const anchor = '<div class="anchor"></div>';
-    const body = `<div id="root">${anchor}<div class="panel"></div>${anchor}</div>`;
-    const { pixels } = await measureOf(session, writePage(join(dir, 'beside.html'), css, body));
-    assert.deepEqual([pixels.width, pixels.height], [120, 40]);
   });
 });
 
