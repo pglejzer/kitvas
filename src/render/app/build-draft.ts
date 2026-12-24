@@ -72,9 +72,10 @@ export type RenderDeps = {
  * Fast Refresh, ADR 0103; 8: Tailwind 4 classes read whole and the fonts of its sheet inlined;
  * 9: a mapped token keeps its own value where the system has no variable, and a provider takes
  * props per theme; 10: the project's colour swaps in the kit's CSS; 11: no file from outside the
- * draft, its kit and packages, ADR 0175).
+ * draft, its kit and packages, ADR 0175; 12: a module `import()` gives says that it is one, and an
+ * application's router keeps its address in memory).
  */
-const OUTPUT_FORMAT = 11;
+const OUTPUT_FORMAT = 12;
 
 /** What the entry imports as `kitvas-frame`: the prototype's end of the studio channel. */
 const FRAME_RUNTIME = join(PLUGIN_ROOT, 'client', 'frame', 'runtime.ts');

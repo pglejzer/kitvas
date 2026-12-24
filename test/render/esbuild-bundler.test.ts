@@ -668,3 +668,20 @@ test('a draft part run again is refreshed in place: state stays until the hooks 
     await close();
   }
 });
+
+test('a module a page loads with import() says that it is one, as in a browser', async () => {
+  const project = tempProject([], { 'work/part.ts': "export default 'the part';\n" });
+  const { bundler, close } = tools();
+  try {
+    const built = await bundler.bundle(
+      input(project, "globalThis.part = import('./part.ts');\n", false),
+    );
+    assert.deepEqual(built.errors, []);
+    const page: { part?: Promise<object> } = {};
+    runInNewContext(built.js, page);
+    // A library that loads a component this way takes its `default` by this mark.
+    assert.equal(String(await page.part), '[object Module]');
+  } finally {
+    await close();
+  }
+});

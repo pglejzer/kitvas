@@ -121,13 +121,26 @@ function missingOf(cause: unknown): string[] {
   return missing;
 }
 
+/** The start of esbuild's helper that makes the object of a module's exports. */
+const MODULE_OBJECT = /var __export = \((\w+), all\) => \{/;
+
+/**
+ * esbuild leaves out the mark by which a module that `import()` gives says it is one, and a library
+ * that looks for it, as Vue does for a component loaded later, takes the module for its `default`.
+ */
+const markModules = (js: string): string =>
+  js.replace(
+    MODULE_OBJECT,
+    (start, object) => `${start} __defProp(${object}, Symbol.toStringTag, { value: 'Module' });`,
+  );
+
 /** The script and the CSS of a bundle, or its errors. */
 async function outputOf(bundled: Promise<BuildResult<PageOptions>>): Promise<BundleOutput> {
   try {
     const result = await bundled;
     const output = (extension: string): string =>
       result.outputFiles.find((file) => file.path.endsWith(extension))?.text ?? '';
-    return { js: output('.js'), css: output('.css'), errors: [] };
+    return { js: markModules(output('.js')), css: output('.css'), errors: [] };
   } catch (cause) {
     return { js: '', css: '', errors: toErrors(cause) };
   }

@@ -94,9 +94,9 @@ export type CatalogReport = {
  * 10: the page shows the theme its address names; 11: the page reads React's contexts; 12: each
  * render makes its own root, so a page kept loaded draws one example after another; 13: hook lines,
  * `opens` and `server` examples, the effects reader and `findDOMNode`; 14: the project's colour
- * swaps in the kit's CSS, and `kit.css`, that CSS before them).
+ * swaps in the kit's CSS, and `kit.css`, that CSS before them; 15: as a draft's 12).
  */
-const CATALOG_FORMAT = 14;
+const CATALOG_FORMAT = 15;
 
 /** What the entry imports as `kitvas-example`: the example's end of the studio channel. */
 const EXAMPLE_RUNTIME = join(PLUGIN_ROOT, 'client', 'frame', 'page', 'example.ts');
