@@ -20,13 +20,14 @@
 // waiting for a frame to draw is `drawn.ts`.
 
 import type { CopyRead } from '../../../../src/shared/values/reads.ts';
+import type { LocatedBox } from '../../../channel/canvas-protocol.ts';
 import type { EditFrameMessage } from '../../../channel/edit-protocol.ts';
 import type { Carried, DragSource } from '../../../channel/structure-protocol.ts';
 import type { Canvas } from '../../canvas/canvas.ts';
 import { frameWidth } from '../../canvas/card-list.ts';
 import { cardAt, type PageRect } from '../../canvas/card-rules.ts';
 import { contentCorner } from '../../canvas/frame-link.ts';
-import type { Box, Point } from '../../canvas/zoom.ts';
+import type { Point } from '../../canvas/zoom.ts';
 import {
   carriedAs,
   homeList,
@@ -103,7 +104,7 @@ type Run = {
   targets: Target[];
   board: BoardCarry | null;
   /** Where each carried element stands in its card. */
-  boxes: Promise<(Box | null)[]>;
+  boxes: Promise<(LocatedBox | null)[]>;
   keys: MoveKeys;
   copy: boolean;
   /** The last move, drawn in the next frame. */

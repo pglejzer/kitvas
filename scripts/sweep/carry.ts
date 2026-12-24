@@ -91,8 +91,8 @@ export type AfterOut = (out: {
   structure: StructureView;
 }) => Promise<Failure[]>;
 
-/** The box the frame measured around the element: the thing is that wide (`thingsOut`). */
-const BOX = { x: 0, y: 0, width: 320, height: 48 };
+/** What the frame measured of the element: the thing is as wide as its `room` (`thingsOut`). */
+const BOX = { x: 0, y: 0, width: 320, height: 48, room: 320 };
 /** The width of the card the element was taken from. */
 const CARD = 1280;
 

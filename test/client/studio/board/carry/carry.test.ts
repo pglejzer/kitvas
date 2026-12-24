@@ -34,8 +34,8 @@ test('elements carried out become a thing each, set down as they stood, each kee
   const things = thingsOut({
     ids: [A, B],
     boxes: [
-      { x: 10, y: 20, width: 100.4, height: 30 },
-      { x: 30, y: 70, width: 3000, height: 30 },
+      { x: 10, y: 20, width: 60, height: 30, room: 100.4 },
+      { x: 30, y: 70, width: 60, height: 30, room: 3000 },
     ],
     at: { x: 500, y: 300 },
     card: 390,
@@ -46,7 +46,7 @@ test('elements carried out become a thing each, set down as they stood, each kee
     placeAt: (at) => at,
   });
   assert.deepEqual(things, [
-    // Up to the whole pixel, so the text keeps its lines.
+    // As wide as what each stood in, up to the whole pixel, so its text keeps its lines.
     { name: 'Text2', x: 500, y: 300, box: 101, card: 390, home },
     { name: 'Text3', x: 520, y: 350, box: 2560, card: 390, home },
   ]);
@@ -56,8 +56,8 @@ test('several are set down from the top left of the box around them all, as the 
   const things = thingsOut({
     ids: [A, B],
     boxes: [
-      { x: 30, y: 20, width: 100, height: 30 },
-      { x: 10, y: 50, width: 100, height: 30 },
+      { x: 30, y: 20, width: 100, height: 30, room: 100 },
+      { x: 10, y: 50, width: 100, height: 30, room: 100 },
     ],
     at: { x: 500, y: 300 },
     card: 390,

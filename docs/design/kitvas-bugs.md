@@ -1,6 +1,6 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-25):** 0 open · 16 fixed in code, to confirm in the lab · 0 fixed, not committed · 366 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-25):** 0 open · 12 fixed in code, to confirm in the lab · 0 fixed, not committed · 370 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
@@ -13,14 +13,6 @@ None is open.
 ## Fixed in code, to confirm in the lab
 
 Each entry is fixed in code with a named test and waits only for its case to be seen gone in the lab (or checked by hand). When it is seen, and the fix is committed, the entry is removed from this file.
-
-### KB-377 · A part carried out of a list row shows its whole row once the draft is opened again
-
-- **Seen:** 2026-12-25, on a copy of `email-client-fluent`: one row's avatar was dragged onto the board. With the draft opened again, the board drew a cut strip of the row (its ground, its unread bar, its checkbox) with the avatar beside the cut, and Put back would have taken the row for the avatar.
-- **Cause:** the page script reads the things the server wrote into the page (`boardData`, `client/studio/board/place.ts`) mark by mark, and it never read `held`, the element a thing stands in its ancestors. An edit's answer carries it, so it was right until the page was opened again.
-- Fixed in code (2026-12-25): the mark is read. Test: "a thing that stands its element in its ancestors keeps which element it holds; one that is no id is left off" (`test/client/studio/board/place.test.ts`).
-- Confirm: the same drag, the draft opened again: the board shows the avatar alone, and Put back gives the page's files back byte for byte.
-
 
 ### KB-378 · A check says a picture could not be loaded when the page itself stopped asking for it
 
@@ -63,20 +55,6 @@ Each entry is fixed in code with a named test and waits only for its case to be 
 - **Code:** `reference/write-kit.md` (W9a), `src/render/app/build-catalog.ts` (`catalogCss`), the draft's style build in `src/render/`.
 - Fixed in code by plan 40 (2026-12-02, committed 0fdb893 to fb90c6f): rule text only. W9a of `reference/write-kit-base.md` says that for a source built on a utility framework that brings its own reset, the page sheet holds only the `html` and `body` rules, inside the framework's base layer, with no reset of every element. No test in the gate covers the rule text; not closed: needs an eval case, which the owner runs.
 - Confirm: an eval case for W9a (the owner runs it); a Flowbite Svelte kit learned by the rules alone, `kit verify`: `Button.1`, `Badge.1` and `Alert.1` keep their padding.
-
-### KB-248 · A check's build and the studio's live build of the same version break build/img
-
-- **Seen:** 2026-12-06, kitvas-lab, while updating the kitvas.com drafts. `kitvas check kitvas-showcase` (CLI) failed with INTERNAL "ENOTEMPTY, Directory not empty: ...\kitvas-showcase\v1\build\img" while the studio was running. The next `kitvas check` skipped the build (its stamp `build/json/build.json` matched), so `build/img` kept 135 of the 203 files of `src/img`, and the check reported 9 false `runtime/request-failed` fix findings ("build/img/author-profile--card-640.webp could not be loaded (Not Found)").
-- **Cause:** not proven. Likely two processes, the CLI check and the studio's live builder (`src/studio/live/builder.ts`), built the same version at once. The images step removed the folder and then copied it, so a build that stopped between the two left a part of the folder.
-- **Fixed in code (2026-12-06, 727627c):** a build that finds its cached result still brings `build/img` level with the source: it copies new or changed images, removes stale ones and never empties the folder. Tests: `test/render/build-draft.test.ts`, `test/render/adapters/node-build-fs.test.ts`.
-- Confirm: in the lab, run a check while the studio's editor has the same version open, then open the draft: every image shows.
-
-### KB-296 · A part of a list row that shows the row's data cannot leave the page, nor change in one row
-
-- Seen by the owner (2026-12-08) on `email-client-fluent` in the lab: dragging a row's avatar onto the board was refused ("It uses names that do not exist there."), while a nav link of another draft left. He wants it to work, and to hide or restyle the avatar in one row.
-- Why: the avatar reads its row's props (`person.name`, `p.compact ? 24 : 32`), which no thing on the board has. ADR 0072's "This item" reads the key from a list in the element's own file, and this row's list and `key` are in another file.
-- Fixed in code (2026-12-08, ADR 0145): the drag gives a detached copy with the values of the row pressed, read from the page (`client/frame/edit/copy-reads.ts`) and written as literals by the server (`src/edit/domain/carry/literals.ts`). The thing keeps `origin`, and Put back puts it over the original with each untouched value's expression back. Properties offers "This item" for such a part, with the row's key told by the page (`rowClassAt`). Tests: `copy-reads.test.ts`, `literals.test.ts`, `detach.test.ts`, `item-class-row.test.ts`, `inspect-row.test.ts`, `item-class-apply.test.ts`, `origin.test.ts`, and the carry sweep's `Roster` fixture.
-- Confirm: in `email-client-fluent`, dragging one row's avatar onto the board gives an avatar with that sender's name and size, and every row keeps its own. Put back gives the rows back as they were. With This item on one row's avatar, Display none hides it in that row only.
 
 ### KB-291 · The walk keeps the 1280 px states of an example the time cut off at 390 px
 
@@ -136,37 +114,6 @@ Each entry is fixed in code with a named test and waits only for its case to be 
 - **Part a fixed by plan 38 (2026-12-02, committed 1bde9a6), `KB-085a`:** a compiled kit draws each host tag after the first, each value a template compares a prop with and each boolean it reads as an example of its own, up to three; the rest are named in the compile's `leftOut` (`src/compile/domain/back/examples.ts`). Tests: "each host tag gets an example", "a prop the template compares gets one example per value", "a boolean the template reads gets an example with it on", "the cap is 3 and the rest are named in leftOut" (`test/compile/back/examples.test.ts`); in kitvas-lab `angular-material-c2`'s `MatButton` has "At rest", "tag: a" and "disabled".
 - Part b fixed in code (2026-12-08), rule text: W20 of `reference/write-kit.md` asks for one example for each tag a component can render. No test in the gate covers the rule text; not closed: needs an eval case, which the owner runs.
 - Confirm: an eval case for W20 (the owner runs it); a written kit's component that picks between tags has an example for each.
-
-### KB-309 · Nothing in the folder list of a draft can be carried out to the board
-
-- **Seen:** by the owner (2026-12-08), lab `email-client-fluent`, the email client draft: no folder row, nor any part of one, could be dragged out of the page.
-- **Cause** (measured on a copy of the draft), seven:
-  1. The server refused the copy with `scope`. The row's places hold values that are elements or a function (an icon element, a count badge, a label written as a condition of two spans, a click handler), and a carry read only text, numbers, true/false and null.
-  2. The root a local helper function returns counted as the section's root, so a press inside a row stopped there and drew a rectangle.
-  3. A selected element that cannot move in the page was never dragged.
-  4. An element that cannot move, drawn once, was carried as a move, which the server refused.
-  5. When the source's code could not be read, the carry stopped with no word.
-  6. One structure entry that failed its check dropped the whole structure, and every press then drew a rectangle.
-  7. Put back of a copy taken from inside a `{…}` was refused `in-expression`.
-- **Fix** (2026-12-08), in the same order:
-  1. A carry reads and writes an element, a plain object or a list as code: an element by its type's name with its import, when the file imports it, the kit has it, or it is a tag. Anything else is written as `null` and recorded, so Put back gives the expression back.
-  2. Only the element the section's own component returns ends a press.
-  3. The owner's rule (2026-12-08): dragged past the page, the selected element goes out, as a copy. Inside the page the drag does what it did, so reordering rows is unchanged.
-  4. Such an element goes as a copy.
-  5. A note says the code could not be read.
-  6. A bad entry drops only itself.
-  7. Replacing a whole element inside an expression is allowed.
-- **Closed:** each test is red on the old code and green on the new.
-  - `test/edit/carry/literals.test.ts`: "literalText writes an element, a plain object and an array as code"; "an element, an object and a function place: code for the first two, null for the third, each recorded"; "an element is written only when its name resolves: an import, the kit, a declaration, a tag"; "a needed place with no read is written as null and recorded, and comes back"; "a child `{…}` beside a text the copy does not hold is written as null, never a guess".
-  - `test/client/frame/edit/copy-reads.test.ts`: "readCopy: an element prop and an element child read as their name, props and children"; "readCopy: a plain object and an array are read; what no code can write is not"; "readCopy: a part past the depth reads as nothing, a value with too many parts is not read".
-  - `test/edit/structure/detach.test.ts`: "a place with no value is written as null, never refused, and Put back gives it back"; "a copy whose places hold an icon element and a function: the icon comes with its import, the function is null, and Put back gives every file back".
-  - `test/client/frame/drag/press.test.ts`: "a selected element that cannot move is dragged as a copy, and picked"; "a selected element that cannot move is what a carry takes, the walk is what the page does"; "a list item drags as an item, by the copy that was pressed".
-  - `test/client/frame/drag/carry.test.ts`: "an item press with `out` goes past the view as a move of that element, and back it is the item"; "a move press with `out` goes past the view as a move of that element, and back it is the move".
-  - `test/client/studio/board/carry/carry-copy.test.ts`: "an element that cannot move, drawn once, leaves as a copy"; "a copy whose code cannot be read writes nothing and says so".
-  - `test/client/channel/structure-protocol.test.ts`: "a structure entry says whether it is the element its section returns"; "a carry's read may be an element, a plain object or an array, within the depth, the count and the length".
-  - `test/edit/structure/apply-wrap.test.ts`: "replaces an element in an expression too, and is a conflict on another hash".
-- **Seen live (2026-12-08)** on a copy of the lab draft: a bare press on the Drafts row carried the row's layout with its icon (and the icon's import), its count and its label; the selected label carried alone; Put back gave the page's files back byte for byte each time; the message list's avatar still carries. The carry sweep: 82 elements, 56 out (5 more than before, the helper roots that were refused `scope`), 0 failed.
-- **Confirm:** in the lab, in the email client draft: drag a folder row out of the page, with nothing selected; select a row's label and drag it out; Put back each; drag a row up and down inside the list, which still reorders it.
 
 ### KB-069 · A `code` kit's original cannot hold a state that only a DOM property sets
 

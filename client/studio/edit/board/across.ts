@@ -10,7 +10,8 @@
 import type { EditOp } from '../../../../src/edit/index.ts';
 import { MAX_BOX, type Thing } from '../../../../src/shared/values/board.ts';
 import type { CopyRead } from '../../../../src/shared/values/reads.ts';
-import { type Box, type Point, unionBox } from '../../canvas/zoom.ts';
+import type { LocatedBox } from '../../../channel/canvas-protocol.ts';
+import { type Point, unionBox } from '../../canvas/zoom.ts';
 import { isWithin } from '../layers/tree-drag.ts';
 import type { EditorState } from '../store.ts';
 import { addThingOp, freshRoot, newThing, thingChildren } from './board-ops.ts';
@@ -205,14 +206,15 @@ export function homeList(thing: Thing, structure: Structure): string | undefined
 
 /**
  * The things elements carried out of a card become: a thing each, named for its component, its box
- * as wide as the element, set down as they stood (`boxes`, world pixels, `null` for one not found)
- * with the top left of the box around them all at `at` (from the lead frame's top left), where
- * the spare's picture of them was let go; taken at a card `card` wide. A move keeps where each
- * stood in the page (`home`, as if the others had gone already, `homeAt`).
+ * as wide as the ancestors it stands the element in (`room`), so the element keeps its size; set
+ * down as they stood (`boxes`, world pixels, `null` for one not found) with the top left of the
+ * box around them all at `at` (from the lead frame's top left), where the spare's picture of them
+ * was let go; taken at a card `card` wide. A move keeps where each stood in the page (`home`, as
+ * if the others had gone already, `homeAt`).
  */
 export function thingsOut(input: {
   ids: readonly string[];
-  boxes: readonly (Box | null)[];
+  boxes: readonly (LocatedBox | null)[];
   at: Point;
   card: number;
   copy: boolean;
@@ -224,7 +226,7 @@ export function thingsOut(input: {
 }): Thing[] {
   const { ids, boxes, at, card, structure } = input;
   const taken = [...input.taken];
-  const around = unionBox(boxes.filter((box): box is Box => box !== null));
+  const around = unionBox(boxes.filter((box) => box !== null));
   return ids.map((id, index) => {
     const entry = structure.elements.find((one) => one.id === id);
     const box = boxes[index] ?? null;
@@ -237,7 +239,7 @@ export function thingsOut(input: {
     return {
       ...thing,
       // Up to the whole pixel: a box a fraction narrower than the element breaks its text's lines.
-      ...(box ? { box: Math.min(MAX_BOX, Math.max(1, Math.ceil(box.width))) } : {}),
+      ...(box ? { box: Math.min(MAX_BOX, Math.max(1, Math.ceil(box.room))) } : {}),
       ...(home ? { home } : {}),
     };
   });

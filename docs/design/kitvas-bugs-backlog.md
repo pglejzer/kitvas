@@ -1,6 +1,6 @@
 # kitvas bugs: the backlog in 13 groups
 
-Date: 2026-12-02, rows added up to 2026-12-17. Covers the 16 findings of `kitvas-bugs.md` that are not yet fixed and confirmed (count of 2026-12-25): 0 open, and 16 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 10 of them are in the groups below; `KB-296`, `KB-309`, `KB-310`, `KB-330`, `KB-377` and `KB-378` have no row yet. Group 00 holds the 3 known from before.
+Date: 2026-12-02, rows added up to 2026-12-17. Covers the 12 findings of `kitvas-bugs.md` that are not yet fixed and confirmed (count of 2026-12-25): 0 open, and 12 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 9 of them are in the groups below; `KB-310`, `KB-330` and `KB-378` have no row yet. Group 00 holds the 3 known from before.
 
 Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: what was seen, where, the cause, the code and the wanted fix. A finding that is fixed, committed and confirmed is removed from both files (git keeps it; the 200 removed on 2026-12-06 are in `602158b:docs/design/kitvas-bugs.md`, the 12 removed after `0f83428` in `0f83428:docs/design/kitvas-bugs.md`, the 43 removed after `20647ef` in `20647ef:docs/design/kitvas-bugs.md`, the 101 removed after `31074491` in `31074491:docs/design/kitvas-bugs.md`). This file adds what that list lacks: the groups, which findings share a cause, what kind each one is, what depends on what, and what must be true before a group is called done.
 
@@ -26,21 +26,21 @@ Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: w
 | Group | Open | To confirm | bug | limitation | investigation | architecture |
 | --- | --- | --- | --- | --- | --- | --- |
 | 00 Baseline, existing fixes and benchmarks | 0 (3 known) | 0 | 0 | 0 | 0 | 0 |
-| 01 Critical engine and security | 0 | 1 | 1 | 0 | 0 | 0 |
+| 01 Critical engine and security | 0 | 0 | 0 | 0 | 0 | 0 |
 | 02 Universal component IR and kit contract | 0 | 0 | 0 | 0 | 0 | 0 |
 | 03 Cross-framework compiler and learning engine | 0 | 2 | 1 | 0 | 1 | 0 |
 | 04 Themes, styles and rendering | 0 | 1 | 1 | 0 | 0 | 0 |
 | 05 Component fidelity and verification | 0 | 2 | 0 | 2 | 0 | 0 |
 | 06 Validation accuracy | 0 | 0 | 0 | 0 | 0 | 0 |
-| 07 Validation coverage | 0 | 2 | 0 | 2 | 0 | 0 |
-| 08 Visual editor and studio | 0 | 1 | 1 | 0 | 0 | 0 |
-| 09 Agent orchestration and workflow | 0 | 4 | 0 | 4 | 0 | 0 |
+| 07 Validation coverage | 0 | 0 | 0 | 0 | 0 | 0 |
+| 08 Visual editor and studio | 0 | 0 | 0 | 0 | 0 | 0 |
+| 09 Agent orchestration and workflow | 0 | 3 | 0 | 3 | 0 | 0 |
 | 10 Built-in kitvas UI | 0 | 0 | 0 | 0 | 0 | 0 |
 | 11 Assets, embedding and sandbox | 0 | 1 | 0 | 1 | 0 | 0 |
-| 12 Full regression and release | 0 | 1 | 0 | 0 | 1 | 0 |
-| **All** | **0** | **15** | **4** | **9** | **2** | **0** |
+| 12 Full regression and release | 0 | 0 | 0 | 0 | 0 | 0 |
+| **All** | **0** | **9** | **2** | **6** | **1** | **0** |
 
-The kind columns count every finding of the group, open and to confirm together (15).
+The kind columns count every finding of the group, open and to confirm together (9).
 
 ## Order and what depends on what
 
@@ -96,10 +96,6 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 ## 01. Critical engine and security
 
 **Scope:** a defect of the build, the element ids, the caches or the write boundary that silently gives a wrong result for any kit or draft, or crosses a safety line.
-
-| Id | Finding | Kind | Same cause | Notes |
-| --- | --- | --- | --- | --- |
-| KB-248 | A check's build and the studio's live build of the same version break `build/img` | bug · to confirm | | fixed in code; the images are synced, never emptied; not seen in the lab |
 
 ## 02. Universal component IR and kit contract
 

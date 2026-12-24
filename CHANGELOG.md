@@ -25,6 +25,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Hand-off, your own components:** When you hand a draft to another project that uses the same Vue or Angular package, the result now uses that package's own components. Before, kitvas could write such a component again from scratch.
 - **Hand-off, a second time:** When you hand the same draft off again, to another project or some days later, kitvas no longer lists your own changes since the first time as files changed outside the agreed folder.
 - **The board, a part of a list row:** When you dragged a part of a list row out of the page, such as a person's picture, and opened the draft again, the board showed a strip of the row beside it. Now it shows the part alone, and Put back returns it to its place.
+- **The board, a part keeps its size:** A part you dragged out of the page could come out narrower than it was, with its text broken into more lines. It now keeps the width it had.
 - **Checks, a picture that is there:** When a page stopped loading a picture by itself, a check could say that the picture could not be loaded. Now only a missing picture is reported.
 - **Checks, a label on its field:** The check said that a label stands beside its field when it lay on the field's border or inside the field. It no longer does.
 - **Checks, a list that just opened:** On a busy computer the check could call an open list covered while it was still coming in. It no longer does.

@@ -69,6 +69,9 @@ type Head = { kitvas: 1; channel: string };
 /** A box in the frame's viewport, in CSS pixels. */
 export type FrameBox = { x: number; y: number; width: number; height: number };
 
+/** Where an element is, and how wide the ancestors its own function draws it in are (`roomOf`). */
+export type LocatedBox = FrameBox & { room: number };
+
 /**
  * Where the view's top stands in a section (plan 31): the section's root, and how far the view's
  * top is below the root's top as a share of its height, −1 to 1.
@@ -95,7 +98,7 @@ export type CanvasFrameMessage = Head &
         type: 'shell-key';
         key: ShellKey;
       } /** The answer to `locate`: the element scrolled into view, or `null` when it is not there. */
-    | { type: 'located'; request: number; box: FrameBox | null }
+    | { type: 'located'; request: number; box: LocatedBox | null }
     /**
      * The page in the frame scrolled; `ratio` 0 is the top, 1 the bottom (compare scrolls both),
      * and `anchor` the section at the top of the view, when the view meets one. `hand`: the
@@ -206,9 +209,11 @@ export function parseCanvasFrame(message: Loose, channel: string): CanvasFrameMe
       return isShellKey(message.key) ? { ...head, type: 'shell-key', key: message.key } : undefined;
     case 'located': {
       const { request } = message;
-      const box = frameBox(message.box);
-      if (!isRequest(request) || box === undefined) return undefined;
-      return { ...head, type: 'located', request, box };
+      const at = frameBox(message.box);
+      if (!isRequest(request) || at === undefined) return undefined;
+      if (at === null) return { ...head, type: 'located', request, box: null };
+      const room = isObject(message.box) ? message.box.room : undefined;
+      return isSize(room) ? { ...head, type: 'located', request, box: { ...at, room } } : undefined;
     }
     case 'scrolled': {
       const anchor = anchorField(message.anchor);

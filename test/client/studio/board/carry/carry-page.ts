@@ -280,7 +280,7 @@ export function page(state: Partial<EditorState> = {}, outcome = 'applied', home
     canvas: {
       locate(frame, id, item) {
         located.push([frame.channel, id, item]);
-        return Promise.resolve({ x: 10, y: 20, width: 120, height: 40 });
+        return Promise.resolve({ x: 10, y: 20, width: 120, height: 40, room: 120 });
       },
     },
     spare: fake,

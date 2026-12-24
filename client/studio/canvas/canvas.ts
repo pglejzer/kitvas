@@ -10,7 +10,7 @@
 // every thing and the view, with room past them (`../board/arrange/area.ts`), measured when a
 // gesture ends; Preview and Fit keep to the cards.
 
-import type { CanvasFrameMessage, FrameBox } from '../../channel/canvas-protocol.ts';
+import type { CanvasFrameMessage, FrameBox, LocatedBox } from '../../channel/canvas-protocol.ts';
 import { boardArea } from '../board/arrange/area.ts';
 import { spread } from '../board/place.ts';
 import type { Frame } from '../frames.ts';
@@ -67,7 +67,7 @@ export type Canvas = {
   /** A box of a frame's viewport in the world's own pixels: a layout read (plan 31). */
   worldBox(frame: Frame, box: FrameBox): Box;
   /** The box of copy `item` (the first without) of an element in `frame`: world px, unscrolled. */
-  locate(frame: Frame, id: string, item?: number): Promise<Box | null>;
+  locate(frame: Frame, id: string, item?: number): Promise<LocatedBox | null>;
   /** The section roots `frame` shows now, in world pixels, cut to the card; none in 300 ms: `[]`. */
   sections(frame: Frame): Promise<readonly Box[]>;
   /** The view: its centre in world pixels, and the zoom. */
@@ -489,7 +489,7 @@ export function mountCanvas(
     measure,
     worldBox,
     locate: (frame, id, item) =>
-      locates.ask(frame, id, item).then((box) => box && worldBox(frame, box)),
+      locates.ask(frame, id, item).then((box) => box && { ...box, ...worldBox(frame, box) }),
     sections: async (frame) => (await sections.ask(frame)).map((box) => worldBox(frame, box)),
     view,
     go,
