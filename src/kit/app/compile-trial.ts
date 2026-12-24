@@ -9,6 +9,7 @@
 import {
   type Act,
   asWritten,
+  boxRound,
   chosenExamples,
   type Described,
   type DescribedComponent,
@@ -405,21 +406,20 @@ export async function trialKit(
       round = nextRound(components, trial, unmarked, taking);
     }
     // Once no round is left, the end rounds: the last variants of what is still open, then the
-    // family drawn whole for what is still mounted and empty, then the places left for a part, twice.
-    for (const last of [endRound, wholeFamily, partRound, partRound]) {
+    // family drawn whole for what is still mounted and empty, the places left for a part, twice, and
+    // more props for what is kept with no box.
+    for (const last of [endRound, wholeFamily, partRound, partRound, boxRound]) {
       const ending = taken(last(components, trial, unmarked));
       if (ending.size > 0) await play(ending);
     }
-    // Then the tidy rounds: an example kept in a component of another family gives way to a plainer
-    // one. A part follows once its holder is tidy; three passes are enough for it.
+    // Then the tidy rounds, plainer places; a part follows once its holder is tidy, in three passes.
     for (let pass = 0; pass < 3; pass++) {
       const tidier = tidyRound(components, trial, unmarked);
       if (tidier.size === 0) break;
       await play(tidier);
       putFirst(trial, tidier);
     }
-    // Then an open component React rendered something of, or whose words the page shows, is
-    // written unmarked.
+    // Then an open component React rendered some of, or whose words show, is written unmarked.
     for (const name of lateUnmarked(components, trial, unmarked)) unmarked.add(name);
     // What each one draws itself, read before one that drew only words is given an element to hold.
     const looks = shownIn(components, trial, unmarked);

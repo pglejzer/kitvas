@@ -1,6 +1,7 @@
 // The late rounds of the trial: after the end rounds, an open part in SVG, in a parent that has
-// data or in a parent's own prop, and a component given functions; last of all, a component that
-// drew only the words it was given, holding an element.
+// data or in a parent's own prop, and a component given functions; then a component kept with no box,
+// given what it does not require; last of all, a component that drew only the words it was given,
+// holding an element.
 
 import type { DescribedComponent } from '../../../described.ts';
 import { bareLevel, outsideInteractive, wrapped, wrappedIn, wrappersOf } from './chains.ts';
@@ -8,18 +9,21 @@ import { heldIn } from './elements.ts';
 import { missedBy, siblingsOf } from './first-phase.ts';
 import { inDrawn, withChild } from './holder.ts';
 import { SVG_PARTS } from './html-content.ts';
+import { fullerForms } from './second-phase.ts';
 import { type Holder, type Round, roundOf, type Trial, type Tried, type Variant } from './trial.ts';
 import {
   withAttrs,
   withButton,
   withDefaults,
+  withFlags,
   withLists,
+  withOwnFlags,
   withOwnList,
   withoutAttr,
   withSamples,
   withValue,
 } from './variants.ts';
-import { chosenVariants, openOf, settled } from './verdicts.ts';
+import { chosenVariants, hasBox, openOf, settled, shownClean } from './verdicts.ts';
 
 /** Every number a late try writes, one a person can see: twice it fits in the 300 by 150 an `svg` with no size has. */
 const SIZE = 50;
@@ -129,6 +133,13 @@ function asCalled({ shapeOf }: Round, c: DescribedComponent): Variant[] {
   return [wrapped(shapeOf(c).family, { ...c.called, code })];
 }
 
+/** Those of `variants` whose code is not among `tried`, each code once. */
+function untried(tried: Tried[], variants: Variant[]): Variant[] {
+  const fresh = new Map(variants.map((one) => [one.example.code, one]));
+  for (const { example } of tried) fresh.delete(example.code);
+  return [...fresh.values()];
+}
+
 /**
  * The round after the end rounds: `inSvg`, `inFed`, `inSlots`, `inLateSiblings` and `asCalled` of
  * each component still open and not `settled`, no code twice. Played twice: a part may draw only
@@ -145,17 +156,46 @@ export function partRound(
   for (const c of kit.kit) {
     const tried = trial.get(c.name) ?? [];
     if (!open.has(c.name) || settled(tried, c.name)) continue;
-    const variants = new Map(
-      [
-        ...inSvg(kit, c),
-        ...inFed(kit, c),
-        ...inSlots(kit, c, tried),
-        ...inLateSiblings(kit, c),
-        ...asCalled(kit, c),
-      ].map((one) => [one.example.code, one]),
-    );
-    for (const { example } of tried) variants.delete(example.code);
-    if (variants.size > 0) round.set(c.name, [...variants.values()]);
+    const variants = untried(tried, [
+      ...inSvg(kit, c),
+      ...inFed(kit, c),
+      ...inSlots(kit, c, tried),
+      ...inLateSiblings(kit, c),
+      ...asCalled(kit, c),
+    ]);
+    if (variants.length > 0) round.set(c.name, variants);
+  }
+  return round;
+}
+
+/**
+ * The round after `partRound`: each component with a kept example, none of whose clean drawings
+ * shows it in a box, with what it does not require (`fullerForms`, then its `full` with its flags
+ * on too), alone and in the chain its example stands in, else its name chain. `chosenVariants` keeps
+ * the first that shows a box, else the example it had. Not covered: a bare element between the
+ * wrappers of that chain, which is left out.
+ */
+export function boxRound(
+  components: DescribedComponent[],
+  trial: Trial,
+  unmarked: ReadonlySet<string>,
+): Map<string, Variant[]> {
+  const kit = roundOf(components, trial, unmarked);
+  const round = new Map<string, Variant[]>();
+  for (const c of kit.kit) {
+    const kept = kit.chosen.get(c.name);
+    const tried = trial.get(c.name) ?? [];
+    if (kept === undefined || c.alone === null) continue;
+    if (tried.some((t) => shownClean(t.drawing) && hasBox(t.drawing, c.name))) continue;
+    const family = kept.chain.length > 0 ? kit.of(kept.chain) : kit.shapeOf(c).family;
+    const chain = family.map(withOwnFlags);
+    const forms = fullerForms(c, c.alone, chain);
+    if (c.full !== null) {
+      const example = withFlags(c, c.full);
+      forms.push({ example, chain: [] }, wrapped(chain, example));
+    }
+    const variants = untried(tried, forms);
+    if (variants.length > 0) round.set(c.name, variants);
   }
   return round;
 }

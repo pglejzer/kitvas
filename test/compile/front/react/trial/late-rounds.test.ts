@@ -1,11 +1,13 @@
 // The late rounds: an open part stands in SVG, in a parent with data or in a parent's own prop, one
-// whose prop may be a function gets it, and a component that drew only the words it was given holds
-// an element instead. Every name is invented.
+// whose prop may be a function gets it, a component kept with no box is given what it does not
+// require, and one that drew only the words it was given holds an element instead. Every name is
+// invented.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { DescribedComponent } from '../../../../../src/compile/domain/described.ts';
 import {
+  boxRound,
   elementRound,
   partRound,
 } from '../../../../../src/compile/domain/front/react/trial/late-rounds.ts';
@@ -297,6 +299,94 @@ test('a component whose required prop takes a function too is tried once with it
     ).size,
     0,
   );
+});
+
+/** The mark of `name` has a box. */
+const boxOf = (name: string): Drawing =>
+  drawing({ shown: true, clean: true, tags: { [name]: 'div' } });
+
+const CHOICE = unit('Choice', {
+  props: [{ name: 'options', type: 'array' }],
+  full: ex('<Choice options={["Options"]}>Choice</Choice>', ['Choice']),
+});
+const COUNT = unit('Count', {
+  props: [
+    { name: 'active', type: 'boolean' },
+    { name: 'value', type: 'union' },
+  ],
+  full: ex('<Count value="value">Count</Count>', ['Count']),
+});
+
+test('a component whose class landed with no box is tried once with what it does not require, and keeps the first form that shows a box (Choice, Count)', () => {
+  const kit = [CHOICE, COUNT];
+  const trial = first(kit, {});
+  const round = boxRound(kit, trial, NOTHING);
+  assert.deepEqual(codesOf(round, 'Choice'), ['<Choice options={["Options"]}>Choice</Choice>']);
+  const both = '<Count active value="value">Count</Count>';
+  assert.deepEqual(codesOf(round, 'Count'), [
+    '<Count value="value">Count</Count>',
+    '<Count active>Count</Count>',
+    both,
+  ]);
+  const after = drawn(trial, round, (name, { example }) =>
+    name === 'Choice' || example.code === both ? boxOf(name) : CLEAN,
+  );
+  const kept = chosenExamples(kit, after, NOTHING);
+  assert.equal(kept.get('Choice')?.code, '<Choice options={["Options"]}>Choice</Choice>');
+  assert.equal(kept.get('Count')?.code, both);
+});
+
+test('a component that never shows a box keeps its first example and is tried once only (Choice, Count)', () => {
+  const kit = [CHOICE, COUNT];
+  const trial = first(kit, {});
+  const after = drawn(trial, boxRound(kit, trial, NOTHING), (name) =>
+    name === 'Choice' ? CLEAN : THREW,
+  );
+  const kept = chosenExamples(kit, after, NOTHING);
+  assert.equal(kept.get('Choice')?.code, '<Choice>Choice</Choice>');
+  assert.equal(kept.get('Count')?.code, '<Count>Count</Count>');
+  assert.equal(boxRound(kit, after, NOTHING).size, 0);
+});
+
+test('a component that shows a box, or that is open, is given no other form (Choice, Count)', () => {
+  const kit = [CHOICE, COUNT];
+  const rendered = drawing({
+    shown: true,
+    clean: true,
+    classed: ['Count'],
+    rendered: { Count: 'span' },
+  });
+  assert.equal(
+    boxRound(kit, first(kit, { Choice: boxOf('Choice'), Count: rendered }), NOTHING).size,
+    0,
+  );
+  assert.equal(boxRound(kit, first(kit, { Choice: THREW, Count: THREW }), NOTHING).size, 0);
+});
+
+test('a part kept with no box is tried alone and in the chain it stands in, its wrapper’s flags on (Notice)', () => {
+  const board = unit('Board', { props: [{ name: 'raised', type: 'boolean' }] });
+  const notice = unit('Notice', {
+    props: [{ name: 'label', type: 'string' }],
+    full: ex('<Notice label="label">Notice</Notice>', ['Notice']),
+  });
+  const kit = [board, notice];
+  const trial = first(kit, { Board: boxOf('Board') });
+  trial.set('Notice', [
+    {
+      example: ex('<Board><Notice>Notice</Notice></Board>', ['Board', 'Notice']),
+      chain: ['Board'],
+      drawing: drawing({ shown: true, clean: true, classed: ['Board', 'Notice'] }),
+    },
+  ]);
+  const round = boxRound(kit, trial, NOTHING);
+  assert.deepEqual([...round.keys()], ['Notice']);
+  assert.deepEqual(codesOf(round, 'Notice'), [
+    '<Notice label="label">Notice</Notice>',
+    '<Board raised><Notice label="label">Notice</Notice></Board>',
+    '<Notice>Notice</Notice>',
+    '<Board raised><Notice>Notice</Notice></Board>',
+  ]);
+  assert.deepEqual(round.get('Notice')?.[1]?.chain, ['Board']);
 });
 
 test('a part React made something of already is asked nothing more (GridCell)', () => {
