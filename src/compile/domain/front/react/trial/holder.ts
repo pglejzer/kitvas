@@ -5,7 +5,7 @@ import type { DescribedComponent, DescribedExample } from '../../../described.ts
 import { FUNCTION_END, inChain, insideEach } from './chains.ts';
 import { elementsOf, heldIn, tagOf } from './elements.ts';
 import type { Holder, Round, Variant } from './trial.ts';
-import { braceValue, pushed, withFlags, withOwnFlags } from './variants.ts';
+import { pushed, withFlags, withOwnFlags, withoutAttr } from './variants.ts';
 
 /** Stands for what a holder holds while its code is cut around it. */
 const HELD = '{held}';
@@ -119,11 +119,7 @@ export function inDrawn(
 ): Variant[] {
   if (opening === null) return [];
   const written = tagOf(name, example.code);
-  let tag = written;
-  if (RENDERS.test(written)) {
-    const { from, to } = braceValue(written, 'render');
-    tag = `${written.slice(0, from - ' render='.length)}${written.slice(to)}`;
-  }
+  const tag = RENDERS.test(written) ? withoutAttr(name, written, 'render') : written;
   const code = example.code.replace(written, () => tag);
   const inner = heldIn(name, code);
   const host = elementsOf(inner)[0] === inner ? /^<([a-z]\w*)/.exec(inner)?.[1] : undefined;

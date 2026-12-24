@@ -709,6 +709,45 @@ test("last: a list's item is a literal of its members, never what a function of 
   assert.deepEqual(stamper.last, []);
 });
 
+test('called: each required prop that takes a function beside another kind is that function; none where nothing changes', () => {
+  const either = typeFacts({ kinds: ['callable', 'number'], returns: ['number'] });
+  const rows = byName(
+    [widget('Rows', [required('height', COUNT), required('size', either)])],
+    'Rows',
+  );
+  assert.equal(rows.alone?.code, '<Rows height={0} size={0} />');
+  assert.equal(rows.called?.code, '<Rows height={0} size={() => 0} />');
+  const answers = typeFacts({ kinds: ['callable'], returns: ['number'] });
+  const plain = byName(
+    [widget('Plain', [required('onAsk', answers), optional('size', either)])],
+    'Plain',
+  );
+  assert.equal(plain.called, undefined);
+});
+
+test('slots: the props but children that take an element, never one an empty object fits; clicked: the prop a click is named in', () => {
+  const content = typeFacts({ kinds: ['callable', 'string'], takesElement: true, returns: 'node' });
+  const record = typeFacts({ kinds: ['object'], takesElement: true, takesEmpty: true });
+  const on = typeFacts({ literals: ['hover', 'click'], kinds: ['array'] });
+  const flyout = byName(
+    [
+      widget('Flyout', [
+        optional('panel', content),
+        optional('icon', NODE),
+        optional('options', record),
+        optional('on', on),
+        children,
+      ]),
+    ],
+    'Flyout',
+  );
+  assert.deepEqual(flyout.slots, ['panel', 'icon']);
+  assert.equal(flyout.clicked, 'on');
+  const plain = byName([widget('Plain', [optional('note', TEXT), children])], 'Plain');
+  assert.equal(plain.slots, undefined);
+  assert.equal(plain.clicked, undefined);
+});
+
 // Style values and an image
 
 test('style: a prop that takes a style is the colour sample; a record of them is one entry', () => {

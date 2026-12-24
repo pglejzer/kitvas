@@ -57,10 +57,10 @@ test('pushed: an export is called by its own name and imported, the holder writt
   );
 });
 
-test('pushed: a method of the component itself is called by a click on a button beside it, given the event only where it takes one', () => {
+test('pushed: a method of the component itself is called by a click on a hidden element beside it, given the event only where it takes one', () => {
   const flyout = unit('Flyout', { alone: ex('<Flyout tone="calm">Flyout</Flyout>', ['Flyout']) });
   const shownBy = (call: string): string =>
-    `{((at) => <><button type="button" ref={(b) => { if (b) setTimeout(() => { const { left, bottom } = b.getBoundingClientRect(); b.addEventListener("click", at.show, { once: true }); b.dispatchEvent(new MouseEvent("click", { clientX: left, clientY: bottom })); }); }}>Open</button><Flyout ref={(c) => { if (c) at.show = ${call}; }} tone="calm">Flyout</Flyout></>)({ show: (_: MouseEvent) => {} })}`;
+    `{((at) => <><span hidden ref={(b) => { if (b) setTimeout(() => { b.addEventListener("click", at.show, { once: true }); b.click(); }); }} /><Flyout ref={(c) => { if (c) at.show = ${call}; }} tone="calm">Flyout</Flyout></>)({ show: (_: MouseEvent) => {} })}`;
   const code = '<Flyout tone="calm">Flyout</Flyout>';
   assert.deepEqual(pushed(flyout, code, { of: 'ref', path: ['show'], argument: 'event' }), {
     title: 'Default',

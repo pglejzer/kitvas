@@ -1,23 +1,34 @@
-// The late rounds of the trial: after the end rounds, an open part in SVG or in a parent that has
-// data; last of all, a component that drew only the words it was given, holding an element.
+// The late rounds of the trial: after the end rounds, an open part in SVG, in a parent that has
+// data or in a parent's own prop, and a component given functions; last of all, a component that
+// drew only the words it was given, holding an element.
 
 import type { DescribedComponent } from '../../../described.ts';
-import { bareLevel, wrappedIn, wrappersOf } from './chains.ts';
+import { bareLevel, outsideInteractive, wrapped, wrappedIn, wrappersOf } from './chains.ts';
 import { heldIn } from './elements.ts';
-import { withChild } from './holder.ts';
+import { missedBy, siblingsOf } from './first-phase.ts';
+import { inDrawn, withChild } from './holder.ts';
 import { SVG_PARTS } from './html-content.ts';
-import { type Round, roundOf, type Trial, type Variant } from './trial.ts';
-import { withButton, withLists, withOwnList, withSamples } from './variants.ts';
+import { type Holder, type Round, roundOf, type Trial, type Tried, type Variant } from './trial.ts';
+import {
+  withAttrs,
+  withButton,
+  withDefaults,
+  withLists,
+  withOwnList,
+  withoutAttr,
+  withSamples,
+  withValue,
+} from './variants.ts';
 import { chosenVariants, openOf, settled } from './verdicts.ts';
 
-/** Every number of a part of SVG: twice it fits in the 300 by 150 an `svg` with no size has. */
-const SVG_NUMBER = 50;
+/** Every number a late try writes, one a person can see: twice it fits in the 300 by 150 an `svg` with no size has. */
+const SIZE = 50;
 
 /** `c` as an element of SVG, which draws only in an `svg`: with numbers above nothing, then plain. */
 function inSvg({ shapeOf }: Round, c: DescribedComponent): Variant[] {
   const { tag = '', held } = shapeOf(c);
   if (held === null || !SVG_PARTS.has(tag)) return [];
-  return [withSamples(c, held, SVG_NUMBER), held].map((one) => wrappedIn([bareLevel('svg')], one));
+  return [withSamples(c, held, SIZE), held].map((one) => wrappedIn([bareLevel('svg')], one));
 }
 
 /**
@@ -42,7 +53,87 @@ function inFed({ shapeOf, tags, inner }: Round, c: DescribedComponent): Variant[
     );
 }
 
-/** The round after the end rounds: `inSvg` and `inFed` of each component still open and not `settled`. */
+/**
+ * `p` as it stands with a prop to fill: as it drew, else its `alone`; then opened as a person opens
+ * it: holding a button the mount clicks, a click named where a prop of it takes one, its initial
+ * state on. Not covered: one only a pointer over it or a right-click opens.
+ */
+function standing({ of, chosen }: Round, p: Holder): Variant[] {
+  const drew = chosen.get(p.name);
+  const example = drew?.example ?? p.alone;
+  // One kept with an item pushed opens with more than its own tag.
+  const button = p.closing === undefined ? withButton(p) : null;
+  const chain = drew?.chain ?? [];
+  const forms: Variant[] = example === null ? [] : [{ example, chain }];
+  if (button === null) return forms;
+  const { clicked } = p;
+  const code = clicked === undefined ? button.code : withValue(p, button.code, clicked, 'click');
+  const open = { ...button, code: withDefaults(p, code) };
+  return [...forms, { ...wrapped(of(chain), open), opens: true }];
+}
+
+/**
+ * `c` in each prop that takes an element (`slots`) of each wrapper of its name chain, the wrappers
+ * below that one around it, and of each other component that provides the context `c` threw on: two
+ * tries for each such prop (`standing`).
+ */
+function inSlots(round: Round, c: DescribedComponent, tried: Tried[]): Variant[] {
+  const { held, family } = round.shapeOf(c);
+  if (held === null) return [];
+  const contexts = tried.filter((t) => !t.drawing.shown).flatMap((t) => missedBy(c, t));
+  const providers = new Set(contexts.flatMap((id) => round.providing.get(id) ?? []));
+  for (const { name } of [...family, c]) providers.delete(name);
+  const places = [
+    ...family.map((p, i) => ({ p, inner: wrapped(family.slice(i + 1), held) })),
+    ...round.of([...providers]).map((p) => ({ p, inner: wrapped([], held) })),
+  ];
+  return places.flatMap(({ p, inner }) =>
+    (p.slots ?? []).flatMap((slot) =>
+      standing(round, p)
+        .filter((one) => !one.example.imports.includes(c.name))
+        .map((one) => ({
+          ...one,
+          example: {
+            ...one.example,
+            code: withAttrs(
+              p.name,
+              withoutAttr(p.name, one.example.code, slot),
+              ` ${slot}={${inner.example.code}}`,
+            ),
+            imports: [...new Set([...one.example.imports, ...inner.example.imports])],
+          },
+          chain: [...one.chain, p.name, ...inner.chain],
+        })),
+    ),
+  );
+}
+
+/** `c` inside each sibling as that one drew, opened as it was: a sibling a late round drew has held nothing yet. */
+function inLateSiblings(round: Round, c: DescribedComponent): Variant[] {
+  const { chosen, parents, tags } = round;
+  const { tag, held } = round.shapeOf(c);
+  if (held === null) return [];
+  const siblings = siblingsOf(round, c, parents.get(c.name));
+  return outsideInteractive(siblings, tag, tags).flatMap((s) => {
+    const drew = chosen.get(s.name);
+    if (drew === undefined || drew.example.imports.includes(c.name)) return [];
+    const opens = drew.opens === true ? { opens: true as const } : {};
+    return inDrawn(s, drew, held).map((one) => ({ ...one, ...opens }));
+  });
+}
+
+/** `c` in its name chain with its functions in place of the other kind its props take (`called`), each number that is a whole value or a function's answer `SIZE`: one try. */
+function asCalled({ shapeOf }: Round, c: DescribedComponent): Variant[] {
+  if (c.called === undefined) return [];
+  const code = c.called.code.replace(/(?<=\{|=> )0(?=\})/g, () => `${SIZE}`);
+  return [wrapped(shapeOf(c).family, { ...c.called, code })];
+}
+
+/**
+ * The round after the end rounds: `inSvg`, `inFed`, `inSlots`, `inLateSiblings` and `asCalled` of
+ * each component still open and not `settled`, no code twice. Played twice: a part may draw only
+ * inside one the first time drew.
+ */
 export function partRound(
   components: DescribedComponent[],
   trial: Trial,
@@ -52,10 +143,18 @@ export function partRound(
   const open = new Set(openOf(components, trial, unmarked));
   const round = new Map<string, Variant[]>();
   for (const c of kit.kit) {
-    if (!open.has(c.name) || settled(trial.get(c.name) ?? [], c.name)) continue;
+    const tried = trial.get(c.name) ?? [];
+    if (!open.has(c.name) || settled(tried, c.name)) continue;
     const variants = new Map(
-      [...inSvg(kit, c), ...inFed(kit, c)].map((one) => [one.example.code, one]),
+      [
+        ...inSvg(kit, c),
+        ...inFed(kit, c),
+        ...inSlots(kit, c, tried),
+        ...inLateSiblings(kit, c),
+        ...asCalled(kit, c),
+      ].map((one) => [one.example.code, one]),
     );
+    for (const { example } of tried) variants.delete(example.code);
     if (variants.size > 0) round.set(c.name, [...variants.values()]);
   }
   return round;

@@ -1,5 +1,6 @@
 // The trial's variants of one component's example: its opening holding a button, its optional
-// strings and booleans written, its values sampled, its initial state, one item pushed or its own method called.
+// strings and booleans written, its values sampled, its initial state, one item pushed or its own
+// method called.
 
 import type { DescribedComponent, DescribedExample, DescribedProp } from '../../../described.ts';
 import type { Push } from '../../../type-facts.ts';
@@ -205,19 +206,15 @@ export const withOwnColors = (c: DescribedComponent): DescribedComponent =>
   c.opening === null ? c : { ...c, opening: coloured(c, c.opening) };
 
 /** `code` with the enum prop `prop` of `c` written `value`, in place of what its tag writes. */
-export function withValue(
+export const withValue = (
   c: DescribedComponent,
   code: string,
   prop: string,
   value: string,
-): string {
-  const tag = tagOf(c.name, code);
-  const without = tag.replace(new RegExp(` ${prop}="[^"]*"`), () => '');
-  return code.replace(tag, () => withAttrs(c.name, without, ` ${prop}="${value}"`));
-}
+): string => withAttrs(c.name, withoutAttr(c.name, code, prop), ` ${prop}="${value}"`);
 
 /** The `{...}` value of the attribute `name` in `code`: where it starts and ends, and what it holds. */
-export function braceValue(code: string, name: string): { from: number; to: number; expr: string } {
+function braceValue(code: string, name: string): { from: number; to: number; expr: string } {
   const from = code.indexOf(` ${name}={`) + name.length + 2;
   let depth = 0;
   let to = from;
@@ -227,6 +224,17 @@ export function braceValue(code: string, name: string): { from: number; to: numb
     to++;
   } while (depth > 0);
   return { from, to, expr: code.slice(from + 1, to - 1) };
+}
+
+/** `code` without the attribute `attr` on the tag of its first element named `name`. */
+export function withoutAttr(name: string, code: string, attr: string): string {
+  const tag = tagOf(name, code);
+  const at = tag.search(new RegExp(` ${attr}(?=[\\s>/=])`));
+  if (at < 0) return code;
+  const after = at + attr.length + 1;
+  const [quoted = ''] = /^="[^"]*"/.exec(tag.slice(after)) ?? [];
+  const to = tag.startsWith('={', after) ? braceValue(tag, attr).to : after + quoted.length;
+  return code.replace(tag, () => `${tag.slice(0, at)}${tag.slice(to)}`);
 }
 
 /** Each list the full opening of `c` writes and `code` does not, as an attribute; never a state, whose items name others. */
@@ -271,9 +279,10 @@ export function withOwnList(c: DescribedComponent): DescribedComponent[] {
 }
 
 /**
- * `code` beside a button that, once mounted, is clicked once and calls the method `name` of `c`, as
- * a person's page does: what opens stands by the button, or where the click is. The button's `ref`
- * makes the click, as a component's own may be given again each time it draws.
+ * `code` beside a hidden element that, once mounted, is clicked once and calls the method `name` of
+ * `c`, as a button of a person's page does. It has no box, so what opens is all the example draws
+ * and is what the comparison reads. Its `ref` makes the click, as a component's own may be given
+ * again each time it draws.
  */
 function shownByMethod(
   c: DescribedComponent,
@@ -282,23 +291,21 @@ function shownByMethod(
   takesEvent: boolean,
 ): DescribedExample {
   const call = takesEvent ? `(e) => { c.${name}(e); }` : `() => { c.${name}(); }`;
-  const click =
-    'const { left, bottom } = b.getBoundingClientRect(); ' +
-    'b.addEventListener("click", at.show, { once: true }); ' +
-    'b.dispatchEvent(new MouseEvent("click", { clientX: left, clientY: bottom }));';
-  const button = `<button type="button" ref={(b) => { if (b) setTimeout(() => { ${click} }); }}>Open</button>`;
+  const click = 'b.addEventListener("click", at.show, { once: true }); b.click();';
+  const span = `<span hidden ref={(b) => { if (b) setTimeout(() => { ${click} }); }} />`;
   const held = withAttrs(c.name, code, ` ref={(c) => { if (c) at.show = ${call}; }}`);
   return {
     title: 'Default',
-    code: `{((at) => <>${button}${held}</>)({ show: (_: MouseEvent) => {} })}`,
+    code: `{((at) => <>${span}${held}</>)({ show: (_: MouseEvent) => {} })}`,
     imports: c.alone?.imports ?? [c.name],
   };
 }
 
 /**
  * `code` with a method of `c` called (`shownByMethod`), or beside a hidden element whose `ref`
- * pushes one item with `push` once mounted (the timer lets the holder subscribe first). A push of a prop's value hoists the value the code writes for
- * that prop into a name both share; one of an export calls it by its path, and its import joins.
+ * pushes one item with `push` once mounted (the timer lets the holder subscribe first). A push of a
+ * prop's value hoists the value the code writes for that prop into a name both share; one of an
+ * export calls it by its path, and its import joins.
  * Every member of an object it takes is the name of `c` in words: whichever it draws, they show.
  * A callee that is no member path of a prop or an export is not covered.
  */

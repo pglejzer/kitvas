@@ -403,8 +403,8 @@ export async function trialKit(
       round = nextRound(components, trial, unmarked, taking);
     }
     // Once no round is left, the end rounds: the last variants of what is still open, then the
-    // family drawn whole for what is still mounted and empty, then a part in SVG or beside data.
-    for (const last of [endRound, wholeFamily, partRound]) {
+    // family drawn whole for what is still mounted and empty, then the places left for a part, twice.
+    for (const last of [endRound, wholeFamily, partRound, partRound]) {
       const ending = taken(last(components, trial, unmarked));
       if (ending.size > 0) await play(ending);
     }

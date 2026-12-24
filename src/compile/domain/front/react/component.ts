@@ -159,6 +159,12 @@ export function describeComponent(entry: Entry, styleProps: string[]): Described
     .flat()
     .filter((p) => p === polymorphicProp(facts) && !props.some((q) => q.name === p.name))
     .map((p): DescribedProp => describeProp({ ...p, optional: true }));
+  // An element fits a plain object or a record too, which an empty object fits and a slot does not.
+  const slots = kept
+    .filter(({ type }) => type.node || (type.takesElement && !type.takesEmpty))
+    .map((p) => p.name)
+    .filter((name) => name !== 'children');
+  const clicked = kept.find((p) => p.type.literals.includes('click'))?.name;
   const description = firstSentence(facts.doc);
   const polymorphic = polymorphicOf(facts, props);
   const open: string[] = [];
@@ -187,6 +193,8 @@ export function describeComponent(entry: Entry, styleProps: string[]): Described
     full: null,
     fullOpening: null,
     last: [],
+    ...(slots.length === 0 ? {} : { slots }),
+    ...(clicked === undefined ? {} : { clicked }),
     ...(facts.pushes.length === 0 ? {} : { pushes: facts.pushes }),
     ...(facts.base ? { base: true as const } : {}),
     open,

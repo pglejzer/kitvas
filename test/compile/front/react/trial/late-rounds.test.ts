@@ -1,5 +1,6 @@
-// The late rounds: an open part stands in SVG or in a parent with data, and a component that drew only
-// the words it was given holds an element instead. Every name is invented.
+// The late rounds: an open part stands in SVG, in a parent with data or in a parent's own prop, one
+// whose prop may be a function gets it, and a component that drew only the words it was given holds
+// an element instead. Every name is invented.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -23,6 +24,7 @@ import {
   drawn,
   ex,
   NO_MARKS,
+  THREW,
   unit,
   withButton,
 } from '../../../fixtures/react-trial.ts';
@@ -209,6 +211,92 @@ test('a part with lists of its own is tried with them first; a parent that draws
     '<Feed items={["Items"]}><FeedRows entries={["Entries"]}>Feed rows</FeedRows></Feed>',
     '<Feed items={["Items"]}><FeedRows>Feed rows</FeedRows></Feed>',
   ]);
+});
+
+/** A parent whose list stands in its own prop `panel`, opened by a click. */
+const FLYOUT = unit('Flyout', {
+  props: [
+    { name: 'panel', type: 'union' },
+    { name: 'on', type: 'union' },
+    { name: 'defaultOpen', type: 'boolean' },
+  ],
+  slots: ['panel'],
+  clicked: 'on',
+});
+const FLYOUT_OPEN =
+  '<Flyout panel={HELD} defaultOpen on="click"><button type="button">Flyout</button></Flyout>';
+
+test('an open part stands in its parent’s own prop, the parent’s words in place, then in the parent opened; a part of it follows inside it (FlyoutList, FlyoutItem)', () => {
+  const kit = [FLYOUT, unit('FlyoutItem'), unit('FlyoutList')];
+  const trial = first(kit, { FlyoutItem: THREW, FlyoutList: THREW });
+  const round = partRound(kit, trial, NOTHING);
+  const list = '<FlyoutList>Flyout list</FlyoutList>';
+  // Two pages for the one prop, none for the parent, which drew.
+  assert.deepEqual([...round.keys()], ['FlyoutItem', 'FlyoutList']);
+  const opened = FLYOUT_OPEN.replace('HELD', () => list);
+  assert.deepEqual(codesOf(round, 'FlyoutList'), [
+    `<Flyout panel={${list}}>Flyout</Flyout>`,
+    opened,
+  ]);
+  assert.deepEqual(
+    round.get('FlyoutList')?.map((one) => one.opens),
+    [undefined, true],
+  );
+  assert.deepEqual(round.get('FlyoutList')?.[0]?.chain, ['Flyout']);
+  assert.deepEqual(round.get('FlyoutList')?.[0]?.example.imports, ['Flyout', 'FlyoutList']);
+
+  // The list draws only opened; its item draws nowhere yet.
+  const after = drawn(trial, round, (name, { opens }) =>
+    name === 'FlyoutList' && opens === true ? CLEAN : THREW,
+  );
+  const next = partRound(kit, after, NOTHING);
+  assert.deepEqual([...next.keys()], ['FlyoutItem']);
+  const held = '<FlyoutList><FlyoutItem>Flyout item</FlyoutItem></FlyoutList>';
+  assert.deepEqual(codesOf(next, 'FlyoutItem'), [FLYOUT_OPEN.replace('HELD', () => held)]);
+  assert.equal(next.get('FlyoutItem')?.[0]?.opens, true);
+  assert.deepEqual(next.get('FlyoutItem')?.[0]?.chain, ['Flyout', 'FlyoutList']);
+  // Nothing is asked twice.
+  const last = drawn(after, next, () => THREW);
+  assert.equal(partRound(kit, last, NOTHING).size, 0);
+});
+
+test('a part of another name stands in the prop of what provides the context it threw on; a required prop gives way to it (Actions)', () => {
+  const pane = unit('Pane', {
+    props: [{ name: 'content', type: 'node', required: true }],
+    slots: ['content'],
+    opening: null,
+    alone: ex('<Pane content={<span>content</span>} />', ['Pane']),
+  });
+  const other = unit('Other', { slots: ['icon'] });
+  const kit = [pane, other, unit('Actions')];
+  const trial = first(kit, {
+    Pane: drawing({ shown: true, clean: true, tags: { Pane: 'div' }, provides: { Pane: [4] } }),
+    Actions: drawing({ missing: [4] }),
+  });
+  assert.deepEqual(codesOf(partRound(kit, trial, NOTHING), 'Actions'), [
+    '<Pane content={<Actions>Actions</Actions>} />',
+  ]);
+});
+
+test('a component whose required prop takes a function too is tried once with it, its zeros a size a person sees; one that drew is not (Rows, Lanes)', () => {
+  const rows = (name: string): DescribedComponent =>
+    unit(name, {
+      alone: ex(`<${name} height={0} size={0}>Rows</${name}>`, [name]),
+      called: ex(`<${name} height={0} size={() => 0}>Rows</${name}>`, [name]),
+    });
+  const kit = [rows('Rows'), rows('Lanes')];
+  const trial = first(kit, { Rows: THREW });
+  const round = partRound(kit, trial, NOTHING);
+  assert.deepEqual([...round.keys()], ['Rows']);
+  assert.deepEqual(codesOf(round, 'Rows'), ['<Rows height={50} size={() => 50}>Rows</Rows>']);
+  assert.equal(
+    partRound(
+      kit,
+      drawn(trial, round, () => THREW),
+      NOTHING,
+    ).size,
+    0,
+  );
 });
 
 test('a part React made something of already is asked nothing more (GridCell)', () => {

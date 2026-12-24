@@ -137,6 +137,18 @@ export function exampleOf(
   };
 }
 
+/** `prop`, a required one that takes a function beside another kind as that function alone. */
+const asFunction = (prop: PropFacts): PropFacts =>
+  prop.optional ||
+  prop.name === 'children' ||
+  prop.type.elementType ||
+  !prop.type.kinds.includes('callable')
+    ? prop
+    : {
+        ...prop,
+        type: { ...prop.type, kinds: ['callable'], literals: [], node: false, element: false },
+      };
+
 /**
  * Its example holding no part; `<head>`, what wraps another example, where it holds an element
  * (its children a node, one that takes an element, or required); `<head />` where its children are
@@ -144,16 +156,22 @@ export function exampleOf(
  * optional props its description has, null when that is nothing, and its `<head>`; `last`, the
  * component written from its types alone, with no value a function of the module makes and its
  * render functions handing nothing on: with its required props, then with
- * the optional ones too (null ones left out, a second equal to the first left out).
+ * the optional ones too (null ones left out, a second equal to the first left out); `called`,
+ * `alone` with the functions of `asFunction`, omitted when that changes nothing.
  */
 export function piecesOf(
   component: DescribedComponent,
   props: PropFacts[],
   makers: ExportFacts[],
   takers: Takers,
-): Pick<DescribedComponent, 'alone' | 'opening' | 'bare' | 'full' | 'fullOpening' | 'last'> {
+): Pick<
+  DescribedComponent,
+  'alone' | 'opening' | 'bare' | 'full' | 'fullOpening' | 'last' | 'called'
+> {
   const { name } = component;
   const alone = exampleOf(component, props, [], makers, takers);
+  const functions = exampleOf(component, props.map(asFunction), [], makers, takers);
+  const called = functions === null || functions.code === alone?.code ? {} : { called: functions };
   const head = headOf(name, props, makers, takers, false);
   const filled = exampleOf(component, props, [], makers, takers, true);
   const fullHead = headOf(name, writable(component, props), makers, takers, true);
@@ -166,7 +184,7 @@ export function piecesOf(
     ...(everything === null || everything.code === required?.code ? [] : [everything]),
   ];
   if (alone === null || head === null || filled === null || fullHead === null) {
-    return { alone, opening: null, bare: null, full: null, fullOpening: null, last };
+    return { alone, opening: null, bare: null, full: null, fullOpening: null, last, ...called };
   }
   const hasChildren = props.some((p) => p.name === 'children' && !p.optional);
   const wraps = hasChildren || holdsElement(props);
@@ -179,5 +197,6 @@ export function piecesOf(
     fullOpening: wraps && adds ? `<${fullHead.text}>` : null,
     bare: hasChildren || alone.code === bare ? null : { ...alone, code: bare },
     last,
+    ...called,
   };
 }

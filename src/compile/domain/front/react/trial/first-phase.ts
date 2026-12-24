@@ -97,7 +97,7 @@ const withId = (c: DescribedComponent, code: string): string =>
     : code;
 
 /** The components that drew whose name parent is `parent`, but `c`. */
-const siblingsOf = (
+export const siblingsOf = (
   { kit, parents, chosen }: Round,
   c: DescribedComponent,
   parent: string | undefined,

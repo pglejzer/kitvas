@@ -190,6 +190,7 @@ export function describeReact(
       ...(c.example?.imports ?? []),
       ...(c.alone?.imports ?? []),
       ...(c.full?.imports ?? []),
+      ...(c.called?.imports ?? []),
       ...c.last.flatMap((one) => one.imports),
     ]),
   );
