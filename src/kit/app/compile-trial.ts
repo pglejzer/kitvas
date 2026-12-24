@@ -18,16 +18,13 @@ import {
   type Drawing,
   elementRound,
   endRound,
-  familyOf,
   firstRound,
-  landed,
   lateUnmarked,
   nextRound,
   openedUnmarked,
   openOf,
   outerHelpers,
   partRound,
-  providerSample,
   putFirst,
   shownIn,
   type Trial,
@@ -50,6 +47,7 @@ import { syncGeneratedEntry } from './generated.ts';
 import { withLackingSheets } from './lacking-sheets.ts';
 import { loadKit } from './load-kit.ts';
 import { type BaseFiles, drawnBase, EMPTY_TOKENS, exportedBase, PAGE } from './new-base.ts';
+import { keptProvider } from './trial-provider.ts';
 
 export type TrialReport = {
   /** False when no browser opened: nothing was tried and kit.json is as the compile wrote it. */
@@ -106,9 +104,6 @@ const MISSED: Drawing = {
   content: false,
   text: '',
 };
-
-/** Component `name` drew in `one`: shown, clean, and it landed. */
-const drew = (one: Drawing, name: string): boolean => one.shown && one.clean && landed(one, name);
 
 /** This example's page is shown and keeps no font of its own, which verify's render step fails. */
 const lacksFont = (one: DrawnExample): boolean => one.shown && !one.font;
@@ -216,94 +211,13 @@ export async function trialKit(
     const zero = taken(firstRound(components));
     let drawn = await session.draw(named === undefined ? undefined : keysOf(zero));
 
-    // A page provider, only for a kit with none and never with names, judged on the components
-    // outside its family that failed, or that draw and read custom properties nothing sets
-    // (`unresolved`).
-    const found = new Map(drawn.map((one): [string, DrawnExample] => [one.key, one]));
-    const names = [...zero.keys()];
-    const first = (name: string): DrawnExample | undefined => found.get(exampleKey(name, 0));
-    const shown = names.flatMap((name) => {
-      const one = first(name);
-      return one !== undefined && drew(one, name) ? [one] : [];
-    });
-    const pool = names.filter((name) => {
-      const one = first(name);
-      return one === undefined || !drew(one, name) || one.unresolved > 0;
-    });
+    // A page provider, only for a kit with none and never with names.
     let kept: DescribedProvider | undefined;
-    if (named === undefined && own.length === 0 && pool.length > 0) {
-      let best: { total: number; count: number; light: number } | undefined;
-      for (const candidate of described.providers) {
-        const sample = providerSample(candidate, pool);
-        if (sample.length === 0) continue;
-        // One not named for a provider is a candidate only while none named for one is kept (the
-        // name is the package's own statement that it gives context), and then when its clean
-        // drawing gives a context that examples of at least two families miss (one family's need is
-        // met by its own wrapper), or when its own example, its own mark landed, reads at most half
-        // the unset names most examples do (it sets them); a count read with no marked element says
-        // nothing.
-        const name = candidate.import.name;
-        if (!name.endsWith('Provider')) {
-          if (kept?.import.name.endsWith('Provider')) continue;
-          const home = first(name);
-          const homeDrew = home !== undefined && drew(home, name);
-          const gives = homeDrew ? (home.provides[name] ?? []) : [];
-          const needing = sample.filter((one) =>
-            first(one)?.missing.some((id) => gives.includes(id)),
-          );
-          const lighter =
-            homeDrew &&
-            name in home.tags &&
-            shown.filter((one) => one.unresolved > 0 && one.unresolved >= home.unresolved * 2)
-              .length *
-              2 >
-              shown.length;
-          if (new Set(needing.map((one) => familyOf(one, names))).size < 2 && !lighter) continue;
-        }
+    if (named === undefined && own.length === 0) {
+      kept = await keptProvider(described, [...zero.keys()], drawn, (candidate, keys) => {
         write([candidate], none);
-        const under = new Map(
-          (await session.draw(sample.map((one) => exampleKey(one, 0)))).map(
-            (one): [string, DrawnExample] => [one.key, one],
-          ),
-        );
-        // `count`: examples that drew now, their component landed (a provider that drops its
-        // children shows the page and scores nothing). `fixed`: of those, the ones that failed
-        // before. `before` and `total`: the unset names of the sampled examples that drew before,
-        // and now. A provider must show its children: an example that drew before and does not
-        // now stopped drawing (`regressed`).
-        let count = 0;
-        let fixed = 0;
-        let before = 0;
-        let total = 0;
-        let light = 0;
-        let regressed = false;
-        for (const one of sample) {
-          const was = first(one);
-          const now = under.get(exampleKey(one, 0));
-          const draws = now !== undefined && drew(now, one);
-          if (draws) count += 1;
-          if (was !== undefined && drew(was, one)) {
-            before += was.unresolved;
-            if (now !== undefined && draws) {
-              total += now.unresolved;
-              light += now.lightness;
-            } else regressed = true;
-          } else if (draws) {
-            fixed += 1;
-          }
-        }
-        // A theme sets most of the names the page reads unset: the total falls to at most half.
-        if (regressed || (fixed === 0 && (total >= before || total * 2 > before))) continue;
-        if (
-          best === undefined ||
-          total < best.total ||
-          (total === best.total &&
-            (count > best.count || (count === best.count && light > best.light)))
-        ) {
-          best = { total, count, light };
-          kept = candidate;
-        }
-      }
+        return session.draw(keys);
+      });
       if (kept !== undefined) {
         write([kept], none);
         drawn = await session.draw(undefined);
@@ -424,18 +338,51 @@ export async function trialKit(
     const held = elementRound(components, trial, unmarked);
     if (held.size > 0) await play(held);
 
+    /** The example each component keeps now, of those a write replaces. */
+    const keptNow = (): Map<string, DescribedExample[]> =>
+      new Map(
+        [...chosenExamples(components, trial, unmarked)].flatMap(
+          ([name, example]): [string, DescribedExample[]][] =>
+            example === null || !taking.has(name) || restored.has(name) ? [] : [[name, [example]]],
+        ),
+      );
+    // Then the package's types judge what is kept, as verify does: the drawing of a refused example
+    // is not clean, the choice is made again, and what is newly kept is asked too, three times at
+    // most. Where that would leave a component open, the refused one gets its first choice back.
+    const spoiled = new Map<string, Drawing[]>();
+    const standing = new Set<string>();
+    for (let pass = 0; pass < 3; pass++) {
+      const asked = keptNow();
+      write(providers, asked);
+      syncGeneratedEntry(deps.kitWriter, loadKit(deps.kits, id));
+      const refused = await session.refused();
+      const lacking = openOf(components, trial, unmarked);
+      let again = false;
+      for (const [name, [example]] of asked) {
+        if (!refused.includes(exampleKey(name, 0))) continue;
+        if (standing.has(name) || lacking.includes(name)) continue;
+        const drawings = (trial.get(name) ?? [])
+          .filter((t) => t.drawing.clean && t.example.code === example?.code)
+          .map((t) => t.drawing);
+        if (drawings.length === 0) continue;
+        const all = [...(spoiled.get(name) ?? []), ...drawings];
+        spoiled.set(name, all);
+        for (const one of drawings) one.clean = false;
+        if (openOf(components, trial, unmarked).length > lacking.length) {
+          for (const one of all) one.clean = true;
+          standing.add(name);
+        } else again = true;
+      }
+      if (!again) break;
+    }
+
     // The last write: what drew, else the entry held with names, else the first clean variant, else
     // the compiled example; the page sheet when the page needs one.
     const undrawn = openOf(components, trial, unmarked);
     for (const [name, entry] of named?.held ?? []) {
       if (undrawn.includes(name)) restored.set(name, entry);
     }
-    const chosen = chosenExamples(components, trial, unmarked);
-    const examples = new Map<string, DescribedExample[]>();
-    for (const [name, example] of chosen) {
-      if (example === null || !taking.has(name) || restored.has(name)) continue;
-      examples.set(name, [example]);
-    }
+    const examples = keptNow();
     const open = undrawn.filter((name) => zero.has(name));
     for (const one of components) {
       if (!taking.has(one.name)) continue;
@@ -459,14 +406,16 @@ export async function trialKit(
       );
     // A kit with no token takes those of the theme its pages hold, else its package exports.
     const pages = drawn.filter((one) => one.shown);
+    const roots = pages.map((one) => one.root);
     const theme =
       named === undefined && deps.kitWriter.readText(id, EMPTY_TOKENS.path) === EMPTY_TOKENS.text
         ? (drawnBase(
-            pages.map((one) => one.root),
+            roots,
             components.map((one) => one.name),
           ) ??
           exportedBase(
             await session.exported(),
+            roots,
             pages.flatMap((one) => one.paints),
           ))
         : undefined;

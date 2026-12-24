@@ -4,7 +4,7 @@
 // whether it keeps a font. The disk is real; the bundler and the browser are fakes.
 
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { type Browser, drawExamples, type InspectReport } from '../../../src/checks/index.ts';
@@ -14,7 +14,15 @@ import type { BundleSession } from '../../../src/render/index.ts';
 import { KitvasError } from '../../../src/shared/index.ts';
 import { copyKit, tinyKitJson } from '../../helpers/kit/kits.ts';
 import { tempDir } from '../../helpers/tmp.ts';
-import { bundleError, fakeBrowser, fakeBundler, report } from '../verify/support.ts';
+import {
+  bundleError,
+  fakeBrowser,
+  fakeBundler,
+  fakeChecker,
+  lineOf,
+  report,
+  tscMessage,
+} from '../verify/support.ts';
 
 /** A copy of the tiny kit where Icon has an example too: Button.1 and Icon.1 with `iconCode`. */
 function twoExamples(iconCode = '<Icon name="check" />'): string {
@@ -49,7 +57,13 @@ function sessionBundler(failing?: number) {
 }
 
 /** The deps of `drawExamples` over the kits in `root`, with this browser and bundler. */
-const deps = (root: string, browser: Browser, { bundler } = sessionBundler()) => ({
+const deps = (
+  root: string,
+  browser: Browser,
+  { bundler } = sessionBundler(),
+  types = fakeChecker(),
+) => ({
+  types,
   kits: createFolderKitStore(root),
   kitWriter: {
     readText: () => undefined,
@@ -595,6 +609,25 @@ test('no browser to open: undefined, as verify skips its pages', async () => {
   };
   const project = tempDir('kitvas-draw-');
   assert.equal(await drawExamples(deps(twoExamples(), missing), project, 'tiny'), undefined);
+});
+
+test('the examples the types refuse are named by their keys, and no page is opened for it', async () => {
+  const browser = fakeBrowser();
+  const types = fakeChecker(({ entry }) => [
+    tscMessage(
+      'build/json/kit-types.tsx',
+      lineOf(readFileSync(entry, 'utf8'), '<Icon name="check" />'),
+      "Type 'string' is not assignable to type 'number'.",
+    ),
+  ]);
+  const session = await drawExamples(
+    deps(twoExamples(), browser, sessionBundler(), types),
+    tempDir('kitvas-draw-'),
+    'tiny',
+  );
+  assert.deepEqual(await session?.refused(), ['Icon.1']);
+  assert.deepEqual(browser.asked, []);
+  await session?.close();
 });
 
 /** Draws the kit, takes Icon's example away and draws it again, then closes the session. */

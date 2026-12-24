@@ -54,8 +54,8 @@ test('a property of bare channels is a colour token on its own value, mapped to 
     [
       [
         GAP,
-        { name: '--acme-primary', value: 'rgb(24, 103, 192)', channels: true },
-        { name: '--acme-surface', value: 'hsl(0 0% 100%)', channels: true },
+        { name: '--acme-primary', value: 'rgb(24, 103, 192)', valueOnly: true },
+        { name: '--acme-surface', value: 'hsl(0 0% 100%)', valueOnly: true },
       ],
     ],
     ['Card'],
@@ -72,6 +72,21 @@ test('a property of bare channels is a colour token on its own value, mapped to 
   });
   assert.deepEqual(text('json/css-var-map.json'), { 'space.gap': '--acme-gap' });
   assert.equal(base?.count, 3);
+});
+
+test('a theme that stands on no root gives its tokens with no map and no font of its own', () => {
+  const page: ThemeProperty[] = [
+    { ...INK, valueOnly: true },
+    { name: '--acme-font', value: 'Acme Sans, sans-serif', valueOnly: true },
+  ];
+  const base = drawnBase([page], ['Card']);
+  assert.equal(base?.count, 2);
+  assert.equal(base?.cssVars, undefined);
+  assert.deepEqual(
+    base?.files.map((file) => file.path),
+    ['json/tokens.json', 'styles/page.css'],
+  );
+  assert.equal(base?.files[1]?.text.includes('--acme-font'), false);
 });
 
 test('pages that give no token give no base', () => {

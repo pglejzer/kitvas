@@ -237,6 +237,39 @@ export function withoutAttr(name: string, code: string, attr: string): string {
   return code.replace(tag, () => `${tag.slice(0, at)}${tag.slice(to)}`);
 }
 
+/** The attributes the tag of the first element named `name` in `code` writes, each by its name, as written after a space; none of an element a value holds. */
+function attributesOf(name: string, code: string): Map<string, string> {
+  const found = new Map<string, string>();
+  let rest = tagOf(name, code).slice(name.length + 1);
+  for (;;) {
+    const [head = '', attr = ''] = /^ ([\w-]+)(?:="[^"]*")?/.exec(rest) ?? [];
+    if (attr === '') return found;
+    const to = rest.startsWith('={', head.length) ? braceValue(rest, attr).to : head.length;
+    found.set(attr, rest.slice(0, to));
+    rest = rest.slice(to);
+  }
+}
+
+/** What an attribute shows, by how it is written, the likeliest first: a list, an element, a picture, a number, then the rest, a string that may name a class among them. */
+const SHOWS: ((attr: string) => boolean)[] = [
+  (attr) => attr.includes('={['),
+  (attr) => attr.includes('={<'),
+  (attr) => attr.includes(SRC_SAMPLE),
+  (attr) => /=\{\d+\}$/.test(attr),
+  () => true,
+];
+
+/** `alone` with one attribute its `full` adds, once for each, what shows first. */
+export function withOneMore(c: DescribedComponent, alone: DescribedExample): DescribedExample[] {
+  if (c.full === null) return [];
+  const own = attributesOf(c.name, alone.code);
+  const more = [...attributesOf(c.name, c.full.code)].flatMap(([name, attr]) =>
+    own.has(name) ? [] : [attr],
+  );
+  const rank = (attr: string): number => SHOWS.findIndex((shows) => shows(attr));
+  return more.sort((a, b) => rank(a) - rank(b)).map((attr) => withMore(c, alone, attr));
+}
+
 /** Each list the full opening of `c` writes and `code` does not, as an attribute; never a state, whose items name others. */
 function listsOf(c: DescribedComponent, code: string): string[] {
   const { fullOpening } = c;
@@ -247,25 +280,25 @@ function listsOf(c: DescribedComponent, code: string): string[] {
     .map(({ name }) => ` ${name}={${braceValue(fullOpening, name).expr}}`);
 }
 
-/** `alone` with `lists` written on it, and the names of the package they use. */
-const listed = (
+/** `alone` with `attrs` of its `full` written on it, and the names of the package they use. */
+const withMore = (
   c: DescribedComponent,
   alone: DescribedExample,
-  lists: string,
+  attrs: string,
 ): DescribedExample => ({
   ...alone,
-  code: withAttrs(c.name, alone.code, lists),
+  code: withAttrs(c.name, alone.code, attrs),
   imports: [
     ...new Set([
       ...alone.imports,
-      ...(c.full?.imports ?? []).filter((one) => new RegExp(`\\b${one}\\b`).test(lists)),
+      ...(c.full?.imports ?? []).filter((one) => new RegExp(`\\b${one}\\b`).test(attrs)),
     ]),
   ],
 });
 
 /** `alone` with its lists. */
 export const withLists = (c: DescribedComponent, alone: DescribedExample): DescribedExample =>
-  listed(c, alone, listsOf(c, alone.code).join(''));
+  withMore(c, alone, listsOf(c, alone.code).join(''));
 
 /** `c` with one of its lists in its opening, once for each. */
 export function withOwnList(c: DescribedComponent): DescribedComponent[] {
@@ -273,7 +306,7 @@ export function withOwnList(c: DescribedComponent): DescribedComponent[] {
   if (alone === null || opening === null) return [];
   return listsOf(c, opening).map((list) => ({
     ...c,
-    alone: listed(c, alone, list),
+    alone: withMore(c, alone, list),
     opening: withAttrs(c.name, opening, list),
   }));
 }

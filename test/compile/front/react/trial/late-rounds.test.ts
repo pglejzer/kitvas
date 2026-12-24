@@ -20,6 +20,7 @@ import {
   chosenExamples,
   lateUnmarked,
 } from '../../../../../src/compile/domain/front/react/trial/verdicts.ts';
+import { SRC_SAMPLE } from '../../../../../src/compile/domain/front/react/values.ts';
 import {
   CLEAN,
   drawing,
@@ -400,14 +401,70 @@ test('a blank component is tried first with what it may show alone, then so in i
   const trial = first(kit, { Board: boxOf('Board'), BoardCard: blankOf('BoardCard') });
   const round = boxRound(kit, trial, NOTHING);
   const shown = '<BoardCard head={makeHead()} size={0} />';
-  assert.deepEqual(codesOf(round, 'BoardCard').slice(0, 3), [
+  assert.deepEqual(codesOf(round, 'BoardCard').slice(0, 4), [
     shown,
     `<Board>${shown}</Board>`,
+    '<BoardCard max={0} size={0} />',
     card.full?.code,
   ]);
   assert.deepEqual(round.get('BoardCard')?.[0]?.example.imports, ['BoardCard', 'makeHead']);
   const after = drawn(trial, round, boxOf);
   assert.equal(chosenExamples(kit, after, NOTHING).get('BoardCard')?.code, shown);
+});
+
+/** A blank component with `attrs` in its full example, drawn first empty. */
+const fullOf = (name: string, attrs: string, imports: string[] = []): DescribedComponent =>
+  unit(name, { full: ex(`<${name}${attrs}>${name}</${name}>`, [name, ...imports]) });
+
+// Failed while the full example was the first to write a number: every other prop came with it.
+test('a blank component is tried with one thing it does not require at a time, and keeps the one that shows something (Riser)', () => {
+  const kit = [fullOf('Riser', ' prefix="prefix" delay={{ a: { b: 0 } }} height={0}')];
+  const trial = first(kit, { Riser: blankOf('Riser') });
+  const round = boxRound(kit, trial, NOTHING);
+  assert.deepEqual(codesOf(round, 'Riser'), [
+    '<Riser height={0}>Riser</Riser>',
+    '<Riser prefix="prefix">Riser</Riser>',
+    '<Riser delay={{ a: { b: 0 } }}>Riser</Riser>',
+    '<Riser prefix="prefix" delay={{ a: { b: 0 } }} height={0}>Riser</Riser>',
+    '<Riser><button type="button">Riser</button></Riser>',
+  ]);
+  const after = drawn(trial, round, (name, { example }) =>
+    example.code.includes('height') ? boxOf(name) : blankOf(name),
+  );
+  assert.equal(
+    chosenExamples(kit, after, NOTHING).get('Riser')?.code,
+    '<Riser height={0}>Riser</Riser>',
+  );
+});
+
+test('what shows comes first among the single ones, each with the names it uses, and one that needs two keeps the full example (Plate)', () => {
+  const src = `src="${SRC_SAMPLE}"`;
+  const attrs = ` label="label" size={0} ${src} mark={<Dot at={0} />} rows={[makeRow({ id: "id" })]}`;
+  const kit = [fullOf('Plate', attrs, ['Dot', 'makeRow'])];
+  const trial = first(kit, { Plate: blankOf('Plate') });
+  const round = boxRound(kit, trial, NOTHING);
+  const singles = [
+    'rows={[makeRow({ id: "id" })]}',
+    'mark={<Dot at={0} />}',
+    src,
+    'size={0}',
+    'label="label"',
+  ];
+  assert.deepEqual(
+    codesOf(round, 'Plate').slice(0, 5),
+    singles.map((one) => `<Plate ${one}>Plate</Plate>`),
+  );
+  assert.deepEqual(
+    [0, 1, 2].map((i) => round.get('Plate')?.[i]?.example.imports),
+    [['Plate', 'makeRow'], ['Plate', 'Dot'], ['Plate']],
+  );
+  const after = drawn(trial, round, (name, { example }) =>
+    example.code.includes('rows') && example.code.includes('size') ? boxOf(name) : blankOf(name),
+  );
+  assert.equal(
+    chosenExamples(kit, after, NOTHING).get('Plate')?.code,
+    `<Plate${attrs}>Plate</Plate>`,
+  );
 });
 
 test('a component that stays blank keeps its example, before a form with no box, and is tried once only (Choice)', () => {

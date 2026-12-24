@@ -11,6 +11,7 @@
 // answer there is final when the example failed, or when nothing of its component is on the page
 // (`lacks`). React and libraries warn some things once per page, so any other answer is drawn again
 // on a fresh page, and that report is the drawing.
+// `refused` runs the step `types` of verify on the kit as it is written.
 
 import { type DrawSession, requireKit } from '../../../kit/index.ts';
 import { buildCatalog, exampleMarkOf, type SessionBundler } from '../../../render/index.ts';
@@ -20,8 +21,10 @@ import { isDeprecation, isNotice } from '../../domain/page/page.ts';
 import type { InspectReport } from '../../ports/inspect.ts';
 import { packageExports } from '../reference/package-exports.ts';
 import type { PackagePageDeps } from '../reference/package-page.ts';
+import { parseExamples } from '../verify/example-parse.ts';
 import { EXAMPLE_VIEWPORT, exampleSearch } from '../verify/render.ts';
 import { buildErrorText, eachPage } from '../verify/step.ts';
+import { refusedKeys, typesStep } from '../verify/types.ts';
 import type { VerifyDeps } from '../verify-kit.ts';
 
 export type DrawDeps = Pick<VerifyDeps, 'kits' | 'kitWriter' | 'render' | 'pages'> & {
@@ -55,6 +58,7 @@ function lacks({ contexts, ...page }: InspectReport, key: string): boolean {
  */
 export async function drawExamples(
   deps: DrawDeps &
+    Pick<VerifyDeps, 'types'> &
     Pick<PackagePageDeps, 'starter' | 'makeDir'> & { render: { bundler: SessionBundler } },
   project: string,
   id: string,
@@ -191,6 +195,19 @@ export async function drawExamples(
       const name = source.type === 'npm' || source.type === 'code' ? source.package : undefined;
       if (name === undefined) return [];
       return packageExports({ ...deps, bundler: deps.render.bundler }, at, name);
+    },
+    async refused() {
+      const loaded = requireKit(deps.kits, id);
+      const examples = await parseExamples(deps.render.bundler, loaded.kit);
+      const { issues } = await typesStep({
+        loaded,
+        dir: catalogDir(project, id),
+        examples,
+        types: deps.types,
+        bundler: deps.render.bundler,
+        fs: deps.render.fs,
+      });
+      return [...refusedKeys(issues)];
     },
     async close() {
       try {

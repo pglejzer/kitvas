@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { exportedBase } from '../../../src/kit/app/new-base.ts';
 import { type ExportedObject, exportedTheme } from '../../../src/kit/domain/base/exported-theme.ts';
+import type { ThemeProperty } from '../../../src/kit/domain/base/theme-sheet.ts';
 
 const objectOf = (leaves: Record<string, string>): ExportedObject =>
   Object.entries(leaves).map(([path, value]) => ({ path: path.split('.'), value }));
@@ -59,7 +60,7 @@ test('one shared colour is no theme, and black, white and transparent count for 
   assert.deepEqual(exportedTheme([objectOf({ a: '#18a058', b: '#18A058' })], [GREEN]), []);
   const plain = objectOf({ ink: '#000', ground: 'white', none: 'transparent', main: '#18a058' });
   assert.deepEqual(exportedTheme([plain], [...PLAIN, GREEN]), []);
-  assert.equal(exportedBase([LIGHT], [GREEN]), undefined);
+  assert.equal(exportedBase([LIGHT], [], [GREEN]), undefined);
 });
 
 test('the leaves become tokens of their types, with no map and the page sheet of a kit with no theme', () => {
@@ -75,6 +76,7 @@ test('the leaves become tokens of their types, with no map and the page sheet of
         'common.opacity': '0.5',
       }),
     ],
+    [],
     [GREEN, INK],
   );
   assert.deepEqual(
@@ -98,4 +100,31 @@ test('the leaves become tokens of their types, with no map and the page sheet of
   assert.match(base?.files[1]?.text ?? '', /font-family: system-ui/);
   assert.equal(base?.cssVars, undefined);
   assert.equal(base?.count, 6);
+});
+
+test('the theme one page alone puts on its root counts as an object of the package; one on a class does not', () => {
+  const page: ThemeProperty[] = [
+    { name: '--acme-palette-primary', value: '#18a058' },
+    { name: '--acme-palette-ink', value: '#333639' },
+    { name: '--acme-palette-line', value: '#efeff5' },
+    { name: '--acme-shape-borderRadius', value: '4px' },
+  ];
+  const shades = objectOf({ 'green.500': '#18a058', 'grey.800': '#333639' });
+  const painted = [GREEN, INK, LINE];
+  const base = exportedBase([shades], [[], page], painted);
+  const colour = (...components: number[]): unknown => ({
+    $value: { colorSpace: 'srgb', components },
+  });
+  assert.deepEqual(JSON.parse(base?.files[0]?.text ?? 'null'), {
+    color: {
+      $type: 'color',
+      'palette-primary': colour(0.094118, 0.627451, 0.345098),
+      'palette-ink': colour(0.2, 0.211765, 0.223529),
+      'palette-line': colour(0.937255, 0.937255, 0.960784),
+    },
+    radius: { $type: 'dimension', 'shape-border-radius': { $value: { value: 4, unit: 'px' } } },
+  });
+  assert.equal(base?.cssVars, undefined);
+  const onClass = page.map((one): ThemeProperty => ({ ...one, valueOnly: true }));
+  assert.equal(exportedBase([shades], [onClass], painted)?.count, 2);
 });

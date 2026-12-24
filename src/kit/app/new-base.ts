@@ -3,8 +3,8 @@
 // of the project's packages that load its fonts, and the page sheet. A package with no theme sheet
 // gets no base here: `kit compile` gives it the one its code wrote into the page of its own run
 // (`writtenBase`), or, for a kit that runs its source's code, the one its examples' pages hold
-// (`drawnBase`), else the one the package exports as an object (`exportedBase`), and never touches a
-// base the kit has.
+// (`drawnBase`), else the one the package exports as an object or writes on one component's page
+// (`exportedBase`), and never touches a base the kit has.
 
 import { drawnProperties } from '../domain/base/drawn-theme.ts';
 import { type ExportedObject, exportedTheme } from '../domain/base/exported-theme.ts';
@@ -64,34 +64,50 @@ export function writtenBase(written: string[]): BaseFiles | undefined {
   return properties.length === 0 ? undefined : baseFiles(themeBase(properties));
 }
 
+/** A theme's files with the count of its tokens. `cssVars` undefined: the kit gets no map. */
+type CountedBase = { files: TextFile[]; cssVars: BaseFiles['cssVars'] | undefined; count: number };
+
 /**
- * The base of the pages a kit's examples drew: the theme their roots hold (`drawnProperties`), with
- * the count of its tokens. Undefined when it gives no token.
+ * A theme by its values alone: no map, since the page's root has none of its names, and the page
+ * sheet of a kit with no theme.
  */
-export function drawnBase(
-  pages: ThemeProperty[][],
-  components: string[],
-): (BaseFiles & { count: number }) | undefined {
+const valuesBase = ({ tokens, count }: ThemeBase): CountedBase => ({
+  files: [
+    { path: EMPTY_TOKENS.path, text: json(tokens) },
+    { path: PAGE, text: pageSheet(undefined) },
+  ],
+  cssVars: undefined,
+  count,
+});
+
+/**
+ * The base of the pages a kit's examples drew: the theme they hold (`drawnProperties`), by its
+ * values alone when none of it stands on their roots. Undefined when it gives no token.
+ */
+export function drawnBase(pages: ThemeProperty[][], components: string[]): CountedBase | undefined {
   const base = themeBase(drawnProperties(pages, components));
-  return base.count === 0 ? undefined : { ...baseFiles(base), count: base.count };
+  if (base.count === 0) return undefined;
+  if (Object.keys(base.map).length === 0) return valuesBase(base);
+  return { ...baseFiles(base), count: base.count };
 }
 
 /**
- * The base of the theme object a package exports (`exportedTheme`), with the count of its tokens. It
- * has no map, since nothing on the page has the theme's names, and the page sheet of a kit with no
- * theme. Undefined when it gives no token.
+ * The base of the theme object a package exports (`exportedTheme`), by its values alone; what one of
+ * `pages` alone puts on its root (a component that writes the theme there) counts as an object too.
+ * Undefined when it gives no token.
  */
 export function exportedBase(
   objects: ExportedObject[],
+  pages: ThemeProperty[][],
   painted: string[],
-): { files: TextFile[]; cssVars: undefined; count: number } | undefined {
-  const { tokens, count } = themeBase(exportedTheme(objects, painted));
-  if (count === 0) return undefined;
-  const files = [
-    { path: EMPTY_TOKENS.path, text: json(tokens) },
-    { path: PAGE, text: pageSheet(undefined) },
-  ];
-  return { files, cssVars: undefined, count };
+): CountedBase | undefined {
+  const written = pages.map((page) =>
+    page
+      .filter((one) => !one.valueOnly)
+      .map(({ name, value }) => ({ path: [name.slice('--'.length)], value })),
+  );
+  const base = themeBase(exportedTheme([...objects, ...written], painted));
+  return base.count === 0 ? undefined : valuesBase(base);
 }
 
 /** The style files of the installed packages `names`, by import path, that an import can name. */

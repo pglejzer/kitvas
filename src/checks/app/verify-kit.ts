@@ -44,7 +44,7 @@ import { type RenderResult, renderStep } from './verify/render.ts';
 import { schemaStep } from './verify/schema.ts';
 import { type Pages, SKIPPED, type StepResult } from './verify/step.ts';
 import { mappedVariables, tokensStep, writtenTokensStep } from './verify/tokens.ts';
-import { typesStep } from './verify/types.ts';
+import { refusedKeys, typesStep } from './verify/types.ts';
 
 /** Told after each example of `render` and each component of `look` and `original`. */
 export type VerifyProgress = (step: VerifyStep, done: number, total: number) => void;
@@ -278,13 +278,6 @@ function setClassName(
   return changed;
 }
 
-const exampleKeys = (issues: VerifyIssue[]): Set<string> =>
-  new Set(
-    issues
-      .filter((issue) => issue.key === 'kitIssue.exampleRejected')
-      .map((issue) => String(issue.params.key)),
-  );
-
 /**
  * Runs the six steps, writes verify.json into `catalogDir(project, kitId)` and returns it.
  * A kit that is not there throws `KIT_NOT_FOUND`; everything else is in the answer.
@@ -333,7 +326,7 @@ export async function verifyKit(
       kitId,
       dir,
       examples,
-      reported: exampleKeys(types.issues),
+      reported: refusedKeys(types.issues),
       only: part,
     });
     // What `render` measured is kept in kit.json; the answer is the kit's as it is now.

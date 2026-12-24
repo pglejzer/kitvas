@@ -133,14 +133,17 @@ const marksOf = (code: string, unmarked: string[]): Record<string, string> =>
 /**
  * A browser that draws each asked example of kit.json as it stands on disk: shown, clean, with a
  * font and content, the mark of every name the kit does not write unmarked landed, no class and no
- * unresolved name unless `answer` says otherwise. The package exports `objects`. It records the keys
- * and the providers of each draw, how many drawing sessions were opened and closed, and how often
- * the exports were read.
+ * unresolved name unless `answer` says otherwise. The package exports `objects`, and its types refuse
+ * the codes of `rejects`. It records the keys and the providers of each draw, how many drawing
+ * sessions were opened and closed, how often the exports were read, and each time the types were
+ * asked, the codes kit.json held.
  */
 export function drawing(
   answer: (page: Page) => Partial<DrawnExample> = () => ({}),
   objects: ExportedObject[] = [],
+  rejects: string[] = [],
 ) {
+  const typed: string[][] = [];
   const calls: { keys: string[] | undefined; providers: string[] }[] = [];
   const sessions = { opened: 0, closed: 0 };
   const exports = { read: 0 };
@@ -209,12 +212,19 @@ export function drawing(
         exports.read += 1;
         return objects;
       },
+      async refused() {
+        const held = kitOf(project).components.flatMap((one) =>
+          one.examples.map(({ code }, index) => ({ key: `${one.name}.${index + 1}`, code })),
+        );
+        typed.push(held.map((one) => one.code));
+        return held.filter((one) => rejects.includes(one.code)).map((one) => one.key);
+      },
       async close() {
         sessions.closed += 1;
       },
     });
   };
-  return { calls, draw, sessions, exports };
+  return { calls, draw, sessions, exports, typed };
 }
 
 export const trial = (project: string, described: Described, draw: DrawExamples) => {

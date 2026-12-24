@@ -2,10 +2,11 @@
 // properties. Pure.
 
 /**
- * A custom property of the page's root. `channels`: the property holds only a colour's channels
- * (`24, 103, 192`), which the sheets read as `rgb(var(--x))`, and `value` is that whole colour.
+ * A custom property of a theme. `valueOnly`: a `var()` of its name on the page's root does not give
+ * `value`: the property holds only a colour's channels (`24, 103, 192`), which the sheets read as
+ * `rgb(var(--x))`, and `value` is that whole colour, or it stands on a class and not on the root.
  */
-export type ThemeProperty = { name: string; value: string; channels?: true };
+export type ThemeProperty = { name: string; value: string; valueOnly?: true };
 
 export const COMMENT = /\/\*[\s\S]*?\*\//g;
 /** A rule with no block inside it: its selectors and its body. */

@@ -18,6 +18,7 @@ import {
   withDefaults,
   withFlags,
   withLists,
+  withOneMore,
   withOwnFlags,
   withOwnList,
   withoutAttr,
@@ -183,7 +184,8 @@ function withContent(c: DescribedComponent, alone: DescribedExample): DescribedE
 /**
  * The round after `partRound`: each component with a kept example, none of whose clean drawings
  * shows it in a box with something in it: with what it may show alone (`content`), then so in its
- * chain, then with what it does not require (`fullerForms`, then its `full` with its flags on too),
+ * chain, then with one thing it does not require at a time (`withOneMore`), as an example says no
+ * more than it needs, then with all of it (`fullerForms`, then its `full` with its flags on too),
  * then with a button in place of its words, which its styles may hide, then in the chain its example
  * stands in, else its name chain: as the part its parent chooses (`withChoice`), then those fuller
  * forms. `chosenVariants` keeps the first with something in its box, else the first with a box, else
@@ -214,6 +216,7 @@ export function boxRound(
     const shown = withContent(c, c.alone);
     const variants = untried(tried, [
       ...(shown === null ? [] : [{ example: shown, chain: [] }, wrapped(chain, shown)]),
+      ...withOneMore(c, c.alone).map((example) => ({ example, chain: [] })),
       ...forms.filter((one) => one.chain.length === 0),
       ...(button === null ? [] : [{ example: button, chain: [] }]),
       ...(chosen === null ? [] : [chosen]),

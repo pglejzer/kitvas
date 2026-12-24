@@ -4,26 +4,29 @@
 import type { InspectReport } from '../../ports/browser.ts';
 
 /**
- * Runs in the page: the custom properties the page's root holds, whatever put them there (a static
- * sheet, a layer, a sheet written at run time). A property counts when a rule declares it whose
- * selector matches `html` or `body` and not the `head`, so a reset for every element does not. The
- * value is the body's computed one, with each `var()` in it resolved. One that some rule reads as a
- * colour's channels (`rgb(var(--x), 0.5)`) gives that colour. The kit's own `--kit-` names and
- * names with an escaped character are left out.
+ * Runs in the page: the custom properties of its theme, whatever put them there (a static sheet, a
+ * layer, a sheet written at run time). A property counts when a rule declares it whose selector
+ * matches `html` or `body` and not the `head`, so a reset for every element does not; after those,
+ * the ones of each rule that sets nothing else and whose selector an element of the page matches (a
+ * theme on a class). The value is the one computed there, with each `var()` in it resolved. One that
+ * some rule reads as a colour's channels (`rgb(var(--x), 0.5)`) gives that colour. The kit's own
+ * `--kit-` names and names with an escaped character are left out.
  */
 export function readRootProperties(): InspectReport['root'] {
-  const names = new Set<string>();
+  const onRoot = new Set<string>();
+  /** Each property of a theme on a class to an element that holds it. */
+  const onClass = new Map<string, Element>();
   /** Each property read as channels to the colour function that reads it. */
   const calls = new Map<string, string>();
-  const onRoot = (selector: string): boolean => {
+  /** The element whose theme a rule of `selector` sets: the body for one of the root, else the first it matches. */
+  const holderOf = (selector: string): Element | null => {
     try {
-      return (
-        (document.documentElement.matches(selector) || document.body.matches(selector)) &&
-        !document.head.matches(selector)
-      );
+      if (document.head.matches(selector)) return null;
+      const root = document.documentElement.matches(selector) || document.body.matches(selector);
+      return root ? document.body : document.body.querySelector(selector);
     } catch {
       // A selector the browser refuses matches nothing.
-      return false;
+      return null;
     }
   };
   const read = (rules: CSSRuleList): void => {
@@ -36,9 +39,14 @@ export function readRootProperties(): InspectReport['root'] {
         )) {
           calls.set(name, call);
         }
-        if (!onRoot(selectorText)) continue;
-        for (const name of Array.from(style)) {
-          if (/^--(?!kit-)[\w-]+$/.test(name)) names.add(name);
+        const holder = holderOf(selectorText);
+        const set = Array.from(style);
+        const theme = holder === document.body || set.every((name) => name.startsWith('--'));
+        if (holder === null || !theme) continue;
+        for (const name of set) {
+          if (!/^--(?!kit-)[\w-]+$/.test(name)) continue;
+          if (holder === document.body) onRoot.add(name);
+          else if (!onClass.has(name)) onClass.set(name, holder);
         }
       } else if ('cssRules' in rule) {
         read(rule.cssRules as CSSRuleList);
@@ -52,15 +60,19 @@ export function readRootProperties(): InspectReport['root'] {
       // A sheet of another origin cannot be read.
     }
   }
-  const style = getComputedStyle(document.body);
-  return [...names].flatMap((name): InspectReport['root'] => {
-    const value = style.getPropertyValue(name).trim();
+  const propertyOf = (name: string, holder: Element): InspectReport['root'] => {
+    const value = getComputedStyle(holder).getPropertyValue(name).trim();
     if (value === '') return [];
     const color = `${calls.get(name)}(${value})`;
-    return calls.has(name) && CSS.supports('color', color)
-      ? [{ name, value: color, channels: true }]
-      : [{ name, value }];
-  });
+    if (calls.has(name) && CSS.supports('color', color)) {
+      return [{ name, value: color, valueOnly: true }];
+    }
+    return [holder === document.body ? { name, value } : { name, value, valueOnly: true }];
+  };
+  return [
+    ...[...onRoot].flatMap((name) => propertyOf(name, document.body)),
+    ...[...onClass].flatMap(([name, holder]) => (onRoot.has(name) ? [] : propertyOf(name, holder))),
+  ];
 }
 
 /**

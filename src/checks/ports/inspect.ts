@@ -178,8 +178,9 @@ export type InspectReport = {
    */
   fonts: Record<string, boolean>;
   /**
-   * With `Inspect.root`, the custom properties a rule for the page's root alone declares, each with
-   * its computed value on the body, once each in the order of the sheets; else empty.
+   * With `Inspect.root`, the custom properties a rule for the page's root alone declares, then those
+   * of a theme on a class of the page, each with its computed value there, once each in the order of
+   * the sheets; else empty.
    */
   root: ThemeProperty[];
   /**

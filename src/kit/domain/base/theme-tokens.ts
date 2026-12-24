@@ -7,7 +7,7 @@ import { type TypedValue, typedValue } from './value-types.ts';
 export type ThemeBase = {
   /** A DTCG token file: groups with their `$type`, the tokens under them. */
   tokens: Record<string, Record<string, unknown>>;
-  /** Token path with dots -> the custom property it follows; none for one of bare channels. */
+  /** Token path with dots -> the custom property it follows; none for a `valueOnly` one. */
   map: Record<string, string>;
   /** What every property of the sheet starts with, up to a dash: `--ui-sys-`. */
   prefix: string;
@@ -79,18 +79,18 @@ export function themeBase(properties: ThemeProperty[]): ThemeBase {
   const families = new Map<string, string[]>();
   const firsts = new Set<string>();
   const weights = new Set<number>();
-  for (const { name, value, channels } of properties) {
+  for (const { name, value, valueOnly } of properties) {
     const typed = typedValue(name, value);
     if (typed === undefined) continue;
     const group = groupOf(name, typed);
     const key = name.slice(prefix.length);
     tokens[group] ??= { $type: typed.type };
     tokens[group][key] = { $value: typed.value };
-    // A `var()` of bare channels is no colour, so such a token stands on its own value.
-    if (!channels) map[`${group}.${key}`] = name;
+    if (!valueOnly) map[`${group}.${key}`] = name;
     if (typed.type === 'fontWeight') weights.add(typed.value);
     if (typed.type === 'fontFamily') {
       firsts.add(typed.value[0] ?? '');
+      if (valueOnly) continue;
       const same = typed.value.join(', ');
       families.set(same, [...(families.get(same) ?? []), name]);
     }

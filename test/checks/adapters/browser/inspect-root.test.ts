@@ -1,6 +1,6 @@
 // `inspectPage` asked for the custom properties the page's root holds (`Inspect.root`), on one page
 // for each way a package puts them there: a static sheet, layers with bare colour channels, a sheet
-// its code writes; and for the colours it paints. The packages are invented. Skips without a browser.
+// its code writes, a class its components carry; and for the colours it paints. The packages are invented. Skips without a browser.
 
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
@@ -87,6 +87,7 @@ html, .panel { --acme-gap: 8px; }
 *, ::before { --acme-reset: 0px; }
 .card { --acme-card-pad: 4px; color: var(--acme-primary); }
 .card { & { --acme-nested: 1px; } }
+.absent { --acme-night: #000000; }
 </style>`;
 
 test('a static sheet: what a rule for the root alone declares, each var() resolved', {
@@ -94,7 +95,7 @@ test('a static sheet: what a rule for the root alone declares, each var() resolv
 }, async (t) => {
   if (browser === undefined) return t.skip(NO_BROWSER);
   // Left out: a property that computes to nothing, the kit's own names, a reset for every element,
-  // a component's rule and one nested in it.
+  // a component's rule, one nested in it and a class nothing carries.
   assert.deepEqual(await rootOf(STATIC), [
     { name: '--acme-blue', value: '#0b57d0' },
     { name: '--acme-primary', value: '#0b57d0' },
@@ -113,8 +114,8 @@ test('layers: a property some rule reads as channels comes back as the colour it
 @layer parts { .card { color: rgba(var(--acme-tone), 0.8); background: hsl(var(--acme-surface)); border-color: rgb(var(--acme-count)); } }
 </style>`);
   assert.deepEqual(root, [
-    { name: '--acme-tone', value: 'rgb(24, 103, 192)', channels: true },
-    { name: '--acme-surface', value: 'hsl(0 0% 100%)', channels: true },
+    { name: '--acme-tone', value: 'rgb(24, 103, 192)', valueOnly: true },
+    { name: '--acme-surface', value: 'hsl(0 0% 100%)', valueOnly: true },
     // Read as channels and no colour: its own value.
     { name: '--acme-count', value: '3' },
   ]);
@@ -133,5 +134,20 @@ sheet.sheet.insertRule(':root { --acme-round: 6px; }', 1);
   assert.deepEqual(root, [
     { name: '--acme-ink', value: '#111111' },
     { name: '--acme-round', value: '6px' },
+  ]);
+});
+
+test('a theme on a class the components carry: its values, after what the root holds', {
+  timeout: TEST_MS,
+}, async (t) => {
+  if (browser === undefined) return t.skip(NO_BROWSER);
+  const root = await rootOf(`<style>
+:where(.card) { --acme-ink: #111111; --acme-link: var(--acme-ink); --acme-gap: 9px; }
+:root { --acme-gap: 8px; }
+</style>`);
+  assert.deepEqual(root, [
+    { name: '--acme-gap', value: '8px' },
+    { name: '--acme-ink', value: '#111111', valueOnly: true },
+    { name: '--acme-link', value: '#111111', valueOnly: true },
   ]);
 });

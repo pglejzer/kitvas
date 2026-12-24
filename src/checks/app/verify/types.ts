@@ -56,6 +56,14 @@ function otherNames(kit: Kit): TypesName[] {
   return [...helpers, ...icons.values()];
 }
 
+/** The keys of the examples the step refused. */
+export const refusedKeys = (issues: VerifyIssue[]): Set<string> =>
+  new Set(
+    issues
+      .filter((issue) => issue.key === 'kitIssue.exampleRejected')
+      .map((issue) => String(issue.params.key)),
+  );
+
 export async function typesStep(input: TypesInput): Promise<StepResult> {
   const { loaded, dir, examples, types, bundler, fs } = input;
   const { kit } = loaded;

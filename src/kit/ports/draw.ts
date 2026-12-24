@@ -48,6 +48,8 @@ export type DrawSession = {
    * for a kit of no package, or a package that does not bundle or run.
    */
   exported(): Promise<ExportedObject[]>;
+  /** The keys of the examples kit.json holds that the package's types refuse, as `kit verify` reads them. */
+  refused(): Promise<string[]>;
   close(): Promise<void>;
 };
 
