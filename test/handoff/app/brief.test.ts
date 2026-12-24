@@ -121,7 +121,7 @@ test('the brief points at the person own component', () => {
   const projectOf = (
     source: Record<string, unknown>,
     origin: unknown,
-    { project = workspace, to }: { project?: string; to?: string } = {},
+    { project = workspace, to, has }: { project?: string; to?: string; has?: string } = {},
   ): unknown => {
     const kits = withKit(
       (json) => {
@@ -145,12 +145,19 @@ test('the brief points at the person own component', () => {
       },
       { folders: { project, workspace } },
     );
-    const { brief } = writeBrief(depsFor(screen({}), kits), {
-      slug: 'shop',
-      write: { to: 'src/app', scope: 'new', files: [] },
-      base: '',
-      ...(to === undefined ? {} : { root: { path: to, here: workspace } }),
-    });
+    const deps = depsFor(screen({}), kits);
+    const packages = [
+      { path: 'package.json', dependencies: has ? { [has]: '1.0.0' } : {}, scripts: {} },
+    ];
+    const { brief } = writeBrief(
+      { ...deps, target: () => ({ ...TARGET, packages }) },
+      {
+        slug: 'shop',
+        write: { to: 'src/app', scope: 'new', files: [] },
+        base: '',
+        ...(to === undefined ? {} : { root: { path: to, here: workspace } }),
+      },
+    );
     return brief.components.find((item) => item.name === 'Button')?.project;
   };
   const code = { type: 'code', path: 'src/app', styles: [], urls: [] };
@@ -170,6 +177,11 @@ test('the brief points at the person own component', () => {
   assert.equal(projectOf(outside, vue, { project }), null);
   assert.equal(projectOf(outside, vue, { project, to: resolve('/shop') }), null);
   assert.equal(projectOf(outside, vue, { project, to: project }), 'src/app/button.vue');
+  // A library's module is one in every project that lists the library.
+  const library = { package: '@acme/ui', name: 'Button' };
+  const shop = { to: resolve('/shop') };
+  assert.equal(projectOf(code, library, shop), null);
+  assert.equal(projectOf(code, library, { ...shop, has: '@acme/ui' }), '@acme/ui#Button');
   const repo = { type: 'repo', path: 'src/ui' };
   assert.equal(projectOf(repo, undefined), 'src/ui/Button#Button');
   assert.equal(projectOf(repo, undefined, { to: resolve('/shop') }), null);
