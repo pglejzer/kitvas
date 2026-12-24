@@ -14,6 +14,7 @@ import { type DeclaredResolve, isRecord, KitvasError, TAILWIND_SHEET } from '../
 import { type KitSource, parseKit, parseKitResolve, parseKitSource } from '../domain/contract.ts';
 import { describedEntry, filledPlaces } from '../domain/described/entry.ts';
 import { rootBase } from '../domain/described/root-base.ts';
+import { openGaps } from '../domain/fragments.ts';
 import { packageOf, usesProjectTailwind } from '../domain/sources.ts';
 import type { ProjectSetup } from '../ports/project-files.ts';
 import type { ReadProjectRoot, RootFacts } from '../ports/project-root.ts';
@@ -317,7 +318,12 @@ export async function compileDescribedKit(
     helpers: described.helpers,
     styleProps: described.styleProps,
   };
-  const next = { ...raw, ...(named === undefined ? whole : {}), components };
+  const next = {
+    ...raw,
+    ...(named === undefined ? whole : {}),
+    components,
+    ...('gaps' in raw ? { gaps: openGaps(raw.gaps, components) } : {}),
+  };
   parseKit(next, id);
 
   const text = `${JSON.stringify(next, null, 2)}\n`;

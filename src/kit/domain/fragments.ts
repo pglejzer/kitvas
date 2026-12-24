@@ -165,6 +165,15 @@ export function repeatedComponentNames(fragments: readonly Fragment[]): Fragment
   return issues;
 }
 
+/** The gaps of a kit.json still open: none whose path is the name of one of its components. */
+export function openGaps(gaps: unknown, components: readonly unknown[]): unknown[] {
+  const names = new Set(components.map((entry) => stringAt(entry, 'name')));
+  return listOf(gaps).filter((entry) => {
+    const path = stringAt(entry, 'path');
+    return path === undefined || !names.has(path);
+  });
+}
+
 /** What `mergeFragments` gives (another type than `MergedKit` of the additions layer). */
 export type FragmentsMerged = {
   /** kit.json with the fragments' components and gaps; every other key as it was. */
@@ -231,10 +240,7 @@ export function mergeFragments(
     }
   }
 
-  const kept = gaps.filter((entry) => {
-    const path = stringAt(entry, 'path');
-    return path === undefined || !at.has(path);
-  });
+  const kept = openGaps(gaps, components);
   const json: Record<string, unknown> = { ...kitJson, components };
   // A kit.json without gaps gets the key only when there is a gap to keep.
   if ('gaps' in kitJson || kept.length > 0) json.gaps = kept;

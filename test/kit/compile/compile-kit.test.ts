@@ -280,6 +280,19 @@ test("entries are replaced by name, new ones follow in IR order, and the base ta
   assert.deepEqual(readKit(project).components, [table, checkbox, button, chip]);
 });
 
+test('a gap the compile filled leaves, one still missing and one under a component stay', async () => {
+  const open = [
+    { path: 'Table', reason: 'missing' },
+    { path: 'Button.tone', reason: 'unsupported' },
+  ];
+  const project = packageProject(
+    packageKitJson({ gaps: [{ path: 'Button', reason: 'missing' }, ...open] }),
+  );
+  await compileKit(compileDeps(project, fakeCompiler(handCompiled())), KIT_ID);
+  const { gaps } = JSON.parse(kitText(project, 'kit.json')) as { gaps: unknown };
+  assert.deepEqual(gaps, open);
+});
+
 test('with names only those components and what they use are written, and the answer counts all', async () => {
   const project = packageProject();
   const report = await compileKit(compileDeps(project, fakeCompiler(handCompiled())), KIT_ID, [

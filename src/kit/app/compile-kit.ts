@@ -16,6 +16,7 @@ import {
   valueCounts,
 } from '../domain/compiled-entry.ts';
 import { exampleKey, parseKit, parseKitSource } from '../domain/contract.ts';
+import { openGaps } from '../domain/fragments.ts';
 import {
   drawnOf,
   PACKAGE_SHEET,
@@ -272,6 +273,7 @@ function nextKitJson(
     own.base === undefined
       ? {}
       : { tokens: { ...recordOf(raw.tokens), cssVars: own.base.cssVars } };
+  const components = [...kept, ...entries.filter((entry) => !had.has(entry.name))];
   return {
     ...raw,
     ...tokens,
@@ -285,7 +287,8 @@ function nextKitJson(
       packages: withPackages(runtime.packages, own.found),
       styles: { ...styles, files: lists.files },
     },
-    components: [...kept, ...entries.filter((entry) => !had.has(entry.name))],
+    components,
+    ...('gaps' in raw ? { gaps: openGaps(raw.gaps, components) } : {}),
   };
 }
 
@@ -486,9 +489,8 @@ export async function compileKit(
   }
 
   const text = `${JSON.stringify(next, null, 2)}\n`;
-  if (deps.kitWriter.readText(id, 'kit.json') !== text) {
+  if (deps.kitWriter.readText(id, 'kit.json') !== text)
     deps.kitWriter.writeText(id, 'kit.json', text);
-  }
   if (hasComponents) {
     syncGeneratedEntry(deps.kitWriter, loadKit(deps.kits, id));
   }
