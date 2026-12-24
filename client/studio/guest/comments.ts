@@ -75,11 +75,10 @@ export function mountGuestComments(io: {
     },
     /** What the guest selects. */
     on: (element: ElementRef | null): void => panel.on(element),
-    /** The sharing or the access ended, or the guest left: the list can still be read. */
-    end(): void {
-      panel.may('read');
-      page.may('read');
-      page.show([]);
-    },
+    /**
+     * The sharing or the access ended, or the guest left: the cloud and the menu stand outside the
+     * page's `<main>`, so they close here.
+     */
+    end: (): void => page.may('read'),
   };
 }

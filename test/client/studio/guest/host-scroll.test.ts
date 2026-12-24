@@ -20,7 +20,6 @@ function setup() {
   const attributes = new Map<string, string>([['aria-pressed', 'false']]);
   let pressed = (): void => {};
   const button = {
-    disabled: false,
     setAttribute: (name: string, value: string) => attributes.set(name, value),
     addEventListener: (_type: string, listener: () => void) => {
       pressed = listener;
@@ -37,7 +36,6 @@ function setup() {
     lead,
     narrow,
     scroll,
-    button,
     press: () => pressed(),
     isPressed: () => attributes.get('aria-pressed'),
     /** What was sent since the last call. */
@@ -100,17 +98,6 @@ test('a second press ends the following', () => {
   scroll.hear({ ratio: 0.4 });
   assert.deepEqual(since(), []);
   assert.equal(isPressed(), 'false');
-});
-
-test('the end of the sharing ends the following and disables the button', () => {
-  const { scroll, button, press, isPressed, since } = setup();
-  press();
-  since();
-  scroll.end();
-  scroll.hear({ ratio: 0.4 });
-  assert.deepEqual(since(), []);
-  assert.equal(isPressed(), 'false');
-  assert.equal(button.disabled, true);
 });
 
 test('a card that shows a new render while following is sent the place', () => {

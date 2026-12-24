@@ -13,7 +13,7 @@ import { createMenu } from './menu.ts';
 import { isFull, numbered, openCount, sameElement, written } from './model.ts';
 import { commentsShown, onCommentsShown, showComments } from './shown.ts';
 
-/** `write`: everything. `answer`: no new comment (the host while nothing is shared). `read`: nothing works (after the end). */
+/** `write`: everything. `answer`: no new comment (the host while nothing is shared). `read`: the numbers' cloud and menu close (after a guest's end). */
 export type May = 'write' | 'answer' | 'read';
 
 export type CommentsIo = {
@@ -29,7 +29,7 @@ export type CommentsPanel = {
   show(comments: readonly CommentView[]): void;
   /** What is selected on the canvas: the composer writes about it, and its threads stand out. */
   on(element: ElementRef | null): void;
-  may(what: May): void;
+  may(what: Exclude<May, 'read'>): void;
   /**
    * Writes about this element and marks its threads as `on` does, and brings them into view; with
    * none there the field takes the focus.
@@ -213,10 +213,7 @@ export function mountComments(slot: HTMLElement, io: CommentsIo): CommentsPanel 
       if (aim(element) && element !== null) bring(element);
     },
     may(what) {
-      root.disabled = what === 'read';
       composer.hidden = what === 'answer';
-      eye.hidden = what === 'read';
-      if (what === 'read') menu.close();
     },
     reveal(element) {
       aim(element);

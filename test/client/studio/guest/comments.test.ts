@@ -152,12 +152,8 @@ test('a press on a number of a phone opens the list at the element', () => {
   assert.deepEqual(revealed, [{ id: 'Card:div', item: 2 }]);
 });
 
-test('after the end both parts only read and no number stays', () => {
-  const { comments, may, onPage, numbers, slot } = setup();
-  comments.hear({ type: 'comments', comments: [comment('a')] });
+test('after the end the page part only reads, which closes its cloud and menu', () => {
+  const { comments, onPage } = setup();
   comments.end();
-  assert.deepEqual(may, ['write', 'read']);
   assert.deepEqual(onPage, ['write', 'read']);
-  assert.deepEqual(numbers.at(-1), []);
-  assert.equal(slot.hidden, false);
 });

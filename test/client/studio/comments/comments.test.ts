@@ -222,9 +222,9 @@ test('reveal brings the thread of an element into view, and with none the field 
   assert.equal(page.document.activeElement, one('comments-field', one('comments-composer')));
 });
 
-test('the eye turns the numbers off and on, follows the choice and is gone after the end', () => {
+test('the eye turns the numbers off and on and follows the choice', () => {
   showComments(true);
-  const { panel, one } = setup();
+  const { one } = setup();
   const eye = one('comments-eye');
   assert.equal(eye.getAttribute('aria-label'), 'comments.hide');
   eye.fire('click');
@@ -232,8 +232,6 @@ test('the eye turns the numbers off and on, follows the choice and is gone after
   assert.equal(eye.getAttribute('aria-label'), 'comments.show');
   showComments(true);
   assert.equal(eye.getAttribute('aria-label'), 'comments.hide');
-  panel.may('read');
-  assert.equal(eye.hidden, true);
 });
 
 test('a comment keeps the number of its place counted from the oldest', () => {
@@ -245,17 +243,12 @@ test('a comment keeps the number of its place counted from the oldest', () => {
   );
 });
 
-test('after the end everything is off, and while nothing is shared there is no composer', () => {
-  const { panel, slot, one } = setup(true);
-  const root = slot.children[0] as Fake;
+test('while nothing is shared there is no composer', () => {
+  const { panel, one } = setup(true);
   panel.may('answer');
   assert.equal(one('comments-composer').hidden, true);
-  assert.equal(root.disabled, false);
-  panel.may('read');
-  assert.equal(root.disabled, true);
   panel.may('write');
   assert.equal(one('comments-composer').hidden, false);
-  assert.equal(root.disabled, false);
 });
 
 test('a card with the focus stays where it is when a new one comes in above it', () => {

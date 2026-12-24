@@ -51,6 +51,28 @@ export const SKIN_GUEST = `
   padding: var(--st-space-8) var(--st-space-12);
 }
 .guest-note:empty { display: none; }
+/* No draft on the screen: the note is the page's one sentence, in the middle of the window. The
+   other parts keep their place for a connection that comes back, and so do the comments' cloud and
+   menu, which stand beside the page. */
+.guest-page[data-gone] > :not(.guest-note), .guest-page[data-gone] ~ * { visibility: hidden; }
+.guest-page[data-gone] .guest-note {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--st-space-16);
+  inset: 0;
+  translate: none;
+  width: fit-content;
+  height: fit-content;
+  margin: auto;
+  background: none;
+  box-shadow: none;
+  font-size: var(--st-font-size-2xl);
+  font-weight: var(--st-font-weight-medium);
+  line-height: 1.3;
+  text-align: center;
+}
+.guest-note > .k-btn { font-size: var(--st-font-size-md); }
 /* Below this the top bar has no room for names beside the discs; the discs open the list. */
 @media (max-width: 1023.98px) {
   .guest-bar .share-name {

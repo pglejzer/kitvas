@@ -82,6 +82,8 @@ While you share, you and your guests write comments on the page itself. Right-cl
 - **Everyone.** **Stop sharing**, or `kitvas share stop` in the terminal.
 - **By itself.** It ends when you stop the studio, when the draft is deleted, when `cloudflared` stops, and 10 minutes after your last studio page closed. While you share, the studio does not stop for being idle.
 
+When it ends, the draft leaves the guests' screens and one sentence stays.
+
 The next sharing has a new address, so old links are dead. `kitvas share` says whether a draft is shared and who is in (see [commands](commands.md#share)).
 
 ## When something does not work
@@ -92,7 +94,7 @@ The next sharing has a new address, so old links are dead. `kitvas share` says w
 | A spent link opens nothing | A link works once, and afterwards only in the browser it was opened in. A chat app's own browser is another browser. |
 | The person moved to another browser or device | Press **New link** beside their name and send it. |
 | "Connecting again" | Wait. The connection comes back by itself. |
-| "No connection. The sharing may be over." | Check with the person who shared it. |
+| "No connection. The sharing may be over." | Check with the person who shared it. The draft is hidden until the connection is back. |
 | "The tunnel did not open." | The message says why. When `cloudflared` ended by itself, try again in a few minutes. When it did not reach Cloudflare, check your internet connection: a company network may block tunnels. |
 | **Starting** stays | Wait: starting again gets a new address, and its wait begins again. When your network blocks `trycloudflare.com`, kitvas cannot see whether the address works, so after a few minutes it lets you add guests anyway, and the first link may need some minutes more. |
 

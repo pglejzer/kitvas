@@ -174,13 +174,19 @@ export function startGuestPage(main: HTMLElement): void {
   const note = createNote({
     after: swapPorts.after,
     show(word) {
+      const ended = word === 'over' || word === 'access' || word === 'left';
+      // No draft on the screen: for good at the end, kept in place while it may come back.
+      main.toggleAttribute('data-gone', ended || word === 'lost');
+      // At the end nothing of the draft stays in the page, its frames neither.
+      if (ended) main.replaceChildren(noteSlot);
       noteSlot.hidden = word === null;
       noteSlot.textContent = word === null ? '' : words(`guest.${word}`);
       if (word !== 'left') return;
       const back = document.createElement('a');
+      back.className = 'k-btn k-btn-primary';
       back.href = '/';
       back.textContent = words('guest.back');
-      noteSlot.append(' ', back);
+      noteSlot.append(back);
     },
   });
 
@@ -288,8 +294,6 @@ export function startGuestPage(main: HTMLElement): void {
       } else if (message.type === 'ended') {
         here.end();
         comments.end();
-        hostScroll.end();
-        leave.disabled = true;
         note.end(message.why);
       }
     },
@@ -302,8 +306,6 @@ export function startGuestPage(main: HTMLElement): void {
     room.close();
     here.end();
     comments.end();
-    hostScroll.end();
-    leave.disabled = true;
     note.end('left');
   });
 }

@@ -45,10 +45,5 @@ export function createHostScroll({
     byHand(): void {
       follow(false);
     },
-    /** The sharing is over, or the guest left. */
-    end(): void {
-      follow(false);
-      button.disabled = true;
-    },
   };
 }
