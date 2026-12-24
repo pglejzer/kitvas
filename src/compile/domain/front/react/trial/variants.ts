@@ -1,5 +1,5 @@
 // The trial's variants of one component's example: its opening holding a button, its optional
-// strings and booleans written, its values sampled, its initial state, one item pushed.
+// strings and booleans written, its values sampled, its initial state, one item pushed or its own method called.
 
 import type { DescribedComponent, DescribedExample, DescribedProp } from '../../../described.ts';
 import type { Push } from '../../../type-facts.ts';
@@ -271,13 +271,41 @@ export function withOwnList(c: DescribedComponent): DescribedComponent[] {
 }
 
 /**
- * `code` beside a hidden element whose `ref` pushes one item with `push` once mounted (the timer
- * lets the holder subscribe first). A push of a prop's value hoists the value the code writes for
+ * `code` beside a button that, once mounted, is clicked once and calls the method `name` of `c`, as
+ * a person's page does: what opens stands by the button, or where the click is. The button's `ref`
+ * makes the click, as a component's own may be given again each time it draws.
+ */
+function shownByMethod(
+  c: DescribedComponent,
+  code: string,
+  name: string,
+  takesEvent: boolean,
+): DescribedExample {
+  const call = takesEvent ? `(e) => { c.${name}(e); }` : `() => { c.${name}(); }`;
+  const click =
+    'const { left, bottom } = b.getBoundingClientRect(); ' +
+    'b.addEventListener("click", at.show, { once: true }); ' +
+    'b.dispatchEvent(new MouseEvent("click", { clientX: left, clientY: bottom }));';
+  const button = `<button type="button" ref={(b) => { if (b) setTimeout(() => { ${click} }); }}>Open</button>`;
+  const held = withAttrs(c.name, code, ` ref={(c) => { if (c) at.show = ${call}; }}`);
+  return {
+    title: 'Default',
+    code: `{((at) => <>${button}${held}</>)({ show: (_: MouseEvent) => {} })}`,
+    imports: c.alone?.imports ?? [c.name],
+  };
+}
+
+/**
+ * `code` with a method of `c` called (`shownByMethod`), or beside a hidden element whose `ref`
+ * pushes one item with `push` once mounted (the timer lets the holder subscribe first). A push of a prop's value hoists the value the code writes for
  * that prop into a name both share; one of an export calls it by its path, and its import joins.
  * Every member of an object it takes is the name of `c` in words: whichever it draws, they show.
  * A callee that is no member path of a prop or an export is not covered.
  */
 export function pushed(c: DescribedComponent, code: string, push: Push): DescribedExample {
+  if (push.argument === 'event' || push.argument === 'nothing') {
+    return shownByMethod(c, code, push.path.join('.'), push.argument === 'event');
+  }
   const words = `"${inWords(c.name)}"`;
   const argument =
     push.argument === 'words'

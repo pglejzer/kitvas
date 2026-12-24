@@ -33,6 +33,25 @@ const project = tempProject(['vue'], {
     'export const Stand = onReact(Own);',
     '',
   ].join('\n'),
+  'kit/Flap.tsx': [
+    "import type { RefAttributes } from 'react';",
+    "import { onReact } from 'kitvas-vue';",
+    "import { type DefineComponent, defineComponent } from 'vue';",
+    '',
+    'const own = defineComponent({',
+    '  methods: {',
+    '    toggle(event: Event) { return event; },',
+    '    show(event: Event, beside?: Element) { return beside ?? event; },',
+    '  },',
+    '});',
+    'export const Flap = onReact(own);',
+    'declare const exposed: DefineComponent<{ open?: boolean }, { toggle: () => void }>;',
+    'export const Hatch = onReact(exposed);',
+    'const counts = defineComponent({ methods: { open(at: number) { return at; } } });',
+    'export const Row = onReact(counts);',
+    'export const Frame = (props: RefAttributes<HTMLDialogElement>) => null;',
+    '',
+  ].join('\n'),
   'work/src/tsx/index.tsx': [
     "import { Plate } from '@kit';",
     '',
@@ -65,6 +84,23 @@ test('a prop that takes a string or a Vue component takes a tag, and one that ta
   const takesTag = (name: string): boolean | undefined =>
     props.find((prop) => prop.name === name)?.type.takesTag;
   assert.deepEqual(['tag', 'is', 'to'].map(takesTag), [true, true, false]);
+});
+
+test("a component's own method that shows it is read from what its ref is given: `show` before `toggle`, with an event or nothing; one that takes something else and an element's own are not", async () => {
+  const read = createTypeReader({ roots: [PLUGIN_ROOT] })(project, undefined, project);
+  const { exports } = await read({ kind: 'repo', modules: ['kit/Flap.tsx'] });
+  assert.deepEqual(
+    exports.map(({ name, component, pushes }) => [name, component, pushes]),
+    [
+      ['Flap', true, [{ of: 'ref', path: ['show'], argument: 'event' }]],
+      ['Hatch', true, [{ of: 'ref', path: ['toggle'], argument: 'nothing' }]],
+      ['Row', true, []],
+      ['Frame', true, []],
+    ],
+  );
+  // React declares the ref: it is no prop of the package.
+  const ref = exports[0]?.signatures.at(-1)?.find((prop) => prop.name === 'ref');
+  assert.equal(ref?.fromReact, true);
 });
 
 test("a draft's types check holds a Vue component's props through kitvas-vue", async () => {

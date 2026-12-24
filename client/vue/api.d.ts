@@ -7,7 +7,7 @@ import type {
   FunctionComponent,
   ReactElement,
   ReactNode,
-  Ref,
+  RefAttributes,
 } from 'react';
 import type { InputHTMLAttributes } from 'vue';
 
@@ -23,6 +23,10 @@ type Made<C> = C extends { new (...args: never): infer A; new (...args: never): 
     : unknown;
 type PropsOf<C> = Made<C> extends { $props: infer P } ? P : unknown;
 type SlotsOf<C> = Made<C> extends { $slots: infer S } ? S : unknown;
+/** What a `ref` gets of a component made with options: its public instance, with its methods. */
+type Instance<C> = C extends { new (...args: never): unknown }
+  ? Made<C> & { $el: HTMLElement }
+  : unknown;
 
 type Camel<S extends string> = S extends `${infer A}-${infer B}`
   ? `${A}${Capitalize<Camel<B>>}`
@@ -103,7 +107,8 @@ type Children<S> = S extends { default?: infer D }
 
 type Own<C> = Given<PropsOf<C>> &
   Named<SlotsOf<C>, Given<PropsOf<C>>> &
-  Children<SlotsOf<C>> & { className?: string; style?: CSSProperties; ref?: Ref<HTMLElement> };
+  Children<SlotsOf<C>> &
+  RefAttributes<Instance<C>> & { className?: string; style?: CSSProperties };
 
 /** React's names of a field's state: a Vue component takes one only when it declares it. */
 type FieldState = 'checked' | 'defaultChecked' | 'defaultValue' | 'onChange' | 'value';

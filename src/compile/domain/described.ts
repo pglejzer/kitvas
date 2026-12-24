@@ -66,7 +66,7 @@ export type DescribedComponent = {
   fullOpening: string | null;
   /** The component written from its types alone, with no value a function of the module makes, for the trial's last tries: first with its required props, then with the optional ones too (a second equal to the first is left out). Empty when none can be written; a callback's takers hand nothing on. */
   last: DescribedExample[];
-  /** The calls that add an item to what it holds. Omitted when none. */
+  /** The calls that show it or add an item to what it holds. Omitted when none. */
   pushes?: Push[];
   /** React draws only its subclass: a class component with no `render`. */
   base?: true;

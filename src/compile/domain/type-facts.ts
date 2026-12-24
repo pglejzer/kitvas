@@ -57,16 +57,18 @@ export type TypeFacts = {
 };
 
 /**
- * A call that adds an item to what a component holds. `of` is the required prop whose value it is
- * called on, '' for an export; `path` the names to it (the member's, or the export's and its
- * member's); `argument` is `words` for a string or a node, else the optional members, of kind
- * string or node, of the object it takes. `from` is the package an export is imported from when it
- * is none of the read's own exports: the package whose component the component renders.
+ * A call that adds an item to what a component holds, or shows the component. `of` is the required
+ * prop whose value it is called on, '' for an export, 'ref' for the component's own method that
+ * shows it; `path` the names to it (the member's, or the export's and its member's); `argument` is
+ * `words` for a string or a node, else the optional members, of kind string or node, of the object
+ * it takes; of a method that shows, `event` or `nothing`. `from` is the package an export is
+ * imported from when it is none of the read's own exports: the package whose component the
+ * component renders.
  */
 export type Push = {
   of: string;
   path: string[];
-  argument: 'words' | string[];
+  argument: 'words' | 'event' | 'nothing' | string[];
   from?: string;
 };
 
@@ -106,7 +108,7 @@ export type ExportFacts = {
   constructs: boolean;
   /** A component class whose `render` nothing but React's types declares: React draws only its subclass. Known limit: a class that draws and whose declaration file leaves out its `render` reads as a base too. Not covered: a script class whose parent the checker types loosely. */
   base: boolean;
-  /** For a component: the calls that add an item to what it holds, its required props' first, then the exports (no component, no hook) declared in the folder of its declaration, and, when there are none of either, those declared in the folder of a package component that declaration renders; [] for others. */
+  /** For a component: its own method that shows it (`show`, else `open`, else `toggle`, of what its `ref` gets, no element's, taking a click's event or nothing), then the calls that add an item to what it holds, its required props' first, then the exports (no component, no hook) declared in the folder of its declaration, and, when there are none of either, those declared in the folder of a package component that declaration renders; [] for others. */
   pushes: Push[];
   /** React's context shape: it has members `Provider` and `Consumer`. */
   context: boolean;

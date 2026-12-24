@@ -61,7 +61,7 @@ function sampledForms(
   ];
 }
 
-/** `alone` with one item pushed, for each push of `c`, alone and in the name chain: it draws when the words of the item, or of the function that draws it, show. */
+/** `alone` with one item pushed or its method called, for each push of `c`, alone and in the name chain: it draws when the words of the item, or of the function that draws it, show. */
 const pushes = (
   c: DescribedComponent,
   alone: DescribedExample,

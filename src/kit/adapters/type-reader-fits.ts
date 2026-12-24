@@ -1,6 +1,6 @@
 // What the package itself gives a component, by TypeScript's assignability: the values (a member of
 // one among them) and classes of its module that fit an object prop, the components that take what a render function is handed, and
-// the calls that add an item to what it holds.
+// the calls that show it or add an item to what it holds.
 
 import { type ExportFacts, PROVIDER_NAME, type PropFacts } from '../../compile/index.ts';
 import type { TsSignature, TsSymbol, TsType } from './type-reader-api.ts';
@@ -8,6 +8,7 @@ import { once } from './type-reader-checker.ts';
 import {
   branches,
   isGeneric,
+  isOptionalParam,
   kindOf,
   namedKey,
   type Reading,
@@ -15,12 +16,15 @@ import {
   typed,
 } from './type-reader-props.ts';
 import {
+  callOf,
+  declaredUnder,
   folderCalls,
   handedType,
   homeOf,
   isPlainObject,
   type ModuleValue,
   memberCalls,
+  ofPage,
   packagesDrawn,
   targetOf,
   valuesOfModule,
@@ -82,6 +86,46 @@ function spreadInto(
       );
     })
     .map(({ entry }) => entry.name);
+}
+
+/** The names of a method that shows what it is called on, the plainest first. */
+const SHOWS = ['show', 'open', 'toggle'];
+
+/** The types a click's event is of. */
+const CLICK = /^(?:Mouse|UI)?Event$/;
+
+/**
+ * The method that shows a component, of what the `ref` of its signature gets: the first of `SHOWS`
+ * that requires nothing or a click's event alone. None of an element's own.
+ */
+function shownBy(reading: Reading, signature: TsSignature): Push[] {
+  const { checker } = reading;
+  const named = (owner: TsType | undefined, names: string[]): [TsSymbol, TsType][] =>
+    owner === undefined
+      ? []
+      : typed(
+          checker,
+          checker.getPropertiesOfType(owner).filter((member) => names.includes(member.name)),
+        );
+  const [held] = named(checker.getParameterType(signature, 0), ['ref']).flatMap(
+    ([, type]) => handedType(reading, type) ?? [],
+  );
+  if (held === undefined || declaredUnder(held, reading.libDir)) return [];
+  const members = named(held, SHOWS);
+  return SHOWS.flatMap((name): Push[] => {
+    const type = members.find(([member]) => member.name === name)?.[1];
+    const call = type === undefined ? undefined : callOf(reading, type);
+    if (call === undefined) return [];
+    const required = call.getParameters().filter((param) => !isOptionalParam(param)).length;
+    const given = checker.getParameterType(call, 0);
+    const takesEvent =
+      given !== undefined &&
+      branches(given).some(
+        (part) => ofPage(reading, part) && CLICK.test(part.getSymbol()?.name ?? ''),
+      );
+    if (required > (takesEvent ? 1 : 0)) return [];
+    return [{ of: 'ref', path: [name], argument: takesEvent ? 'event' : 'nothing' }];
+  }).slice(0, 1);
 }
 
 /**
@@ -243,8 +287,11 @@ export function addFits(
         )
         .map((prop) => prop.name),
     );
-    const signature = read.size === 0 ? undefined : signatureOf(one);
-    const param = signature === undefined ? undefined : checker.getParameterType(signature, 0);
+    const signature = signatureOf(one);
+    const param =
+      signature === undefined || read.size === 0
+        ? undefined
+        : checker.getParameterType(signature, 0);
     const taken = param === undefined ? [] : checker.getPropertiesOfType(param);
     const types = new Map(
       typed(
@@ -261,6 +308,9 @@ export function addFits(
         return type === undefined ? prop : filled(entry, prop, type);
       });
     }
-    entry.pushes = pushesOf(one, types);
+    entry.pushes = [
+      ...(signature === undefined ? [] : shownBy(reading, signature)),
+      ...pushesOf(one, types),
+    ];
   }
 }

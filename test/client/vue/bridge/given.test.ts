@@ -91,18 +91,14 @@ test('a slot gives its value, or what its function makes of the scope, each thro
   assert.deepEqual(slots.item?.({ text: 'One' }), { node: 'One' });
 });
 
-test('a ref of React gets the root element of what Vue holds', () => {
+test('a ref of React gets what Vue gives one: of a component its public instance', () => {
   const ref: { current: unknown } = { current: null };
-  const seen: unknown[] = [];
-  const give = (value: unknown): ((held: unknown) => void) =>
-    givenOf(Field, { ref: value }, asItIs).props.ref as (held: unknown) => void;
-  give(ref)({ $el: 'root' });
-  assert.equal(ref.current, 'root');
-  give(ref)(null);
+  const give = (value: unknown): unknown => givenOf(Field, { ref: value }, asItIs).props.ref;
+  const fill = give(ref) as (held: unknown) => void;
+  const instance = { $el: 'root', show: handler };
+  fill(instance);
+  assert.equal(ref.current, instance);
+  fill(null);
   assert.equal(ref.current, null);
-  const heard = (el: unknown): void => {
-    seen.push(el);
-  };
-  give(heard)({ $el: 'root' });
-  assert.deepEqual(seen, ['root']);
+  assert.equal(give(handler), handler);
 });

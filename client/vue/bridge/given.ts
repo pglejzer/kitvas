@@ -33,15 +33,15 @@ function styleOf(style: unknown): Values {
   );
 }
 
-type ReactRef = ((el: unknown) => unknown) | { current: unknown };
+type RefFunction = (held: unknown) => unknown;
 
-/** A ref of React as one of Vue: it gets the element, of a component its root. */
-function refOf(ref: ReactRef | null | undefined): ((held: unknown) => void) | null | undefined {
-  if (!ref) return ref;
+/** A ref of React as one of Vue: it gets the element, of a component its public instance. */
+function refOf(
+  ref: RefFunction | { current: unknown } | null | undefined,
+): RefFunction | null | undefined {
+  if (!ref || typeof ref === 'function') return ref;
   return (held) => {
-    const el = (held as { $el?: unknown } | null)?.$el ?? held;
-    if (typeof ref === 'function') ref(el);
-    else ref.current = el;
+    ref.current = held;
   };
 }
 
@@ -57,7 +57,7 @@ export function passedOn(name: string, value: unknown): [string, unknown] {
   if (name === 'className') return ['class', value];
   if (name === 'htmlFor') return ['for', value];
   if (name === 'style') return ['style', styleOf(value)];
-  if (name === 'ref') return ['ref', refOf(value as ReactRef | null | undefined)];
+  if (name === 'ref') return ['ref', refOf(value as Parameters<typeof refOf>[0])];
   return [COMPOUND_EVENT.test(name) ? eventOf(name) : name, value];
 }
 

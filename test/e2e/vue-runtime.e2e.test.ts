@@ -6,9 +6,11 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, type TestContext, test } from 'node:test';
+import { pushed } from '../../src/compile/domain/front/react/trial/variants.ts';
 import { createEsbuildBundler } from '../../src/render/adapters/esbuild-bundler.ts';
 import { PLUGIN_ROOT } from '../../src/shared/index.ts';
 import { NO_BROWSER } from '../checks/adapters/site.ts';
+import { unit } from '../compile/fixtures/react-trial.ts';
 import { JSX_RUNTIME } from '../helpers/draft/render.ts';
 import { launchBrowser } from './helpers/browser.ts';
 import { removeVueProject, VUE_PACKAGE, vueProject } from './helpers/vue-project.ts';
@@ -68,6 +70,18 @@ const Broken = onReact(Vue.defineComponent({
   setup() { throw new Error('no parent'); },
   render: () => Vue.h('p', null, [Vue.h('img', { src: '', alt: 'None' })]),
 }));
+const Flap = onReact(Vue.defineComponent({
+  data: () => ({ by: '' }),
+  methods: { show(event) { this.by = event.currentTarget.textContent; } },
+  render() { return this.by === '' ? null : Vue.h('p', null, 'By ' + this.by); },
+}));
+const Hatch = onReact(Vue.defineComponent({
+  setup(_, { expose }) {
+    const isOpen = Vue.ref(false);
+    expose({ toggle: () => { isOpen.value = !isOpen.value; } });
+    return () => isOpen.value ? Vue.h('p', null, 'Up') : null;
+  },
+}));
 const Outer = onReact(Vue.defineComponent({
   setup() {
     const box = Vue.ref(null);
@@ -98,6 +112,16 @@ const CASES: Record<string, string> = {
   'what runs once a whole tree is in the page': `{s.shown ? <Outer /> : null}`,
   'an async setup that answers a render function': '<Awaited />',
   'an error in setup, and an empty address': '<Broken />',
+  'shown by its own method': pushed(unit('Flap'), '<Flap />', {
+    of: 'ref',
+    path: ['show'],
+    argument: 'event',
+  }).code,
+  'shown by a method its setup exposes': pushed(unit('Hatch'), '<Hatch />', {
+    of: 'ref',
+    path: ['toggle'],
+    argument: 'nothing',
+  }).code,
   'closed dialog': `<TinyDialog title="Hello" modelValue={s.open}>Inside</TinyDialog>`,
 };
 
@@ -267,6 +291,17 @@ for (const kind of kinds) {
     await same(caseSelector(kind));
   });
 }
+
+test('a ref gives the methods that show a component, once', { timeout: TEST_MS }, async (t) => {
+  if (used(t) === undefined) return;
+  for (const page of [pages.kitvas, pages.vue]) {
+    const flap = caseSelector('shown by its own method');
+    assert.equal(await page?.textContent(`${flap} p`), 'By Open');
+    // Called again, the toggle would have closed it.
+    const hatch = caseSelector('shown by a method its setup exposes');
+    assert.equal(await page?.textContent(`${hatch} p`), 'Up');
+  }
+});
 
 test('drawn as Vue draws it: an open dialog in the body', { timeout: TEST_MS }, async (t) => {
   if (used(t) === undefined) return;

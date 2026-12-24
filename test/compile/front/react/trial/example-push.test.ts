@@ -57,6 +57,22 @@ test('pushed: an export is called by its own name and imported, the holder writt
   );
 });
 
+test('pushed: a method of the component itself is called by a click on a button beside it, given the event only where it takes one', () => {
+  const flyout = unit('Flyout', { alone: ex('<Flyout tone="calm">Flyout</Flyout>', ['Flyout']) });
+  const shownBy = (call: string): string =>
+    `{((at) => <><button type="button" ref={(b) => { if (b) setTimeout(() => { const { left, bottom } = b.getBoundingClientRect(); b.addEventListener("click", at.show, { once: true }); b.dispatchEvent(new MouseEvent("click", { clientX: left, clientY: bottom })); }); }}>Open</button><Flyout ref={(c) => { if (c) at.show = ${call}; }} tone="calm">Flyout</Flyout></>)({ show: (_: MouseEvent) => {} })}`;
+  const code = '<Flyout tone="calm">Flyout</Flyout>';
+  assert.deepEqual(pushed(flyout, code, { of: 'ref', path: ['show'], argument: 'event' }), {
+    title: 'Default',
+    code: shownBy('(e) => { c.show(e); }'),
+    imports: ['Flyout'],
+  });
+  assert.equal(
+    pushed(flyout, code, { of: 'ref', path: ['open'], argument: 'nothing' }).code,
+    shownBy('() => { c.open(); }'),
+  );
+});
+
 // A class that React cannot draw, as it has no `render`: drawn through a subclass that has one.
 
 test('asBase: a subclass with a render holding the name in words, drawn in place', () => {

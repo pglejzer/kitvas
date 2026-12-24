@@ -33,7 +33,7 @@ const INITIAL = /^default[A-Z]/;
 const isUnder = (path: string, start: string): boolean => path.toLowerCase().startsWith(start);
 
 /** A named declaration of the type sits under `path`; an anonymous or mapped type has none. */
-function declaredUnder(part: TsType, path: string): boolean {
+export function declaredUnder(part: TsType, path: string): boolean {
   const symbol = part.getSymbol();
   return (
     symbol !== undefined &&
@@ -42,7 +42,7 @@ function declaredUnder(part: TsType, path: string): boolean {
   );
 }
 
-const ofPage = (reading: Reading, part: TsType): boolean =>
+export const ofPage = (reading: Reading, part: TsType): boolean =>
   declaredUnder(part, `${reading.libDir}lib.dom`);
 
 /** A branch TypeScript's DOM lib declares that the page's body is assignable to, or one tag's element. */
@@ -186,7 +186,7 @@ function membersOf(reading: Reading, objects: TsType[], level: number): PropFact
 }
 
 /** The first call signature of the first callable branch. */
-function callOf({ checker, ts }: Reading, type: TsType): TsSignature | undefined {
+export function callOf({ checker, ts }: Reading, type: TsType): TsSignature | undefined {
   for (const part of branches(type)) {
     const [signature] = checker.getSignaturesOfType(part, ts.SignatureKind.Call);
     if (signature !== undefined) return signature;
