@@ -13,7 +13,7 @@ import type { Instance, Values } from '../instance/instance.ts';
 import { afterDraw } from '../instance/schedule.ts';
 import { attributesOf, isDrawing } from './attributes.ts';
 import { useGone } from './builtins.ts';
-import { type Drawing, drawAll } from './draw.ts';
+import { type Drawing, drawAll, handedOn, scopesOn } from './draw.ts';
 import { patchListeners } from './events.ts';
 import { patchFields } from './fields.ts';
 import { keepClasses } from './transition-hooks.ts';
@@ -125,7 +125,7 @@ function updated(el: Element, vnode: VNode, before: VNode, owner: Instance | nul
   });
 }
 
-export function Host({ vnode, owner }: Drawing): ReactNode {
+export function Host({ vnode, owner, from }: Drawing): ReactNode {
   const box = useRef<Element>(null);
   const last = useRef<VNode>(null);
   useLayoutEffect(() => {
@@ -154,10 +154,11 @@ export function Host({ vnode, owner }: Drawing): ReactNode {
   const written = vnode.type as string;
   const tag = isDrawing(written) ? written : written.toLowerCase();
   const attributes = attributesOf(tag, vnode.props as Values | null);
+  for (const scope of scopesOn(vnode, from) ?? []) attributes[scope] = '';
   const props = { ...attributes, ref: box } as DOMAttributes<Element> & ClassAttributes<Element>;
   // Markup or text among the props wins over the children.
   if (attributes.dangerouslySetInnerHTML || 'children' in attributes) {
     return createElement(tag, props);
   }
-  return createElement(tag, props, ...drawAll(vnode.children, owner));
+  return createElement(tag, props, ...drawAll(vnode.children, owner, handedOn(from)));
 }

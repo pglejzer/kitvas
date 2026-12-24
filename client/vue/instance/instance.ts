@@ -380,7 +380,7 @@ function dressed(inst: Instance, root: VNode): VNode {
 }
 
 /** Vue's `PatchFlags.DEV_ROOT_FRAGMENT`: a list that holds one root and comments. */
-const ROOT_IN_LIST = 2048;
+export const ROOT_IN_LIST = 2048;
 
 const isEmpty = (child: unknown): boolean =>
   child === null ||

@@ -2,6 +2,42 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { h, shallowRef } from 'vue';
 import { setRef } from '../../../../client/vue/draw/element.ts';
+import { patchFields } from '../../../../client/vue/draw/fields.ts';
+
+/** An element that only tells what is done to its style. */
+function styled() {
+  const done: string[][] = [];
+  const el = {
+    style: {
+      setProperty: (...given: string[]) => done.push(['set', ...given]),
+      removeProperty: (name: string) => done.push(['remove', name]),
+    },
+  } as unknown as Element;
+  return { el, done };
+}
+
+test('a declaration that says `!important` is set on the element with its priority', () => {
+  const { el, done } = styled();
+  const style = { marginTop: '4px !important', '--gap-size': '2!important', color: 'red' };
+  patchFields(el, { style }, null);
+  assert.deepEqual(done, [
+    ['set', 'margin-top', '4px', 'important'],
+    ['set', '--gap-size', '2', 'important'],
+  ]);
+});
+
+test('one that the next style has no more is taken off, one React now writes is left', () => {
+  const { el, done } = styled();
+  const before = { style: 'color: red !important; width: 1px !important' };
+  patchFields(el, { style: { color: 'blue' } }, before);
+  assert.deepEqual(done, [['remove', 'width']]);
+  done.length = 0;
+  patchFields(el, {}, before);
+  assert.deepEqual(done, [
+    ['remove', 'color'],
+    ['remove', 'width'],
+  ]);
+});
 
 test('an element that leaves empties its ref only while the ref holds it', () => {
   const held = shallowRef<unknown>(null);

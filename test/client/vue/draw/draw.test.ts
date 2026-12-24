@@ -2,15 +2,18 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ReactElement, ReactNode } from 'react';
 import {
+  createCommentVNode,
   createVNode,
   defineComponent,
   Fragment,
   h,
   isVNode,
   KeepAlive,
+  renderSlot,
   Suspense,
   Teleport,
   Transition,
+  type VNode,
 } from 'vue';
 import { toNode } from '../../../../client/vue/bridge/nodes.ts';
 import { draw } from '../../../../client/vue/draw/draw.ts';
@@ -160,6 +163,82 @@ test('the built-in components draw their default slot', () => {
   assert.equal(html(h(Transition, null, slot)), '<b>none</b>');
   assert.equal(html(h(Suspense, null, slot)), '<b>none</b>');
   assert.match(html(h(KeepAlive, null, slot)), /<b>none<\/b>/);
+});
+
+type Draw = (slots: Parameters<typeof renderSlot>[0]) => unknown;
+
+/** A component as one with scoped styles ships. */
+const scoped = (id: string, render: Draw) =>
+  Object.assign(
+    defineComponent({
+      setup:
+        (_, { slots }) =>
+        () =>
+          render(slots) as VNode,
+    }),
+    { __scopeId: id },
+  );
+
+const Leaf = scoped('data-v-leaf', () => h('p', null, [h('i')]));
+
+test('an element of a scoped component takes its scope', () => {
+  const Card = scoped('data-v-card', () => h('div', null, [h('span')]));
+  assert.equal(html(h(Card)), '<div data-v-card=""><span data-v-card=""></span></div>');
+});
+
+test("the root of a child component takes the parent's scope too, what is in it only its own", () => {
+  const Around = scoped('data-v-around', () => h('div', null, [h(Leaf)]));
+  assert.equal(
+    html(h(Around)),
+    '<div data-v-around=""><p data-v-leaf="" data-v-around=""><i data-v-leaf=""></i></p></div>',
+  );
+});
+
+test('slot content takes the scope of who wrote it and the slot scope of who shows it', () => {
+  const Shell = scoped('data-v-shell', (slots) =>
+    h('section', null, [renderSlot(slots, 'default')]),
+  );
+  const Page = scoped('data-v-page', () =>
+    h(Shell, null, { default: () => [h('b', null, [h('i')])] }),
+  );
+  assert.equal(
+    html(h(Page)),
+    '<section data-v-shell="" data-v-page="">' +
+      '<b data-v-page="" data-v-shell-s=""><i data-v-page="" data-v-shell-s=""></i></b></section>',
+  );
+});
+
+test('a component that is all another drew takes the scopes of each one above', () => {
+  const Middle = scoped('data-v-middle', () => h(Leaf));
+  const Outer = scoped('data-v-outer', () => h('div', null, [h(Middle)]));
+  assert.equal(
+    html(h(Outer)),
+    '<div data-v-outer=""><p data-v-leaf="" data-v-middle="" data-v-outer="">' +
+      '<i data-v-leaf=""></i></p></div>',
+  );
+});
+
+test("a component whose tree is a list takes no parent's scope, unless it is one root and comments", () => {
+  const Pair = scoped('data-v-pair', () => [h('dt'), h('dd')]);
+  const Noted = scoped('data-v-noted', () =>
+    createVNode(Fragment, null, [createCommentVNode('note'), h('dt')], 2048),
+  );
+  const List = scoped('data-v-list', () => h('dl', null, [h(Pair), h(Noted)]));
+  assert.equal(
+    html(h(List)),
+    '<dl data-v-list=""><dt data-v-pair=""></dt><dd data-v-pair=""></dd>' +
+      '<dt data-v-noted="" data-v-list=""></dt></dl>',
+  );
+});
+
+test('a built-in that is all a component drew hands the scopes on to its child', () => {
+  const Faded = scoped('data-v-faded', () => h(Transition, null, { default: () => [h(Leaf)] }));
+  const Around = scoped('data-v-around', () => h('div', null, [h(Faded)]));
+  assert.equal(
+    html(h(Around)),
+    '<div data-v-around=""><p data-v-leaf="" data-v-faded="" data-v-around="">' +
+      '<i data-v-leaf=""></i></p></div>',
+  );
 });
 
 test('a component with an async setup draws nothing until it answers', () => {

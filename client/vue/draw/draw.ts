@@ -34,6 +34,7 @@ import {
   given,
   type Instance,
   publicOf,
+  ROOT_IN_LIST,
   runIn,
   type Slots,
   start,
@@ -57,8 +58,33 @@ import { modelled, type Sent } from './models.ts';
 import { slotsOf } from './slots.ts';
 import { GroupView, TransitionView } from './transition.ts';
 
-/** What every view is given: the node, and the instance whose render made it. */
-export type Drawing = { vnode: VNode; owner: Instance | null };
+/**
+ * The scopes of `<style scoped>` that come from above a node, as Vue's renderer hands them down:
+ * `slots` go on through lists and elements, `root` stops at the element a component's tree is.
+ */
+export type Scopes = { slots?: string[]; root?: string[] };
+
+/** What Vue's node makers write on a node and its public type does not show. */
+type Scoped = { scopeId?: string | null; slotScopeIds?: string[] | null };
+
+/** The attributes an element of this node takes: its own scope and all that came to it. */
+export function scopesOn(vnode: VNode, from?: Scopes): string[] | undefined {
+  const { scopeId } = vnode as unknown as Scoped;
+  if (!scopeId && !from) return undefined;
+  return [...(scopeId ? [scopeId] : []), ...(from?.slots ?? []), ...(from?.root ?? [])];
+}
+
+/** What the tree of a component's node is given. */
+export function rootScopes(vnode: VNode, from?: Scopes): Scopes | undefined {
+  const root = scopesOn(vnode, from);
+  return root && { root };
+}
+
+/** What goes on down to the children of an element. */
+export const handedOn = (from?: Scopes): Scopes | undefined => from?.slots && { slots: from.slots };
+
+/** What every view is given: the node, the instance whose render made it, and its scopes. */
+export type Drawing = { vnode: VNode; owner: Instance | null; from?: Scopes | undefined };
 type View = (drawing: Drawing) => ReactNode;
 
 /** The instance the components below stand in on the page. */
@@ -98,12 +124,14 @@ export function slotsFor(vnode: VNode, owner: Instance | null): Slots {
   return slots;
 }
 
-export function drawAll(children: unknown, owner: Instance | null): ReactNode[] {
-  return (Array.isArray(children) ? children : [children]).map((child) => draw(child, owner));
+export function drawAll(children: unknown, owner: Instance | null, from?: Scopes): ReactNode[] {
+  return (Array.isArray(children) ? children : [children]).map((child) => draw(child, owner, from));
 }
 
-export function draw(node: unknown, owner: Instance | null): ReactNode {
-  if (Array.isArray(node)) return createElement(Fragment, null, ...drawAll(node, owner));
+export function draw(node: unknown, owner: Instance | null, from?: Scopes): ReactNode {
+  if (Array.isArray(node)) {
+    return createElement(Fragment, null, ...drawAll(node, owner, handedOn(from)));
+  }
   if (node === null || node === undefined || typeof node === 'boolean') return null;
   if (!isVNode(node)) return String(node);
   const held = heldElement(node);
@@ -114,9 +142,17 @@ export function draw(node: unknown, owner: Instance | null): ReactNode {
   const own = (node as unknown as { ctx: Instance | null }).ctx ?? owner;
   const key = node.key === null ? {} : { key: String(node.key) };
   if (node.type === VueFragment) {
-    return createElement(Fragment, key, ...drawAll(node.children, own));
+    const { slotScopeIds } = node as unknown as Scoped;
+    const on = slotScopeIds ? { ...from, slots: [...(from?.slots ?? []), ...slotScopeIds] } : from;
+    // A list that holds one root and comments is that root to the component.
+    const isOneRoot = node.patchFlag > 0 && node.patchFlag & ROOT_IN_LIST;
+    return createElement(
+      Fragment,
+      key,
+      ...drawAll(node.children, own, isOneRoot ? on : handedOn(on)),
+    );
   }
-  return createElement(viewOf(node.type), { ...key, vnode: node, owner: own });
+  return createElement(viewOf(node.type), { ...key, vnode: node, owner: own, from });
 }
 
 /** A copy of a node with other parts. What is found for the copy, its element and its instance, is the node's own. */
@@ -209,7 +245,7 @@ function lifeOf(inst: Instance, vnode: VNode, turn: number, before?: VNode): Lif
   return { inst, vnode, turn, tree: treeOf(inst), isNew: true };
 }
 
-export function Drawn({ vnode, owner }: Drawing): ReactNode {
+export function Drawn({ vnode, owner, from }: Drawing): ReactNode {
   const parent = useContext(Parent);
   const wait = useContext(Waiting);
   const isLeaving = useContext(Leaving);
@@ -293,7 +329,7 @@ export function Drawn({ vnode, owner }: Drawing): ReactNode {
     drawn.current = createElement(
       Parent.Provider,
       { value: inst },
-      draw(tree, inst),
+      draw(tree, inst, rootScopes(vnode, from)),
       hasElement(tree) ? null : createElement(Anchor, { at: anchor }),
     );
   }

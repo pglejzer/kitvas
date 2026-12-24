@@ -19,7 +19,17 @@ import { ErrorCodes, h, ReactiveEffect, type VNode, type VNodeArrayChildren } fr
 import { guarded, type Slots, type Values } from '../instance/instance.ts';
 import { reader } from '../instance/reads.ts';
 import { queueRedraw } from '../instance/schedule.ts';
-import { copyOf, type Drawing, draw, drawAll, elOf, isComponent, slotsFor } from './draw.ts';
+import {
+  copyOf,
+  type Drawing,
+  draw,
+  drawAll,
+  elOf,
+  handedOn,
+  isComponent,
+  rootScopes,
+  slotsFor,
+} from './draw.ts';
 
 // ---- what leaves the page for a while
 
@@ -76,7 +86,7 @@ export function MayLeave(props: { stay: { isLeaving: boolean }; children?: React
  * view, as in Vue, where a built-in is a component with a render of its own.
  */
 export function slotted(View: (drawing: Drawing) => ReactNode): (drawing: Drawing) => ReactNode {
-  return function Slotted({ vnode, owner }) {
+  return function Slotted({ vnode, owner, from }) {
     const [, redraw] = useReducer((turn: number) => turn + 1, 0);
     const isLeaving = useContext(Leaving);
     const slots = useRef<Slots>({});
@@ -97,7 +107,7 @@ export function slotted(View: (drawing: Drawing) => ReactNode): (drawing: Drawin
     if (drawn.current === null || !isLeaving()) {
       slots.current = slotsFor(vnode, owner);
       const children = effect.current.run();
-      drawn.current = createElement(View, { vnode: copyOf(vnode, { children }), owner });
+      drawn.current = createElement(View, { vnode: copyOf(vnode, { children }), owner, from });
     }
     useGone(() => effect.current?.stop());
     return drawn.current;
@@ -140,7 +150,9 @@ function entryOf(vnode: VNode, outer: Keeping | null): Entry {
   return entry;
 }
 
-export function KeepAliveView({ vnode, owner }: Drawing): ReactNode {
+export function KeepAliveView({ vnode, owner, from }: Drawing): ReactNode {
+  // A component to Vue: what it holds is its tree.
+  const on = rootScopes(vnode, from);
   const outer = useContext(Kept);
   const [cache] = useState(() => new Map<unknown, Entry>());
   const dropped = useRef<Entry[]>([]);
@@ -175,7 +187,11 @@ export function KeepAliveView({ vnode, owner }: Drawing): ReactNode {
     createElement(
       Kept.Provider,
       { key: entry.id, value: entry.keeping },
-      createElement(Shown, { mode: entry.hidden ? 'hidden' : 'visible' }, draw(entry.vnode, owner)),
+      createElement(
+        Shown,
+        { mode: entry.hidden ? 'hidden' : 'visible' },
+        draw(entry.vnode, owner, on),
+      ),
     ),
   );
   return createElement(Fragment, null, kept, child ? null : draw(nodes, owner));
@@ -188,7 +204,7 @@ export const Waiting = createContext<((answer: Promise<unknown>) => void) | null
 
 reader.own?.(Kept, Leaving, Waiting);
 
-export function SuspenseView({ vnode, owner }: Drawing): ReactNode {
+export function SuspenseView({ vnode, owner, from }: Drawing): ReactNode {
   const [open, setOpen] = useState(0);
   const wait = useCallback((answer: Promise<unknown>) => {
     const done = () => setOpen((count) => count - 1);
@@ -202,8 +218,15 @@ export function SuspenseView({ vnode, owner }: Drawing): ReactNode {
   return createElement(
     Fragment,
     null,
-    createElement(Waiting.Provider, { value: wait }, draw(nodes, owner)),
-    open > 0 ? draw(slotOf(vnode, 'fallback'), owner) : null,
+    // No component to Vue: its content is where the Suspense is, for every scope.
+    createElement(
+      Waiting.Provider,
+      { value: wait },
+      createElement(Fragment, null, ...drawAll(nodes, owner, from)),
+    ),
+    open > 0
+      ? createElement(Fragment, null, ...drawAll(slotOf(vnode, 'fallback'), owner, from))
+      : null,
   );
 }
 
@@ -214,7 +237,7 @@ function targetOf(to: unknown): Element | null {
   return typeof to === 'string' ? document.querySelector(to) : ((to as Element | null) ?? null);
 }
 
-export function TeleportView({ vnode, owner }: Drawing): ReactNode {
+export function TeleportView({ vnode, owner, from }: Drawing): ReactNode {
   const [, redraw] = useReducer((turn: number) => turn + 1, 0);
   const { to, disabled } = (vnode.props ?? {}) as Values;
   const inPlace = Boolean(disabled) || disabled === '';
@@ -223,7 +246,7 @@ export function TeleportView({ vnode, owner }: Drawing): ReactNode {
   useLayoutEffect(() => {
     if (!inPlace && target === null && targetOf(to) !== null) redraw();
   });
-  const content = createElement(Fragment, null, ...drawAll(vnode.children, owner));
+  const content = createElement(Fragment, null, ...drawAll(vnode.children, owner, handedOn(from)));
   if (inPlace) return content;
   return target && createPortal(content, target);
 }

@@ -31,7 +31,7 @@ import type { Instance, Values } from '../instance/instance.ts';
 import { splitProps } from '../instance/props.ts';
 import { afterDraw, queueRedraw } from '../instance/schedule.ts';
 import { MayLeave, useGone } from './builtins.ts';
-import { type Drawing, draw } from './draw.ts';
+import { type Drawing, draw, rootScopes, type Scopes } from './draw.ts';
 import { slotsOf } from './slots.ts';
 import { keepClasses, playMoves, resolveTransitionProps } from './transition-hooks.ts';
 
@@ -96,6 +96,7 @@ export function place(
   children: VNode[],
   owner: Instance | null,
   mode: Mode,
+  from?: Scopes,
 ): { entries: Entry[]; going: Entry[] } {
   const before = drawn.filter((entry) => !entry.gone);
   const rest = before.filter((entry) => !entry.leaving);
@@ -105,7 +106,7 @@ export function place(
     else made += 1;
     const id = was?.id ?? made;
     const stay = was?.stay ?? { isLeaving: false };
-    const element = createElement(MayLeave, { key: id, stay }, draw(vnode, owner));
+    const element = createElement(MayLeave, { key: id, stay }, draw(vnode, owner, from));
     return { id, vnode, element, leaving: false, stay, gone: false, mode: undefined };
   });
   const going = rest.filter(leaves).map((entry) => ({ ...entry, leaving: true, mode }));
@@ -154,8 +155,14 @@ function useLife(owner: Instance | null, props: BaseTransitionProps<Element>): L
 }
 
 /** Places the children, and once they are in the page starts the leaving of those that go. */
-function useEntries(life: Life, children: VNode[], owner: Instance | null, mode: Mode) {
-  const { entries, going } = place(life.entries, children, owner, mode);
+function useEntries(
+  life: Life,
+  children: VNode[],
+  owner: Instance | null,
+  mode: Mode,
+  from?: Scopes,
+) {
+  const { entries, going } = place(life.entries, children, owner, mode, from);
   useLayoutEffect(() => {
     // React runs an effect again when it shows a hidden tree.
     if (life.entries === entries) return;
@@ -188,7 +195,7 @@ function passOn(child: VNode, attrs: Values, dirs: VNode['dirs']): VNode {
 }
 
 /** `Transition` and `BaseTransition`: one child, that enters and leaves. */
-export function TransitionView({ vnode, owner }: Drawing): ReactNode {
+export function TransitionView({ vnode, owner, from }: Drawing): ReactNode {
   const { props: raw, attrs } = given(vnode);
   const props = (vnode.type as unknown) === BaseTransition ? raw : resolveTransitionProps(raw);
   const life = useLife(owner, props);
@@ -207,7 +214,14 @@ export function TransitionView({ vnode, owner }: Drawing): ReactNode {
   const waits =
     life.entries.some((entry) => entry.mode === 'out-in' && !entry.gone) ||
     (mode === 'out-in' && swaps);
-  const { entries, going } = useEntries(life, child && !waits ? [child] : [], owner, mode);
+  // A component to Vue: the child is its tree.
+  const { entries, going } = useEntries(
+    life,
+    child && !waits ? [child] : [],
+    owner,
+    mode,
+    rootScopes(vnode, from),
+  );
   if (hooks && mode === 'in-out') {
     // Vue calls it when the new child has entered.
     hooks.delayedLeave = () => {
@@ -235,7 +249,7 @@ function placesOf(entries: Entry[]): Map<HTMLElement, DOMRect> {
 }
 
 /** `TransitionGroup`: keyed children, that enter, leave and move to their new places. */
-export function GroupView({ vnode, owner }: Drawing): ReactNode {
+export function GroupView({ vnode, owner, from }: Drawing): ReactNode {
   const { props: raw, attrs } = given(vnode);
   const props = resolveTransitionProps(raw);
   const life = useLife(owner, props);
@@ -253,5 +267,6 @@ export function GroupView({ vnode, owner }: Drawing): ReactNode {
     vnode.el = root ? root.el : (entries[0]?.vnode.el ?? null);
     playMoves(before, raw.moveClass || `${raw.name || 'v'}-move`);
   });
-  return root ? draw(root, owner) : elements;
+  // The element of its tag is its tree; without one the tree is a list, which takes no scope.
+  return root ? draw(root, owner, rootScopes(vnode, from)) : elements;
 }

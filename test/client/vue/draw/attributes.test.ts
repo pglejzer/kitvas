@@ -22,7 +22,7 @@ const cases: Case[] = [
     { style: { marginTop: '4px', '--gap-size': '2' } },
   ],
   [
-    'a style as a list: numbers as text, no priority, vendor names, the last of several',
+    'a style as a list: numbers as text, none with a priority, vendor names, the last of several',
     'div',
     {
       style: [
@@ -35,7 +35,6 @@ const cases: Case[] = [
     {
       style: {
         width: '10',
-        color: 'red',
         WebkitBoxOrient: 'vertical',
         msTransform: 'none',
         display: 'flex',
@@ -67,10 +66,10 @@ const cases: Case[] = [
     { maxdays: 7, ownicon: 'a', tabIndex: 0, readOnly: true, className: 'b' },
   ],
   [
-    'a drawing element keeps the case of a name',
+    'a drawing element keeps the names SVG writes with capitals, and no other',
     'path',
     { pathLength: 2, ownName: 'a' },
-    { pathLength: 2, ownName: 'a' },
+    { pathLength: 2, ownname: 'a' },
   ],
   [
     'Boolean attributes, without the focus the runtime gives itself',
@@ -139,6 +138,7 @@ test('React draws what attributesOf gives without a warning', (t) => {
     draw('input', { type: 'checkbox', checked: true, value: 'a', readonly: '', tabindex: '1' }),
     draw('div', { class: 'a', style: 'color: red', contenteditable: true, extra: true }),
     draw('textarea', { value: 'text', maxlength: 4, ownName: 'a' }),
+    draw('svg', { viewBox: '0 0 1 1', ownName: 0 }),
   ];
   assert.equal(warned.mock.callCount(), 0);
   assert.match(html[0] ?? '', /checked=""/);

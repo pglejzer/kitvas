@@ -15,7 +15,7 @@ export type PropRule = {
 /** Vue's own names, which reach neither the props nor the attrs. */
 const RESERVED = new Set(['key', 'ref', 'ref_for', 'ref_key']);
 
-const hyphenate = (name: string): string =>
+export const hyphenate = (name: string): string =>
   name.replace(/\B([A-Z])/g, (_, letter: string) => `-${letter}`).toLowerCase();
 
 function isEmitListener(emits: Set<string>, key: string): boolean {

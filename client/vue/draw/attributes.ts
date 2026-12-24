@@ -1,8 +1,8 @@
 // A host element's Vue props as React takes them, so the element gets the attributes Vue gives it.
-import { camelize, normalizeClass, normalizeStyle } from 'vue';
+import { camelize, normalizeClass } from 'vue';
 import type { Values } from '../instance/instance.ts';
 import { isListener } from './events.ts';
-import { isNoAddress, PROPERTY_ONLY } from './fields.ts';
+import { declarationsOf, IMPORTANT, isNoAddress, PROPERTY_ONLY } from './fields.ts';
 
 // The names React drops or warns about when written as HTML and SVG write them.
 const CAMEL = (
@@ -49,15 +49,28 @@ const BOOLEANS = new Set(
     'multiple muted noModule noValidate open playsInline readOnly required reversed'
   ).split(' '),
 );
-// The names with capitals React takes; any other it wants as the browser writes it, in lower case.
+// The names SVG itself writes with capitals.
+const OF_SVG = (
+  'attributeName attributeType baseFrequency baseProfile calcMode clipPathUnits diffuseConstant ' +
+  'edgeMode externalResourcesRequired filterRes filterUnits glyphRef gradientTransform ' +
+  'gradientUnits kernelMatrix kernelUnitLength keyPoints keySplines keyTimes lengthAdjust ' +
+  'limitingConeAngle markerHeight markerUnits markerWidth maskContentUnits maskUnits numOctaves ' +
+  'pathLength patternContentUnits patternTransform patternUnits pointsAtX pointsAtY pointsAtZ ' +
+  'preserveAlpha preserveAspectRatio primitiveUnits refX refY repeatCount repeatDur ' +
+  'requiredExtensions requiredFeatures specularConstant specularExponent spreadMethod ' +
+  'startOffset stdDeviation stitchTiles surfaceScale systemLanguage tableValues targetX targetY ' +
+  'textLength viewBox viewTarget xChannelSelector yChannelSelector zoomAndPan'
+).split(' ');
+// The names with capitals React takes; any other it wants in lower case, as the browser writes it.
 const KNOWN = new Set([
   ...NAMES.values(),
   ...BOOLEANS,
+  ...OF_SVG,
   'className',
   'defaultChecked',
   'defaultValue',
 ]);
-// SVG keeps the case of a name. `a`, `style`, `script` and `title` are read as HTML's.
+// SVG keeps the case of a tag. `a`, `style`, `script` and `title` are read as HTML's.
 const DRAWING = new Set(
   (
     'svg animate animateMotion animateTransform circle clipPath defs desc ellipse filter ' +
@@ -65,7 +78,7 @@ const DRAWING = new Set(
     'radialGradient rect stop switch symbol text textPath tspan use view'
   ).split(' '),
 );
-/** An element of SVG, its filter parts too: its tag and the names on it keep their case. */
+/** An element of SVG, its filter parts too: its tag keeps its case. */
 export const isDrawing = (tag: string): boolean => DRAWING.has(tag) || /^fe[A-Z]/.test(tag);
 const FIELDS = new Set(['input', 'textarea', 'select']);
 // `selected` and `autofocus` are written by `patchFields`: React would give focus while it draws,
@@ -74,24 +87,22 @@ const SKIPPED = new Set(['key', 'ref', 'ref_for', 'ref_key', 'selected', 'autofo
 
 const isOnValue = (value: unknown): boolean => Boolean(value) || value === '';
 
-// React's style takes no priority, so `!important` is taken off and the value still applies.
+/** As React takes it, without what has a priority. */
 function styleOf(value: unknown): Record<string, string> {
   const style: Record<string, string> = {};
-  for (const [key, held] of Object.entries((normalizeStyle([value]) ?? {}) as Values)) {
-    // Of several values the browser keeps the last it can read.
-    const last: unknown = Array.isArray(held) ? held.at(-1) : held;
-    if (last === null || last === undefined || last === '') continue;
+  // As text: React would add `px` to a number.
+  for (const [key, text] of declarationsOf(value)) {
+    if (IMPORTANT.test(text)) continue;
     const name = key.startsWith('--') ? key : camelize(key).replace(/^Ms(?=[A-Z])/, () => 'ms');
-    // As text: React would add `px` to a number.
-    style[name] = String(last).replace(/\s*!important$/, () => '');
+    style[name] = text;
   }
   return style;
 }
 
 export function attributesOf(tag: string, props: Values | null): Values {
   const out: Values = {};
-  // A drawing element keeps a name; a custom one takes it as a property.
-  const asWritten = isDrawing(tag) || tag.includes('-');
+  // A custom element takes a name as a property.
+  const asWritten = tag.includes('-');
   for (const [given, value] of Object.entries(props ?? {})) {
     if (value === null || value === undefined) continue;
     if (SKIPPED.has(given) || PROPERTY_ONLY.has(given) || isNoAddress(given, value)) continue;
