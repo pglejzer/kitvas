@@ -99,6 +99,10 @@ function reference(dir: string, name: string, width: number, height: number, ban
   return file;
 }
 
+/** A report for a failed assert's message, without its images: their pixels fit in no string. */
+const told = (report: MatchReport): string =>
+  JSON.stringify(report, (key, value: unknown) => (key === 'data' ? undefined : value));
+
 /** Whether a browser starts here and can compare pages; else the test is skipped or fails clearly. */
 async function ready(browser: Browser, t: TestContext): Promise<boolean> {
   try {
@@ -146,7 +150,7 @@ test('the page at an address is shot, scaled and held against a reference', {
   try {
     await t.test('the whole page, on loopback with no flag', async () => {
       const report = await compare('/screen', reference(dir, 'screen', 1280, 900, 200));
-      assert.equal(report.state, 'matched', JSON.stringify(report));
+      assert.equal(report.state, 'matched', told(report));
       if (report.state !== 'matched') return;
       assert.equal(report.scale, 1);
       assert.deepEqual([report.rendered.width, report.rendered.height], [1280, 900]);
@@ -160,14 +164,14 @@ test('the page at an address is shot, scaled and held against a reference', {
       async () => {
         const framed = reference(dir, 'framed', 1040, 900, 200);
         const cut = await compare('/framed', framed, { selector: '#screen', name: 'cut' });
-        assert.equal(cut.state, 'matched', JSON.stringify(cut));
+        assert.equal(cut.state, 'matched', told(cut));
         if (cut.state !== 'matched') return;
         assert.deepEqual([cut.rendered.width, cut.rendered.height], [1040, 900]);
         const good = lookScore(cut.reference, cut.rendered);
         assert.ok(good.score >= LOOK_LINE, `with the selector: ${good.score}`);
 
         const whole = await compare('/framed', framed, { name: 'whole' });
-        assert.equal(whole.state, 'matched', JSON.stringify(whole));
+        assert.equal(whole.state, 'matched', told(whole));
         if (whole.state !== 'matched') return;
         const bad = lookScore(whole.reference, whole.rendered);
         assert.ok(bad.score < LOOK_LINE, `without it: ${bad.score}`);
@@ -178,7 +182,7 @@ test('the page at an address is shot, scaled and held against a reference', {
       'a page of 1280 x 9,000 is scaled, kept whole on disk and scored low on size',
       async () => {
         const report = await compare('/tall', reference(dir, 'tall', 1280, 3000, 3000));
-        assert.equal(report.state, 'matched', JSON.stringify(report));
+        assert.equal(report.state, 'matched', told(report));
         if (report.state !== 'matched') return;
         assert.ok(report.scale < 1 && report.scale > 0.5, `scale ${report.scale}`);
         assert.ok(report.rendered.width * report.rendered.height <= PIXELS_MAX);
@@ -194,14 +198,14 @@ test('the page at an address is shot, scaled and held against a reference', {
       'a page taller than one capture is shot whole, as the draft check shoots its reference',
       async () => {
         const report = await compare('/long', reference(dir, 'long', 1280, 20_000, 200));
-        assert.equal(report.state, 'matched', JSON.stringify(report));
+        assert.equal(report.state, 'matched', told(report));
         assert.deepEqual(pngSize(readFileSync(join(dir, 'long-shot.png'))), [1280, 20_000]);
       },
     );
 
     await t.test('a page is shot once what it still fetches has come and been drawn', async () => {
       const report = await compare('/late', reference(dir, 'late', 1280, 900, 600));
-      assert.equal(report.state, 'matched', JSON.stringify(report));
+      assert.equal(report.state, 'matched', told(report));
       if (report.state !== 'matched') return;
       const look = lookScore(report.reference, report.rendered);
       assert.ok(look.score >= LOOK_LINE, `score ${look.score}`);
@@ -211,7 +215,7 @@ test('the page at an address is shot, scaled and held against a reference', {
       'a page is shot once its own web socket on an allowed address is open',
       async () => {
         const report = await compare('/socket', reference(dir, 'socket', 1280, 900, 600));
-        assert.equal(report.state, 'matched', JSON.stringify(report));
+        assert.equal(report.state, 'matched', told(report));
         if (report.state !== 'matched') return;
         const look = lookScore(report.reference, report.rendered);
         assert.ok(look.score >= LOOK_LINE, `score ${look.score}`);
@@ -225,7 +229,7 @@ test('the page at an address is shot, scaled and held against a reference', {
         const none = await compare('/screen', refer, { selector: '#nope', name: 'none' });
         assert.deepEqual(none, { state: 'missing', selector: '#nope' });
         const broken = await compare('/screen', refer, { selector: '!!!', name: 'broken' });
-        assert.equal(broken.state, 'failed', JSON.stringify(broken));
+        assert.equal(broken.state, 'failed', told(broken));
       },
     );
 
@@ -241,14 +245,14 @@ test('the page at an address is shot, scaled and held against a reference', {
     await t.test('a page that answers 404 is failed', async () => {
       const refer = reference(dir, 'screen', 1280, 900, 200);
       const report = await compare('/missing', refer, { name: 'gone' });
-      assert.equal(report.state, 'failed', JSON.stringify(report));
+      assert.equal(report.state, 'failed', told(report));
     });
 
     await t.test(
       'a reference that is not there is failed, and the shot is still kept',
       async () => {
         const report = await compare('/screen', join(dir, 'no-such.png'), { name: 'kept' });
-        assert.equal(report.state, 'failed', JSON.stringify(report));
+        assert.equal(report.state, 'failed', told(report));
         assert.deepEqual(pngSize(readFileSync(join(dir, 'kept-shot.png'))), [1280, 900]);
       },
     );
@@ -258,7 +262,7 @@ test('the page at an address is shot, scaled and held against a reference', {
       await closeServer(server);
       closed = true;
       const report = await compare('/screen', refer, { name: 'down' });
-      assert.equal(report.state, 'failed', JSON.stringify(report));
+      assert.equal(report.state, 'failed', told(report));
     });
   } finally {
     if (!closed) await closeServer(server);
