@@ -14,7 +14,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
-- **Drafts, less to read:** In many design systems the components share the same options. Claude now reads each shared option once for a section, not again for every component. With Vuetify that is about half as much to read, so a draft uses less of your plan.
+- **Drafts, less to read:** In many design systems the components share the same options. Claude now reads each shared option once for a section, not again for every component, and no longer reads options that the system calls out of date. With Vuetify that is about half as much to read, so a draft uses less of your plan.
 
 ### Fixed
 

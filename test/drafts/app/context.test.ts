@@ -40,7 +40,6 @@ test('gives one section everything it needs and nothing else', () => {
     context.kit.components.map((component) => component.name),
     ['Button', 'Icon'],
   );
-  assert.equal(context.kit.tokens.length, 9);
   assert.deepEqual(context.kit.references, []);
   assert.equal(context.shared, '');
   assert.deepEqual(context.kit.icons, ['check', 'close']);
@@ -126,36 +125,21 @@ test('the scenes are in the context of the section the file names, and of no oth
   assert.deepEqual(sectionContext(store, kits, 'shop', 'order-summary', NO_FILES).scenes, []);
 });
 
-test('tokens come with the value CSS reads and the group of their path', () => {
+// Each was an object of four fields before: a kit may have hundreds, and every maker reads them all.
+test('tokens come by the group of their path, a name with the value CSS reads', () => {
   const { store } = shopDraft();
   store.writeText('shop', 'v1/md/layout.md', GOOD_LAYOUT);
   const { tokens } = sectionContext(store, kits, 'shop', 'hero', NO_FILES).kit;
-  const byName = new Map(tokens.map((token) => [token.name, token]));
-  assert.deepEqual(byName.get('--kit-color-ink'), {
-    name: '--kit-color-ink',
-    type: 'color',
-    value: '#1d2025',
-    group: 'color',
-  });
-  assert.equal(byName.get('--kit-color-accent')?.value, '#1d2025');
-  assert.equal(byName.get('--kit-color-veil')?.value, 'rgb(0 0 0 / 0.5)');
-  assert.deepEqual(byName.get('--kit-space-sm'), {
-    name: '--kit-space-sm',
-    type: 'dimension',
-    value: '8px',
-    group: 'space',
-  });
+  assert.deepEqual(Object.keys(tokens), ['color', 'space', 'font', 'motion']);
+  assert.equal(tokens.color?.['--kit-color-ink'], '#1d2025');
+  assert.equal(tokens.color?.['--kit-color-accent'], '#1d2025');
+  assert.equal(tokens.color?.['--kit-color-veil'], 'rgb(0 0 0 / 0.5)');
+  assert.equal(tokens.space?.['--kit-space-sm'], '8px');
   // A zero keeps its unit: `calc()` refuses a bare 0 beside a length.
-  assert.equal(byName.get('--kit-space-none')?.value, '0px');
-  assert.equal(byName.get('--kit-font-body')?.value, 'Inter, "Segoe UI", sans-serif');
-  assert.equal(byName.get('--kit-font-weight-bold')?.value, '700');
-  assert.equal(byName.get('--kit-font-weight-bold')?.group, 'font');
-  assert.deepEqual(byName.get('--kit-motion-fast'), {
-    name: '--kit-motion-fast',
-    type: 'duration',
-    value: '120ms',
-    group: 'motion',
-  });
+  assert.equal(tokens.space?.['--kit-space-none'], '0px');
+  assert.equal(tokens.font?.['--kit-font-body'], 'Inter, "Segoe UI", sans-serif');
+  assert.equal(tokens.font?.['--kit-font-weight-bold'], '700');
+  assert.equal(tokens.motion?.['--kit-motion-fast'], '120ms');
 });
 
 test('a kit whose icons come from a package names that package to the maker', () => {
@@ -202,6 +186,24 @@ test('the context lists helpers and style props once, never per component', () =
   for (const component of context.kit.components) {
     assert.equal(JSON.stringify(component).includes('"mt"'), false);
   }
+});
+
+// Listed before: a maker read it and could write it.
+test('a deprecated prop is not offered', () => {
+  const root = copyKit('tiny');
+  const kit = tinyKitJson() as { components: { name: string; props: unknown[] }[] };
+  for (const component of kit.components) {
+    component.props = [
+      { name: 'label', type: 'string' },
+      { name: 'oldOpen', type: 'boolean', deprecated: true },
+    ];
+  }
+  writeFileSync(join(root, 'tiny', 'kit.json'), JSON.stringify(kit, null, 2));
+  const { store } = shopDraft();
+  store.writeText('shop', 'v1/md/layout.md', GOOD_LAYOUT);
+  const context = sectionContext(store, createFolderKitStore(root), 'shop', 'hero', NO_FILES);
+  assert.doesNotMatch(JSON.stringify(context.kit.components), /oldOpen/);
+  assert.match(JSON.stringify(context.kit.components), /label/);
 });
 
 test('a prop several components have word for word is listed once', () => {

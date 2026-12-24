@@ -154,7 +154,7 @@ function renderKit(kit: RequestKit, t: Translate): string {
   return t('studio.cli.request.kit', {
     components: names(kit.components.map((one) => one.name)),
     icons: names(kit.icons),
-    tokens: names(kit.tokens.map((one) => one.name)),
+    tokens: names(Object.values(kit.tokens).flatMap((group) => Object.keys(group))),
   });
 }
 
