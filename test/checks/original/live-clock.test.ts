@@ -1,10 +1,12 @@
 // An original and its copy are read at the same moment: the clock of the measured page and of the
-// page a package runs in begins at one time, and what a script moves without an end stands still.
+// page a package runs in begins at one time, what a script moves without an end stands still, and
+// what the pointer or focus starts by a timer is over.
 // Needs Chrome, Edge or Chromium; the tests skip when none starts.
 
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { EXAMPLE_MARK } from '../../../src/checks/domain/kit/original-page.ts';
 import { PLUGIN_ROOT } from '../../../src/shared/index.ts';
 import { inSession, measureOf, writePage } from '../../helpers/checks/live-measure.ts';
 import { tempDir } from '../../helpers/tmp.ts';
@@ -72,5 +74,71 @@ test('what a script moves without an end is read where it stands with no motion'
     const still = await measureOf(session, writePage(join(dir, 's.html'), css, root));
     // Failed while only the animations of CSS were off: the track was read part of its way.
     assert.deepEqual(moved.frames[0]?.facts, still.frames[0]?.facts);
+  });
+});
+
+/** A menu's button that says it is open 200 ms after the pointer, or focus, comes to it. */
+const LATE = [
+  "const button = document.querySelector('.late');",
+  'const say = (open) => () =>',
+  "  setTimeout(() => button.setAttribute('aria-expanded', String(open)), 200);",
+  "for (const name of ['mouseenter', 'focus']) button.addEventListener(name, say(true));",
+  "for (const name of ['mouseleave', 'blur']) button.addEventListener(name, say(false));",
+].join('\n');
+const LATE_BUTTON = '<button class="late" aria-expanded="false">Menu</button>';
+
+test('a state the pointer or focus starts by a timer is read once the timer is over', async (t) => {
+  await inSession(t, async (session) => {
+    const page = writePage(
+      join(tempDir('kitvas-late-'), 'late.html'),
+      '.late { font: 14px/20px Arial, sans-serif; }',
+      `<div id="root">${LATE_BUTTON}</div>\n<script>${LATE}</script>`,
+    );
+    const { frames } = await measureOf(session, page);
+    // Failed while a timer due within 50 ms was the last one waited for.
+    assert.deepEqual(
+      frames.map(({ state, scripted }) => [state, scripted]),
+      [
+        ['rest', false],
+        ['hover', true],
+        ['active', true],
+        ['focus', true],
+      ],
+    );
+  });
+});
+
+test("the walk of a package's example reads such a state at the same moment", async (t) => {
+  await inSession(t, async (session) => {
+    const report = await session.run?.({
+      dir: PLUGIN_ROOT,
+      css: [],
+      script: [
+        `document.body.innerHTML = '<div ${EXAMPLE_MARK}="Late.1">${LATE_BUTTON}</div>';`,
+        LATE,
+        `const read = () => document.querySelector('[${EXAMPLE_MARK}]').innerHTML;`,
+        'globalThis.probe = () => ({',
+        `  walk: [{ key: 'Late.1', within: '[${EXAMPLE_MARK}]' }],`,
+        '  open: () => null,',
+        '  again: () => undefined,',
+        '  read,',
+        '  original: read,',
+        '  end: (states) =>',
+        "    states['Late.1'].map(({ state, html }) => [state, html.includes('expanded=\"true\"')]),",
+        '});',
+      ].join('\n'),
+      call: 'probe',
+      input: null,
+      timeoutMs: 20_000,
+      walk: { controls: 4, ms: 10_000, windows: [{ width: 1280, height: 900 }] },
+    });
+    assert.deepEqual(report, {
+      state: 'returned',
+      value: [
+        ['hover', true],
+        ['active', true],
+        ['focus', true],
+      ],
+    });
   });
 });

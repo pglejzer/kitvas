@@ -188,6 +188,7 @@ async function walkControl(page: Page, { key, within }: Example, at: number): Pr
   const point = await page.evaluate(aim, { at, middle: true });
   if (point !== null) {
     await page.mouse.move(point[0], point[1]);
+    await page.evaluate(timersOver);
     await page.evaluate(settle);
     if (!(await page.evaluate(reached, { within, point }))) return false;
     if (await page.evaluate(hovered, at)) await keep('hover');
@@ -206,6 +207,7 @@ async function walkControl(page: Page, { key, within }: Example, at: number): Pr
   }
   await page.keyboard.press('Shift');
   await page.evaluate(focusControl, at);
+  await page.evaluate(timersOver);
   await keep('focus');
   await page.evaluate(blurAll);
   await page.evaluate(timersOver);

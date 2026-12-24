@@ -41,9 +41,10 @@ export async function loadLazy(): Promise<void> {
 }
 
 /**
- * Runs in the page once focus is taken back: until no timer the page set is due within 300 ms, at
- * most 1 s. What a press or focus started ends by timers (a ripple that goes out, a field that
- * learns it was left), and the state read next begins after it.
+ * Runs in the page once the pointer came to a control, or focus was given or taken back: until no
+ * timer the page set is due within 300 ms, at most 1 s. What it started comes and ends by timers (a
+ * menu that opens, a ripple that goes out, a field that learns it was left), and a state is read
+ * after them. Never while the pointer is pressed: a button held down may repeat what it does.
  */
 export async function timersOver(): Promise<void> {
   const waits = (window as unknown as { __KITVAS_WAITS__?: { due(ms: number): boolean } })

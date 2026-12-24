@@ -272,6 +272,7 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
     const point = await page.evaluate(aim, { at, middle: true });
     if (point !== null) {
       await page.mouse.move(point[0], point[1]);
+      await page.evaluate(timersOver);
       await page.evaluate(settle, true);
       if (await page.evaluate(hovered, at)) {
         const over = await swap('hover', at);
@@ -306,6 +307,7 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
     // Focus a script moved off the control is a state too, where the browser shows it.
     const own = !given && (await page.evaluate(focusControl, at));
     await page.evaluate(unscroll, before);
+    await page.evaluate(timersOver);
     if (own || (await page.evaluate(focusShown))) await read('focus', at, !own);
     await page.evaluate(blurAll);
     await page.evaluate(timersOver);
