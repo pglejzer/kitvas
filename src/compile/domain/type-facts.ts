@@ -124,6 +124,8 @@ export type ExportFacts = {
   tags: DocTag[];
   /** The `named` key of the export's own type, for an export that is no component; '' for a component. */
   valueType: string;
+  /** For a callable that is no component: how it is called and what it gives, the names an object it gives holds. Omitted otherwise, and in a script module. */
+  called?: string;
   /** The `family` of what its first call signature returns, or of a class's instance where it `constructs`, for an export that is no component; '' otherwise and in a script module. */
   makes: string;
   /** Where it `makes` a family or `constructs`: the props of that signature's first parameter when that is a required plain object (kinds `object` alone); [] otherwise. */

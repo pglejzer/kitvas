@@ -40,7 +40,7 @@ export function describeReact(
     name: facts.name,
     import: { from: from(facts.module), name: facts.name },
     kind,
-    description: summaryOf(facts) || inWords(facts.name),
+    description: [summaryOf(facts), facts.called].filter(Boolean).join(' ') || inWords(facts.name),
   });
 
   const flat: Entry[] = [];

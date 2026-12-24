@@ -156,6 +156,37 @@ export function isOptionalParam(symbol: TsSymbol): boolean {
   );
 }
 
+/** The names of an object listed before `…` stands for the rest. */
+const NAMES_MAX = 12;
+
+/**
+ * A function `name` as a page calls it: each parameter with its type (a destructured one is its type
+ * alone), and what it gives: the names an object holds, or the type as TypeScript writes it.
+ */
+export function calledAs(reading: Reading, name: string, signature: TsSignature): string {
+  const { checker, ts } = reading;
+  const takes = typed(checker, signature.getParameters()).map(([symbol, type]) => {
+    const rest = symbol.declarations[0]?.resolve()?.dotDotDotToken !== undefined;
+    const optional = !rest && isOptionalParam(symbol);
+    const written = checker.typeToString(
+      optional ? (checker.getNonNullableType(type) ?? type) : type,
+    );
+    if (symbol.name.startsWith('__')) return written;
+    return `${rest ? '...' : ''}${symbol.name}${optional ? '?' : ''}: ${written}`;
+  });
+  const call = `${name}(${takes.join(', ')})`;
+  const given = checker.getReturnTypeOfSignature(signature);
+  if (given === undefined) return call;
+  const named =
+    given.isObjectType() &&
+    !given.isTypeReference() &&
+    checker.getSignaturesOfType(given, ts.SignatureKind.Call).length === 0;
+  const names = named ? checker.getPropertiesOfType(given).map((property) => property.name) : [];
+  if (names.length === 0) return `${call}: ${checker.typeToString(given)}`;
+  const more = names.length > NAMES_MAX ? ', …' : '';
+  return `${call}: { ${names.slice(0, NAMES_MAX).join(', ')}${more} }`;
+}
+
 /** The required parameters of a signature from the one at `from` on, in order. */
 export const requiredParams = (
   reading: Reading,

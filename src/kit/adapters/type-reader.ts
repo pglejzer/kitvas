@@ -36,6 +36,7 @@ import { familyKey, propsFamiliesOf } from './type-reader-elements.ts';
 import { addFits, type ExportedValue } from './type-reader-fits.ts';
 import { namedKey, REACT_VALUES, type Reading, tagsOf, typed } from './type-reader-props.ts';
 import {
+  calledAs,
   genericProps,
   isGeneric,
   propsOf,
@@ -265,6 +266,7 @@ function exportFacts(
     doc: checker.getDocumentationCommentOfSymbol(symbol),
     tags: tagsOf(checker, symbol),
     valueType: component ? '' : namedKey(type),
+    ...(call === undefined ? {} : { called: calledAs(reading, name, call) }),
     makes,
     ...(maker === undefined ? { params: [], argument: null, rest: [] } : takenBy(reading, maker)),
     ...(maker !== undefined && isGeneric(maker) ? { generic: true as const } : {}),
