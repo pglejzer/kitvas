@@ -25,6 +25,7 @@ import {
   fakeMeasure,
   fakeStyles,
   frameOf,
+  layerText,
   measured,
   memoryFs,
   ORIGINAL_MARKUP,
@@ -532,6 +533,17 @@ test('states and widths', async () => {
     wide.result.originals.map((entry) => entry.width),
     [1280, 390],
   );
+});
+
+test('a picture of a running clock is not compared: each page shows its own second', async () => {
+  const nodes = (characters: string): LayerNode[] =>
+    buttonNodes().map((node) => (node.text ? { ...node, text: layerText({ characters }) } : node));
+  const measure = fakeMeasure((input) => {
+    const [second, height] = input.search === '' ? ['10:30:01', 8] : ['10:30:02', 9];
+    return measured({ frames: [frameOf('rest', -1, nodes(second))], pixels: bar(40, 20, height) });
+  });
+  const { result } = await run({ measure });
+  assert.deepEqual(result.issues, []);
 });
 
 test('a far picture fails', async () => {

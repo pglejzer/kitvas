@@ -39,6 +39,7 @@ import {
   compareOutlines,
   DIFFS_MAX,
   type OriginalDiff,
+  showsSeconds,
 } from '../../domain/kit/original-compare.ts';
 import {
   hasBreakpoint,
@@ -361,9 +362,12 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
               params: { key, count: more },
             });
           }
-          // A picture of no area shows nothing: the layers hold what differs.
+          // A picture of no area, or of a clock that runs: the layers hold what differs.
+          const [rest] = theirs.frames;
           const score =
-            theirs.pixels.width < 1 || mine.pixels.width < 1
+            theirs.pixels.width < 1 ||
+            mine.pixels.width < 1 ||
+            (rest !== undefined && showsSeconds(rest.facts))
               ? { score: 100, size: 100, colour: 100, structure: 100 }
               : lookScore(theirs.pixels, quiet(theirs.pixels, mine.pixels, ORIGINAL_NOISE));
           if (score.score < ORIGINAL_LINE) {

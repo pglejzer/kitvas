@@ -12,7 +12,7 @@
 import { isRecord } from '../../../shared/index.ts';
 import { EXAMPLE_MARK, FOCUS_MARK, OPENED_MARK } from '../../domain/kit/original-page.ts';
 import type { PageRun, PageStarted, ScriptedState } from '../../ports/browser.ts';
-import { finishEntrances, settle, timersOver } from '../browser/settle.ts';
+import { finishEntrances, holdTimers, settle, timersOver } from '../browser/settle.ts';
 import { walkNodes } from '../facts/playwright-facts-walk.ts';
 import {
   aim,
@@ -192,6 +192,7 @@ async function walkControl(page: Page, { key, within }: Example, at: number): Pr
     await page.evaluate(settle);
     if (!(await page.evaluate(reached, { within, point }))) return false;
     if (await page.evaluate(hovered, at)) await keep('hover');
+    await page.evaluate(holdTimers, true);
     await page.mouse.down();
     await keep('active');
     await page.mouse.move(...AWAY);
@@ -200,6 +201,7 @@ async function walkControl(page: Page, { key, within }: Example, at: number): Pr
     await page.evaluate(holdClicks, true);
     await page.mouse.up();
     await page.evaluate(holdClicks, false);
+    await page.evaluate(holdTimers, false);
     await page.evaluate(blurAll);
     // What the blur closes finishes later: focus is given on what it ended in.
     await page.evaluate(timersOver);

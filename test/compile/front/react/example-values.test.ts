@@ -94,12 +94,12 @@ test('literal: two objects deep; deeper an object is empty and an array has no i
   ]);
   assert.equal(
     boxCode([required('plan', objectOf([required('area', deep)]))]),
-    '<Box plan={{ area: { spot: {}, all: [] } }} />',
+    '<Box plan={{ area: { spot: {} as never, all: [] } }} />',
   );
   const group = objectOf([required('cells', listOf(deep))]);
   assert.equal(
     boxCode([required('groups', listOf(group))]),
-    '<Box groups={[{ cells: [{ spot: {}, all: [] }] }]} />',
+    '<Box groups={[{ cells: [{ spot: {} as never, all: [] }] }]} />',
   );
 });
 

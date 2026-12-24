@@ -186,8 +186,8 @@ export function literalOf(type: TypeFacts, means: Means): Written | undefined {
     type.members ?? [],
     (param) => {
       if (param.nullable) return plain('null');
-      // An object whose members are not read.
-      const unread = param.type.kinds.includes('object') ? plain('{}') : undefined;
+      // An object whose members are not read: some are required, as `{}` is no value of it.
+      const unread = param.type.kinds.includes('object') ? plain('{} as never') : undefined;
       return valueFor(param, means) ?? unread;
     },
     (param) => (adds(param) ? valueFor(param, means) : undefined),

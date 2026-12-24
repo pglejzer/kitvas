@@ -16,13 +16,18 @@ export function finishEntrances(): void {
 /**
  * Runs in the page, once the style that turns motion off is in: every animation without an end is
  * cancelled. The style took the ones of CSS, so what is left was started by a script; an original
- * is markup alone and holds none. Only where a copy is held to its original: the motion rules of a
- * draft's check read such an animation after its states pass.
+ * is markup alone and holds none. A drawing with one written in its own markup stands at its start.
+ * Only where a copy is held to its original: the motion rules of a draft's check read such an
+ * animation after its states pass.
  */
 export function cancelEndless(): void {
   for (const animation of document.getAnimations()) {
     if (animation.effect?.getComputedTiming().endTime === Number.POSITIVE_INFINITY)
       animation.cancel();
+  }
+  for (const moved of document.querySelectorAll<SVGElement>('svg [repeatCount="indefinite"]')) {
+    moved.ownerSVGElement?.pauseAnimations();
+    moved.ownerSVGElement?.setCurrentTime(0);
   }
 }
 
@@ -44,7 +49,8 @@ export async function loadLazy(): Promise<void> {
  * Runs in the page once the pointer came to a control, or focus was given or taken back: until no
  * timer the page set is due within 300 ms, at most 1 s. What it started comes and ends by timers (a
  * menu that opens, a ripple that goes out, a field that learns it was left), and a state is read
- * after them. Never while the pointer is pressed: a button held down may repeat what it does.
+ * after them. Never while the pointer is pressed: a button held down may repeat what it does
+ * (`holdTimers`).
  */
 export async function timersOver(): Promise<void> {
   const waits = (window as unknown as { __KITVAS_WAITS__?: { due(ms: number): boolean } })
@@ -52,6 +58,17 @@ export async function timersOver(): Promise<void> {
   const until = performance.now() + 1000;
   while (waits?.due(300) === true && performance.now() < until)
     await new Promise((done) => window.requestAnimationFrame(done));
+}
+
+/**
+ * Runs in the page right before the pointer goes down (`on`) and once it is up: a long timer the
+ * press sets waits until then. A button that repeats what it does while it is held down would else
+ * tell how long the read of its pressed state took.
+ */
+export function holdTimers(on: boolean): void {
+  (window as unknown as { __KITVAS_WAITS__?: { hold(on: boolean): void } }).__KITVAS_WAITS__?.hold(
+    on,
+  );
 }
 
 /**

@@ -342,7 +342,7 @@ test('only what the project build would change is reported', () => {
 
 test('a declaration every browser drops is no build step: the app drops it too', () => {
   const scan = scanStyles(
-    '.a { cursor: hand; *zoom: 1; filter: alpha(opacity=0); scrollbar-color: rgba(0, 0, 0, 0); outline-color: rgba(#000, 0.5); color: v-bind(tone); width: $gap; margin: @gap; composes: b; }',
+    '.a { cursor: hand; *zoom: 1; filter: alpha(opacity=0); scrollbar-color: rgba(0, 0, 0, 0); transform: translateX(50%, -50%); translate: spacing(2); outline-color: rgba(#000, 0.5); color: v-bind(tone); width: $gap; margin: @gap; composes: b; }',
   );
   assert.deepEqual(
     needsBuild(scan, [
@@ -350,6 +350,8 @@ test('a declaration every browser drops is no build step: the app drops it too',
       '*zoom: 1',
       'filter: alpha(opacity=0)',
       'scrollbar-color: rgba(0, 0, 0, 0)',
+      'transform: translateX(50%, -50%)',
+      'translate: spacing(2)',
       'outline-color: rgba(#000, 0.5)',
       'color: v-bind(tone)',
       'width: $gap',
@@ -357,6 +359,7 @@ test('a declaration every browser drops is no build step: the app drops it too',
       'composes: b',
     ]),
     [
+      'translate: spacing(2)',
       'outline-color: rgba(#000, 0.5)',
       'color: v-bind(tone)',
       'width: $gap',

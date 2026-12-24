@@ -124,6 +124,13 @@ function print(parts: Part[], kind: Property['kind']): string {
 const toMinute = (text: string): string =>
   text.replace(/\b(\d{1,2}:\d{2}):\d{2}\b/g, (_time, minute: string) => `${minute}:ss`);
 
+/**
+ * Whether a text shows the seconds of the clock both pages begin at (`fixedClock`): their pictures,
+ * each taken some seconds into its page's life, cannot agree.
+ */
+export const showsSeconds = (facts: LayerFacts): boolean =>
+  facts.nodes.some(({ text }) => text !== null && /\b10:30:\d{2}\b/.test(text.characters));
+
 function same(a: Part[], b: Part[], tolerance: number): boolean {
   if (a.length !== b.length) return false;
   return a.every((part, at) => {

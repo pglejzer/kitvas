@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { settle, timersOver } from '../../../../src/checks/adapters/browser/settle.ts';
+import { holdTimers, settle, timersOver } from '../../../../src/checks/adapters/browser/settle.ts';
 import type { BrowserSession } from '../../../../src/checks/ports/browser.ts';
 import { PLUGIN_ROOT } from '../../../../src/shared/index.ts';
 import { NO_BROWSER, openSession } from '../site.ts';
@@ -28,6 +28,7 @@ async function read(
   const script = [
     `const settle = ${settle.toString()};`,
     `const timersOver = ${timersOver.toString()};`,
+    `const holdTimers = ${holdTimers.toString()};`,
     'globalThis.probe = async () => {',
     '  const from = performance.now();',
     start,
@@ -169,4 +170,30 @@ test('a state read after a panel came in: what its animation ends with is waited
     );
     assert.match(body, /class="in"/, body);
   }
+});
+
+test('a long timer set while the pointer is held down waits until it is let go, and none runs that was cleared', async (t) => {
+  if (session === undefined) return t.skip(NO_BROWSER);
+  const ran = await read(
+    [
+      '  const ran = [];',
+      '  const frames = async (ms) => {',
+      '    const end = performance.now() + ms;',
+      '    while (performance.now() < end) await new Promise((done) => requestAnimationFrame(done));',
+      '  };',
+      "  setTimeout(() => ran.push('set before'), 300);",
+      '  holdTimers(true);',
+      "  setTimeout(() => ran.push('short'), 100);",
+      "  setTimeout(() => ran.push('long'), 300);",
+      "  const repeat = setTimeout(() => ran.push('repeat'), 300);",
+      '  await frames(450);',
+      "  ran.push('up');",
+      '  clearTimeout(repeat);',
+      '  holdTimers(false);',
+      '  await frames(60);',
+    ].join('\n'),
+    false,
+    'ran',
+  );
+  assert.equal(ran, 'short,set before,up,long');
 });

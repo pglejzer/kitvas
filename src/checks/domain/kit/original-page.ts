@@ -441,8 +441,9 @@ const ENGINE_NAME = /(?:^|[\s:(,@])-(?:webkit|moz|ms|o|khtml)-|:\s*(?:alpha\(opa
 /** A mark of a build step in a value: a function, a Sass or Less variable, an interpolation. */
 const BUILD_MARK = /[($@~]|#\{/;
 
-/** A colour written out in numbers: plain CSS, though a function. */
-const COLOR_IN_NUMBERS = /\b(?:rgb|hsl)a?\([\d\s.,%/]*\)/gi;
+/** A colour or a move written out in numbers: plain CSS, though a function. */
+const IN_NUMBERS =
+  /\b(?:(?:rgb|hsl)a?|(?:translate|scale|rotate)(?:[XYZ]|3d)?|skew[XY]?)\((?:[\d\s.,%/-]|deg|turn|px|r?em)*\)/gi;
 
 /** A pseudo-class after a pseudo-element (`::after:not(:empty)`): a selector browsers drop. */
 const AFTER_PSEUDO_ELEMENT = /::[\w-]+(?:\([^)]*\))?:(?!:)/;
@@ -463,7 +464,7 @@ export function needsBuild(scan: StyleScan, unread: string[]): string[] {
   const droppedEverywhere = (item: string): boolean => {
     const pair = declared.get(item);
     if (pair === undefined) return AFTER_PSEUDO_ELEMENT.test(item);
-    return pair[0] !== 'composes' && !BUILD_MARK.test(pair[1].replace(COLOR_IN_NUMBERS, ''));
+    return pair[0] !== 'composes' && !BUILD_MARK.test(pair[1].replace(IN_NUMBERS, ''));
   };
   return [...found, ...unread].filter(
     (item) => !ENGINE_NAME.test(item) && !droppedEverywhere(item),

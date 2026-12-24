@@ -6,9 +6,12 @@ type Context = import('playwright-core').BrowserContext;
 /**
  * Runs in the page before its own code: counts the DOM changes and knows the timers still to run,
  * so `settle(true)` can tell a page where only the look changes from one that is still working.
+ * A timer of 300 ms or more set while `hold` is on runs once it is off (`holdTimers`).
  */
 export function watchWaits(): void {
   const timers = new Map<number, number>();
+  /** What came due while they are held; null while they are not. */
+  let late: (() => void)[] | null = null;
   const set = window.setTimeout.bind(window);
   const clear = window.clearTimeout.bind(window);
   const waits = {
@@ -18,12 +21,23 @@ export function watchWaits(): void {
       for (const at of timers.values()) if (at <= by) return true;
       return false;
     },
+    hold: (on: boolean): void => {
+      for (const run of late ?? []) set(run, 0);
+      late = on ? [] : null;
+    },
   };
   window.setTimeout = ((work: TimerHandler, ms?: number, ...rest: unknown[]) => {
-    const id: number = set(() => {
+    const isHeld = late !== null && Number(ms) >= 300;
+    const run = (): void => {
+      if (!timers.has(id)) return;
+      if (isHeld && late !== null) {
+        late.push(run);
+        return;
+      }
       timers.delete(id);
       if (typeof work === 'function') work(...rest);
-    }, ms);
+    };
+    const id: number = set(run, ms);
     timers.set(id, performance.now() + (Number(ms) || 0));
     return id;
   }) as typeof window.setTimeout;

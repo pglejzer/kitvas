@@ -149,3 +149,18 @@ test("the walk of a package's example reads such a state at the same moment", as
     });
   });
 });
+
+test('a drawing that turns without an end by its own markup is read at its start', async (t) => {
+  await inSession(t, async (session) => {
+    const dir = tempDir('kitvas-turning-');
+    const css = '.mark { width: 40px; height: 40px; }';
+    const turn =
+      '<animateTransform attributeName="transform" type="rotate" from="0 20 20" to="360 20 20" ' +
+      'dur="1s" repeatCount="indefinite"></animateTransform>';
+    const root = (inside: string) =>
+      `<div id="root"><svg class="mark" viewBox="0 0 40 40"><g><rect x="4" y="8" width="30" height="6" fill="#a00"></rect>${inside}</g></svg></div>`;
+    const turning = await measureOf(session, writePage(join(dir, 'm.html'), css, root(turn)));
+    const still = await measureOf(session, writePage(join(dir, 's.html'), css, root('')));
+    assert.ok(Buffer.from(turning.pixels.data).equals(Buffer.from(still.pixels.data)));
+  });
+});
