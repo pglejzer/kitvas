@@ -157,6 +157,19 @@ test('timersOver does not wait for a timer far away, and leaves a page whose tim
   assert.ok(endless >= 1000 && endless < 1500, `left after ${endless} ms`);
 });
 
+test('with a longer look ahead, what a page asked for as it opened has come', async (t) => {
+  if (session === undefined) return t.skip(NO_BROWSER);
+  const body = await read(
+    [
+      "  const box = document.body.appendChild(document.createElement('div'));",
+      '  setTimeout(() => box.classList.add("filled"), 700);',
+      '  await timersOver(1000);',
+    ].join('\n'),
+    true,
+  );
+  assert.match(body, /filled/, body);
+});
+
 test('a state read after a panel came in: what its animation ends with is waited for', async (t) => {
   if (session === undefined) return t.skip(NO_BROWSER);
   for (const early of [false, true]) {

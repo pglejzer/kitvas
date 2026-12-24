@@ -47,16 +47,18 @@ export async function loadLazy(): Promise<void> {
 
 /**
  * Runs in the page once the pointer came to a control, or focus was given or taken back: until no
- * timer the page set is due within 300 ms, at most 1 s. What it started comes and ends by timers (a
- * menu that opens, a ripple that goes out, a field that learns it was left), and a state is read
- * after them. Never while the pointer is pressed: a button held down may repeat what it does
- * (`holdTimers`).
+ * timer the page set is due within `ahead` ms (300), at most 1 s. What it started comes and ends by
+ * timers (a menu that opens, a ripple that goes out, a field that learns it was left), and a state
+ * is read after them. Never while the pointer is pressed: a button held down may repeat what it
+ * does (`holdTimers`). A page that has just come in is given the whole second (`ahead` 1000): it
+ * may have asked for the data it shows.
  */
-export async function timersOver(): Promise<void> {
+export async function timersOver(ahead?: unknown): Promise<void> {
+  const ms = typeof ahead === 'number' ? ahead : 300;
   const waits = (window as unknown as { __KITVAS_WAITS__?: { due(ms: number): boolean } })
     .__KITVAS_WAITS__;
   const until = performance.now() + 1000;
-  while (waits?.due(300) === true && performance.now() < until)
+  while (waits?.due(ms) === true && performance.now() < until)
     await new Promise((done) => window.requestAnimationFrame(done));
 }
 

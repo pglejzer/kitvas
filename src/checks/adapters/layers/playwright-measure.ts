@@ -207,6 +207,7 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
   page.on('pageerror', (error) => errors.push(error.message));
   await openPage(page, `${pageAddress(input.page)}${input.search}`);
   await page.addStyleTag({ content: FRAME });
+  await page.evaluate(timersOver, 1000);
   await page.evaluate(settle, true);
   await page.evaluate(fontsReady);
   // Before the root is counted: what the page's code moved out of it stands back in it.

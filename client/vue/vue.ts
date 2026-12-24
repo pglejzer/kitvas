@@ -50,6 +50,7 @@ export {
   useTemplateRef,
   useTransitionState,
 } from './instance/hooks.ts';
+export { withAsyncContext } from './instance/instance.ts';
 export { watch, watchEffect } from './instance/watch.ts';
 
 // Vue looks a name up in the instance that renders; a setup may ask too.

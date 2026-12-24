@@ -178,3 +178,67 @@ test('a CSS module is read from the component', () => {
   });
   assert.deepEqual(names, { box: 'box_x1' });
 });
+
+test('after each await at the top of a setup its instance is the current one, for its hooks and effects', async () => {
+  const seen: unknown[] = [];
+  // As Vue's compiler writes it.
+  const part = {
+    async setup() {
+      for (const answer of ['first', 'second']) {
+        const [asked, back] = Vue.withAsyncContext(() => Promise.resolve(answer));
+        const got = await asked;
+        back();
+        seen.push(got, Vue.getCurrentInstance(), Own.getCurrentScope());
+        Vue.onMounted(() => {});
+      }
+      return () => null;
+    },
+  };
+  const [one, other] = [life(part), life(part)];
+  assert.equal(Vue.getCurrentInstance(), null);
+  await Promise.all([one, other].map((inst) => Vue.toRaw(inst.setupState)));
+  assert.deepEqual(
+    seen.map((value) =>
+      value === one || value === one.scope
+        ? 'one'
+        : value === other || value === other.scope
+          ? 'other'
+          : value,
+    ),
+    [
+      'first',
+      'one',
+      'one',
+      'first',
+      'other',
+      'other',
+      'second',
+      'one',
+      'one',
+      'second',
+      'other',
+      'other',
+    ],
+  );
+  assert.deepEqual([one.hooks.m.length, other.hooks.m.length], [2, 2]);
+  assert.equal(Vue.getCurrentInstance(), null);
+  assert.equal(Own.getCurrentScope(), undefined);
+});
+
+test('a setup that catches what it awaited goes on as itself', async () => {
+  let caught: unknown;
+  const inst = life({
+    async setup() {
+      try {
+        const [asked, back] = Vue.withAsyncContext(() => Promise.reject(new Error('no answer')));
+        await asked;
+        back();
+      } catch {
+        caught = Vue.getCurrentInstance();
+      }
+      return () => null;
+    },
+  });
+  await Vue.toRaw(inst.setupState);
+  assert.equal(caught, inst);
+});

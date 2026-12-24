@@ -120,6 +120,43 @@ export const drawing = (): Instance | null => getCurrentInstance() as unknown as
 
 export const current = (): Instance | null => settingUp ?? drawing();
 
+/** Ends what `withAsyncContext` set last. */
+let leave = (): void => {};
+
+/**
+ * What Vue's compiler puts around an `await` at the top of a setup: `back`, called once the answer
+ * is there, makes the setup's instance the current one until its code waits again or ends.
+ */
+export function withAsyncContext(ask: () => unknown): [answer: unknown, back: () => void] {
+  const inst = current();
+  const enter = (): void => {
+    leave();
+    // `run` of a scope ends with the call; these two are what it does before and after.
+    const scope = inst?.scope as (EffectScope & { on(): void; off(): void }) | undefined;
+    settingUp = inst;
+    scope?.on();
+    leave = () => {
+      settingUp = null;
+      scope?.off();
+      leave = () => {};
+    };
+  };
+  // The code after an `await` runs to its next one before any other microtask.
+  const back = (): void => {
+    enter();
+    queueMicrotask(() => leave());
+  };
+  const answer = ask();
+  if (!(answer instanceof Promise)) return [answer, back];
+  const caught = answer.catch((error: unknown) => {
+    enter();
+    // A `catch` around the `await` runs one microtask from here.
+    queueMicrotask(() => queueMicrotask(() => leave()));
+    throw error;
+  });
+  return [caught, back];
+}
+
 export function runIn<T>(inst: Instance | null, what: 'setup' | 'render', run: () => T): T {
   const before = settingUp;
   settingUp = what === 'setup' ? inst : null;
