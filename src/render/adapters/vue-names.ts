@@ -1,8 +1,8 @@
-// What the names `vue` and `kitvas-vue` lead to in a page. A Vue package's components run on React
+// What the names `vue`, `vue-router` and `kitvas-vue` lead to in a page. A Vue package's components run on React
 // there: their `vue` is `client/vue/vue.ts`, which itself imports the project's. For the originals
 // Vue draws the page itself (`own`), and every `vue` is the project's.
 
-import { join, sep } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import type { Plugin, ResolveResult } from 'esbuild';
 import { PLUGIN_ROOT, packageDirFrom, readGlobalNames } from '../../shared/index.ts';
 import type { BundleInput } from '../ports/bundler.ts';
@@ -22,6 +22,9 @@ const VUE = /^(?:vue|@vue\/runtime-(?:core|dom))$/;
 
 /** A file of Vue's own packages: what they import of each other is theirs. */
 const VUE_FILE = /[\\/]node_modules[\\/](?:vue|@vue)[\\/]/;
+
+/** Vue's own router, and the namespace of the module a page has for it. */
+const ROUTER = 'vue-router';
 
 /** The flags Vue's build for bundlers reads. */
 const FLAGS: Record<string, string> = {
@@ -60,6 +63,32 @@ function vuePlugin(project: string, dir: string, vue: BundleInput['vue']): Plugi
 }
 
 /**
+ * An application's router starts at `/` and keeps its address in memory: a page of kitvas has an
+ * address of its own, which a click on a link must not change.
+ */
+const routerPlugin: Plugin = {
+  name: ROUTER,
+  setup(build) {
+    build.onResolve({ filter: /^vue-router$/ }, async ({ path, pluginData, ...from }) => {
+      if (pluginData === ROUTER) return undefined;
+      const found = await build.resolve(path, { ...from, pluginData: ROUTER });
+      return found.errors.length > 0 ? undefined : { path: found.path, namespace: ROUTER };
+    });
+    build.onLoad({ filter: /.*/, namespace: ROUTER }, ({ path }) => {
+      const real = JSON.stringify(path);
+      return {
+        contents: [
+          `export * from ${real};`,
+          `export { createMemoryHistory as createWebHashHistory } from ${real};`,
+          `export { createMemoryHistory as createWebHistory } from ${real};`,
+        ].join('\n'),
+        resolveDir: dirname(path),
+      };
+    });
+  },
+};
+
+/**
  * What a page's build takes for the project's `vue`; nothing for a project without one. `files`: how
  * its `.vue` files are read, `undefined` for a build that takes none, which gets no name without an
  * import either.
@@ -75,6 +104,7 @@ export function vueNames(
     alias: { 'kitvas-vue': join(RUNTIME, vue === 'own' ? 'own.ts' : 'index.ts') },
     plugins: [
       vuePlugin(project, dir, vue),
+      routerPlugin,
       ...(files === undefined
         ? []
         : [vueFilesPlugin({ ...files, project, values: readGlobalNames(project).values })]),

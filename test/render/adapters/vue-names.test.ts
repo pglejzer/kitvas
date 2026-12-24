@@ -81,6 +81,37 @@ test("in a page Vue draws itself every vue is the project's, and JSX makes its n
   }
 });
 
+test("an application's router keeps its address in memory, never in the page's own", async () => {
+  const project = tempProject(['vue'], {
+    'node_modules/vue-router/package.json':
+      '{ "name": "vue-router", "type": "module", "main": "index.js" }\n',
+    'node_modules/vue-router/index.js': [
+      "export const createMemoryHistory = () => 'in memory';",
+      "export const createWebHistory = () => 'in the address';",
+      "export const createWebHashHistory = () => 'after the hash';",
+      "export const createRouter = ({ history }) => ['router', history];",
+      '',
+    ].join('\n'),
+  });
+  const bundler = createEsbuildBundler({ roots: [PLUGIN_ROOT], jsxRuntime: JSX_RUNTIME });
+  const source = [
+    "import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router';",
+    'console.log([createWebHistory(), createWebHashHistory()].map((history) => createRouter({ history })));',
+    '',
+  ].join('\n');
+  try {
+    for (const vue of [undefined, 'own'] as const) {
+      const page = await bundler.bundle({ ...input(project, source), ...(vue && { vue }) });
+      assert.deepEqual(page.errors, []);
+      assert.ok(page.js.includes("'in memory'") || page.js.includes('"in memory"'));
+      assert.doesNotMatch(page.js, /in the address|after the hash/);
+      assert.match(page.js, /"router"/);
+    }
+  } finally {
+    await bundler.dispose();
+  }
+});
+
 test('a project with no vue gets none of its names and flags', async () => {
   const project = tempProject([]);
   const bundler = createEsbuildBundler({ roots: [PLUGIN_ROOT], jsxRuntime: JSX_RUNTIME });
