@@ -23,6 +23,7 @@ type Made<C> = C extends { new (...args: never): infer A; new (...args: never): 
     : unknown;
 type PropsOf<C> = Made<C> extends { $props: infer P } ? P : unknown;
 type SlotsOf<C> = Made<C> extends { $slots: infer S } ? S : unknown;
+type EmitOf<C> = Made<C> extends { $emit: infer E } ? E : unknown;
 /** What a `ref` gets of a component made with options: its public instance, with its methods. */
 type Instance<C> = C extends { new (...args: never): unknown }
   ? Made<C> & { $el: HTMLElement }
@@ -132,21 +133,39 @@ type Children<S> = S extends { default?: infer D }
   : { children?: ReactNode };
 
 /**
- * The events of `Emitted` that no prop of `P` (the props, under React's names) is the listener of.
- * `update:x` hands the new value of the prop `x`: the type leaves out its empty values, so that the
- * setter of a plain state takes it. Where no type tells the values, a parameter without a type is
- * `unknown`.
+ * The values the event `E` hands over, by the function `F` that sends it: called with an event's name
+ * and its values, in one way for each event. An inference reads the last way alone, so each one read
+ * is put before the rest (`Read`) until the event's comes last, or all are read.
  */
-type Events<P, Emitted extends string> = {
-  [E in Emitted as Exclude<`on${Capitalize<Name<E>>}`, keyof P>]?: E extends `update:${infer X}`
-    ? Name<X> extends infer K extends keyof P
-      ? Called<[value: NonNullable<P[K]>], void>
-      : Called<unknown[], void>
-    : Called<unknown[], void>;
+type Handed<F, E extends string, Read = unknown> = F extends (...args: infer A) => unknown
+  ? A extends [infer N, ...infer V]
+    ? Same<N, E> extends true
+      ? V
+      : Read extends F
+        ? unknown[]
+        : Handed<Read & F, E, Read & ((...args: A) => void)>
+    : unknown[]
+  : unknown[];
+
+/**
+ * The events of `Emitted` that no prop of `P` (the props, under React's names) is the listener of,
+ * sent by `Emit`. `update:x` hands the new value of the prop `x`: the type leaves out its empty
+ * values, so that the setter of a plain state takes it. Where no type tells the values, a parameter
+ * without a type is `unknown`.
+ */
+type Events<P, Emitted extends string, Emit> = {
+  [E in Emitted as Exclude<`on${Capitalize<Name<E>>}`, keyof P>]?: Called<
+    E extends `update:${infer X}`
+      ? Name<X> extends infer K extends keyof P
+        ? [value: NonNullable<P[K]>]
+        : Handed<Emit, E>
+      : Handed<Emit, E>,
+    void
+  >;
 };
 
 type Own<C, Drawn, Emitted extends string> = Given<PropsOf<C>, keyof Slots<C, Drawn>> &
-  Events<Given<PropsOf<C>, never>, Emitted> &
+  Events<Given<PropsOf<C>, never>, Emitted, EmitOf<C>> &
   Omit<Slots<C, Drawn>, keyof Given<PropsOf<C>, never>> &
   Children<SlotsOf<C>> &
   RefAttributes<Instance<C>> & { className?: string; style?: CSSProperties };

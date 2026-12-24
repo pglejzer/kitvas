@@ -81,11 +81,14 @@ const project = tempProject(['vue'], {
     '  visible?: boolean;',
     '  modelValue?: string | null;',
     '  onPick?: (at: number) => void;',
-    '}>;',
+    '}> & {',
+    "  new (): { $emit: ((event: 'turn', by: number) => void) & ((event: 'hold') => void) };",
+    '};',
     'export const Drawer = onReact<',
     '  typeof Own,',
     '  never,',
-    "  'update:visible' | 'update:modelValue' | 'update:page' | 'hide' | 'row-click' | 'pick'",
+    '  | "update:visible" | "update:modelValue" | "update:page" | "hide" | "row-click" | "pick"',
+    '  | "turn" | "hold"',
     '>(Own);',
     '',
   ].join('\n'),
@@ -219,13 +222,23 @@ test('an event only the code declares is an optional callback under its React na
       .filter((prop) => prop.name.startsWith('on'))
       .map(({ name, optional, type }) => [name, optional, type.kinds])
       .sort(),
-    ['onHide', 'onPick', 'onRowClick', 'onUpdateModelValue', 'onUpdatePage', 'onUpdateVisible'].map(
-      (name) => [name, true, ['callable']],
-    ),
+    [
+      'onHide',
+      'onHold',
+      'onPick',
+      'onRowClick',
+      'onTurn',
+      'onUpdateModelValue',
+      'onUpdatePage',
+      'onUpdateVisible',
+    ].map((name) => [name, true, ['callable']]),
   );
   assert.deepEqual(props.find((prop) => prop.name === 'visible')?.type.kinds, ['boolean']);
   // No type tells what it hands over, and the kit says so in words a person knows.
-  assert.equal(props.find((prop) => prop.name === 'onHide')?.takes, '(...args: unknown[]) => void');
+  const takes = (name: string) => props.find((prop) => prop.name === name)?.takes;
+  assert.equal(takes('onHide'), '(...args: unknown[]) => void');
+  // What sends the event says its values.
+  assert.deepEqual(['onTurn', 'onHold'].map(takes), ['(by: number) => void', '() => void']);
 });
 
 test('a handler of such an event takes a setter, a typed parameter or none, and `update:x` the type of `x`', async () => {
