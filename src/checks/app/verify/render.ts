@@ -8,7 +8,7 @@
 
 import type { FlatToken } from '../../../kit/index.ts';
 import { type Bundler, type CatalogReport, exampleMarkOf } from '../../../render/index.ts';
-import type { VerifyIssue } from '../../domain/kit/kit-verify.ts';
+import { isAdvice, type VerifyIssue } from '../../domain/kit/kit-verify.ts';
 import { isNotice } from '../../domain/page/page.ts';
 import { type ParsedExample, parseError } from './example-parse.ts';
 import {
@@ -216,7 +216,7 @@ export async function renderStep(input: RenderInput): Promise<RenderResult> {
     }
   }
   return {
-    state: issues.length > 0 ? 'failed' : 'passed',
+    state: issues.some((issue) => !isAdvice(issue.key)) ? 'failed' : 'passed',
     issues,
     ...(takesClass.length > 0 ? { takesClass } : {}),
     ...(dropsClass.length > 0 ? { dropsClass } : {}),
