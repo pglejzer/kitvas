@@ -26,10 +26,9 @@ import type { FactsWindow } from './playwright-facts-walk.ts';
 import {
   newProblems,
   readSpacing,
-  SLACK,
   type SpacingInput,
   type SpacingRead,
-  textBlocks,
+  spacingInput,
 } from './playwright-spacing.ts';
 import { describeControl } from './playwright-states.ts';
 
@@ -434,7 +433,7 @@ async function pressOne(
  * Runs in the page: each block's `parent` set to its layer as the page stands now, itself or the
  * nearest ancestor that is fixed, sticky or scrolls; -1 for the page. A number holds for one read.
  */
-function byLayer({ blocks, slack }: SpacingInput): SpacingInput {
+function byLayer({ blocks, ...rest }: SpacingInput): SpacingInput {
   const nodes = (window as unknown as FactsWindow).__KITVAS_NODES__ ?? [];
   const layers = new Map<Element, number>();
   const layerOf = (element: Element | null | undefined): number => {
@@ -444,7 +443,7 @@ function byLayer({ blocks, slack }: SpacingInput): SpacingInput {
       return layerOf(element.parentElement);
     return layers.get(element) ?? layers.set(element, layers.size).size - 1;
   };
-  return { blocks: blocks.map(({ node }) => ({ node, parent: layerOf(nodes[node]) })), slack };
+  return { blocks: blocks.map(({ node }) => ({ node, parent: layerOf(nodes[node]) })), ...rest };
 }
 
 // Reaching a control often scrolls, and text of two layers then moves apart with no use to blame:
@@ -463,7 +462,7 @@ export async function pressPass(
 ): Promise<Pick<PageFacts, 'press' | 'pressLeft'>> {
   const press: PressRead[] = [];
   let pressLeft: PageFacts['pressLeft'] = null;
-  const input: SpacingInput = { blocks: textBlocks(facts), slack: SLACK };
+  const input = spacingInput(facts);
   const state: UseState = {
     dialogs: 0,
     using: null,

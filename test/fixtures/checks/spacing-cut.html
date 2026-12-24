@@ -20,6 +20,10 @@
       .pair { position: relative; width: 320px; height: 80px; }
       #note { font-size: 16px; line-height: 20px; }
       #caption { position: absolute; left: 0; top: 40px; font-size: 16px; line-height: 20px; }
+      /* A short label that says more to a screen reader: only its first word is seen, and none is cut. */
+      #label { display: block; font-size: 16px; line-height: 20px; margin-bottom: 24px; }
+      #label span { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); position: absolute; white-space: nowrap; }
+      .field { width: 150px; }
       /*
         A chat: a box that hides its overflow holds a scroller kept at its end. The two messages fill
         its 60 px; with the override they need 72, so the older one moves up out of view, where a
@@ -36,6 +40,9 @@
         <div id="cut-box" class="cut-box" data-ks="sections/Notes:main/box">
           <p id="cut-text" data-ks="sections/Notes:main/box/p">Two lines at this spacing,<br />and cut off once it grows.</p>
           <span id="offscreen" class="offscreen" data-ks="sections/Notes:main/box/span">Read by screen readers only</span>
+        </div>
+        <div class="field" data-ks="sections/Notes:main/field">
+          <label id="label" data-ks="sections/Notes:main/field/label">Counted<span data-ks="sections/Notes:main/field/label/span">, pallet wrap</span></label>
         </div>
         <div class="chat" data-ks="sections/Notes:main/chat">
           <div id="chat-scroll" class="chat-scroll" data-ks="sections/Notes:main/chat/scroll">
