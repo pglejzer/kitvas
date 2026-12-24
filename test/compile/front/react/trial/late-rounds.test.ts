@@ -321,12 +321,16 @@ test('a component whose class landed with no box is tried once with what it does
   const kit = [CHOICE, COUNT];
   const trial = first(kit, {});
   const round = boxRound(kit, trial, NOTHING);
-  assert.deepEqual(codesOf(round, 'Choice'), ['<Choice options={["Options"]}>Choice</Choice>']);
+  assert.deepEqual(codesOf(round, 'Choice'), [
+    '<Choice options={["Options"]}>Choice</Choice>',
+    '<Choice><button type="button">Choice</button></Choice>',
+  ]);
   const both = '<Count active value="value">Count</Count>';
   assert.deepEqual(codesOf(round, 'Count'), [
     '<Count value="value">Count</Count>',
     '<Count active>Count</Count>',
     both,
+    '<Count><button type="button">Count</button></Count>',
   ]);
   const after = drawn(trial, round, (name, { example }) =>
     name === 'Choice' || example.code === both ? boxOf(name) : CLEAN,
@@ -353,12 +357,38 @@ test('a component whose element has no size is tried once with what it does not 
   const kit = [CHOICE];
   const trial = first(kit, { Choice: { ...boxOf('Choice'), content: false } });
   const round = boxRound(kit, trial, NOTHING);
-  assert.deepEqual(codesOf(round, 'Choice'), ['<Choice options={["Options"]}>Choice</Choice>']);
+  assert.deepEqual(codesOf(round, 'Choice'), [
+    '<Choice options={["Options"]}>Choice</Choice>',
+    '<Choice><button type="button">Choice</button></Choice>',
+  ]);
   const after = drawn(trial, round, () => boxOf('Choice'));
   assert.equal(
     chosenExamples(kit, after, NOTHING).get('Choice')?.code,
     '<Choice options={["Options"]}>Choice</Choice>',
   );
+});
+
+// Failed while the chain came before it: a group whose styles hide bare words was kept in its name
+// parent, one choice of the group.
+test('a component whose words have no box is tried with a button in their place after its own forms and before its chain (ChoiceSet)', () => {
+  const set = unit('ChoiceSet', {
+    props: [{ name: 'on', type: 'boolean' }],
+    opening: '<ChoiceSet>',
+  });
+  const kit = [unit('Choice', {}), set];
+  const trial = first(kit, { Choice: boxOf('Choice') });
+  const round = boxRound(kit, trial, NOTHING);
+  const button = '<ChoiceSet><button type="button">Choice set</button></ChoiceSet>';
+  const chained = '<Choice><ChoiceSet on>Choice set</ChoiceSet></Choice>';
+  assert.deepEqual(codesOf(round, 'ChoiceSet').slice(0, 3), [
+    '<ChoiceSet on>Choice set</ChoiceSet>',
+    button,
+    chained,
+  ]);
+  const after = drawn(trial, round, (_, { example }) =>
+    example.code === button || example.code === chained ? boxOf('ChoiceSet') : CLEAN,
+  );
+  assert.equal(chosenExamples(kit, after, NOTHING).get('ChoiceSet')?.code, button);
 });
 
 test('a component that shows a box, or that is open, is given no other form (Choice, Count)', () => {
@@ -396,11 +426,12 @@ test('a part kept with no box is tried alone and in the chain it stands in, its 
   assert.deepEqual([...round.keys()], ['Notice']);
   assert.deepEqual(codesOf(round, 'Notice'), [
     '<Notice label="label">Notice</Notice>',
-    '<Board raised><Notice label="label">Notice</Notice></Board>',
     '<Notice>Notice</Notice>',
+    '<Notice><button type="button">Notice</button></Notice>',
+    '<Board raised><Notice label="label">Notice</Notice></Board>',
     '<Board raised><Notice>Notice</Notice></Board>',
   ]);
-  assert.deepEqual(round.get('Notice')?.[1]?.chain, ['Board']);
+  assert.deepEqual(round.get('Notice')?.[3]?.chain, ['Board']);
 });
 
 test('a part React made something of already is asked nothing more (GridCell)', () => {

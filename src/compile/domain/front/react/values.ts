@@ -34,6 +34,8 @@ export type Takers = Map<string, Taker[]> | null;
 function textOf(name: string): string {
   if (name === 'src' || name.endsWith('Src')) return SRC_SAMPLE;
   if (name === 'color') return COLOR_SAMPLE;
+  // The page knows no element of another name.
+  if (name === 'tag') return 'div';
   return name === 'id' || name.endsWith('Id') ? 'id' : inWords(name);
 }
 

@@ -184,6 +184,12 @@ test('a page that draws nothing has no content; one that shows only text, or onl
   assert.equal((await reportOf('', '</div>Fold words<div>'))?.content, true);
   // Style text draws nothing.
   assert.equal((await reportOf('', '<style>.fold { color: red; }</style>'))?.content, false);
+  // An empty element in a line: the line gives the root a height, the element has no width.
+  const line = '.line { display: inline-flex; }';
+  assert.equal(
+    (await reportOf(line, '<div class="line" data-ks="Fold.1:Fold"></div>'))?.content,
+    false,
+  );
   // An empty box with a size.
   const box = '.box { width: 10px; height: 10px; }';
   assert.equal(

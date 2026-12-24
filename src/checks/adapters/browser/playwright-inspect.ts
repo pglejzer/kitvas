@@ -197,10 +197,13 @@ function readMatched(selectors: string[]): string[] {
   });
 }
 
-/** Runs in the page: whether an element or a text under the body has a box (a portal's words have no element). */
+/**
+ * Runs in the page: whether an element or a text under the body has a box (a portal's words have no
+ * element). The root the example is drawn in is none: an empty element in a line gives it a height.
+ */
 function readContent(): boolean {
   const boxed = (box: DOMRect): boolean => box.width > 0 && box.height > 0;
-  for (const element of document.body.querySelectorAll('*')) {
+  for (const element of document.body.querySelectorAll(':not(#root)')) {
     if (boxed(element.getBoundingClientRect())) return true;
   }
   const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

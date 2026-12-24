@@ -171,9 +171,10 @@ export function partRound(
 /**
  * The round after `partRound`: each component with a kept example, none of whose clean drawings
  * shows it in a box, with what it does not require (`fullerForms`, then its `full` with its flags
- * on too), alone and in the chain its example stands in, else its name chain. `chosenVariants` keeps
- * the first that shows a box, else the example it had. Not covered: a bare element between the
- * wrappers of that chain, which is left out.
+ * on too), then with a button in place of its words, which its styles may hide, then the same forms
+ * in the chain its example stands in, else its name chain. `chosenVariants` keeps the first that
+ * shows a box, else the example it had. Not covered: a bare element between the wrappers of that
+ * chain, which is left out.
  */
 export function boxRound(
   components: DescribedComponent[],
@@ -194,7 +195,12 @@ export function boxRound(
       const example = withFlags(c, c.full);
       forms.push({ example, chain: [] }, wrapped(chain, example));
     }
-    const variants = untried(tried, forms);
+    const button = withButton(c);
+    const variants = untried(tried, [
+      ...forms.filter((one) => one.chain.length === 0),
+      ...(button === null ? [] : [{ example: button, chain: [] }]),
+      ...forms.filter((one) => one.chain.length > 0),
+    ]);
     if (variants.length > 0) round.set(c.name, variants);
   }
   return round;

@@ -786,6 +786,10 @@ test('image: src and alt stay kit props of a component with the attributes of an
   assert.equal(boxCode([src]), `<Box src="${SRC_SAMPLE}" />`);
 });
 
+test('a string named `tag` is the name of an element the page knows', () => {
+  assert.equal(boxCode([required('tag', TEXT)]), '<Box tag="div" />');
+});
+
 test('image: a string whose name ends in Src is the sample too, in an item of a list', () => {
   const person = objectOf([required('name', TEXT), required('photoSrc', TEXT)]);
   assert.equal(
