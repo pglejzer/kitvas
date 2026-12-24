@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { createFileFixLog } from '../../../src/checks/adapters/fixes/file-fix-log.ts';
 import type { Fix } from '../../../src/checks/domain/fixes/fix.ts';
 import { FIX_LOG_FILE, FIX_LOG_MAX, FixSchema } from '../../../src/checks/domain/fixes/fix.ts';
+import { KitvasError } from '../../../src/shared/index.ts';
 import { tempDir } from '../../helpers/tmp.ts';
 
 function fix(n: number): Fix {
@@ -41,6 +42,18 @@ test('nothing to append writes no file', () => {
   const workspace = tempDir('fixlog-');
   createFileFixLog(workspace).append([]);
   assert.equal(existsSync(join(workspace, FIX_LOG_FILE)), false);
+});
+
+test('a log that is a link is refused, and nothing is appended', () => {
+  const workspace = join(tempDir('fixlog-'), '.kitvas');
+  mkdirSync(workspace);
+  const elsewhere = tempDir('fixlog-');
+  symlinkSync(elsewhere, join(workspace, FIX_LOG_FILE), 'junction');
+  assert.throws(
+    () => createFileFixLog(workspace).append([fix(1)]),
+    (error: unknown) => error instanceof KitvasError && error.code === 'WORKSPACE_LINK',
+  );
+  assert.deepEqual(readdirSync(elsewhere), []);
 });
 
 test('the log keeps the newest 5000', () => {

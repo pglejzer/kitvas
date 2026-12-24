@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { NUMBER_RULES } from '../../../../src/studio/pages/brand/number.ts';
+import { POINTER_RULES } from '../../../../src/studio/pages/brand/person.ts';
 import { EDITOR_PARTS, EDITOR_RULES } from '../../../../src/studio/pages/skin/editor/index.ts';
 import { SHARED_RULES } from '../../../../src/studio/pages/skin/index.ts';
 import { PAGE_PARTS, PAGE_RULES } from '../../../../src/studio/pages/skin/pages/index.ts';
@@ -37,7 +39,13 @@ test('an area rule reads only studio tokens, and only ones the theme defines', (
 
 test('an area rule never writes a colour by hand', () => {
   for (const [area, css] of AREAS) {
-    const rules = css.replaceAll(/\/\*[\s\S]*?\*\//g, '');
+    // The people's colours are a list of their own (`PEOPLE_TONES`), not the theme's, and their
+    // pointer and their comment numbers look the same in a frame, which has no theme.
+    const rules = css
+      .replace(POINTER_RULES, () => '')
+      .replace(NUMBER_RULES, () => '')
+      .replaceAll(/\/\*[\s\S]*?\*\//g, '')
+      .replaceAll(/\[data-tone="\d+"\] \{ --who: #[0-9a-f]{6}; \}/g, () => '');
     assert.doesNotMatch(rules, /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|\b(white|black)\b(?!-)/i, area);
   }
 });
@@ -82,7 +90,8 @@ test('an area defines no class of the shared rules again, and no keyframes of it
 
 test('motion in an area uses the studio times, so reduced motion and the view change turn it off', () => {
   for (const [area, css] of AREAS) {
-    const rules = css.replaceAll(/\/\*[\s\S]*?\*\//g, '');
+    // A pointer glides alike in a frame and on the board; its rule holds its own time.
+    const rules = css.replace(POINTER_RULES, () => '').replaceAll(/\/\*[\s\S]*?\*\//g, '');
     for (const match of rules.matchAll(/(?:transition|animation)(?:-duration)?:\s*([^;}]+)/g)) {
       const value = match[1] ?? '';
       assert.doesNotMatch(

@@ -301,7 +301,7 @@ Learn never installs a package. When one is missing it gives you the install com
 
 ### What it asks
 
-With no source named, at most two questions in one message: the source and the kit id. For code in any technology it asks the scope too: the core, about 30 components (the default), or everything.
+With no source named, at most two questions in one message: the source and the kit id. For code of more than 30 components, in any technology, it asks the scope too: the core, about 30 components (the default), or everything.
 
 For a package or a folder of React components there is no scope: kitvas reads every component with no agent, and a large system takes up to five minutes. Components you name come first in the report. If the kit id exists, learn asks for another id, or offers to add components to that kit.
 

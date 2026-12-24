@@ -86,6 +86,15 @@ test('loading: missing is DRAFT_NOT_FOUND, broken is DRAFT_INVALID', () => {
   assert.throws(() => loadDraft(store, 'shop'), hasCode('DRAFT_INVALID'));
 });
 
+test('a draft.json whose kit id would lead out of a folder is DRAFT_INVALID', () => {
+  const { store, root } = shopDraft();
+  const file = join(root, 'shop', 'draft.json');
+  const draft = JSON.parse(readFileSync(file, 'utf8')) as { kit: { id: string } };
+  draft.kit.id = '../x';
+  writeFileSync(file, JSON.stringify(draft));
+  assert.throws(() => loadDraft(store, 'shop'), hasCode('DRAFT_INVALID'));
+});
+
 test('a new version copies md and src, not build', () => {
   const { store, root } = shopDraft();
   const dir = join(root, 'shop');

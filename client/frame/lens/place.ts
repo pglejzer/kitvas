@@ -3,7 +3,7 @@
 // element's top-left corner, never past the page's width (so it adds no horizontal scroll bar), and
 // never on a pin placed before it: the pins of one element stack downward.
 
-import type { Point, Rect } from '../page/place.ts';
+import { clearTop, type Point, type Rect } from '../page/place.ts';
 
 export type Size = { width: number; height: number };
 
@@ -12,12 +12,6 @@ export const PIN_HEIGHT = 22;
 export const CARD_WIDTH = 214;
 /** Between a pin and its element's edge, and between two stacked pins. */
 export const PIN_GAP = 2;
-
-const overlaps = (a: Rect, b: Rect): boolean =>
-  a.left < b.left + b.width &&
-  b.left < a.left + a.width &&
-  a.top < b.top + b.height &&
-  b.top < a.top + a.height;
 
 /**
  * Where a pin of `size` goes, in page coordinates: just above the element's top-left corner, moved
@@ -34,22 +28,8 @@ export function placeLensPin(
   const right = Math.max(0, pageWidth - size.width);
   const left = Math.min(Math.max(0, element.left), right);
   const above = element.top - size.height - PIN_GAP;
-  let top = above >= 0 ? above : Math.max(0, element.top) + PIN_GAP;
-  // Only a pin that shares this one's columns can be in its way; the highest first.
-  const column = taken
-    .filter((rect) => rect.left < left + size.width && left < rect.left + rect.width)
-    .sort((a, b) => a.top - b.top);
-  // Each move goes below a pin it covered, so it ends after at most one move per pin.
-  let moved = true;
-  while (moved) {
-    moved = false;
-    for (const rect of column) {
-      if (!overlaps({ left, top, width: size.width, height: size.height }, rect)) continue;
-      top = rect.top + rect.height + PIN_GAP;
-      moved = true;
-    }
-  }
-  return { left, top };
+  const top = above >= 0 ? above : Math.max(0, element.top) + PIN_GAP;
+  return { left, top: clearTop({ left, top, ...size }, taken, PIN_GAP) };
 }
 
 /**

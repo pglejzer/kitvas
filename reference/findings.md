@@ -32,7 +32,7 @@ Read by the `patcher` agent. A finding has `rule` (`<check>/<name>`), `severity`
 
 ## ds
 
-- R-FIND-10: `ds/foreign-import`: remove the import and build the part from kit components.
+- R-FIND-10: `ds/foreign-import`: remove the import and build the part from kit components. A comment or text like one counts too: word it another way.
 - R-FIND-11: `ds/not-in-catalog`: replace the name with a listed component. If none fits, report it; do not add the name anywhere.
 - R-FIND-40: `ds/style-import`: delete the import line. The entry `index.scss` already includes the section's SCSS file (R-COMPOSE-43).
 - R-FIND-12: `ds/raw-control`: replace the plain element with the kit's component of that kind (the message names them). Keep its text and handlers.
@@ -47,7 +47,7 @@ Read by the `patcher` agent. A finding has `rule` (`<check>/<name>`), `severity`
 - R-FIND-18: Missing names: add visible text or `aria-label`. Missing `alt`: add it.
 - R-FIND-19: Contrast: change to a token pair with enough contrast; never lighten or darken by hand.
 - R-FIND-20: Heading order and landmarks: change the kit component's level or tag prop; do not reach for plain elements.
-- R-FIND-21: Targets below 24 px: raise the size of the component or its padding with tokens. A finding inside a kit component (severity `review`, hint `kitInternal` naming the component) is not fixed by restyling the component. Use another variant or prop of it. If none helps, leave it and report it as a note for the kit's owners.
+- R-FIND-21: Targets below 24 px: raise the size of the component or its padding with tokens. A finding inside a kit component (severity `review`, hint `kitInternal` naming the component) follows R-FIND-39.
 
 - R-FIND-27: `a11y/reflow`: at 320 px wide the page scrolls sideways. Let the named element shrink or wrap: `flex-wrap`, `min-width: 0`, a `max-width` from a token, a stacked `Grid` at narrow widths. Never hide the overflow.
 - R-FIND-28: `a11y/text-spacing`: text is clipped or overlaps when line, letter and word spacing grow. Remove fixed heights and `overflow: hidden` from the box, use `min-height` and padding tokens, and let it grow.

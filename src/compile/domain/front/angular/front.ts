@@ -12,6 +12,7 @@ import { openedByCode } from './by-code.ts';
 import { carriedOf } from './carry/carry.ts';
 import { definitionOf, pattern } from './members.ts';
 import { newReading, type Tools } from './names.ts';
+import { fromHolder } from './needs.ts';
 import {
   type Declared,
   type DeclaredService,
@@ -21,7 +22,7 @@ import {
 } from './read-package.ts';
 import { fedByServices } from './service.ts';
 import { readSheets } from './sheets.ts';
-import { attributesAtRest, standOf } from './stand.ts';
+import { attributesAtRest, placeOf, standOf } from './stand.ts';
 import { type Matchers, readHost, readTemplate } from './template.ts';
 import { callOf, type Declarations, declarationsOf, opened, triggerOf } from './trigger.ts';
 
@@ -172,13 +173,27 @@ function readOf(context: Context, declared: Declared, tags: string[]): Read {
     new Map(Object.entries(values).filter(([name]) => !own(name)));
   // A directive draws nothing: only a component's view draws the templates its user gives.
   const templates = declared.template === null ? [] : templateSlots(declared);
+  const constants = unlessInput(declared.constants);
+  const states = unlessInput(declared.states);
+  const returns = new Map(Object.entries(declared.returns));
+  // What it holds of the part it may stand in is known only where it stands alone: a state, null at
+  // rest. What the constructor worked out of that null is not known.
+  const all = context.drawn.map((one) => one.declared);
+  const { holder } = placeOf(declared, all);
+  const parent = all.find((one) => one.className === holder);
+  for (const name of parent === undefined ? [] : fromHolder(declared, parent)) {
+    const alone = constants.get(name);
+    if (alone !== undefined) states.set(name, alone);
+    constants.delete(name);
+    returns.delete(name);
+  }
   const members = {
     props: new Map(declared.inputs.map((input) => [input.name, input.signal] as const)),
     events: new Set(declared.outputs.map((output) => output.name)),
-    constants: unlessInput(declared.constants),
-    states: unlessInput(declared.states),
+    constants,
+    states,
     templates: new Map(templates.map(({ member, slot }) => [member, slot.name])),
-    returns: new Map(Object.entries(declared.returns)),
+    returns,
     holds: attributesAtRest(declared, tags),
   };
   // Rule 11: the component's own styles, the package's sheets, and each other component's sheet

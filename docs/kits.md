@@ -20,7 +20,7 @@ This page covers the built-in kit, learning a kit from each kind of source, chec
 - Sizes and states: controls come in `sm` (28 px, the default), `md` (36 px) and `lg` (44 px). Every control has rest, hover, focus, pressed and disabled looks; a field also has an invalid look.
 - Display pages: for landing pages and hero sections the tokens go further, with text of 64, 80, 96 and 128 px (`--kit-font-size-6xl` to `-9xl`), weight 700 (`--kit-font-weight-heavy`), line height 1.05 (`--kit-line-height-display`), radii of 24 and 40 px, spaces of 128 and 160 px (`--kit-space-128`, `--kit-space-160`) and a 56 px control height (`--kit-size-control-xl`). A page lifts a part with the two public shadows, `--kit-shadow-pop` and `--kit-shadow-frame`.
 - Motion: durations of 720 and 1400 ms (`--kit-motion-reveal`, `--kit-motion-drift`) beside the 140, 240 and 560 ms ones, three easings (`--kit-ease-out`, `--kit-ease-emphasis`, `--kit-ease-in-out`), the keyframes `kit-fade-in`, `kit-rise-far`, `kit-scale-in`, `kit-marquee`, `kit-spin` and `kit-draw` (no timing in them), and `Marquee`, a looping strip with a pause button. A person who asks for reduced motion gets none of it.
-- Icons: the studio's own 64 icons and 62 more made for product screens, 126 in all.
+- Icons: 127 in all, the studio's own and more made for product screens.
 - Themes: ten, listed below.
 
 ### The ten themes
@@ -69,7 +69,7 @@ You do not need to open Claude Code in each project. Make an empty folder, open 
 
 ### What you are asked
 
-With no source named, `/kitvas:learn` asks at most two things in one message: the source and the kit id. For `code` it also asks the scope: the core (about 30 components), which is the default, or everything. An `npm` or `repo` source has no scope: kitvas reads every component, up to five minutes for a large system. If the kit id exists, you are asked for another id, or offered the existing kit for adding components. What you type and what it asks are in [skills.md](skills.md).
+With no source named, `/kitvas:learn` asks at most two things in one message: the source and the kit id. For `code` of more than 30 components it also asks the scope: the core (about 30 components), which is the default, or everything. An `npm` or `repo` source has no scope: kitvas reads every component, up to five minutes for a large system. If the kit id exists, you are asked for another id, or offered the existing kit for adding components. What you type and what it asks are in [skills.md](skills.md).
 
 ### An npm package or a folder of your components
 

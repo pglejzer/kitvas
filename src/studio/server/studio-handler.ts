@@ -38,19 +38,28 @@ type Refusal = { code: string | undefined };
 const PAGE_LOCKED = 'PAGE_LOCKED';
 
 /** Did the request bring this studio's page cookie? */
-function hasPageCookie(ctx: StudioContext, req: IncomingMessage): boolean {
+export function hasPageCookie(
+  ctx: Pick<StudioContext, 'port' | 'pageSecret'>,
+  req: IncomingMessage,
+): boolean {
   const value = cookieValue(req.headers.cookie, cookieName(ctx.port));
   return secretMatches(value, ctx.pageSecret);
 }
 
-/** API routes: the Origin of a write, then the page cookie or the token, before any body is read. */
+/**
+ * API routes: the Origin of a write, then the page cookie or, but for a `person` route, the token,
+ * before any body is read. A browser sends no Origin with a GET to its own site, so none is asked
+ * of a GET.
+ */
 function authorize(ctx: StudioContext, route: Route, req: IncomingMessage, host: string): void {
   if (route.kind === 'page') return;
-  if (route.policy === 'write' && !originAllowed(req.headers.origin, host)) {
+  const writes = route.policy !== 'read' && route.method !== 'GET';
+  if (writes && !originAllowed(req.headers.origin, host)) {
     throw new RequestError('REQUEST_FORBIDDEN', { detail: ctx.t('studio.deny.origin') });
   }
   if (hasPageCookie(ctx, req)) return;
-  if (!secretMatches(bearerToken(req.headers.authorization), ctx.token)) {
+  const token = bearerToken(req.headers.authorization);
+  if (route.policy === 'person' || !secretMatches(token, ctx.token)) {
     throw new RequestError('TOKEN_INVALID', {}, { headers: { 'www-authenticate': 'Bearer' } });
   }
 }

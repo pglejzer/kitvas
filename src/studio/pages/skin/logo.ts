@@ -1,7 +1,8 @@
 // The studio's skin, shared rules: the logo (spec 6.2, ADRs 0068 and 0084), drawn by
 // `pages/brand/logo.ts`. The icon and the two loose parts take the accent, the word the text's
 // colour. It is 20 px high; a place sets another height with a class of its own
-// (`.start-brand .k-logo { height: 64px; }`) and nothing else.
+// (`.start-brand .k-logo { height: 64px; }`) and nothing else. A guest picks no accent, so the
+// logo on their pages (`k-logo-brand`) takes the brand's copper on every ground.
 //
 // Two motions, both longer than the motion tokens (ADR 0068 says why). The entrance plays once for
 // a tab, on a logo with `data-play`, while `<html>` has `data-logo-enter` (set before the first
@@ -15,12 +16,15 @@
 // their own centre (`transform-box: fill-box`), and their turn is the rule below, where the
 // motions end.
 
+import { ACCENT_COLORS } from '../../theme/tokens.ts';
+
 /** The period of the working sign, in ms; the frame's mark of Claude moves with it (ADR 0084). */
 export const LOGO_SWAY_MS = 1200;
 
 export const SKIN_LOGO = `
 .k-logo { display: block; width: auto; height: 20px; overflow: visible; fill: currentColor; }
 .k-logo-icon, .k-logo-dot { fill: var(--st-color-accent); }
+.k-logo-brand .k-logo-icon, .k-logo-brand .k-logo-dot { fill: ${ACCENT_COLORS.copper.light.accent}; }
 .k-logo-icon { transform-box: fill-box; transform-origin: center; }
 .k-logo-joint { transform-box: fill-box; }
 .k-logo-dot path { transform-box: fill-box; transform-origin: center; transform: rotate(-15deg); }

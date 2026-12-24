@@ -72,8 +72,9 @@ export function rootMarkup(): string {
   return document.getElementById('root')?.innerHTML ?? '';
 }
 
-/** The page's own nodes a swap took out, and how far each of their elements was scrolled. */
+/** An element and how far it is scrolled. */
 type Scrolled = { one: Element; top: number; left: number };
+/** The page's own nodes a swap took out, and how far each of their elements was scrolled. */
 type SwapWindow = { __KITVAS_REST__?: { nodes: Node[]; scrolled: Scrolled[] } | undefined };
 
 /**
@@ -129,6 +130,28 @@ export function focusMarked(mark: string): void {
   if (marked instanceof HTMLElement || marked instanceof SVGElement) {
     marked.focus({ preventScroll: true });
   } else if (active instanceof HTMLElement || active instanceof SVGElement) active.blur();
+}
+
+/** Runs in the page: how far each element under the root is scrolled, for `unscroll`. */
+export function scrolls(): Scrolled[] {
+  return [...document.querySelectorAll('#root *')].map((one) => ({
+    one,
+    top: one.scrollTop,
+    left: one.scrollLeft,
+  }));
+}
+
+/**
+ * Runs in the page: a box that hides its overflow is scrolled as it was `before` focus. No person
+ * scrolls it, only the page's code does, and an original has none of its code here.
+ */
+export function unscroll(before: Scrolled[]): void {
+  for (const { one, top, left } of before) {
+    if (one.scrollTop === top && one.scrollLeft === left) continue;
+    const { overflowX, overflowY } = getComputedStyle(one);
+    if (overflowX === 'hidden') one.scrollLeft = left;
+    if (overflowY === 'hidden') one.scrollTop = top;
+  }
 }
 
 /** Runs in the page: the browser shows the element that has focus as `:focus-visible`. */

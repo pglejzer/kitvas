@@ -103,6 +103,15 @@ test('below 768 px the bar splits around the body and the switch is not drawn', 
   }
 });
 
+test('below 768 px the buttons of the bottom bar sit closer and keep the target size', () => {
+  const phone = SKIN_EDITOR_PHONE.split('@media (max-width: 767.98px)')[1] ?? '';
+  assert.match(phone, /\.bar-editor > \.k-bar-end \{ gap: var\(--st-space-2\); \}/);
+  assert.match(
+    phone,
+    /\.bar-editor > \.k-bar-end \.k-btn \{ min-width: var\(--st-size-target\); padding: 0 var\(--st-space-6\); \}/,
+  );
+});
+
 test('below 768 px the rails go, a panel over the canvas is a sheet at the bottom, and the toast stands above the bar', () => {
   const phone = SKIN_EDITOR_PHONE.split('@media (max-width: 767.98px)')[1] ?? '';
   // The left rail, and the right panel while it is its rail.
@@ -132,4 +141,11 @@ test('the bar has a width step for a window of 768 to 979 px', () => {
     steps.some((px) => px >= 768 && px < 979),
     steps.join(', '),
   );
+});
+
+test('the last step of the bar, under 840 px, drops Compare and the room Edit has over its word', () => {
+  const last = SKIN_EDITOR_BAR.split('@container editor-bar ').at(-1) ?? '';
+  assert.match(last, /^\(max-width: 839px\)/);
+  assert.match(last, /\.bar-editor \[data-shell="compare"\] \{ display: none; \}/);
+  assert.match(last, /\.bar-modes > button \{ min-width: 0; \}/);
 });

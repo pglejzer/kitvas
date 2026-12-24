@@ -1,12 +1,14 @@
 // What a click in edit mode picks (plan 13; plan 19, task 1): the nearest marked element around the
-// click's target, with the protocol's own check on its id. And the one press edit mode leaves alone:
-// a press on a lens pin (spec goal 9) belongs to the pin, whose overlay (`../lens/pins.ts`) reports
-// its click itself; outside that overlay's closed shadow root its host is the event's target. Pure:
-// plain objects stand in for elements in the tests. Moved out of `edit.ts`, which keeps them
-// importable from there.
+// click's target, with the protocol's own check on its id. And the presses edit mode leaves alone:
+// one on a lens pin (spec goal 9) or on a comment's number belongs to its overlay (`../lens/pins.ts`,
+// `../people/numbers.ts`), which reports its click itself; outside that overlay's closed shadow root
+// its host is the event's target. Pure: plain objects stand in for elements in the tests. Moved out
+// of `edit.ts`, which keeps them importable from there.
 
 import { parseEditFrame } from '../../channel/edit-protocol.ts';
-import { isLensHost } from '../lens/pins.ts';
+import { LENS_HOST } from '../lens/pins.ts';
+import { isHost } from '../page/overlay/own-pointer.ts';
+import { NUMBERS_HOST } from '../people/numbers.ts';
 
 export const MARKED = '[data-ks]';
 
@@ -44,8 +46,10 @@ export function pickOf(target: TargetLike | null, add: boolean, double: boolean)
 }
 
 /**
- * Whether edit mode leaves a pointer event to someone else: one whose target is the lens pins' host
- * is a press on a pin. It picks nothing, deselects nothing, starts no inline edit and shows no
- * hover; the pins' overlay stops it before edit mode hears it, and this holds should it get here.
+ * Whether edit mode leaves a pointer event to someone else: one whose target is the host of the lens
+ * pins or of the comment numbers. It picks nothing, deselects nothing, starts no inline edit and
+ * shows no hover; the overlay stops a press before edit mode hears it, and this holds should it get
+ * here.
  */
-export const leavesPointer = (target: unknown): boolean => isLensHost(target);
+export const leavesPointer = (target: unknown): boolean =>
+  isHost(target, LENS_HOST) || isHost(target, NUMBERS_HOST);

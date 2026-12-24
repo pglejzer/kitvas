@@ -240,9 +240,10 @@ test('a console line that says something is deprecated is a deprecation, any oth
   assert.equal(isDeprecation('Use of deprecatedThing is unsafe'), false);
 });
 
-test('a deprecation, a permissions policy violation and a script tag React renders are notices; any other console line is not', () => {
+test('a deprecation, a failed load, a permissions policy violation and a script tag React renders are notices; any other console line is not', () => {
   for (const notice of [
     'Warning: Old is deprecated.',
+    'Failed to load resource: net::ERR_NAME_NOT_RESOLVED',
     'Permissions policy violation: unload is not allowed in this document.',
     '[Violation] Permissions policy violation: fullscreen is not allowed.',
     'Encountered a script tag while rendering React component. Scripts inside React components are never executed when rendering on the client.',

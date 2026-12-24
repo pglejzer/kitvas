@@ -2,7 +2,8 @@
 // a job, or the studio's own build of a draft. While the person edits, the page never does; the
 // editor loads only its frame again (`edit/live-frame.ts`), which hears the same stream through
 // `onStudioEvent`. While the studio is gone the page shows its paused view, and loads itself
-// again when it is back.
+// again when it is back. After work has ended, the reload waits while it would take something for
+// good: an open dialog, something unsaved in an open popover, a text half written.
 //
 // A page has one events stream (`openStudioStream`), opened by the first part that needs it: the
 // reload, the kit page's catalog, or the bar's status (`client/studio/shell/bar-status.ts`). Its
@@ -111,9 +112,19 @@ export function openStudioStream(): AbortController {
 }
 
 /**
+ * A reload would take these for good: an open dialog, something unsaved in an open popover, a
+ * written text. A popover that is merely open closes with the reload.
+ */
+function busy(): boolean {
+  if (document.querySelector('dialog[open], :popover-open [data-unsaved]')) return true;
+  return [...document.querySelectorAll('textarea')].some((field) => field.value !== '');
+}
+
+/**
  * Listens to the studio's events; `shows` says whether the page shows a draft, `editing` whether
  * the person is editing on it now (then the page stays as it is). A page that can take what
- * changed in place gives `update`, called instead of loading the page again.
+ * changed in place gives `update`, called instead of loading the page again. A reload of a busy
+ * page is asked for again after the same delay.
  */
 export function reloadWhenJobsEnd(
   shows: (slug: string) => boolean,
@@ -130,6 +141,7 @@ export function reloadWhenJobsEnd(
       // Edit mode may have been turned on meanwhile: then the editor carries on instead.
       if (call !== calls || editing()) return;
       if (update) return update();
+      if (busy()) return reloadSoon();
       // Closing the stream first: nothing more arrives, so the page reloads only once.
       stream.abort();
       location.reload();

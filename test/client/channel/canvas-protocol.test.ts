@@ -92,6 +92,17 @@ test('a frame tells how far it scrolled and the page sends the other side there'
   }
 });
 
+test("a frame says that a person's hand scrolled it, and nothing else in that place", () => {
+  const byHand = sent({ type: 'scrolled', ratio: 0.4, hand: true });
+  assert.deepEqual(parseFrameMessage(byHand, CHANNEL), byHand);
+  for (const hand of [false, 1, 'true']) {
+    assert.deepEqual(
+      parseFrameMessage(sent({ type: 'scrolled', ratio: 0.4, hand }), CHANNEL),
+      sent({ type: 'scrolled', ratio: 0.4 }),
+    );
+  }
+});
+
 test('a scroll may carry the section at the top of the view, and the page sends it on (plan 31)', () => {
   const anchor = { id: 'sections/Pricing:section', share: -0.25 };
   const scrolled = sent({ type: 'scrolled', ratio: 0.4, anchor });

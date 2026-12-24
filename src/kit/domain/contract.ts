@@ -1,6 +1,6 @@
 // The kit contract: what kit.json may contain. One schema, the types derive from it.
 
-import { KitvasError, OPTION_VALUE, type Zod, z } from '../../shared/index.ts';
+import { KIT_ID, KitvasError, OPTION_VALUE, type Zod, z } from '../../shared/index.ts';
 
 export const PROP_TYPES = [
   'enum',
@@ -32,7 +32,7 @@ export const CATEGORIES = [
 /** A JavaScript name: a helper's, a name an example imports, a provider's import or a binding. */
 export const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
-const kitId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/);
+const kitId = z.string().regex(KIT_ID);
 const componentName = z.string().regex(/^[A-Z][A-Za-z0-9]*$/);
 const jsName = z.string().regex(IDENTIFIER);
 /**

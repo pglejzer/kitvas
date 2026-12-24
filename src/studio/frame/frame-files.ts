@@ -3,7 +3,7 @@
 import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs';
 import { extname, join, sep } from 'node:path';
 import { PREVIEWS_DIR } from '../../checks/index.ts';
-import { CONTENT_TYPES } from '../../shared/index.ts';
+import { CONTENT_TYPES, ownPath } from '../../shared/index.ts';
 
 /**
  * Folders of `build/` that a prototype page loads from, and `shots`, which holds the full check's
@@ -54,7 +54,8 @@ export function frameFileMap(buildDir: string, served: Served = BUILD): Map<stri
 /**
  * The file for `relPath` when the map has it and it really lies inside `buildDir`. `served` names
  * the folders and types of the address: a built version's or catalog's `build/` by default, or a
- * kit's previews with `SERVED_PREVIEWS` over its catalog folder.
+ * kit's previews with `SERVED_PREVIEWS` over its catalog folder. Throws `WORKSPACE_LINK` when a link
+ * in the project's `.kitvas/` leads to the file: the folder itself may be that link.
  */
 export function frameFile(
   buildDir: string,
@@ -64,7 +65,7 @@ export function frameFile(
   const file = frameFileMap(buildDir, served).get(relPath);
   if (!file) return undefined;
   const root = realpathSync.native(buildDir);
-  const real = realpathSync.native(file);
+  const real = realpathSync.native(ownPath(file));
   if (!real.startsWith(`${root}${sep}`)) return undefined;
   const type = served.types[extname(file).toLowerCase()];
   return type ? { file: real, type } : undefined;

@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { importFindings, rawControlFindings } from '../../../src/checks/domain/code/code.ts';
+import {
+  importFindings,
+  outsideImports,
+  rawControlFindings,
+} from '../../../src/checks/domain/code/code.ts';
 import type { IdEntry } from '../../../src/checks/domain/code/ids.ts';
+import { inTime } from '../../helpers/in-time.ts';
 
 const FILE = 'src/tsx/sections/Hero.tsx';
 
@@ -131,6 +136,94 @@ test('twin: a real foreign import beside a code sample string is still reported,
     findings.map((finding) => [finding.rule, finding.line, finding.message.params]),
     [['ds/foreign-import', SAMPLE.split('\n').length + 1, { source: 'lodash' }]],
   );
+});
+
+/** The sources `importFindings` reports as foreign in `text`, each with its line. */
+const foreign = (text: string) =>
+  importFindings({ file: FILE, text, components: new Set(), iconPackage: null }).map((finding) => [
+    finding.line,
+    finding.message.params.source,
+  ]);
+
+// Failed while an import line with many spaces kept the pattern busy without end.
+test('every shape of an import line is read, and one full of spaces is read in time', () => {
+  const text = [
+    "import type { A } from 'a';",
+    'import {',
+    '  B,',
+    "} from 'b';",
+    "import * as K from 'k';",
+    "import 'x';",
+  ].join('\n');
+  assert.deepEqual(foreign(text), [
+    [1, 'a'],
+    [2, 'b'],
+    [5, 'k'],
+    [6, 'x'],
+  ]);
+  const hostile = `import${' '.repeat(20_000)}x`;
+  assert.deepEqual(
+    inTime(() => foreign(hostile)),
+    [],
+  );
+});
+
+/** Each code with the names or comments `outsideImports` finds in it; in the file `FILE`. */
+const OUTSIDE: [code: string, found: string[]][] = [
+  ["import a from '../../data/a.ts';", []],
+  ["import a from '../../../a.ts';", ['../../../a.ts']],
+  ["import a from 'pkg/../../../a';", ['pkg/../../../a']],
+  ["import a from '/etc/a';", ['/etc/a']],
+  ["import a from 'C:/a';", ['C:/a']],
+  ["import a from '//host/share/a';", ['//host/share/a']],
+  [String.raw`import a from '\\\\host\\share\\a';`, [String.raw`\\\\host\\share\\a`]],
+  ["import type A from '//host/a';", ['//host/a']],
+  ["let a: import('//host/a').T;", ['//host/a']],
+  ['const a = import(`//host/a`);', ['//host/a']],
+  ['export * from "//host/a";', ['//host/a']],
+  ["import a = require('//host/a');", ['//host/a']],
+  ["declare module '//host/a' {}", ['//host/a']],
+  ["import a from /* the data */ '//host/a';", ['//host/a']],
+  ["import a from // the data\n'//host/a';", ['//host/a']],
+  // Each of these makes `masked` take the line below for a comment.
+  ["const slash = /[/*]/;\nimport a from '//host/a';\n/* end */", ['//host/a']],
+  ['/// <reference path="//host/a.d.ts" />', ['/// <reference path="//host/a.d.ts" />']],
+  ['/** @jsxImportSource //host/a */', ['@jsxImportSource //host/a']],
+  ["import { Button } from '@kit';\nimport { useState } from 'react';", []],
+  ["import { Row } from './Row.tsx';", []],
+  ["const route = { from: '/orders' };", []],
+  ["const help = 'You can import a file here';", []],
+];
+
+test('a module named outside the draft is found, however it is written', () => {
+  for (const [code, found] of OUTSIDE) {
+    const findings = outsideImports({ file: FILE, text: code });
+    assert.deepEqual(
+      findings.map((finding) => finding.message.params.source),
+      found,
+      code,
+    );
+  }
+});
+
+test('a module named outside the draft is a finding to fix at its name, and reported once', () => {
+  const text = "const a = 1;\nimport a from '/a.css';\n";
+  assert.deepEqual(outsideImports({ file: FILE, text }), [
+    {
+      check: 'ds',
+      rule: 'ds/foreign-import',
+      severity: 'fix',
+      file: FILE,
+      line: 2,
+      column: 16,
+      element: null,
+      message: { key: 'checkRule.foreignImport', params: { source: '/a.css' } },
+      hint: { key: 'checkHint.foreignImport', params: {} },
+      states: [],
+      widths: [],
+    },
+  ]);
+  assert.deepEqual(foreign(text), []);
 });
 
 const entry = (id: string, tag: string, line: number): IdEntry => ({

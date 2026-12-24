@@ -7,6 +7,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
@@ -33,14 +34,18 @@ import {
 } from '../helpers/draft/render.ts';
 import { copyKit, FIXTURE_KITS } from '../helpers/kit/kits.ts';
 import { fixtureProject, fixtureSourceDir } from '../helpers/kit/projects.ts';
+import { tempDir } from '../helpers/tmp.ts';
 import { at, keysAt, parseJson } from './helpers/json.ts';
 
 const kits = createFolderKitStore(FIXTURE_KITS);
 
+/** A file on another computer, as a planted stamp would name it. */
+const PLANTED = '\\\\stranger\\share\\x';
+
 /**
  * A `shop` draft with its sections written, and a `build()` that uses the real tools. `written`
- * holds the files the builds wrote, under the version with forward slashes; `ownParts.count` how
- * many times they bundled the draft's own part.
+ * holds the files the builds wrote, under the version with forward slashes; `asked` the files whose
+ * digest they asked for; `ownParts.count` how many times they bundled the draft's own part.
  */
 function workshop(store: KitStore = kits) {
   const { store: drafts, root } = shopDraft();
@@ -48,8 +53,14 @@ function workshop(store: KitStore = kits) {
   writeShopSections(dir);
   const tools = renderTools();
   const written: string[] = [];
+  const asked: string[] = [];
   const fs: BuildFs = {
     ...tools.fs,
+    // The network is never reached, whatever the build asks.
+    digest(file) {
+      asked.push(file);
+      return file === PLANTED ? null : tools.fs.digest(file);
+    },
     writeText(file, text) {
       written.push(relative(join(dir, 'v1'), file).split(sep).join('/'));
       tools.fs.writeText(file, text);
@@ -72,7 +83,7 @@ function workshop(store: KitStore = kits) {
   const read = (...parts: string[]): string => readFileSync(join(dir, 'v1', ...parts), 'utf8');
   /** The key of the vendor part on disk. */
   const vendorKey = (): unknown => at(parseJson(read('build', 'json', 'vendor.json')), 'key');
-  return { store: drafts, dir, build, close, read, written, vendorKey, ownParts };
+  return { store: drafts, dir, build, close, read, written, asked, vendorKey, ownParts };
 }
 
 /** What the draft script on disk says of itself in its second line. */
@@ -197,6 +208,34 @@ test('builds the page, both parts of the script, the sheet and the id map', asyn
     const vendorStamp = parseJson(shop.read('build', 'json', 'vendor.json'));
     assert.deepEqual(keysAt(vendorStamp), ['schemaVersion', 'key', 'css']);
     assert.ok(String(at(vendorStamp, 'css')).includes('.tiny-button'), "the kit's style files");
+  } finally {
+    await shop.close();
+  }
+});
+
+test('a stamp that names a file on another computer is no stamp, and that file is never asked for', async () => {
+  type Planted = { key: string; utility: string[]; part: { read: string[] } };
+  const plants: ((stamp: Planted) => void)[] = [
+    (stamp) => {
+      stamp.utility = [PLANTED];
+    },
+    (stamp) => {
+      stamp.part.read = [PLANTED];
+    },
+  ];
+  const shop = workshop();
+  try {
+    await shop.build();
+    const file = join(shop.dir, 'v1', 'build', 'json', 'build.json');
+    for (const plant of plants) {
+      const stamp = JSON.parse(readFileSync(file, 'utf8')) as Planted;
+      // A stranger cannot know the key, so the parts are looked at again.
+      stamp.key = 'stale';
+      plant(stamp);
+      writeFileSync(file, JSON.stringify(stamp));
+      assert.equal((await shop.build()).cached, false);
+      assert.equal(shop.asked.includes(PLANTED), false);
+    }
   } finally {
     await shop.close();
   }
@@ -563,5 +602,44 @@ test('a layout with problems is refused before anything is built', async () => {
     assert.equal(existsSync(join(shop.dir, 'v1', 'build')), false);
   } finally {
     await shop.close();
+  }
+});
+
+/** Every file under `dir` with its text. */
+const filesOf = (dir: string): [string, string][] =>
+  readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name))
+    .map((file) => [relative(dir, file), readFileSync(file, 'utf8')]);
+
+test('a version folder that holds a link is refused before anything is written', async () => {
+  // Before the fix a build wrote into the folder the link leads to and deleted its other files.
+  for (const at of ['build/img', 'build/js', 'src/img', 'src']) {
+    const shop = workshop();
+    try {
+      shop.store.writeText('shop', 'v1/src/img/one.svg', '<svg/>');
+      const place = join(shop.dir, 'v1', ...at.split('/'));
+      const there = join(tempDir(), 'there');
+      mkdirSync(there);
+      // What the draft has at the place goes on being found there, now through the link.
+      if (existsSync(place)) cpSync(place, there, { recursive: true });
+      writeFileSync(join(there, 'keep.txt'), 'not the draft');
+      rmSync(place, { recursive: true, force: true });
+      mkdirSync(dirname(place), { recursive: true });
+      symlinkSync(there, place, 'junction');
+      const before = filesOf(there);
+      await assert.rejects(
+        shop.build(),
+        (error: unknown) =>
+          error instanceof KitvasError &&
+          error.code === 'DRAFT_INVALID' &&
+          error.params.detail === `v1/${at} is a link; a draft holds only real files and folders`,
+        at,
+      );
+      assert.deepEqual(filesOf(there), before, at);
+      assert.deepEqual(shop.written, [], at);
+    } finally {
+      await shop.close();
+    }
   }
 });

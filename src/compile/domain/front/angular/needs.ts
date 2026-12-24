@@ -1,7 +1,7 @@
 // What a class takes from where it stands, read from its code: each token, whether it can stand
 // without it, and the services of the package it takes that nothing of the package gives; the part
-// that may hold it, and the parent that draws the template of its content. Read only: nothing of
-// the package runs.
+// that may hold it, with the fields that hold what that part gives, and the parent that draws the
+// template of its content. Read only: nothing of the package runs.
 
 import type { IrComponent } from '../../ir.ts';
 import { gives, takesContent } from './asked.ts';
@@ -116,6 +116,24 @@ export function holderOf(declared: Declared, all: readonly Declared[]): string |
     if (found !== undefined) return found.className;
   }
   return null;
+}
+
+/** A field, or a constructor's local, that is an optional inject and nothing else (rule 1). */
+const OPTIONAL_HELD =
+  /^( {2}| {4}const )([\w$]+) = inject\(([\w$.]+), \{\s*optional: true\s*\}\);\r?$/gm;
+
+/**
+ * The fields of the class of `declared` that hold what its `holder` gives, or are set from a
+ * constructor's local that does: null, or worked out from null, only where it stands alone.
+ */
+export function fromHolder(declared: Declared, holder: Declared): string[] {
+  const body = declared.bodies.join('\n');
+  return [...body.matchAll(OPTIONAL_HELD)].flatMap(([, lead, name = '', token = '']) => {
+    if (!gives(holder, token.split('.').at(-1) ?? token)) return [];
+    if (lead === '  ') return [name];
+    const set = `^ {4}this\\.([\\w$]+) = [^;]*(?<![\\w$.])${pattern(name)}(?![\\w$])[^;]*;`;
+    return [...body.matchAll(new RegExp(set, 'gm'))].map(([, field = '']) => field);
+  });
 }
 
 /**

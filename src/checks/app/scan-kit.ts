@@ -70,7 +70,7 @@ export async function scanKit(
   }
 
   const policy = scanPolicy(deps.lookup, options.allowPrivate);
-  const session = await deps.browser.open();
+  const session = await deps.browser.open('web');
   const pages: ScanResult['pages'] = [];
   try {
     const { scan } = session;

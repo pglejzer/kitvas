@@ -28,7 +28,7 @@ export function watchFlows(
   // A watch that breaks starts again by itself (`fsWatchPort`); a missed change shows on a reload.
   return watch(
     (path) => {
-      const change = flowsChangeOf(path);
+      const change = path === undefined ? undefined : flowsChangeOf(path);
       if (change !== undefined) publish(change);
     },
     () => undefined,

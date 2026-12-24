@@ -61,4 +61,5 @@ The detail of a folder is in the AGENTS.md of that folder.
 - Other tools (experimental: Codex CLI, Cursor, Gemini CLI, OpenCode, a local model in Claude Code): the tool map `reference/hosts.md`, the manifests `.codex-plugin/`, `.cursor-plugin/`, `gemini-extension.json` and `GEMINI.md`, the guide `docs/other-tools.md`.
 - Hand-off to Figma and into the person's project (`/kitvas:handoff figma | code`): `src/handoff/`.
 - The editor's write-back, its structure and the board around the page: `src/edit/`.
+- Sharing a draft with a link: `src/studio/door/`, `src/studio/share/`, `src/studio/api/share/`, `client/studio/{share,room,guest,comments}/`, `client/frame/people/`, the guide `docs/share.md`. ADR 0176.
 - The local studio (servers, API routes, security checks, pages), the editor with Claude, tools on the canvas, the Insert pane's kit previews, the start page, the logo, the info pages and the studio's look: `src/studio/`.

@@ -29,13 +29,21 @@ export type StudioFiles = {
   ports: string;
   /** `<key>.secret`: the page secret, kept across starts (`run/secret-file.ts`). */
   secret: string;
+  /** `<key>.comments/`: the comments of the project's drafts (`share/comments/`). */
+  comments: string;
 };
 
 /** A project's studio files in `<data>/studio/`; the key is 16 hex characters of its path's hash. */
 export function studioFiles(dataDir: string, project: string): StudioFiles {
   const key = createHash('sha256').update(project).digest('hex').slice(0, 16);
   const at = (suffix: string): string => join(dataDir, 'studio', `${key}${suffix}`);
-  return { state: at('.json'), log: at('.log'), ports: at('.ports.json'), secret: at('.secret') };
+  return {
+    state: at('.json'),
+    log: at('.log'),
+    ports: at('.ports.json'),
+    secret: at('.secret'),
+    comments: at('.comments'),
+  };
 }
 
 /** The state in `file`; `undefined` when it is missing or not a state file. */
@@ -48,13 +56,16 @@ export function readState(file: string): StudioState | undefined {
   }
 }
 
-/** Written whole or not at all, readable by the user only: the token is in it. */
-export function writeState(file: string, state: StudioState): void {
+/** JSON written whole or not at all, readable by the user only. */
+export function writeWhole(file: string, value: object): void {
   mkdirSync(dirname(file), { recursive: true });
   const temp = `${file}.${process.pid}.tmp`;
-  writeFileSync(temp, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
+  writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
   renameSync(temp, file);
 }
+
+/** The token is in it. */
+export const writeState: (file: string, state: StudioState) => void = writeWhole;
 
 /** Removes the file; with `pid`, only while it still names that process, never a newer studio's. */
 export function removeState(file: string, pid?: number): void {

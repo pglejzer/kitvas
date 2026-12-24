@@ -9,6 +9,7 @@ import { SKIN_EDITOR_NAVIGATION } from './canvas/navigation.ts';
 import { SKIN_EDITOR_OPTIONS } from './canvas/options.ts';
 import { SKIN_EDITOR_SELTOOLS } from './canvas/seltools.ts';
 import { SKIN_EDITOR_STAGE } from './canvas/stage.ts';
+import { SKIN_EDITOR_COMMENTS } from './left/comments.ts';
 import { SKIN_EDITOR_DRAFTS } from './left/drafts.ts';
 import { SKIN_EDITOR_INSERT } from './left/insert.ts';
 import { SKIN_EDITOR_LAYERS } from './left/layers.ts';
@@ -28,6 +29,7 @@ import { SKIN_EDITOR_BAR } from './shell/bar.ts';
 import { SKIN_EDITOR_BODY } from './shell/body.ts';
 import { SKIN_EDITOR_OVERLAYS } from './shell/overlays.ts';
 import { SKIN_EDITOR_PHONE } from './shell/phone.ts';
+import { SKIN_EDITOR_SHARE } from './shell/share.ts';
 
 /** Each area's rules under its file's name; the tests check every one. */
 export const EDITOR_PARTS = {
@@ -49,6 +51,7 @@ export const EDITOR_PARTS = {
   insert: SKIN_EDITOR_INSERT,
   why: SKIN_EDITOR_WHY,
   notes: SKIN_EDITOR_NOTES,
+  comments: SKIN_EDITOR_COMMENTS,
   props: SKIN_EDITOR_PROPS,
   'props-controls': SKIN_EDITOR_PROPS_CONTROLS,
   arrange: SKIN_EDITOR_ARRANGE,
@@ -58,6 +61,7 @@ export const EDITOR_PARTS = {
   work: SKIN_EDITOR_WORK,
   sketches: SKIN_EDITOR_SKETCHES,
   overlays: SKIN_EDITOR_OVERLAYS,
+  share: SKIN_EDITOR_SHARE,
   // Last, so the phone's rules come after every rule they change.
   phone: SKIN_EDITOR_PHONE,
 };

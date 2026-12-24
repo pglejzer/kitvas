@@ -2,7 +2,7 @@
 // the editor or by Claude, becomes a `source` event, then a build, then a `build` event that the
 // open draft pages follow. The studio starts it with its servers and closes it in `shutdown`.
 
-import type { DraftStore } from '../../drafts/index.ts';
+import { type DraftStore, latestVersion, loadDraft } from '../../drafts/index.ts';
 import type { Translate } from '../../shared/index.ts';
 import type { BuildEvent, SourceEvent } from '../api/edit/edit-schemas.ts';
 import type { EventType } from '../events/event-hub.ts';
@@ -22,7 +22,7 @@ export type LiveTools = {
 };
 
 export type LiveLoopDeps = LiveTools & {
-  drafts: Pick<DraftStore, 'readText'>;
+  drafts: Pick<DraftStore, 'readText' | 'readJson' | 'files'>;
   /** The ETag of a text: the same function the edit API answers with. */
   etag(text: string): string;
   /** Words a refused build's reason. */
@@ -78,6 +78,18 @@ export function startLiveLoop(deps: LiveLoopDeps): LiveLoop {
   const watcher = createSourceWatcher({
     watch: deps.watch,
     read: (slug, relPath) => deps.drafts.readText(slug, relPath),
+    latest(slug) {
+      try {
+        const version = latestVersion(loadDraft(deps.drafts, slug));
+        // Texts only: `build/` and `src/img/` hold hundreds of files, and a look reads each one whole.
+        const paths = ['src/tsx', 'src/scss', 'src/json', 'md', 'board'].flatMap((folder) =>
+          deps.drafts.files(slug, `v${version}/${folder}`).map((path) => `${folder}/${path}`),
+        );
+        return { version, paths };
+      } catch {
+        return undefined;
+      }
+    },
     etag: (text) => deps.etag(text),
     publish: (event) => {
       deps.publish('source', event);
@@ -94,6 +106,7 @@ export function startLiveLoop(deps: LiveLoopDeps): LiveLoop {
     opened(slug) {
       if (opened.has(slug)) return;
       opened.add(slug);
+      watcher.opened(slug);
       // The version is told only when the build throws; a page reads no version from a failed build.
       builder.request(slug, 1, { quiet: true });
     },

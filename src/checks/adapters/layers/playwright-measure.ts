@@ -10,7 +10,7 @@
 
 import { mkdirSync } from 'node:fs';
 import { dirname, parse } from 'node:path';
-import { pageAddress } from '../../../shared/index.ts';
+import { ownPath, pageAddress } from '../../../shared/index.ts';
 import { FOCUS_MARK, pinnedFrame } from '../../domain/kit/original-page.ts';
 import { layerFacts } from '../../domain/page/layer-parse.ts';
 import { LAYER_SVG_MAX, LAYER_TEXT_MAX, LAYERS_NODE_CAP } from '../../domain/page/layers.ts';
@@ -46,11 +46,13 @@ import {
   readPlaced,
   rendered,
   rootMarkup,
+  scrolls,
   standMoved,
   standRoots,
   swapIn,
   swapOut,
   unreadOf,
+  unscroll,
 } from './playwright-measure-page.ts';
 
 type PlaywrightBrowser = import('playwright-core').Browser;
@@ -92,14 +94,20 @@ async function shoot(page: Page, file: string): Promise<Uint8Array | undefined> 
   // The page has room all round the widened box, so the page's own edge never cuts a shadow: the
   // content moves by the reach at the start edges, and the page reaches as far as the box and its
   // reach at the end edges (the frame sheet's `min-height: 0 !important` gives way to an inline
-  // one). Both are taken back after the shot.
+  // one). The room is for the page only: `#root` keeps the width it was measured at, so a copy's
+  // script sees no wider example. All is taken back after the shot.
   const scroll = await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));
-  await page.evaluate(
+  const rootStyle = await page.evaluate(
     ([left, top, width, height]) => {
+      const example = document.getElementById('root') as HTMLElement;
+      const before = example.getAttribute('style');
+      // Read before the page is widened.
+      example.style.setProperty('width', getComputedStyle(example).width, 'important');
       const style = document.documentElement.style;
       style.setProperty('translate', `${left}px ${top}px`, 'important');
       style.setProperty('min-width', `${width}px`, 'important');
       style.setProperty('min-height', `${height}px`, 'important');
+      return before;
     },
     [
       reach.left,
@@ -118,7 +126,7 @@ async function shoot(page: Page, file: string): Promise<Uint8Array | undefined> 
     const rect = widened(moved, reach, size);
     if (rect === undefined) return undefined;
     const [x, y, width, height] = rect;
-    mkdirSync(dirname(file), { recursive: true });
+    mkdirSync(dirname(ownPath(file)), { recursive: true });
     return await page.screenshot({
       path: file,
       fullPage: true,
@@ -127,11 +135,14 @@ async function shoot(page: Page, file: string): Promise<Uint8Array | undefined> 
       style: STILL,
     });
   } finally {
-    await page.evaluate(() => {
+    await page.evaluate((before) => {
       for (const name of ['translate', 'min-width', 'min-height']) {
         document.documentElement.style.removeProperty(name);
       }
-    });
+      const example = document.getElementById('root') as HTMLElement;
+      if (before === null) example.removeAttribute('style');
+      else example.setAttribute('style', before);
+    }, rootStyle);
   }
 }
 
@@ -272,9 +283,11 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
         if (over) await page.evaluate(swapOut);
       }
       const pressed = await swap('active', at);
-      // Pressed, never clicked: the pointer leaves before it is let go.
+      const before = await page.evaluateHandle(scrolls);
+      // Pressed, never clicked: the pointer leaves before it is let go. A press gives focus too.
       await page.mouse.down();
       if (pressed) await page.evaluate(focusMarked, FOCUS_MARK);
+      await page.evaluate(unscroll, before);
       await read('active', at, pressed);
       await page.mouse.move(...AWAY);
       await page.mouse.up();
@@ -285,9 +298,11 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
     }
     await page.keyboard.press('Shift');
     const given = await swap('focus', at);
+    const before = await page.evaluateHandle(scrolls);
     if (given) await page.evaluate(focusMarked, FOCUS_MARK);
     // Focus a script moved off the control is a state too, where the browser shows it.
     const own = !given && (await page.evaluate(focusControl, at));
+    await page.evaluate(unscroll, before);
     if (own || (await page.evaluate(focusShown))) await read('focus', at, !own);
     await page.evaluate(blurAll);
     if (given) await page.evaluate(swapOut);

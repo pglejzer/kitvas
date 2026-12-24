@@ -7,6 +7,7 @@
 import { isRecord } from '../../../../src/shared/values/guards.ts';
 import { jobOf } from '../../live/job-events.ts';
 import type { StreamEvent } from '../../live/sse.ts';
+import { ownPage } from '../../own-page.ts';
 
 /** `session.ts` dispatches it on `main` after a save that ended the session. */
 export const FULL_CHECK_EVENT = 'kitvas:full-check';
@@ -117,20 +118,13 @@ export async function postCheck(
 }
 
 /**
- * The server's page for this address as inert markup (a template's content runs nothing), its
- * Checks pane's content in place of this page's. The pane itself stays, with what the screen put
+ * The Checks pane's content of the server's page for this address, in place of this page's. The pane itself stays, with what the screen put
  * on it; a page of another draft changes nothing.
  */
 export async function swapChecks(main: HTMLElement): Promise<boolean> {
   try {
-    const response = await fetch(location.href, {
-      credentials: 'same-origin',
-      headers: { accept: 'text/html' },
-    });
-    if (!response.ok) return false;
-    const template = document.createElement('template');
-    template.innerHTML = await response.text();
-    const next = template.content.querySelector<HTMLElement>('main.draft-page');
+    const page = await ownPage(location.href);
+    const next = page.querySelector<HTMLElement>('main.draft-page');
     const fresh = next?.dataset.draft === main.dataset.draft ? next : null;
     const now = fresh?.querySelector('[data-shell="checks"]');
     const old = main.querySelector('[data-shell="checks"]');

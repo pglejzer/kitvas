@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { frameHeaders, studioHeaders } from '../../../src/studio/security/response-headers.ts';
+import { MARKUP_POLICY } from '../../../src/shared/values/names.ts';
+import {
+  frameHeaders,
+  loopback,
+  studioHeaders,
+} from '../../../src/studio/security/response-headers.ts';
 
 test('studio responses: nonce for inline code, the prototype origin framed, the rest locked', () => {
   const headers = studioHeaders('N0nce==', 5001);
@@ -27,8 +32,14 @@ test('studio responses: nonce for inline code, the prototype origin framed, the 
   assert.match(headers['permissions-policy'] ?? '', /camera=\(\)/);
 });
 
+test('the studio pages let text become markup through one policy alone', () => {
+  const csp = studioHeaders('N0nce', 5001)['content-security-policy'] ?? '';
+  assert.deepEqual(sources(csp, 'require-trusted-types-for'), ["'script'"], csp);
+  assert.deepEqual(sources(csp, 'trusted-types'), [MARKUP_POLICY], csp);
+});
+
 test('prototype responses: sandboxed, files loadable from the sandbox', () => {
-  const headers = frameHeaders(5001);
+  const headers = frameHeaders(loopback(5001));
   const csp = headers['content-security-policy'] ?? '';
   assert.match(csp, /^sandbox allow-scripts;/);
   const self = 'http://127.0.0.1:5001 http://localhost:5001 http://kitvas.localhost:5001';
@@ -52,7 +63,7 @@ function sources(csp: string, name: string): string[] | undefined {
 }
 
 test("the prototype's policy frames its own origin and no other", () => {
-  const csp = frameHeaders(5001)['content-security-policy'] ?? '';
+  const csp = frameHeaders(loopback(5001))['content-security-policy'] ?? '';
   const names = ['127.0.0.1', 'localhost', 'kitvas.localhost'];
   const self = names.map((name) => `http://${name}:5001`);
   // A draft's page may frame the prototype origin's own files, and nothing else.

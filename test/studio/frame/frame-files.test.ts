@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import { KitvasError } from '../../../src/shared/index.ts';
 import { frameFile, frameFileMap } from '../../../src/studio/frame/frame-files.ts';
 import { frameUrl, parseFramePath } from '../../../src/studio/frame/frame-url.ts';
 import { tempDir } from '../../helpers/tmp.ts';
@@ -43,6 +44,20 @@ test('a file is found by its path below build/, with its content type', () => {
   assert.equal(frameFile(dir, 'img/photos/a.png')?.type, 'image/png');
   const refused = ['json/ids.json', 'img/notes.txt', 'html/../json/ids.json', 'html/missing.html'];
   for (const rel of refused) assert.equal(frameFile(dir, rel), undefined, rel);
+});
+
+test("a build folder that is a link inside .kitvas serves nothing of the person's folder", () => {
+  const outside = tempDir();
+  mkdirSync(join(outside, 'img'));
+  writeFileSync(join(outside, 'img', 'private.png'), 'png');
+  const version = join(tempDir(), 'project', '.kitvas', 'drafts', 'one', 'v1');
+  mkdirSync(version, { recursive: true });
+  const link = join(version, 'build');
+  symlinkSync(outside, link, 'junction');
+  assert.throws(
+    () => frameFile(link, 'img/private.png'),
+    (error: unknown) => error instanceof KitvasError && error.code === 'WORKSPACE_LINK',
+  );
 });
 
 test('a missing build folder serves nothing', () => {

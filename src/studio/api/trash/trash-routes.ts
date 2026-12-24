@@ -94,6 +94,9 @@ export function trashRoutes(deps: ApiDeps): ApiRoute[] {
       request: EmptyBody,
       response: { status: 200, schema: DraftPurgedSchema },
       handle: ({ params }) => {
+        // The comments go first: when their file is held, nothing is removed and the same click
+        // works later.
+        deps.comments.drop(params.slug);
         const purged = purgeDeleted(deps.drafts, params.slug);
         tell({ slug: params.slug, change: 'purged' });
         return { status: 200, body: { purged: purged.map(itemOf) } };

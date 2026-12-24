@@ -17,6 +17,7 @@ import {
 } from '../../../drafts/index.ts';
 import {
   deleteViaStudio,
+  dropComments,
   type LifecycleDeps,
   purgeViaStudio,
   restoreViaStudio,
@@ -70,6 +71,21 @@ export async function restoreIn(
   return restoreDraft(drafts, slug);
 }
 
+/**
+ * With no studio to do it, the comments of what is to be purged on the files go here, before the
+ * drafts: a held file then leaves everything where it was.
+ */
+function dropCommentsOf(
+  client: TrashClientDeps | undefined,
+  drafts: DraftStore,
+  copies: DeletedDraft[],
+): void {
+  if (!client) return;
+  for (const slug of new Set(copies.map((copy) => copy.slug))) {
+    dropComments(client.lifecycle.files.comments, drafts, slug);
+  }
+}
+
 /** Removes the deleted copies of one slug for good. DRAFT_NOT_DELETED when the trash holds none. */
 export async function purgeIn(
   studio: TrashStudio | undefined,
@@ -80,6 +96,7 @@ export async function purgeIn(
   const copies = requireDeleted(drafts, slug);
   const client = clientOf(studio, cwd);
   if (client && (await purgeViaStudio(client, slug)) !== undefined) return copies;
+  dropCommentsOf(client, drafts, copies);
   return purgeDeleted(drafts, slug);
 }
 
@@ -91,12 +108,16 @@ export async function purgeAllIn(
 ): Promise<DeletedDraft[]> {
   const copies = listDeleted(drafts);
   const client = clientOf(studio, cwd);
-  if (!client || copies.length === 0) return purgeAllDeleted(drafts);
+  const onFiles = () => {
+    dropCommentsOf(client, drafts, copies);
+    return purgeAllDeleted(drafts);
+  };
+  if (!client || copies.length === 0) return onFiles();
   const slugs = [...new Set(copies.map((copy) => copy.slug))];
   for (const [index, slug] of slugs.entries()) {
     const done = await purgeViaStudio(client, slug);
     // No studio answered the first call: the files do all of it.
-    if (done === undefined && index === 0) return purgeAllDeleted(drafts);
+    if (done === undefined && index === 0) return onFiles();
   }
   return copies;
 }

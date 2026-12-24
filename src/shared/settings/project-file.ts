@@ -3,7 +3,7 @@
 
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { workspaceDir } from '../env/paths.ts';
+import { ownPath, workspaceDir } from '../env/paths.ts';
 import { KitvasError } from '../errors/errors.ts';
 import {
   DEFAULT_DECISION_SETTINGS,
@@ -52,7 +52,7 @@ function migrateConfig(cwd: string): void {
   if (Object.keys(raw).some((key) => key !== 'schemaVersion' && key !== 'kit')) return;
   const kit = 'kit' in raw && typeof raw.kit === 'string' ? raw.kit : DEFAULT_KIT;
   // A value that does not fit a line of the front matter is not carried over.
-  writeFileSync(file, decisionsTemplate(/^\S+$/.test(kit) ? kit : DEFAULT_KIT));
+  writeFileSync(ownPath(file), decisionsTemplate(/^\S+$/.test(kit) ? kit : DEFAULT_KIT));
   unlinkSync(old);
 }
 
@@ -75,7 +75,7 @@ export function updateDecisions(
   const next = change(readDecisionsText(cwd) ?? decisionsTemplate());
   if (next === null) return null;
   mkdirSync(workspaceDir(cwd), { recursive: true });
-  writeFileSync(decisionsPath(cwd), next);
+  writeFileSync(ownPath(decisionsPath(cwd)), next);
   return next;
 }
 

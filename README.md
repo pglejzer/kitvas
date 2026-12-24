@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.7.0-b4571a" alt="Version 1.7.0">
+  <img src="https://img.shields.io/badge/version-1.8.0-b4571a" alt="Version 1.8.0">
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-PolyForm%20Shield%201.0.0-b4571a" alt="License: PolyForm Shield 1.0.0"></a>
   <img src="https://img.shields.io/badge/node-24.24.0%2B%20%7C%2026.15.1%2B-b4571a" alt="Node 24.24.0 or later, or 26.15.1 or later">
   <a href="https://github.com/sponsors/pglejzer"><img src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-b4571a" alt="Sponsor kitvas on GitHub Sponsors"></a>
@@ -83,6 +83,8 @@ Select an element and change it, as in a design tool. The change goes into the d
 
 You can also select an element, write what to change, and [Claude changes it on the page while you watch](docs/ask-claude.md). For a bigger change, several agents can share out the page between them.
 
+To show a draft to somebody, [send them a link](docs/share.md). They open it in a browser with no account, watch it change and leave comments on the page itself, and they cannot edit it.
+
 ## Then into your project
 
 `/kitvas:handoff code <draft>` writes the finished screen into your project in the project's own technology: Next.js, Vue, Angular, Svelte, Rails, Laravel, Django, .NET. `/kitvas:handoff figma <draft>` sends it to your Figma file as editable layers.
@@ -98,14 +100,14 @@ All three can build with your design system too. This is where they differ:
 | Your design system | An npm package, any code, Figma, a website, screenshots | An npm package or a source folder  | A React library                               | An npm package or a Figma library |
 | Checks             | Every finished screen, by fixed rules, in a browser     | Its agent tests the preview        | A scan of each generation, some browser tests | Not stated                        |
 | Changes by hand    | Written to your files, with no model                    | v0 generates a new version         | Text by hand, the rest in words               | A properties panel                |
-| Link to share      | No                                                      | Yes                                | Yes                                           | Yes                               |
+| Link to share      | Live from your computer, while your studio runs         | Yes                                | Yes                                           | Yes                               |
 | Price              | Free, on your Claude plan                               | Free tier, then $30 a user a month | Free tier; design systems need a paid plan    | Free tier, then $16 a month       |
 
 This is from their own pages on 21 December 2026. [The whole comparison](docs/compare.md) has the sources, and plain Claude Code too.
 
 ## What it does not do
 
-- It does not host or share a draft, and it builds no backend. If you need a link to send or a working app, one of the tools above fits better.
+- It does not host a draft, and it builds no backend. A link you share works only while your studio runs. If you need a link that stays or a working app, one of the tools above fits better.
 - Prototypes are React, whatever your project is written in. The hand-off writes your technology.
 - It copies nothing exactly. A page or a screenshot you show it gives the idea and the style.
 - The model is not local. Drafts are built within your Claude plan and its usage limits.
@@ -114,15 +116,15 @@ This is from their own pages on 21 December 2026. [The whole comparison](docs/co
 
 The studio is a process on 127.0.0.1 and needs no account. Your drafts, kits and decisions stay in `.kitvas/` in your project, and the plugin's packages and settings in `~/.kitvas/`. kitvas writes into your application only through `/kitvas:handoff code`, and only where you say.
 
-Claude Code sends what a session reads, such as kit files, draft files, screenshots and your notes, to the model, as in any session. kitvas itself calls the network only to install its own packages, to download Chromium when you ask for it, and to read a page you ask it to read. Research goes through Claude Code's own web tools, with public terms only. kitvas sends your drafts to nobody; `/kitvas:handoff figma` sends one to your own Figma file, through your own Figma MCP, after you say yes. [Security](docs/security.md) has the rest.
+Claude Code sends what a session reads, such as kit files, draft files, screenshots and your notes, to the model, as in any session. kitvas itself calls the network only to install its own packages, to download Chromium when you ask for it, and to read a page you ask it to read. Research goes through Claude Code's own web tools, with public terms only. kitvas sends your drafts to nobody, with two exceptions that you start yourself. `/kitvas:handoff figma` sends one to your own Figma file, through your own Figma MCP, after you say yes. A draft you share goes from your computer through Cloudflare's tunnel to the people you gave a link. [Security](docs/security.md) has the rest.
 
 ## Documentation
 
 - Start: [Install and requirements](docs/install.md), [How it works](docs/how-it-works.md), [Skills](docs/skills.md), [Your design system](docs/kits.md), [When something does not work](docs/troubleshooting.md).
-- The studio: [The studio](docs/studio.md), [The editor](docs/editor.md), [Properties](docs/properties.md), [The board](docs/board.md), [Versions and history](docs/history.md), [Claude in the studio](docs/ask-claude.md).
+- The studio: [The studio](docs/studio.md), [The editor](docs/editor.md), [Properties](docs/properties.md), [The board](docs/board.md), [Versions and history](docs/history.md), [Claude in the studio](docs/ask-claude.md), [Share a draft](docs/share.md).
 - Reference: [Checks](docs/checks.md), [Commands](docs/commands.md), [Files](docs/files.md), [Security](docs/security.md), [Other tools and local models](docs/other-tools.md) (experimental).
 
-This is version 1.7.0. Ideas for later are in [IDEAS.md](IDEAS.md), and changes in [CHANGELOG.md](CHANGELOG.md).
+This is version 1.8.0. Ideas for later are in [IDEAS.md](IDEAS.md), and changes in [CHANGELOG.md](CHANGELOG.md).
 
 ## Contribute and support
 

@@ -25,7 +25,7 @@ function pages(store: DraftStore) {
     t,
     skin: '/* skin */',
     frame: { port: 5001, key: 'k3y' },
-    version: '1.7.0',
+    version: '1.8.0',
     projectKit: () => 'kitvas-ui',
   });
   return async (id: string, ask: Ask = {}): Promise<string> => {
@@ -535,7 +535,7 @@ test('findings of this state and width are numbered beside the frame, with the n
   const view = pages(store);
   const phone = await view('draft', SHOP);
   assert.ok(phone.includes('<h2 class="checks-group-title">1 to fix</h2>'));
-  const where = 'Input.0 in Draft';
+  const where = 'Input in Draft';
   assert.ok(phone.includes(numbered('fix', 1, 'The phone field has no label.', where)));
   assert.ok(!phone.includes('The total colour'));
   // The finding seen only at 1280 px is one place, as a link that goes there.
@@ -640,7 +640,7 @@ test('an older checks.json without ui and ux reads: its findings show, the new c
   store.writeText('shop', 'v1/build/json/checks.json', serializeJson(old));
   const text = await pages(store)('draft', SHOP);
   assert.ok(text.includes('<h2 class="checks-group-title">1 to fix</h2>'));
-  assert.ok(text.includes(numbered('fix', 1, 'The phone field has no label.', 'Input.0 in Draft')));
+  assert.ok(text.includes(numbered('fix', 1, 'The phone field has no label.', 'Input in Draft')));
   assert.ok(text.includes('<p>Not run: Look, Usability.</p>'));
 });
 

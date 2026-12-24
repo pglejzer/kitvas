@@ -138,7 +138,8 @@ function card(
 /**
  * A card at one more preset width (spec 4c, goal 4): a frame of the same version on a channel of
  * its own, without the width handle. The page script sizes it, marks the card edits go to, and
- * adds or removes such cards in place (`client/studio/canvas/cards.ts` writes the same markup).
+ * adds or removes such cards in place (`client/studio/canvas/cards/width-card.ts` writes the same
+ * markup).
  */
 function widthCard(input: StageInput, width: Width): Html {
   const { t } = input;

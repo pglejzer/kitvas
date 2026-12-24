@@ -23,7 +23,7 @@ const SKILLS: readonly { id: string; command: string }[] = [
 ];
 
 /** The commands a person runs by hand, each with the README's line. */
-const COMMANDS = ['status', 'studio', 'doctor', 'draft', 'kit', 'browser'] as const;
+const COMMANDS = ['status', 'studio', 'share', 'doctor', 'draft', 'kit', 'browser'] as const;
 
 /** Each step's title is `studio.guide.step.<id>`, its sentence `studio.guide.how.<text>`. */
 const STEPS = [

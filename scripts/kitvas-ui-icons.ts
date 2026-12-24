@@ -80,8 +80,6 @@ export const PRODUCT_ICONS = {
   moon: '<path d="M13.2 9.4a5.6 5.6 0 01-6.6-6.6 5.6 5.6 0 106.6 6.6z"/>',
   // A caution, and a verdict.
   warning: '<path d="M8 2.5L14 13H2z"/><path d="M8 6.5v3M8 11.3h.2"/>',
-  'thumbs-up':
-    '<rect x="2.5" y="7.5" width="2.5" height="6" rx=".5"/><path d="M5 7.5l2.6-5a1.5 1.5 0 011.9 1.8L9.1 6.5h3.5a1.2 1.2 0 011.2 1.4l-.8 4.5a1.4 1.4 0 01-1.4 1.1H5z"/>',
   'thumbs-down':
     '<rect x="2.5" y="2.5" width="2.5" height="6" rx=".5"/><path d="M5 8.5l2.6 5a1.5 1.5 0 001.9-1.8L9.1 9.5h3.5a1.2 1.2 0 001.2-1.4l-.8-4.5a1.4 1.4 0 00-1.4-1.1H5z"/>',
   // What a place offers.

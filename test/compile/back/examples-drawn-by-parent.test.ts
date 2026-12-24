@@ -3,7 +3,8 @@
 // and its copy holds three of that part. An input the class throws without when it starts is given
 // the value its stand names, and is not read back. A component a trigger opens whose content query
 // asks for a part holds three of it in every example, in the run and in the copy alike; one nothing
-// opens gains nothing from its query. A component whose drawing reads the parts its content query
+// opens holds them when the part stands, or may be held, in it and goes into its content, with what
+// its class starts with given in the copy too. A component whose drawing reads the parts its query
 // finds holds three of the part too, each text input it reads of a part holding that part's text,
 // and its copy reads them from the children of the part's type a draft gives it, however many.
 
@@ -130,6 +131,80 @@ const PICK = standing(
   { trigger: { name: 'PickField', input: 'pick' }, asks: 'PickOption' },
 );
 
+/** A component drawn as an element of its own tag around its content, with `more` of its stand. */
+const holding = (
+  name: string,
+  tag: string,
+  more: Record<string, unknown>,
+  shape: Partial<IrComponent> = {},
+): IrComponent =>
+  standing(
+    component(name, {
+      selector: tag,
+      host: { tags: [tag], classes: [tag] },
+      slots: CHILDREN,
+      template: [slot()],
+      ...shape,
+    }),
+    more,
+  );
+
+/** A rack that starts with its columns, and its cell, which stands alone or held in it. */
+const RACK = holding(
+  'Rack',
+  'wd-rack',
+  { starts: { cols: '1' }, finds: ['Cell'] },
+  { props: [input('cols', 'number')] },
+);
+const CELL = holding('Cell', 'wd-cell', { holder: 'Rack' });
+
+/** A nav that takes a panel, which stands beside it, and its link, which must stand in it. */
+const NAV = holding(
+  'Nav',
+  'wd-nav',
+  { refers: { panel: 'NavPanel' }, finds: ['Mark', 'NavLink'] },
+  { props: [input('panel', 'unknown')] },
+);
+const NAV_LINK = holding('NavLink', 'wd-nav-link', { inside: 'Nav' });
+const NAV_PANEL = holding('NavPanel', 'wd-nav-panel', {});
+
+/** A mark that stands in nothing of its own. */
+const MARK = holding('Mark', 'wd-mark', {});
+
+/** A dock that takes its side in a slot of its own, beside its content. */
+const DOCK = holding(
+  'Dock',
+  'wd-dock',
+  { finds: ['Side'] },
+  {
+    slots: [{ name: 'side', select: 'wd-side' }, ...CHILDREN],
+    template: [slot('side'), slot()],
+  },
+);
+const SIDE = holding('Side', 'wd-side', { inside: 'Dock' });
+
+/** A reel that draws an item for each value of the list it is given, and asks for its frame. */
+const REEL = holding(
+  'Reel',
+  'wd-reel',
+  { finds: ['ReelFrame'] },
+  {
+    props: [input('values', 'unknown')],
+    template: [
+      {
+        kind: 'for',
+        item: 'one',
+        of: prop('values'),
+        named: {},
+        children: [element('i', 'wd-reel__item', [{ kind: 'value', expr: local('one') }])],
+        empty: [],
+      },
+      slot(),
+    ],
+  },
+);
+const REEL_FRAME = holding('ReelFrame', 'wd-reel-frame', { inside: 'Reel' });
+
 /** Tabs whose content query asks for a tab, and which nothing opens. */
 const TABS_TAB = component('TabsTab', {
   selector: 'wd-tabs-tab',
@@ -144,7 +219,7 @@ const TABS = standing(
     slots: CHILDREN,
     template: [element('div', 'wd-tabs__body', [slot()])],
   }),
-  { asks: 'TabsTab' },
+  { asks: 'TabsTab', finds: ['TabsTab'] },
 );
 
 /** A tab: its element draws nothing; the strip that holds it draws a label from what it is given. */
@@ -226,6 +301,16 @@ const PACKAGE = [
   PICK,
   PICK_FIELD,
   PICK_OPTION,
+  RACK,
+  CELL,
+  NAV,
+  NAV_LINK,
+  NAV_PANEL,
+  MARK,
+  DOCK,
+  SIDE,
+  REEL,
+  REEL_FRAME,
   TABS,
   TABS_TAB,
   STRIP,
@@ -343,10 +428,44 @@ test('a component a trigger opens whose content query asks for a part holds thre
     open.original ?? '',
     /wd-pick__panel[\s\S]*Pick option 1[\s\S]*Pick option 2[\s\S]*Pick option 3/,
   );
-  // A component nothing opens gains nothing from its query: it holds its own text, as before.
+  // A component nothing opens, whose part does not stand in it, holds its own text.
   const tabs = exampleOf('Tabs', 'At rest');
   assert.equal(tabs.mount.markup, '<wd-tabs data-kv-scope="Tabs">Tabs</wd-tabs>');
   assert.equal(tabs.code, '<Tabs>Tabs</Tabs>');
+});
+
+// Failed while it held its name as text: its code laid out no part, and the copy had none of what
+// the class starts with.
+test('a component whose content query keeps the part held in it holds three, with what it starts with, in the run and in the copy alike', () => {
+  const rack = exampleOf('Rack', 'At rest');
+  const cells = [1, 2, 3].map((at) => `<wd-cell>Cell ${at}</wd-cell>`).join('');
+  assert.equal(rack.mount.markup, `<wd-rack [cols]="1" data-kv-scope="Rack">${cells}</wd-rack>`);
+  assert.deepEqual(rack.mount.imports, from('Rack', 'Cell'));
+  assert.equal(
+    rack.code,
+    '<Rack cols={1}><Cell>Cell 1</Cell><Cell>Cell 2</Cell><Cell>Cell 3</Cell></Rack>',
+  );
+  assert.deepEqual(rack.imports, ['Rack', 'Cell']);
+  assert.equal(rack.original?.match(/<wd-cell\b/g)?.length, 3);
+});
+
+test('the first part its queries keep that stands in it is the one it holds, and the component its input takes stands beside', () => {
+  const nav = exampleOf('Nav', 'At rest');
+  const links = [1, 2, 3].map((at) => `<wd-nav-link>Nav link ${at}</wd-nav-link>`).join('');
+  assert.ok(nav.mount.markup.includes(`${links}</wd-nav><wd-nav-panel`), nav.mount.markup);
+  assert.deepEqual(nav.mount.imports, from('Nav', 'NavLink', 'NavPanel'));
+  assert.equal(
+    nav.code,
+    '<Nav panel={NavPanel}><NavLink>Nav link 1</NavLink><NavLink>Nav link 2</NavLink><NavLink>Nav link 3</NavLink></Nav><NavPanel />',
+  );
+  assert.deepEqual(nav.imports, ['Nav', 'NavLink', 'NavPanel']);
+});
+
+test('a component that takes the part in a slot of its own, or is given a list of items, holds what it held', () => {
+  assert.equal(exampleOf('Dock', 'At rest').code, '<Dock>Dock</Dock>');
+  const reel = exampleOf('Reel', 'At rest');
+  assert.equal(reel.code, '<Reel values={["Reel 1","Reel 2","Reel 3"]}>Reel</Reel>');
+  assert.ok(!reel.mount.markup.includes('wd-reel-frame'), reel.mount.markup);
 });
 
 test('a component whose drawing reads the parts its content query finds holds three of the part, in the run and in the copy alike', () => {

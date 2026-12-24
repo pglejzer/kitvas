@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Text that no use made overlap</title>
+    <style>
+      body { margin: 0; font: 16px/20px Arial, Helvetica, sans-serif; color: #1a1a1a; }
+      p { margin: 0; }
+      button { display: block; height: 30px; margin: 0; padding: 0 8px; font: inherit; }
+      .bar { position: sticky; top: 0; height: 40px; background: #ffffff; }
+      .bar a { display: block; line-height: 40px; }
+      .gap { height: 100px; }
+      .gap-long { height: 784px; }
+      .list { height: 100px; overflow-y: auto; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <main data-ks="sections/Shop:main">
+        <header class="bar" data-ks="sections/Shop:main/bar">
+          <a id="home" href="#home" data-ks="sections/Shop:main/bar/home">Showroom home</a>
+        </header>
+        <details id="shipping" open data-ks="sections/Shop:main/shipping">
+          <summary data-ks="sections/Shop:main/shipping/summary">Shipping</summary>
+          <p id="inside" data-ks="sections/Shop:main/shipping/text">Sent within two days</p>
+        </details>
+        <p id="after" data-ks="sections/Shop:main/after">Returns are free for a month</p>
+        <div class="gap" data-ks="sections/Shop:main/gap"></div>
+        <p id="under" data-ks="sections/Shop:main/under">The bar comes over this line</p>
+        <div class="gap-long" data-ks="sections/Shop:main/long"></div>
+        <button id="save" type="button" data-ks="sections/Shop:main/save">Save for later</button>
+        <p id="above" data-ks="sections/Shop:main/above">Text above the list</p>
+        <div class="list" id="list" data-ks="sections/Shop:main/list">
+          <p data-ks="sections/Shop:main/list/row">Size 1</p>
+          <p data-ks="sections/Shop:main/list/row">Size 2</p>
+          <p data-ks="sections/Shop:main/list/row">Size 3</p>
+          <p data-ks="sections/Shop:main/list/row">Size 4</p>
+          <p data-ks="sections/Shop:main/list/row">Size 5</p>
+          <p data-ks="sections/Shop:main/list/row">Size 6</p>
+          <p data-ks="sections/Shop:main/list/row">Size 7</p>
+          <p data-ks="sections/Shop:main/list/row">Size 8</p>
+          <p data-ks="sections/Shop:main/list/row">Size 9</p>
+          <p data-ks="sections/Shop:main/list/row">Size 10</p>
+          <p data-ks="sections/Shop:main/list/row">Size 11</p>
+          <p data-ks="sections/Shop:main/list/row">Size 12</p>
+          <p data-ks="sections/Shop:main/list/row">Size 13</p>
+          <p data-ks="sections/Shop:main/list/row">Size 14</p>
+          <p data-ks="sections/Shop:main/list/row">Size 15</p>
+          <button id="pick" type="button" data-ks="sections/Shop:main/list/pick">Pick one</button>
+        </div>
+      </main>
+    </div>
+    <script>
+      for (const button of document.querySelectorAll('button')) {
+        button.addEventListener('click', () => button.setAttribute('data-used', ''));
+      }
+    </script>
+  </body>
+</html>

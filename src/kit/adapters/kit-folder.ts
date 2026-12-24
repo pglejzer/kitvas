@@ -1,8 +1,7 @@
 // The one rule for a file of a kit folder under a root: <root>/<id>/<relPath>, never outside it.
 
 import { join, resolve, sep } from 'node:path';
-
-const KIT_ID = /^[a-z0-9][a-z0-9-]{0,62}$/;
+import { KIT_ID } from '../../shared/index.ts';
 
 export const kitDir = (root: string, id: string): string => join(root, id);
 

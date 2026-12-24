@@ -15,6 +15,7 @@ import {
   type DeclaredResolve,
   KitvasError,
   loadDep,
+  ownPath,
   reactTypesDir,
   readProjectResolve,
   typesConfig,
@@ -352,10 +353,10 @@ export function createTypeReader({
     const { SyntaxKind } = await loadDep<{ SyntaxKind: Kinds }>('typescript/unstable/ast', roots);
     const home = realpathSync.native(project);
     const dir = typesDir(realpathSync.native(workspace));
-    mkdirSync(dir, { recursive: true });
     // `.tsx`: the probe draws the generic components as elements.
-    const probeFile = slashes(join(dir, 'probe.tsx'));
-    const configFile = join(dir, 'tsconfig.json');
+    const probeFile = slashes(ownPath(join(dir, 'probe.tsx')));
+    const configFile = ownPath(join(dir, 'tsconfig.json'));
+    mkdirSync(dir, { recursive: true });
     // A project's module by its absolute path, a package's by its specifier.
     const specifiers = request.modules.map((module) =>
       request.kind === 'repo' ? slashes(join(home, module)) : module,

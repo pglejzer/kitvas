@@ -2,7 +2,7 @@
 
 import { mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
-import { KitvasError } from '../../shared/index.ts';
+import { KitvasError, ownPath } from '../../shared/index.ts';
 import type { HandoffFiles, PackageFile } from '../ports/handoff-files.ts';
 
 const isInside = (root: string, path: string): boolean => {
@@ -59,7 +59,7 @@ export function createNodeHandoffFiles(): HandoffFiles {
         }
         return { full, content: file.content };
       });
-      rmSync(target, { recursive: true, force: true });
+      rmSync(ownPath(target), { recursive: true, force: true });
       mkdirSync(target, { recursive: true });
       for (const { full, content } of targets) {
         mkdirSync(dirname(full), { recursive: true });
@@ -67,11 +67,11 @@ export function createNodeHandoffFiles(): HandoffFiles {
       }
     },
     writeFile(path, content) {
-      mkdirSync(dirname(path), { recursive: true });
+      mkdirSync(dirname(ownPath(path)), { recursive: true });
       writeFileSync(path, content);
     },
     removeFile(path) {
-      rmSync(path, { force: true });
+      rmSync(ownPath(path), { force: true });
     },
   };
 }

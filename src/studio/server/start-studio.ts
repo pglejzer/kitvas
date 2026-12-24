@@ -16,12 +16,12 @@ import {
 import type { EditDeps } from '../api/edit/edit-routes.ts';
 import type { ImageStore } from '../api/images/image-rules.ts';
 import { apiRoutes } from '../api/routes.ts';
-import { createEventHub, type EventLimits } from '../events/event-hub.ts';
+import { createEventHub, type EventHub, type EventLimits } from '../events/event-hub.ts';
 import type { BuildMemory } from '../frame/build-memory.ts';
 import { BODY_LIMIT } from '../http/body.ts';
+import { answerClientErrors } from '../http/client-errors.ts';
 import { etagOf } from '../http/etag.ts';
 import {
-  answerClientErrors,
   closeServer,
   createLimitedServer,
   listenLoopback,
@@ -39,16 +39,22 @@ import { type StudioSkin, studioSkin } from '../pages/skin.ts';
 import { createPreviewsKeeper, type PreviewsPort } from '../previews/keeper.ts';
 import { createDeniedLog } from '../security/denied-log.ts';
 import { createOpenLinks } from '../security/open-links.ts';
-import { frameHeaders, studioHeaders } from '../security/response-headers.ts';
+import { frameHeaders, loopback, studioHeaders } from '../security/response-headers.ts';
 import { newFrameKey, newNonce, newToken } from '../security/token.ts';
+import { createComments } from '../share/comments/comments.ts';
+import { createSharing } from '../share/sharing.ts';
+import type { TunnelTool } from '../share/tunnel/open.ts';
 import { noFlows, noSaveFlows } from '../views/flows.ts';
 import { handleFrame } from './frame-handler.ts';
-import { type IdleClock, isUse, startIdleStop } from './idle-stop.ts';
+import { type IdleClock, isUse, SYSTEM_CLOCK, startIdleStop } from './idle-stop.ts';
+import { liveUpgrade } from './live-upgrade.ts';
 import { handleStudio } from './studio-handler.ts';
 
 export type StudioDeps = {
   /** The drafts of the project the studio shows. */
   drafts: DraftStore;
+  /** Where the drafts' comments are kept: in kitvas's data folder, never in the project. */
+  commentsDir: string;
   /** The kits, for the kit pages and for building what a draft shows. */
   kits: KitStore;
   /** The project's folder: where the kits' built examples are. Without it the kit page shows none. */
@@ -67,7 +73,7 @@ export type StudioDeps = {
   shutdown?: () => void;
   /** Lines for the studio's log that are no errors: why it stopped by itself. */
   onLog?: (line: string) => void;
-  /** The idle stop's time and timers; tests pass their own. */
+  /** The time and timers of the idle stop and of a sharing; tests pass their own. */
   idleClock?: IdleClock;
   /** Where jobs run the CLI; by default this plugin's `scripts/kitvas.ts` in the current folder. */
   cli?: CliTarget;
@@ -107,6 +113,8 @@ export type StudioDeps = {
   previews?: PreviewsPort;
   /** The build files the warm builder wrote, served from memory (`frame/build-memory.ts`). */
   buildMemory?: BuildMemory;
+  /** The tunnel that shares a draft with a link, from `src/main.ts`; without it none is shared. */
+  tunnel?: TunnelTool;
 };
 
 export type StudioOptions = {
@@ -181,7 +189,15 @@ export async function startStudio(deps: StudioDeps, options: StudioOptions = {})
   const onError = deps.onError;
   // One log for both origins, so the limit of 20 a minute holds for the studio as a whole.
   const denied = deps.onDenied ? createDeniedLog(deps.onDenied) : undefined;
-  const events = createEventHub(options.eventLimits);
+  const hub = createEventHub(options.eventLimits);
+  const events: EventHub = {
+    ...hub,
+    // The sharing hears every event here, so no publisher has to know of it.
+    publish: (type, data) => {
+      hub.publish(type, data);
+      sharing.hear(type, data);
+    },
+  };
   // What the editor and Claude write rebuilds in this process and reaches the open pages.
   const live = deps.live
     ? startLiveLoop({
@@ -242,6 +258,27 @@ export async function startStudio(deps: StudioDeps, options: StudioOptions = {})
     },
     ...(deps.idleClock ? { clock: deps.idleClock } : {}),
   });
+  const comments = createComments({
+    dir: deps.commentsDir,
+    drafts: deps.drafts,
+    now,
+    changed: (slug) => events.publish('comments', { slug }),
+  });
+  const sharing = createSharing({
+    drafts: deps.drafts,
+    comments,
+    t,
+    assets: deps.assets,
+    skin: skin.css,
+    memory: deps.buildMemory,
+    tunnel: deps.tunnel,
+    clock: deps.idleClock ?? SYSTEM_CLOCK,
+    pages: () => events.count(),
+    publish: (shared) => events.publish('sharing', shared),
+    hold: () => idle.hold(),
+    log: (line) => deps.onLog?.(line),
+    onError: (error) => onError?.(error),
+  });
   const inbox = createInbox({ now, publish: (pending) => events.publish('inbox', { pending }) });
   // One previews job per kit at a time, started by the palette route and by a kit's page when
   // they are stale.
@@ -291,6 +328,8 @@ export async function startStudio(deps: StudioDeps, options: StudioOptions = {})
       view,
       flows,
       saveFlows,
+      sharing,
+      comments,
       ...(live ? { live: { settle: (slug: string) => live.settle(slug) } } : {}),
       ...(deps.shutdown ? { shutdown: deps.shutdown } : {}),
       ...(edit ? { edit } : {}),
@@ -329,16 +368,19 @@ export async function startStudio(deps: StudioDeps, options: StudioOptions = {})
       res.destroy();
     });
   });
+  studioServer.on('upgrade', liveUpgrade(studio, sharing));
   frameServer.on('request', (req, res) => handleFrame(frame, req, res));
   const unreadable = t('error.REQUEST_INVALID', { detail: t('studio.bad.unreadable') });
   answerClientErrors(studioServer, () => studioHeaders(newNonce(), framePort), unreadable);
-  answerClientErrors(frameServer, () => frameHeaders(framePort), unreadable);
+  answerClientErrors(frameServer, () => frameHeaders(loopback(framePort)), unreadable);
   return {
     url: `http://127.0.0.1:${port}`,
     port,
     framePort,
     token,
     close: async () => {
+      // Guests first: nobody looks in from outside while the studio goes away.
+      await sharing.close();
       idle.close();
       // Running jobs end first, so their last event still reaches the open streams.
       await jobs.close();

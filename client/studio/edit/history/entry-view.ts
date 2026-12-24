@@ -4,17 +4,12 @@
 // the names are the draft's, never markup. `changes.ts` mounts them; the decisions are in
 // `change-chips.ts` and `rail.ts`.
 
+import { agoWords } from '../../ui/ago.ts';
 import { icon, iconButton } from '../../ui/icon.ts';
 import type { EditorContext } from '../context.ts';
 import { el } from '../props/controls/controls.ts';
 import { text } from '../texts.ts';
-import {
-  agoOf,
-  CHANGE_FILTERS,
-  type ChangeFilter,
-  changeChips,
-  iconOfEntry,
-} from './change-chips.ts';
+import { CHANGE_FILTERS, type ChangeFilter, changeChips, iconOfEntry } from './change-chips.ts';
 import { changeRow, chipName } from './chip-view.ts';
 import type { StepEntry } from './chips.ts';
 
@@ -32,12 +27,6 @@ function button(className: string, words: string): HTMLButtonElement {
   const node = el('button', className, words);
   node.type = 'button';
   return node;
-}
-
-/** "now", "2 min", "3 h", "4 d". */
-export function agoWords(at: number, now: number): string {
-  const { unit, n } = agoOf(at, now);
-  return text(`changes.ago.${unit}`, { n });
 }
 
 function chip(words: string, tone: 'review'): HTMLElement {

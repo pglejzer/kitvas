@@ -2,10 +2,7 @@
 // /k/<key>/<kit id>/<folder>/<file> for the built examples of a kit.
 
 import { isSlug } from '../../drafts/index.ts';
-import { OPTION_PARAM, type OptionChoice } from '../../shared/index.ts';
-
-/** The id pattern of `kit.json`. */
-export const KIT_ID = /^[a-z0-9][a-z0-9-]{0,62}$/;
+import { KIT_ID, OPTION_PARAM, type OptionChoice } from '../../shared/index.ts';
 
 export type FramePath = { key: string; slug: string; version: number; relPath: string };
 

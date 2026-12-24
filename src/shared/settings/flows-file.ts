@@ -2,7 +2,7 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { workspaceDir } from '../env/paths.ts';
+import { ownPath, workspaceDir } from '../env/paths.ts';
 import { FLOWS_FILE, type FlowsFile, FlowsFileSchema } from '../values/flows.ts';
 
 const flowsPath = (cwd: string): string => join(workspaceDir(cwd), FLOWS_FILE);
@@ -20,5 +20,5 @@ export function readFlows(cwd: string): FlowsFile {
 
 export function writeFlows(cwd: string, file: FlowsFile): void {
   mkdirSync(workspaceDir(cwd), { recursive: true });
-  writeFileSync(flowsPath(cwd), `${JSON.stringify(file, null, 2)}\n`);
+  writeFileSync(ownPath(flowsPath(cwd)), `${JSON.stringify(file, null, 2)}\n`);
 }

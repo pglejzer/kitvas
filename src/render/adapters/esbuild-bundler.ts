@@ -9,6 +9,7 @@ import type { BuildContext, BuildOptions, BuildResult, Loader, Message, Plugin }
 import {
   type DeclaredResolve,
   loadDep,
+  ownPath,
   type ProjectResolve,
   packageDirFrom,
   pathInside,
@@ -195,7 +196,7 @@ export function createEsbuildBundler({
     if (found === undefined) return undefined;
     const hasPaths = Object.keys(found.paths).length > 0;
     if (found.config === undefined && !hasPaths) return undefined;
-    mkdirSync(dirname(file), { recursive: true });
+    mkdirSync(dirname(ownPath(file)), { recursive: true });
     const config = {
       ...(found.config === undefined ? {} : { extends: found.config }),
       compilerOptions: {
@@ -225,7 +226,9 @@ export function createEsbuildBundler({
     const elsewhere =
       project !== undefined && pathInside(realPath(project), realPath(workingDir)) === undefined;
     return (missing) => ({
-      ...(tsconfig === undefined ? {} : { tsconfig }),
+      // Given none, esbuild would take the nearest tsconfig.json on the way up, a draft's own first,
+      // whose `paths` and `extends` lead anywhere.
+      ...(tsconfig === undefined ? { tsconfigRaw: '{}' } : { tsconfig }),
       absWorkingDir: workingDir,
       bundle: true,
       format: 'iife',
@@ -331,18 +334,19 @@ export function createEsbuildBundler({
 
     session,
 
-    async draftPart({ own, ...input }) {
+    async draftPart({ own, icons, ...input }) {
       const outside = new Set<string>();
       const read = new Set<string>();
-      // What Sass loads for a module's sheet is read by the part too.
+      // What Sass loads for a module's sheet is read by the part too. The sheet is the draft's, so
+      // it loads from `own` alone, not by the project's lookup.
       const sass =
         scss &&
-        (async (file: string, lookup: ScssLookup) => {
-          const result = await scss(file, lookup);
+        (async (file: string) => {
+          const result = await scss(file, { paths: {}, loadPaths: [], own });
           for (const loaded of result.loaded) read.add(loaded);
           return result;
         });
-      const part = await run(input, [draftPartPlugin(own, outside, read)], sass);
+      const part = await run(input, [draftPartPlugin(own, icons, outside, read)], sass);
       // The React every module gets and the way the project's imports are found: the vendor
       // part's code depends on them as much as on its files.
       const { found } = projectLookup(input.project, input.resolve);

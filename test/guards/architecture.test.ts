@@ -5,6 +5,7 @@ import {
   collectSources,
   compileBackViolations,
   compileViolations,
+  doorViolations,
   figmaClientViolations,
   readImports,
   violations,
@@ -133,6 +134,36 @@ test('src/compile imports only src/compile and no package', () => {
   assert.match(found, /src\/shared\/index\.ts: src\/compile imports only src\/compile/);
   assert.match(found, /@angular\/compiler: src\/compile imports no package/);
   assert.match(found, /node:path: src\/compile imports no package/);
+});
+
+test('the door reaches nothing but its short list, through no file on the way either', () => {
+  const read = (path: string, text: string) => readImports(PLUGIN_ROOT, path, text);
+  const good = [
+    read(
+      'src/studio/door/door.ts',
+      "import type { Duplex } from 'node:stream';\nimport { newToken } from '../security/token.ts';\nimport type { DraftStore } from '../../drafts/index.ts';\n",
+    ),
+    read('src/studio/security/token.ts', "import { createHash } from 'node:crypto';\n"),
+  ];
+  assert.deepEqual(doorViolations(good), []);
+  const bad = [
+    read(
+      'src/studio/door/room/room.ts',
+      "import { readFileSync } from 'node:fs';\nimport { names } from '../../../shared/values/names.ts';\nimport { mount } from '../../../../client/studio/page.ts';\n",
+    ),
+    read('src/shared/values/names.ts', "import { openStore } from '../../drafts/index.ts';\n"),
+  ];
+  assert.deepEqual(doorViolations(bad).sort(), [
+    'client/studio/page.ts: the door may not reach it',
+    'src/drafts/index.ts: the door may not reach it',
+    'src/studio/door/room/room.ts -> node:fs: the door may not import it',
+  ]);
+});
+
+test('the real door reaches nothing but its short list', () => {
+  const files = collectSources(PLUGIN_ROOT);
+  assert.ok(files.some((file) => file.path === 'src/studio/door/door.ts'));
+  assert.deepEqual(doorViolations(files), []);
 });
 
 test("the compiler's back end imports nothing from a front end, not even a type", () => {

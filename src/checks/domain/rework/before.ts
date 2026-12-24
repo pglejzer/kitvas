@@ -2,7 +2,7 @@
 // captured, the inventory, the original's problems and the protected list (ADR 0045).
 // The folders sit next to the version folders of the draft, not inside a version.
 
-import { type Zod, z } from '../../../shared/index.ts';
+import { IMAGE_FILE, type Zod, z } from '../../../shared/index.ts';
 import { CHECKS } from '../findings/finding.ts';
 import type { StyleCounts } from '../scan/style-counts.ts';
 import { INVENTORY_KINDS, InventoryItemSchema, PagePictureSchema } from './inventory.ts';
@@ -16,7 +16,7 @@ export const SourceRecordSchema = z.strictObject({
   source: z.enum(['url', 'image', 'figma']),
   url: z.string().nullable(),
   /** File names under `images/`, in the order given. */
-  files: z.array(z.string()),
+  files: z.array(z.string().regex(IMAGE_FILE)),
   capturedAt: z.string(),
   widths: z.array(z.number().int()),
   /** True when a live page was measured, so `problems.json` exists. */

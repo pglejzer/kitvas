@@ -6,6 +6,7 @@
 
 import type { IconName } from '../../../../src/studio/pages/icons/paths.ts';
 import { ACT_WORDS, type ThingAct, type ThingActState } from '../../board/thing-view.ts';
+import { clampToView, toPageBox, toPagePoint } from '../../canvas/page-place.ts';
 import { isMac, shortcutHint } from '../../shell/shortcuts.ts';
 import { icon } from '../../ui/icon.ts';
 import { getPalette } from '../api.ts';
@@ -13,21 +14,14 @@ import { boardEditing } from '../board/board-edit.ts';
 import type { EditorContext } from '../context.ts';
 import { NOTE_EVENT } from '../notes/model.ts';
 import { refOf, sameChosen } from '../select/copies.ts';
-import type { EditorState, Menu } from '../store.ts';
+import { COMMENT_EVENT, type CommentAsked, type EditorState, type Menu } from '../store.ts';
 import { text } from '../texts.ts';
 import { type ActionId, type ActionState, actionsFor, runAction } from './actions.ts';
 import { partTarget } from './list-parts.ts';
 import { itemTarget, LIST_ACTIONS } from './lists.ts';
-import { clampToView, menuSelection, toPageBox, toPagePoint } from './menu-place.ts';
+import { menuSelection } from './menu-place.ts';
 
-export {
-  type Box,
-  clampToView,
-  menuSelection,
-  selectionFor,
-  toPageBox,
-  toPagePoint,
-} from './menu-place.ts';
+export { menuSelection, selectionFor } from './menu-place.ts';
 
 /** One line of the menu as drawn: a label, and the reason when it is off. */
 export type MenuItem = {
@@ -44,6 +38,8 @@ export type MenuItem = {
   group: number;
   /** "Note…" (spec 4d, goal 3): opens the note form of `notes/` (task C). */
   note?: true;
+  /** "Add comment": a comment on the element the menu is for, while the draft is shared. */
+  comment?: true;
   /** An action of the thing the selection is in (Put back, Use, …), run by the board. */
   thing?: ThingAct;
 };
@@ -61,17 +57,25 @@ export const thingItems = (acts: readonly ThingActState[]): MenuItem[] =>
     thing: act,
   }));
 
-/** "Note…", last: a note on the element the menu is for, or on the draft. */
-const noteItem = (): MenuItem => ({
+const lastItem = (label: string, mark: Pick<MenuItem, 'note' | 'comment'>): MenuItem => ({
   action: null,
   tag: null,
-  label: text('menu.note'),
+  label,
   enabled: true,
   reason: null,
   hint: null,
   group: 7,
-  note: true,
+  ...mark,
 });
+
+/**
+ * The last items: "Note…", a note on the element the menu is for or on the draft, and "Add
+ * comment" for an element while the draft is shared (`commenting`).
+ */
+export const lastItems = (id: string | null, commenting: boolean): MenuItem[] => [
+  lastItem(text('menu.note'), { note: true }),
+  ...(commenting && id !== null ? [lastItem(text('comments.add'), { comment: true })] : []),
+];
 
 /** Related actions sit together, with a divider between the groups. */
 const GROUPS: Record<ActionId, number> = {
@@ -106,7 +110,7 @@ const SHORTCUT_OF: Partial<Record<ActionId, string>> = { 'wrap-stack': 'wrap' };
  * The actions drawn with an icon: only those the studio's icons show plainly. Every other item
  * keeps the icon's place empty, so the labels line up.
  */
-export const MENU_ICONS: Partial<Record<ActionId | 'note', IconName>> = {
+export const MENU_ICONS: Partial<Record<ActionId | 'note' | 'comment', IconName>> = {
   delete: 'trash',
   duplicate: 'duplicate',
   copy: 'copy',
@@ -117,11 +121,15 @@ export const MENU_ICONS: Partial<Record<ActionId | 'note', IconName>> = {
   lock: 'lock',
   unlock: 'unlock',
   note: 'note',
+  comment: 'comments',
 };
 
 /** The icon of an item; `null` for an item without one (a component of `replace` among them). */
-export function menuIcon(item: Pick<MenuItem, 'action' | 'note' | 'thing'>): IconName | null {
+export function menuIcon(
+  item: Pick<MenuItem, 'action' | 'note' | 'comment' | 'thing'>,
+): IconName | null {
   if (item.note === true) return MENU_ICONS.note ?? null;
+  if (item.comment === true) return MENU_ICONS.comment ?? null;
   if (item.thing === 'put-back') return 'undo';
   return item.action === null ? null : (MENU_ICONS[item.action] ?? null);
 }
@@ -277,7 +285,8 @@ export function mountMenu(ctx: EditorContext): void {
       button.type = 'button';
       button.className = 'k-menu-item menu-item';
       button.setAttribute('role', 'menuitem');
-      button.dataset.menuItem = item.action ?? item.tag ?? item.thing ?? (item.note ? 'note' : '');
+      button.dataset.menuItem =
+        item.action ?? item.tag ?? item.thing ?? (item.note ? 'note' : 'comment');
       button.tabIndex = -1;
       button.setAttribute('aria-disabled', String(!item.enabled));
       const mark = document.createElement('span');
@@ -321,14 +330,14 @@ export function mountMenu(ctx: EditorContext): void {
     element.style.top = `${at.y}px`;
   }
 
-  /** The actions of the moment as items: a thing's first, "Note…" last. */
+  /** The actions of the moment as items: a thing's first, "Note…" and "Add comment" last. */
   function itemsOf(state: EditorState): MenuItem[] {
     const listItem = itemTarget(state) !== null;
     const part = partTarget(state) !== null;
     const mac = isMac(navigator.platform);
     const actions = menuItems(actionsFor(state), state.hidden.length, mac, listItem, part);
     const thing = thingItems(boardEditing(ctx).thingActs(state.selection));
-    return [...thing, ...actions, noteItem()];
+    return [...thing, ...actions, ...lastItems(state.menu?.id ?? null, state.commenting)];
   }
 
   function show(state: EditorState): void {
@@ -381,6 +390,17 @@ export function mountMenu(ctx: EditorContext): void {
       const id = store.get().menu?.id ?? store.get().selection[0] ?? null;
       close();
       document.dispatchEvent(new CustomEvent(NOTE_EVENT, { detail: { id } }));
+    } else if (item.comment === true) {
+      const menu = store.get().menu;
+      close();
+      // The item is there only while the menu names an element.
+      if (!menu?.id) return;
+      const copy = menu.copy?.item === undefined ? {} : { item: menu.copy.item };
+      const detail: CommentAsked = {
+        element: { id: menu.id, ...copy },
+        at: { x: menu.x, y: menu.y },
+      };
+      document.dispatchEvent(new CustomEvent(COMMENT_EVENT, { detail }));
     } else if (item.tag !== null) {
       close();
       void runAction(ctx, 'replace', { tag: item.tag });

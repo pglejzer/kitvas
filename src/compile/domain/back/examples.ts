@@ -23,7 +23,7 @@ import type { Filled } from './original.ts';
 import { escapeText, NOT_FILLED, originalOf, SCOPE_MARK } from './original.ts';
 import { type Given, partsGiven, partsHeld } from './parts-given.ts';
 import { rowsWritten, withProps } from './rows.ts';
-import { listProp, propsOf, stoodIn } from './stood.ts';
+import { listProp, propsOf, startProps, stoodIn } from './stood.ts';
 import { takesChildren } from './view.ts';
 
 /** The compiler's own examples of one component at most: the judge's time is the limit. */
@@ -38,7 +38,7 @@ export type Example = {
   /**
    * The components the code names: the component, then each part its content is made of, then the
    * part a parent gives it, then each part it stands in when the run held it whole, with what
-   * that part holds beside it, and the components those parts' inputs take.
+   * that part holds beside it, and the components those parts' inputs, or its own, take.
    */
   imports: string[];
   /** The original's HTML, or null with the reason it could not be written. */
@@ -226,8 +226,9 @@ function partsOf({ part, texts, named }: Given, catalog: Catalog): { code: strin
  * (`copyOf`); the code and the mounts stay as the source makes them. A component whose content is
  * made of its parts (`partsHeld`) holds each, at rest, in its slot. One a parent of the package
  * fills with a part (`partsGiven`: three, or the one it cannot start without) holds them in place
- * of its text, each with its own; one that draws them from a definition is given, as the run's
- * mount feeds it, the list of their texts (`listProp`) and what its class starts with; one that
+ * of its text, each with its own, and is given, as the run's mount feeds it, what its class starts
+ * with and the components its inputs take, which stand after it all (`startProps`); one that draws
+ * them from a definition is given the list of their texts too (`listProp`); one that
  * draws rows from definitions holds the rows its run
  * draws, written out in the slots of their outlets (`rowsWritten`). The code of one the run held
  * whole (`Drawn.whole`) stands in the parts its mount stands in, each holding what the run gave it,
@@ -267,6 +268,10 @@ function standingOf(
   const variants = variantsOf(component);
   const copy = catalog.component(name) ?? component;
   const holds = partsHeld(component, all);
+  // The parts a parent gives are laid out by its code: it is given what that code starts with.
+  const fed =
+    byParent === null ? '' : `${listProp(component, byParent.texts)}${startProps(component)}`;
+  const beside = byParent === null ? [] : Object.values(component.stand.refers ?? {});
   // Each part as its own original draws it at rest.
   const rest: Filled = { values: {}, tag: null, children: '', slots: {} };
   const slots = Object.fromEntries(
@@ -290,9 +295,6 @@ function standingOf(
         ? null
         : rowsWritten(component, all, catalog, byParent.texts, shownAs, null);
     const parts = byParent === null || rows !== null ? null : partsOf(byParent, catalog);
-    // Fed the list, its class reads it as it starts: it is given what it starts with too.
-    const list = byParent === null ? '' : listProp(component, byParent.texts);
-    const fed = list === '' ? '' : `${list}${propsOf(component, component.stand.starts ?? {})}`;
     const props = [
       ...(tag === null ? [] : [` tag=${JSON.stringify(tag)}`]),
       // In braces a value is a JavaScript string: a quote or a backslash in it stays the value.
@@ -332,12 +334,13 @@ function standingOf(
     const stood = theirs?.whole ? stoodIn(component, element, shownAs, all, catalog, lead) : null;
     return {
       title,
-      code: stood?.code ?? placed(shownAs, element),
+      code: `${stood?.code ?? placed(shownAs, element)}${beside.map((one) => `<${one} />`).join('')}`,
       imports: [
         name,
         ...holds.map(({ part }) => part.name),
         ...(rows?.imports ?? (byParent === null ? [] : [byParent.part.name])),
         ...(stood?.imports ?? []),
+        ...beside,
       ],
       original: split || original.html === null ? null : placed(shownAs, original.html),
       notCompared: split

@@ -5,7 +5,7 @@
 // element's class rule. Pure: the caller reads the files, the kit and the element ids.
 
 import type { RawFinding } from '../findings/finding.ts';
-import { importFindings, rawControlFindings } from './code.ts';
+import { importFindings, outsideImports, rawControlFindings } from './code.ts';
 import type { IdEntry } from './ids.ts';
 import { sourceRuleFindings } from './source-rules.ts';
 import { codeLines, type SizeToken, styleFindings } from './styles.ts';
@@ -100,6 +100,7 @@ export function liveCodeFindings(input: LiveCodeInput): RawFinding[] {
     if (TSX.test(file)) {
       written.add(file);
       const { helpers, iconPackage } = input;
+      findings.push(...outsideImports({ file, text }));
       findings.push(...importFindings({ file, text, components, helpers, iconPackage }));
       for (const finding of sourceRuleFindings({ file, text })) {
         findings.push({ ...finding, element: elementAt(all, file, finding.line, finding.column) });

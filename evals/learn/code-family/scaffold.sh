@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Makes a project of single-file components that work as families, none of it React (the acme-family fixture:
-# src/components with Field, Control, Bar, Action and Pair), and creates the kitvas workspace. The case asks the
-# skill to write the kit.
+# src/components with Field, Control, Bar, Action and Pair, and the small BarMark the bar draws), with a tiny
+# icon package in node_modules that the action draws one icon of, and creates the kitvas workspace. The case asks
+# the skill to write the kit.
 # Runs in the case workspace. Needs the plugin folder to find scripts/kitvas.ts.
 # The eval gives a scaffold no CLAUDE_PLUGIN_ROOT, so the folder is found from this script's own path.
 set -euo pipefail
@@ -29,5 +30,17 @@ for pkg in react react-dom scheduler; do
     cp -R "$ROOT/node_modules/$pkg" "node_modules/$pkg"
   fi
 done
+
+mkdir -p node_modules/acme-icons
+cat > node_modules/acme-icons/package.json <<'JSON'
+{ "name": "acme-icons", "version": "1.0.0", "license": "MIT" }
+JSON
+cat > node_modules/acme-icons/Check.vue <<'VUE'
+<template>
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <path d="M4 12l5 5L20 6" />
+  </svg>
+</template>
+VUE
 
 node "$ROOT/scripts/kitvas.ts" init --json

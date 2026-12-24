@@ -425,6 +425,54 @@ export const GRID = packageOf(
 );
 
 /**
+ * A sash, a peg and a spare, whose views read no member. Once drawn, the sash puts a span into its
+ * host through the renderer; the peg's start reaches a method that puts an element beside its own
+ * content. The spare's start hook only makes an element: it places none.
+ */
+export const SASH = packageOf(
+  'wd-sash',
+  [
+    "import * as i0 from '@tiny/core';",
+    "import { ElementRef, Renderer2, inject } from '@tiny/core';",
+    declaration(
+      'class TinySash',
+      'Component',
+      drawn('wd-sash', '<div class="wd-sash-body"><ng-content></ng-content></div>'),
+      [
+        '_element = inject(ElementRef);',
+        '_renderer = inject(Renderer2);',
+        'ngAfterViewInit() {',
+        "  const grip = this._renderer.createElement('span');",
+        '  this._renderer.appendChild(this._element.nativeElement, grip);',
+        '}',
+      ],
+    ),
+    declaration(
+      'class TinyPeg',
+      'Component',
+      drawn('wd-peg', '<div class="wd-peg-body"><ng-content></ng-content></div>'),
+      [
+        '_element = inject(ElementRef);',
+        'ngOnInit() {',
+        '  this._pin();',
+        '}',
+        '_pin() {',
+        "  const head = document.createElement('b');",
+        "  this._element.nativeElement.insertAdjacentElement('afterbegin', head);",
+        '}',
+      ],
+    ),
+    declaration(
+      'class TinySpare',
+      'Component',
+      drawn('wd-spare', '<div class="wd-spare-body"><ng-content></ng-content></div>'),
+      ['_made;', 'ngOnInit() {', "  this._made = document.createElement('span');", '}'],
+    ),
+  ],
+  ['TinySash', 'TinyPeg', 'TinySpare'],
+);
+
+/**
  * A dial whose view draws a needle and a mark, and reads none of its members. Once drawn, the dial
  * turns the needle a list view query finds by a token the needle gives as itself, by the needle's
  * own angle. Neither the needle's view nor the mark's reads a member, and no query asks for the mark.

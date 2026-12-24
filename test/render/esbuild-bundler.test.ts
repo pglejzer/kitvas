@@ -493,7 +493,7 @@ test('a draft part takes what it imports from outside its folder from the vendor
   const { bundler, close } = tools();
   try {
     const own = join(project, 'work', 'src');
-    const part = await bundler.draftPart({ ...input(project, PARTS_ENTRY), own });
+    const part = await bundler.draftPart({ ...input(project, PARTS_ENTRY), own, icons: null });
     assert.deepEqual(part.errors, []);
     const named = part.outside.map((file) => `${basename(dirname(file))}/${basename(file)}`);
     assert.deepEqual(named.sort(), ['esm-kit/index.js', 'kit/label.ts', 'react/index.js']);
@@ -607,7 +607,7 @@ test('a draft part run again is refreshed in place: state stays until the hooks 
     const own = join(project, 'work', 'src');
     /** The draft part of the counter as the disk has it now. */
     const draftPart = async () => {
-      const part = await bundler.draftPart({ ...input(project, COUNT_ENTRY), own });
+      const part = await bundler.draftPart({ ...input(project, COUNT_ENTRY), own, icons: null });
       assert.deepEqual(part.errors, []);
       return part;
     };

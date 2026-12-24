@@ -1,7 +1,7 @@
 // The Changes pane's decisions as plain data (plan 18f, task 3): what an entry shows as chips
-// (`size  md -> lg`, the old value struck), the filter All | You | Claude with its counts, how long
-// ago an entry was made, and which icon an entry wears. No DOM and no text for people: the pane
-// draws them and words what has no name of its own.
+// (`size  md -> lg`, the old value struck), the filter All | You | Claude with its counts, and
+// which icon an entry wears. No DOM and no text for people: the pane draws them and words what has
+// no name of its own.
 
 import type { IconName } from '../../../../src/studio/pages/icons/paths.ts';
 import type { ChangeEntry } from '../store.ts';
@@ -61,21 +61,6 @@ export function filterChanges<T extends ChangeEntry>(entries: readonly T[], by: 
 export function countChanges(entries: readonly ChangeEntry[]): Record<ChangeFilter, number> {
   const claude = entries.filter((entry) => entry.by === 'claude').length;
   return { all: entries.length, person: entries.length - claude, claude };
-}
-
-export type Ago = { unit: 'now' | 'min' | 'hour' | 'day'; n: number };
-
-const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
-
-/** How long before `now` something was made: "now", then minutes, hours and days. */
-export function agoOf(at: number, now: number): Ago {
-  const span = Math.max(0, now - at);
-  if (span < MINUTE) return { unit: 'now', n: 0 };
-  if (span < HOUR) return { unit: 'min', n: Math.floor(span / MINUTE) };
-  if (span < DAY) return { unit: 'hour', n: Math.floor(span / HOUR) };
-  return { unit: 'day', n: Math.floor(span / DAY) };
 }
 
 /** The icon of a line's element: a text for a text change, a section for a whole file. */

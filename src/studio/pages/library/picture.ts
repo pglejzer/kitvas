@@ -31,6 +31,24 @@ export const cardPicture = (
   version: number,
 ): CardPicture | null => shotPicture(deps, host, slug, version, CARD_PICTURE.file);
 
+/**
+ * The card picture of `version`, else of the nearest version before it that has one; `null` when
+ * none has. An older one is right for the little screens of the Share window: a version saved and
+ * not checked yet has no picture of its own, and they only have to say which draft it is.
+ */
+export function lastPicture(
+  deps: PictureDeps,
+  host: string,
+  slug: string,
+  version: number,
+): CardPicture | null {
+  for (let at = version; at >= 1; at -= 1) {
+    const picture = cardPicture(deps, host, slug, at);
+    if (picture) return picture;
+  }
+  return null;
+}
+
 /** The address of a section's picture, by the section's component; `null` when it has none. */
 export const sectionPicture = (
   deps: PictureDeps,

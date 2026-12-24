@@ -15,7 +15,7 @@ import { send } from '../http/reply.ts';
 import type { DeniedLog } from '../security/denied-log.ts';
 import { safeSegments } from '../security/file-paths.ts';
 import { frameSiteAllowed } from '../security/request-checks.ts';
-import { frameHeaders } from '../security/response-headers.ts';
+import { frameHeaders, loopback } from '../security/response-headers.ts';
 import { secretMatches } from '../security/token.ts';
 import { checkTransport, requestTarget } from './transport.ts';
 
@@ -102,7 +102,7 @@ function bodyOf(
 }
 
 export function handleFrame(ctx: FrameContext, req: IncomingMessage, res: ServerResponse): void {
-  const headers = frameHeaders(ctx.port);
+  const headers = frameHeaders(loopback(ctx.port));
   const head = req.method === 'HEAD';
   let code: string | undefined;
   res.once('finish', () => ctx.denied?.(req, res.statusCode, code));

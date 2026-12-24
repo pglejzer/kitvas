@@ -17,7 +17,7 @@ const DRAFT: Draft = {
   slug: 'shop',
   title: 'Shop',
   kind: 'screen',
-  kit: { id: 'kitvas-ui', version: '1.7.0', hash: 'a'.repeat(64) },
+  kit: { id: 'kitvas-ui', version: '1.8.0', hash: 'a'.repeat(64) },
   createdAt: '2026-11-22T10:00:00.000Z',
   versions: [
     { number: 1, createdAt: '2026-11-22T10:00:00.000Z' },
@@ -225,6 +225,18 @@ test('the notes button opens the Notes pane and waits hidden for its count', () 
   assert.ok(notes[0].includes('<span class="k-count" data-count></span>'));
 });
 
+test('the comments button opens its pane and waits hidden, on a locked version too', () => {
+  for (const block of [null, 'old'] as const) {
+    const button = /<button type="button" class="k-btn" data-bar-comments[^>]*>.*?<\/button>/.exec(
+      bar({ block }),
+    )?.[0];
+    assert.ok(button, 'the comments are there');
+    assert.ok(button.includes('data-open-pane="comments"'));
+    assert.ok(button.includes(' hidden>'));
+    assert.ok(button.includes('<span class="k-count" data-count></span>'));
+  }
+});
+
 test('More holds Compare and the shortcuts, with the ? key beside them', () => {
   const text = bar();
   const more =
@@ -302,6 +314,21 @@ test('only the latest built version, outside compare, can be edited', () => {
   assert.equal(editBlock({ built: true, version: 2, latest: 2, compare: 1 }), 'compare');
   assert.equal(editBlock({ built: true, version: 1, latest: 2, compare: null }), 'old');
   assert.equal(editBlock({ built: false, version: 2, latest: 2, compare: null }), 'unbuilt');
+});
+
+test('Share stands on every version outside a comparison, before Save version where there is one', () => {
+  const button = `<button type="button" class="k-btn k-btn-line bar-share" data-share-open>${t('studio.share.open')}</button>`;
+  const text = bar();
+  assert.equal(text.split(button).length, 2);
+  assert.ok(text.includes(`${button}<button type="button" class="k-btn" data-edit-unsave`));
+  // Apart from the button the bar at rest is as it was.
+  assert.ok(!text.split(button).join('').includes('share'));
+  for (const block of ['old', 'unbuilt'] as const) {
+    const blocked = bar({ block });
+    assert.equal(blocked.split(button).length, 2, block);
+    assert.ok(blocked.endsWith(`${button}</div></header>`), block);
+  }
+  assert.ok(!bar({ choice: { ...CHOICE, compare: 1 }, block: 'compare' }).includes('share'));
 });
 
 test('a title from a file is escaped', () => {

@@ -6,15 +6,15 @@ To propose one, or to say that you need one of these, open a **Feature** issue a
 
 ## Share a draft and talk it over
 
-Today a draft lives on your machine, in your studio. You would publish a finished version as a page on claude.ai and share the link with the people you work with. They comment on the page, and Claude reads the comments, turns them into notes or a new version, and publishes that version under the same link. The people who comment need neither kitvas nor a design tool.
+Today a link to a draft works only while your studio runs. You would publish a finished version as a page on claude.ai and share the link with the people you work with. They comment on the page, and Claude reads the comments, turns them into notes or a new version, and publishes that version under the same link. The people who comment need neither kitvas nor a design tool.
 
 Nothing leaves your machine until you say yes, as with `/kitvas:handoff figma`. It works only where Claude Code can publish pages to claude.ai, so, like a Figma MCP, it is an optional extra.
 
-## Review a draft together with a link
+## Share from your own domain
 
-Today the studio opens only on your own machine. You would share one draft with a few people, each with a link of their own. They open it in a browser, on a computer or a phone, with nothing to install and no account, and see every change as it happens, yours and your Claude's. They select an element, comment on it, reply and give a thumbs up, and later everyone sees everyone's pointer.
+Each sharing gets a new address from Cloudflare, and Cloudflare can take many minutes to turn it on. You would connect your own domain once, and every sharing would then use one address on it, such as `share.example.com`. That address is always there, so nobody waits for a new one to be turned on.
 
-Guests do not edit and never reach Claude: only you and your Claude session change the files. You see who is in, and you can end one guest's access or the whole sharing at once. The link runs through a free tunnel from your machine, with no kitvas server, so the draft is there for the others only while your studio runs.
+The tunnel stays free, but it needs a domain on Cloudflare and an account there. So it would be an option: without a domain, sharing works as it does now.
 
 ## Ready kits for popular design systems
 

@@ -16,7 +16,7 @@ import {
   type PreviewChange,
 } from '../../channel/edit-protocol.ts';
 import { createCursor } from '../drag/gesture/cursor.ts';
-import { overlayHostStyle } from '../page/overlay-host.ts';
+import { overlayHostStyle } from '../page/overlay/host.ts';
 import { placeRing } from '../page/place.ts';
 import { pageRect } from '../page/rect.ts';
 import { toned } from '../tones/tones.ts';

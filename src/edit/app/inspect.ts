@@ -12,7 +12,12 @@ import {
   kitBreakpoints,
 } from '../../kit/index.ts';
 import { elementIds, readSites } from '../../render/index.ts';
-import { KitvasError, type RowEvidence, type TailwindTheme } from '../../shared/index.ts';
+import {
+  IMAGE_FILE,
+  KitvasError,
+  type RowEvidence,
+  type TailwindTheme,
+} from '../../shared/index.ts';
 import { constantClass } from '../domain/expr/class-start.ts';
 import { constSource } from '../domain/expr/const-source.ts';
 import { wrappedClass } from '../domain/list/item-class.ts';
@@ -28,7 +33,6 @@ import {
 } from '../domain/ops.ts';
 import { elementSpan } from '../domain/structure/subtree.ts';
 import {
-  IMAGE_FILE,
   MAX_IMAGES,
   readRule,
   type Shorthand,

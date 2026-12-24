@@ -8,7 +8,7 @@ export type Answer<T> =
   | { ok: true; status: number; body: T }
   | { ok: false; status: number; code: string | null; detail?: string };
 
-export type Method = 'GET' | 'POST' | 'DELETE';
+export type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
 /** The API path of one draft, the slug encoded. */
 export const draftPath = (slug: string): string => `/api/v1/drafts/${encodeURIComponent(slug)}`;

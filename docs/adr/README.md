@@ -41,14 +41,14 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0032](0032-packages-and-react-from-project.md) | Packages and React from the project | 2026-11-23 | accepted, changed in part by ADR 0092 |
 | [0033](0033-component-styles-in-the-bundle.md) | Component styles in the bundle | 2026-11-23 | accepted, changed in part by ADR 0092 |
 | [0034](0034-tailwind-v4-from-project.md) | Tailwind v4 from the project | 2026-11-23 | accepted, changed in part by ADR 0094 |
-| [0035](0035-written-kits.md) | Written kits: components an agent writes into the kit folder | 2026-11-23 | accepted, changed in part by ADR 0093 |
+| [0035](0035-written-kits.md) | Written kits: components an agent writes into the kit folder | 2026-11-23 | accepted, changed in part by ADR 0178 |
 | [0036](0036-website-scanner.md) | The website scanner | 2026-11-23 | accepted |
 | [0037](0037-look-check.md) | The look check | 2026-11-23 | accepted |
 | [0038](0038-figma-and-mcp-through-the-persons-servers.md) | Figma and other MCPs only through the person's own servers | 2026-11-23 | accepted |
 | [0039](0039-no-any-from-library-types.md) | No `any` from library types | 2026-11-23 | accepted |
 | [0040](0040-studio-address.md) | A studio address people can keep | 2026-11-23 | accepted, changed in part by ADR 0146 |
 | [0041](0041-reading-and-copying-other-tools.md) | Reading and copying other tools | 2026-11-23 | accepted, changed in part by ADR 0089 |
-| [0042](0042-studio-idle-stop.md) | The studio stops when nobody uses it | 2026-11-23 | accepted (owner decision, plan 10) |
+| [0042](0042-studio-idle-stop.md) | The studio stops when nobody uses it | 2026-11-23 | accepted, changed in part by ADR 0176 |
 | [0043](0043-guidelines-with-ids-and-sources.md) | Guidelines with ids and sources | 2026-11-23 | accepted |
 | [0044](0044-page-facts-and-extra-passes.md) | Page facts and extra passes | 2026-11-23 | accepted, changed in part by ADR 0073 |
 | [0045](0045-rework-and-craft-draft-kinds.md) | Rework and craft draft kinds | 2026-11-23 | accepted, changed in part by ADR 0163 |
@@ -126,7 +126,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0119](0119-a-compiled-kit-takes-its-originals-from-the-running-package.md) | A compiled kit takes its originals from the running package | 2026-12-02 | accepted |
 | [0120](0120-the-package-run-opens-what-its-code-opens-and-measures-more.md) | The package's run opens what its code opens, and measures more of each instance | 2026-12-03 | accepted, changed in part by ADR 0121 |
 | [0121](0121-a-copy-draws-what-one-item-of-a-list-holds-and-a-default-its-tag-sets.md) | A copy draws what one item of a list holds, and a default its element's tag sets | 2026-12-03 | accepted, changed in part by ADR 0123 |
-| [0122](0122-a-parent-that-keeps-the-parts-it-is-given-gets-them-in-its-example.md) | A parent that keeps the parts it is given gets them in its example, and its copy reads them from its children | 2026-12-03 | accepted |
+| [0122](0122-a-parent-that-keeps-the-parts-it-is-given-gets-them-in-its-example.md) | A parent that keeps the parts it is given gets them in its example, and its copy reads them from its children | 2026-12-03 | accepted, changed in part by ADR 0179 |
 | [0123](0123-a-copy-draws-what-the-package-s-code-changes-once-drawn.md) | A copy draws what the package's code changes once drawn: a moved element, and a mark on a part's inner element inside its parent | 2026-12-03 | accepted |
 | [0124](0124-a-compiled-copy-carries-its-package-s-own-class-code.md) | A compiled copy carries its package's own class code | 2026-12-03 | accepted, changed in part by ADR 0141 |
 | [0125](0125-carried-copies-find-their-parent-their-parts-and-their-element.md) | Carried copies find their parent, their parts and their element as the framework links them | 2026-12-03 | accepted, changed in part by ADR 0133 |
@@ -179,3 +179,8 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0172](0172-one-maker-for-each-direction-of-a-sketch.md) | One maker for each direction of a sketch | 2026-12-22 | accepted |
 | [0173](0173-a-talk-with-the-ai-in-the-editor.md) | A talk with the AI in the editor, through the session the person has open | 2026-12-22 | accepted (owner decision) |
 | [0174](0174-a-flow-has-a-table-of-addresses.md) | A flow has a table of addresses | 2026-12-22 | accepted (owner decision) |
+| [0175](0175-a-draft-is-not-trusted.md) | A draft is not trusted | 2026-12-23 | accepted (owner decision) |
+| [0176](0176-guests-come-in-by-a-door-of-their-own.md) | Guests come in by a door of their own | 2026-12-23 | accepted (owner decision) |
+| [0177](0177-a-comment-is-a-number-on-the-page.md) | A comment is a number on the page | 2026-12-23 | accepted (owner decision) |
+| [0178](0178-a-written-kit-of-a-tailwind-source-keeps-its-classes.md) | A written kit of a Tailwind source keeps its classes | 2026-12-24 | accepted |
+| [0179](0179-a-part-knows-the-group-it-stands-in.md) | A part knows the group it stands in | 2026-12-24 | accepted |

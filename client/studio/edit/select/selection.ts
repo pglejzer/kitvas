@@ -1,5 +1,6 @@
 // Selection rules of the editor, pure over plain data (plan 13, task F).
 
+import { elementIn } from '../../../../src/shared/values/names.ts';
 import type { TreeNode } from '../../../channel/edit-protocol.ts';
 import { thingOfId } from '../board/board-ops.ts';
 
@@ -90,11 +91,7 @@ export function keptSelection(
 }
 
 /** The tag part of an id: the last path segment after the file stem (`a/B:section/Stack` → `Stack`). */
-export function tagOfId(id: string): string {
-  const path = id.includes(':') ? id.slice(id.indexOf(':') + 1) : id;
-  // `Card.2` is the second Card; `Card.Header` is a part and keeps its name.
-  return path.slice(path.lastIndexOf('/') + 1).replace(/\.\d+$/, '');
-}
+export const tagOfId = (id: string): string => elementIn(id).element;
 
 /**
  * The nodes whose name or tag contains the query (case-insensitive), plus their ancestors so the

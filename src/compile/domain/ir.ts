@@ -100,8 +100,8 @@ export type IrComponent = {
    * members, the text of `components/<Name>.carried.js`, which hands its copy that class, and the
    * components of the package that class's code names (`parts`), whose classes it hands too.
    * `made`: only for one whose copy makes its class though it may answer no member: one whose hooks
-   * write a style on the page, a part such a one may hold, or one a query of a class the copy makes
-   * asks for.
+   * style or add to the page, a part such a one may hold, one that may hold a part whose copy makes
+   * its class, or one a query of a class the copy makes asks for.
    */
   carried?: { members: string[]; text: string; parts: string[]; made?: true };
   /**
@@ -162,7 +162,8 @@ export type IrComponent = {
      * Only for one that stands alone and takes as optional a token a declaration of the package
      * gives whose content query asks for it, or, when its own view draws nothing, that a component
      * taking content gives: that declaration, by name. The run stands it there when alone it draws
-     * nothing.
+     * nothing. What its class holds of it is a state, null at rest, and a copy that makes its class
+     * reads its inputs from the class too.
      */
     holder?: string;
     /**
@@ -301,6 +302,12 @@ export type IrComponent = {
      * sets a member its drawing reads from what that query holds: that component's name.
      */
     asks?: string;
+    /**
+     * Only for a component whose content queries keep every match of a component of the package:
+     * each such component, by name, in the queries' order. It holds three of the first that stands
+     * in it (`keptIn` of `parts-given.ts`).
+     */
+    finds?: string[];
     /**
      * Only for a component whose content query asks for a component of the package and whose code
      * or view reads the template that part's view keeps of its content: that part, by name. It

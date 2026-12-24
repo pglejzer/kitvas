@@ -13,7 +13,7 @@ test('nothing runs: a studio is started and its address returned', async () => {
   assert.deepEqual(await ensureStudio(fake.deps), {
     pid: 7001,
     port: 7001,
-    version: '1.7.0',
+    version: '1.8.0',
     url: 'http://kitvas.localhost:7001',
     started: true,
   });
@@ -39,6 +39,39 @@ test('a studio that ignores its route is ended by force after the wait', async (
   const fake = fakeLifecycle({ running: OLD, stubborn: true });
   await ensureStudio(fake.deps);
   assert.deepEqual(fake.calls, [`shutdown ${PID}`, `kill ${PID}`, `remove ${PID}`, 'spawn 7001']);
+});
+
+test('a studio that answered, but not its stop, is ended by force with its browser', async () => {
+  const running = { ...SAMPLE_STATE, browserPid: 9001 };
+  const fake = fakeLifecycle({ running, alive: [9001] });
+  await stopStudio({ ...fake.deps, shutdown: async () => false });
+  assert.deepEqual(fake.calls, [`kill ${PID}`, 'kill 9001', `remove ${PID}`]);
+});
+
+const notStopped = (error: unknown): boolean =>
+  error instanceof KitvasError && error.code === 'STUDIO_NOT_STOPPED' && error.params.pid === PID;
+
+test('a studio too busy to answer is not ended by force: the stop says so, it stays', async () => {
+  const fake = fakeLifecycle({ running: SAMPLE_STATE, busy: true });
+  await assert.rejects(stopStudio(fake.deps), notStopped);
+  assert.deepEqual(fake.calls, [`shutdown ${PID}`]);
+  assert.equal(fake.current(), SAMPLE_STATE);
+  assert.equal(fake.alive.has(PID), true);
+});
+
+test('a busy studio of another version is not joined by a second one', async () => {
+  const fake = fakeLifecycle({ running: OLD, busy: true });
+  await assert.rejects(ensureStudio(fake.deps), notStopped);
+  assert.deepEqual(fake.calls, [`shutdown ${PID}`]);
+});
+
+test('a busy studio that ends within the wait is stopped', async () => {
+  const fake = fakeLifecycle({ running: SAMPLE_STATE, busy: true });
+  const sleep = async (): Promise<void> => {
+    fake.alive.delete(PID);
+  };
+  assert.equal((await stopStudio({ ...fake.deps, sleep }))?.pid, PID);
+  assert.deepEqual(fake.calls, [`shutdown ${PID}`, `remove ${PID}`]);
 });
 
 test('the file of a studio that does not answer goes; its process is left alone', async () => {

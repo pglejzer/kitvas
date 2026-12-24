@@ -1,7 +1,7 @@
 // The package's own class code carried into the copies of its components. A component's open
 // member its class (or a class it extends) defines without reading anything that cannot be carried
 // is answered by that code in the copy; the copy keeps the measured value for when it fails. One
-// whose hooks write a style on the page carries its class too, as does each part it may hold, and
+// whose hooks style or add to the page carries its class too, as does each part it may hold, and
 // each component a query of a class the copy makes asks for, by its class or a token it gives. What
 // is carried: each class, function and value at a module's top those classes need, from the
 // package and its bases, one file per module (`components/carried/<package>/<module>.js`, kept
@@ -39,7 +39,7 @@ import {
   readsIn,
   type Shaped,
   shapeOf,
-  stylesPage,
+  writesPage,
   writtenIn,
 } from './rewrite.ts';
 import { ID, masked, namesIn } from './script.ts';
@@ -275,13 +275,17 @@ export function carriedOf(
       return key === undefined ? [] : [{ key, name }];
     });
   const answered = components.map((component) => ({ component, members: membersOf(component) }));
-  const styling = (one: IrComponent | undefined): boolean =>
-    one !== undefined && stylesPage(wholeChainOf(one)?.map(({ shaped }) => shaped) ?? []);
+  const writing = (one: IrComponent | undefined): boolean =>
+    one !== undefined && writesPage(wholeChainOf(one)?.map(({ shaped }) => shaped) ?? []);
   // A component is carried for the members its class answers, the directives its view makes, or
-  // the styles its hooks write on the page; so is a part one that does may hold, for its queries.
+  // what its hooks write on the page; so is a part one that does may hold, for its queries,
+  // and what may hold a part whose copy makes its class makes its own, for the part to find it.
   const laid = components.filter(
-    (one) => styling(one) || styling(components.find((by) => by.name === one.stand.holder)),
+    (one) => writing(one) || writing(components.find((by) => by.name === one.stand.holder)),
   );
+  const held = answered.filter((one) => one.members.length > 0 || laid.includes(one.component));
+  const holders = new Set(held.map((one) => one.component.stand.holder));
+  laid.push(...components.filter((one) => holders.has(one.name)));
   // So is a component a query of a class the copy makes asks for, by its class or a token it gives:
   // the query finds its instance where the copy draws it.
   const asked = new Set(
@@ -296,7 +300,7 @@ export function carriedOf(
       ? declaredIn({ shaped: shapedOf(own), text: own.text }, givenIn)
       : [];
   };
-  // The components whose copies make their classes though they may answer no member.
+  // Whose copies make their classes though they may answer no member: holders (in `laid`) too.
   const made = new Set([
     ...laid,
     ...components.filter((one) => [one.name, ...givenBy(one)].some((name) => asked.has(name))),
@@ -466,10 +470,7 @@ export function carriedOf(
   files.push(...sharedFiles(shared));
 
   const byName = new Map(carrying.map(({ component, members }) => [component, members] as const));
-  const placed = (one: IrComponent): Placed => ({
-    name: one.name,
-    path: pathOf(homeOf(one)),
-  });
+  const placed = (one: IrComponent): Placed => ({ name: one.name, path: pathOf(homeOf(one)) });
   return {
     components: components.map((component) => {
       const members = byName.get(component);

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readdirSync, renameSync } from 'node:fs';
+import { readdirSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import {
@@ -9,6 +9,7 @@ import {
 } from '../../../src/drafts/adapters/fs-draft-store.ts';
 import { createDraft, type DraftStore } from '../../../src/drafts/index.ts';
 import { NOW, TINY, tempDrafts } from '../../helpers/draft/drafts.ts';
+import { tempDir } from '../../helpers/tmp.ts';
 
 const HERO = 'v1/src/tsx/sections/Hero.tsx';
 const SCSS = 'v1/src/scss/sections/hero.scss';
@@ -52,6 +53,42 @@ function renamesFailing(fails: (call: number) => boolean): {
   };
   return { io, calls: () => calls };
 }
+
+test('a write through a link is refused and the folder it leads to stays as it was', () => {
+  const { store, root } = shopWith({});
+  const away = tempDir();
+  writeFileSync(join(away, 'kept.txt'), 'kept');
+  // A junction on Windows, which needs no rights; elsewhere the type is ignored.
+  symlinkSync(away, join(root, 'shop', 'v1', 'linked'), 'junction');
+  const refused = { code: 'DRAFT_INVALID' };
+  const through = 'v1/linked/new.txt';
+  assert.throws(() => store.writeText('shop', through, 'x'), refused);
+  assert.throws(() => store.makeDir('shop', 'v1/linked/folder'), refused);
+  assert.throws(() => store.copyDir('shop', 'v1/src', 'v1/linked/src'), refused);
+  assert.throws(
+    () =>
+      store.replaceAll('shop', [
+        { relPath: HERO, text: 'hero 2\n' },
+        { relPath: through, text: 'x' },
+      ]),
+    refused,
+  );
+  assert.deepEqual(readdirSync(away), ['kept.txt']);
+  assert.equal(store.readText('shop', HERO), 'hero 1\n');
+  // A new file in a new folder is no link.
+  store.writeText('shop', 'v1/src/tsx/things/new/A.tsx', 'a');
+  assert.equal(store.readText('shop', 'v1/src/tsx/things/new/A.tsx'), 'a');
+});
+
+test('replaceAll refuses a link planted where it writes a text before the move', () => {
+  const { store, root } = shopWith({});
+  const away = tempDir();
+  symlinkSync(away, join(root, 'shop', `${HERO}${REPLACE_SUFFIX}`), 'junction');
+  assert.throws(() => store.replaceAll('shop', [{ relPath: HERO, text: 'hero 2\n' }]), {
+    code: 'DRAFT_INVALID',
+  });
+  assert.equal(store.readText('shop', HERO), 'hero 1\n');
+});
 
 test('replaceAll with text null removes the file beside the ones it writes', () => {
   const { store, root } = shopWith({});

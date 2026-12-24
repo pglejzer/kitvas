@@ -36,7 +36,7 @@ export function quiet(reference: Pixels, rendered: Pixels, level: number): Pixel
 }
 
 /** Larger images are not decoded: a reference is a component, not a page. */
-export const PIXELS_MAX = 4_000_000;
+export const PIXELS_MAX = 8_000_000;
 
 /** An image as three planes (r, g, b) of 0..255 floats, row by row. */
 type Planes = {

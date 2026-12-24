@@ -52,6 +52,7 @@ import {
   createMapCommand,
   createRequestCommand,
   createReworkCommand,
+  createShareCommand,
   createStudioCommand,
   disposeRenderTools,
   doctorReport,
@@ -90,6 +91,7 @@ import {
 } from './render/index.ts';
 import {
   defaultDepRoots,
+  ownPath,
   PLUGIN_ROOT,
   pluginVersion,
   projectKitsDir,
@@ -105,6 +107,7 @@ import { createSystemBrowser } from './studio/adapters/system-browser.ts';
 import {
   createBuildMemory,
   createLifecycle,
+  createTunnelTool,
   fsWatchPort,
   keepBuildFiles,
   serveProject,
@@ -257,7 +260,7 @@ export function main(argv: string[]): Promise<number> {
     withTools((tools) => kitColors({ ...drawDeps(tools), t }, id, project, theme));
   // The package of a compiled kit, started in one offline page of the check's browser (ADR 0119).
   const starter = (name: string) => join(PLUGIN_ROOT, 'client', 'starters', `${name}.ts`);
-  const makeDir = (path: string) => mkdirSync(path, { recursive: true });
+  const makeDir = (path: string) => mkdirSync(ownPath(path), { recursive: true });
   const reference: PackageReference = {
     run: (request) =>
       withTools((tools) =>
@@ -267,22 +270,15 @@ export function main(argv: string[]): Promise<number> {
         ),
       ),
   };
-  // What `craft new` and `rework new` both need: the page read like `kit scan` reads one, and
-  // the person's images copied into the draft.
+  // For `craft new` and `rework new`: a page read as `kit scan` reads one, images into the draft.
   const startDeps = (project: string, t: Translate) => ({
     drafts: drafts.draftsAt(project),
     kits: kitsAt(project),
     browser: browser(),
     lookup: addresses,
-    readFile: (path: string): Uint8Array | undefined => {
-      try {
-        return readFileSync(path);
-      } catch {
-        return undefined;
-      }
-    },
+    readFile: createNodeHandoffFiles().readBytes,
     writeFile: (path: string, bytes: Uint8Array): void => {
-      mkdirSync(dirname(path), { recursive: true });
+      mkdirSync(dirname(ownPath(path)), { recursive: true });
       writeFileSync(path, bytes);
     },
     now: () => new Date(),
@@ -304,7 +300,7 @@ export function main(argv: string[]): Promise<number> {
     startRework(
       {
         ...startDeps(project, t),
-        remove: (path) => rmSync(path, { recursive: true, force: true }),
+        remove: (path) => rmSync(ownPath(path), { recursive: true, force: true }),
       },
       input,
     );
@@ -364,6 +360,7 @@ export function main(argv: string[]): Promise<number> {
           watch: fsWatchPort(workspaceDir(project)),
         },
         buildMemory,
+        tunnel: createTunnelTool({ dataDir, project, t }),
         // The Insert pane's previews on disk, read on each palette request; jobs make them.
         previews: { read: (kitId) => readPreviews({ kits: projectKits, ...warm }, kitId, project) },
         doctor: () => doctorReport(doctorDeps, { cwd: project, home: homedir(), t }),
@@ -486,6 +483,7 @@ export function main(argv: string[]): Promise<number> {
     createDoctorCommand(doctorDeps),
     createStudioCommand(studio),
     createInboxCommand({ lifecycle: studio.lifecycle }),
+    createShareCommand({ lifecycle: studio.lifecycle }),
     createRequestCommand({ lifecycle: studio.lifecycle }),
     guidelinesCommand,
   ];

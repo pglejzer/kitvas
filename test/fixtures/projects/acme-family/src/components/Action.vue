@@ -1,11 +1,14 @@
 <script lang="ts">
+import CheckIcon from 'acme-icons/Check.vue';
+
 export default {
   name: 'AcmeAction',
+  components: { CheckIcon },
 };
 </script>
 
 <template>
-  <button class="action" type="button"><slot /></button>
+  <button class="action" type="button"><CheckIcon /> <slot /></button>
 </template>
 
 <style lang="scss" scoped>

@@ -21,6 +21,8 @@ export type Box = Point & Size;
  */
 export type Pad = { x: number; top: number; bottom: number };
 export const PAD: Pad = { x: 32, top: 64, bottom: 80 };
+/** For a draft shown in a phone's own size: it reaches the edges, and no pill floats over it. */
+export const NO_PAD: Pad = { x: 0, top: 0, bottom: 0 };
 
 /**
  * A zoom inside the range; a bad number is 100 %. Kept to a hundredth of a percent, so the small

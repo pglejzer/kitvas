@@ -9,6 +9,7 @@
 
 import { BOARD_FILE } from '../../../../src/shared/values/board.ts';
 import type { CanvasStudioMessage, FrameBox } from '../../../channel/canvas-protocol.ts';
+import { toPageBox } from '../../canvas/page-place.ts';
 import { type Frame, frameMessage } from '../../frames.ts';
 import { lens } from '../../lens/lens.ts';
 import { isMac } from '../../shell/shortcuts.ts';
@@ -21,7 +22,6 @@ import { boardEditing } from '../board/board-edit.ts';
 import { thingOfId } from '../board/board-ops.ts';
 import type { EditorContext } from '../context.ts';
 import type { EditorState } from '../store.ts';
-import { toPageBox } from '../structure/menu-place.ts';
 import { barModel, createActionBar } from './action-bar.ts';
 import { type AnchorTarget, anchorTargets, createAnchor, type HoldReason } from './anchor.ts';
 import { clipBox, type PageBox, placeBar } from './place.ts';

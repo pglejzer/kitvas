@@ -98,9 +98,10 @@ export type CanvasFrameMessage = Head &
     | { type: 'located'; request: number; box: FrameBox | null }
     /**
      * The page in the frame scrolled; `ratio` 0 is the top, 1 the bottom (compare scrolls both),
-     * and `anchor` the section at the top of the view, when the view meets one.
+     * and `anchor` the section at the top of the view, when the view meets one. `hand`: the
+     * person moved it, by a wheel, a finger, a key or a press on a link to a place on the page.
      */
-    | { type: 'scrolled'; ratio: number; anchor?: SectionAnchor }
+    | { type: 'scrolled'; ratio: number; anchor?: SectionAnchor; hand?: true }
     /** The answer to `sections`: the section roots the view meets, each box cut to the view. */
     | { type: 'section-boxes'; request: number; boxes: { id: string; box: FrameBox }[] }
   );
@@ -155,7 +156,8 @@ const isRatio = (value: unknown): value is number =>
 const isShellKey = (value: unknown): value is ShellKey =>
   typeof value === 'string' && (SHELL_KEYS as readonly string[]).includes(value);
 
-function frameBox(value: unknown): FrameBox | null | undefined {
+/** A box as a message carries it: `null` for none, `undefined` for one that is no box. */
+export function frameBox(value: unknown): FrameBox | null | undefined {
   if (value === null) return null;
   if (!isObject(value)) return undefined;
   const { x, y, width, height } = value;
@@ -211,7 +213,8 @@ export function parseCanvasFrame(message: Loose, channel: string): CanvasFrameMe
     case 'scrolled': {
       const anchor = anchorField(message.anchor);
       if (!isRatio(message.ratio) || !anchor) return undefined;
-      return { ...head, type: 'scrolled', ratio: message.ratio, ...anchor };
+      const hand = message.hand === true ? { hand: true as const } : {};
+      return { ...head, type: 'scrolled', ratio: message.ratio, ...anchor, ...hand };
     }
     case 'section-boxes': {
       const { request } = message;

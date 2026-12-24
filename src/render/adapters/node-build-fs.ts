@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import {
   copyFileSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -12,6 +13,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
+import { ownPath } from '../../shared/index.ts';
 import type { BuildFs } from '../ports/build-fs.ts';
 
 /** A file as it stood when its digest was taken: the same one again needs no read. */
@@ -25,6 +27,19 @@ function listFiles(dir: string): string[] {
     .sort();
 }
 
+const isLink = (path: string): boolean => lstatSync(path).isSymbolicLink();
+
+function linkIn(dir: string): string | undefined {
+  if (isLink(dir)) return dir;
+  return (
+    readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isSymbolicLink())
+      .map((entry) => join(entry.parentPath, entry.name))
+      // A listing on Windows also calls a cloud drive's file a link.
+      .find(isLink)
+  );
+}
+
 export function createNodeBuildFs(): BuildFs {
   // A build's key reads every file of the kit and of kitvas's runtime, and they rarely change:
   // reading them all again for each edit's build is most of its wait on a disk that is scanned.
@@ -32,6 +47,7 @@ export function createNodeBuildFs(): BuildFs {
   return {
     exists: (path) => existsSync(path),
     listFiles,
+    linkIn,
     readBytes: (file) => readFileSync(file),
     digest(file) {
       const stat = statSync(file, { throwIfNoEntry: false });
@@ -46,20 +62,22 @@ export function createNodeBuildFs(): BuildFs {
     },
     readText: (file) => (existsSync(file) ? readFileSync(file, 'utf8') : undefined),
     writeText(file, text) {
-      mkdirSync(dirname(file), { recursive: true });
+      mkdirSync(dirname(ownPath(file)), { recursive: true });
       writeFileSync(file, text);
     },
     remove(path) {
-      rmSync(path, { recursive: true, force: true });
+      rmSync(ownPath(path), { recursive: true, force: true });
     },
     syncDir(from, to) {
+      // Before the listings, so nothing of a linked folder is listed.
+      ownPath(to);
       const wanted = listFiles(from);
       for (const name of wanted) {
         const target = join(to, name);
         try {
           const bytes = readFileSync(join(from, name));
           if (existsSync(target) && readFileSync(target).equals(bytes)) continue;
-          mkdirSync(dirname(target), { recursive: true });
+          mkdirSync(dirname(ownPath(target)), { recursive: true });
           writeFileSync(target, bytes);
         } catch (error) {
           // A file another process removed since the listing is gone, as it is in the source.
@@ -73,7 +91,7 @@ export function createNodeBuildFs(): BuildFs {
     },
     copyFile(from, to) {
       if (!existsSync(from)) return;
-      mkdirSync(dirname(to), { recursive: true });
+      mkdirSync(dirname(ownPath(to)), { recursive: true });
       copyFileSync(from, to);
     },
   };

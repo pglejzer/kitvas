@@ -7,6 +7,7 @@ import { FAVICON, logo } from './brand/logo.ts';
 import { type Html, html, trusted } from './html.ts';
 import { iconSprite } from './icons/icon.ts';
 import { pausedView } from './paused.ts';
+import { shareTexts } from './share/share-texts.ts';
 import { type Skin, skinCss, skinView } from './skin.ts';
 import { viewButton, viewPopover } from './view-settings.ts';
 
@@ -80,6 +81,7 @@ export function page(input: PageFrame): string {
 ${iconSprite()}
 ${links}
 ${input.body}
+${input.nav ? shareTexts({ t: input.nav.t, nonce: input.nonce }) : ''}
 ${input.nav ? viewPopover(input.nav.t, view) : ''}
 ${input.nav ? pausedView(input.nav.t) : ''}
 </body>

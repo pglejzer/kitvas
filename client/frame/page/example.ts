@@ -18,6 +18,7 @@ import {
   THEME_OPTION,
 } from '../../../src/shared/values/options.ts';
 import { type FrameMessage, MAX_SIZE, readHash } from '../../channel/protocol.ts';
+import { studioOrigin } from '../../channel/studio-origin.ts';
 import { settle } from './measure.ts';
 import { createChoices } from './options.ts';
 import { createThemeSwitch, type ThemeAttributes } from './theme-attributes.ts';
@@ -198,9 +199,7 @@ export function startExample({ keys, render, themes }: ExampleInput): void {
 
   const { channel } = link;
   const studio = window.parent;
-  // The studio and the prototype origin share the host name; only the port differs. `URL` writes
-  // it the way `event.origin` does (no `:80`).
-  const studioOrigin = new URL(`http://${location.hostname}:${link.studioPort}`).origin;
+  const origin = studioOrigin(location, link.studioPort);
   const report = (): void => {
     const message: FrameMessage = {
       kitvas: 1,
@@ -209,7 +208,7 @@ export function startExample({ keys, render, themes }: ExampleInput): void {
       shown,
       height: measureHeight(),
     };
-    studio.postMessage(message, studioOrigin);
+    studio.postMessage(message, origin);
   };
 
   // `render` has committed the example by now.

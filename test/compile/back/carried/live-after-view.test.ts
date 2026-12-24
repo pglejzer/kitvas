@@ -1,7 +1,8 @@
 // What the framework does as a class's view is drawn, in a real page: it calls the class's check
-// of its view after its start hook, and it fills the class's view queries, whatever draws the
-// element they name, before it calls the class's after-view-init hook. Needs Chrome, Edge or
-// Chromium; skips when none starts. The packages, the classes and their names are invented.
+// of its view after its start hook and again after each later drawing, and it fills the class's
+// view queries, whatever draws the element they name, before it calls the class's after-view-init
+// hook. Needs Chrome, Edge or Chromium; skips when none starts. The packages, the classes and their
+// names are invented.
 
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -64,7 +65,7 @@ async function drawnOf(
 ): Promise<string> {
   const head = [
     "import * as i0 from '@tiny/core';",
-    "import { ElementRef, contentChild, inject } from '@tiny/core';",
+    "import { ChangeDetectorRef, ElementRef, contentChild, inject, signal } from '@tiny/core';",
     ...lines,
   ];
   const compiled = describeIr(irOfPackage(packageOf('wd-after', head, exported)), noValues);
@@ -96,6 +97,52 @@ test('a class whose check of its view sets an attribute on its host has it on th
     'TinyLamp',
   );
   assert.match(lamp, /<wd-lamp[^>]* data-checked="yes"/, lamp);
+});
+
+// Failed while the two checks ran only as the class started: what a later one writes was lost.
+test("a class's checks run again after each later drawing, once it has started, and a signal they write anew draws nothing", async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const meter = await drawnOf(
+    page,
+    [
+      declaration(
+        'class TinyMeter',
+        'Component',
+        drawn('wd-meter', '<i class="wd-meter-in" [attr.data-at]="_at()"></i>'),
+        [
+          '_host = inject(ElementRef).nativeElement;',
+          '_redraw = inject(ChangeDetectorRef);',
+          '_seen = signal(undefined);',
+          "_level = 'low';",
+          '_calls = [];',
+          'ngAfterViewInit() {',
+          "  this._calls.push('init');",
+          '  setTimeout(() => {',
+          "    this._level = 'high';",
+          '    this._redraw.markForCheck();',
+          '  }, 20);',
+          '}',
+          'ngAfterContentChecked() {',
+          "  this._host.setAttribute('data-level', this._level);",
+          '}',
+          'ngAfterViewChecked() {',
+          "  this._calls.push('checked');",
+          "  this._host.setAttribute('data-calls', this._calls.join(' '));",
+          '  this._seen.set({ level: this._level });',
+          '}',
+          ...AT,
+        ],
+      ),
+    ],
+    ['TinyMeter'],
+    'TinyMeter',
+  );
+  assert.match(meter, /<wd-meter[^>]* data-level="high"/, meter);
+  const calls = /data-calls="([^"]*)"/.exec(meter)?.[1]?.split(' ') ?? [];
+  // None before the class started, and no drawing without end.
+  assert.deepEqual(calls.slice(0, 2), ['init', 'checked'], meter);
+  assert.ok(calls.length < 10, meter);
 });
 
 test('the check of its view that a base class declares calls what the class it extends overrides', async (t) => {

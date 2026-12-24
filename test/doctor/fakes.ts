@@ -91,12 +91,12 @@ export function healthy(
   machine.files.set(join(PLUGIN, 'package.json'), '{"engines":{"node":"^24.24.0 || >=26.15.1"}}');
   machine.files.set(
     join(PLUGIN, '.claude-plugin', 'plugin.json'),
-    '{"name":"kitvas","version":"1.7.0"}',
+    '{"name":"kitvas","version":"1.8.0"}',
   );
   const input: DoctorInput = {
     t: fakeT,
     now: new Date('2026-11-24T12:00:00Z'),
-    version: '1.7.0',
+    version: '1.8.0',
     nodeVersion: 'v26.15.1',
     home: '/home/ada',
     project: '/project',
@@ -108,7 +108,7 @@ export function healthy(
     settings: () => SETTINGS,
     kit: (settings) => ({
       id: settings.kit,
-      version: '1.7.0',
+      version: '1.8.0',
       source: 'builtin',
       issues: 0,
       stale: undefined,

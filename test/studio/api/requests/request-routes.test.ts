@@ -26,7 +26,7 @@ const TOOL = { id: 'some-tool-1', name: 'Some tool', picksModel: true };
 const AI = { model: 'sonnet', effort: 'medium' };
 type NextAnswer = { held: boolean; request: RequestContext | null; stopped: string[] };
 
-const BASE = { id: 'kitvas-ui', version: '1.7.0', hash: 'b'.repeat(64) };
+const BASE = { id: 'kitvas-ui', version: '1.8.0', hash: 'b'.repeat(64) };
 const TSX_FILE = 'src/tsx/sections/Pricing.tsx';
 const STACK = 'sections/Pricing:section/Stack';
 const TEXT = 'sections/Pricing:section/Stack/Text';

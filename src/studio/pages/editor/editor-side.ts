@@ -1,5 +1,5 @@
 // The editor screen's sides (plan 15, C4; plan 18, task A, C8). On the left a rail of icons, one
-// per pane of the left panel (Drafts, Screens, Layers, Insert, Why, Notes), the fold at its end;
+// per pane of the left panel (Drafts, Screens, Layers, Insert, Why, Notes, Comments), the fold at its end;
 // the panel shows one pane at a time. On the right a row of tabs over the right panel's panes, a fold
 // button, and the rail the panel folds to. A grip on each panel's inner edge. Every pane host is a
 // column that fills its panel and never scrolls itself; what it holds scrolls in one `.k-scroll`.
@@ -74,7 +74,10 @@ function rightPane(id: string, region: Html, shown: boolean, content: Html | str
 }
 
 function railButton(pane: RailPane): Html {
-  return html`<button type="button" class="k-icon-btn rail-btn" data-rail-tab="${pane.id}" id="editor-rail-${pane.id}" aria-controls="editor-pane-${pane.id}" aria-pressed="false" aria-label="${pane.label}" title="${pane.label}">${icon(pane.icon)}</button>`;
+  // Comments carry a count, and their button waits hidden for a sharing or a first comment.
+  const comments = pane.id === 'comments';
+  const count = comments ? html`<span class="k-count" data-count></span>` : '';
+  return html`<button type="button" class="k-icon-btn rail-btn" data-rail-tab="${pane.id}" id="editor-rail-${pane.id}" aria-controls="editor-pane-${pane.id}" aria-pressed="false" aria-label="${pane.label}" title="${pane.label}"${comments ? HIDDEN : ''}>${icon(pane.icon)}${count}</button>`;
 }
 
 type LeftPanes = {
@@ -84,6 +87,7 @@ type LeftPanes = {
   insert: RailPane;
   why: RailPane;
   notes: RailPane;
+  comments: RailPane;
 };
 
 /** The left panel's panes, in the rail's order (C8): the Layers host names no region itself. */
@@ -102,6 +106,7 @@ function leftPanes(t: Translate): LeftPanes {
     // Stage 4d (plan 17, task E): the reasons of each section.
     why: pane('why', 'why', ' data-edit="why"'),
     notes: pane('notes', 'note', ' data-edit="notes"'),
+    comments: pane('comments', 'comments', ' data-comments'),
   };
 }
 
@@ -116,14 +121,14 @@ export function rail(t: Translate): Html {
 }
 
 /**
- * Drafts, Screens, Layers, Insert, Why and Notes. Layers holds the tree and, under it, the Versions list
+ * Drafts, Screens, Layers, Insert, Why, Notes and Comments. Layers holds the tree and, under it, the Versions list
  * (`[data-timeline]`, filled by `client/studio/edit/timeline/`); never while comparing, as
  * compare has a card per version already.
  */
 export function leftSide(input: SidesInput): Html {
   const { t } = input;
   const note = input.locked ?? '';
-  const { drafts, screens, layers, insert, why, notes } = leftPanes(t);
+  const { drafts, screens, layers, insert, why, notes, comments } = leftPanes(t);
   const versions = input.timeline
     ? html`<div class="pane-versions" data-timeline role="group" aria-label="${t('studio.edit.timeline.label')}" hidden></div>`
     : '';
@@ -135,6 +140,7 @@ export function leftSide(input: SidesInput): Html {
     leftPane(insert, false, note),
     leftPane(why, false, note),
     leftPane(notes, false, ''),
+    leftPane(comments, false, ''),
   ];
   return html`<aside class="k-island side-panel" data-side="left" id="editor-side-left" aria-label="${t('studio.edit.shell.left')}" data-folded>${panes}</aside>`;
 }

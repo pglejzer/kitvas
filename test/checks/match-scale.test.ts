@@ -25,15 +25,15 @@ test('a page of 1280 x 9,000 and a reference of 1280 x 3,000 are scaled by one f
   ];
   const scale = matchScale(sizes, PIXELS_MAX);
   assert.ok(scale < 1);
-  // The taller image decides: sqrt(4,000,000 / 11,520,000) = 0.589.
-  assert.ok(scale > 0.58 && scale <= 0.5893, String(scale));
+  // The taller image decides: sqrt(8,000,000 / 11,520,000) = 0.8333.
+  assert.ok(scale > 0.82 && scale <= 0.8334, String(scale));
   for (const size of sizes) assert.ok(area(size, scale) <= PIXELS_MAX, size.join(' x '));
   assert.equal(matchScale(sizes, PIXELS_MAX), scale);
 });
 
 test('images that already fit are not scaled', () => {
   assert.equal(matchScale([[1280, 3000]], PIXELS_MAX), 1);
-  assert.equal(matchScale([[1280, 3125]], PIXELS_MAX), 1);
+  assert.equal(matchScale([[1280, 6250]], PIXELS_MAX), 1);
   const phone: [number, number][] = [
     [390, 844],
     [390, 900],
@@ -43,9 +43,9 @@ test('images that already fit are not scaled', () => {
 
 test('the factor leaves each image with no more pixels than the limit, whatever its size', () => {
   const sizes: [number, number][] = [
-    [1280, 4000],
-    [1281, 3126],
-    [1919, 2085],
+    [1280, 8000],
+    [1281, 6246],
+    [1919, 4169],
     [390, 20_000],
     [3, 3_000_000],
     [10_000, 10_000],

@@ -208,6 +208,51 @@ test('text a use moved out of a clipping box overlaps nothing', { timeout: TEST_
   assert.deepEqual(reads.find((read) => read.name === 'Move slide')?.overlapping, []);
 });
 
+test('text that scrolling alone moved apart, or that a closed details no longer draws, is no new overlap', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const reads = await withFixture('press-layers.html', readsOf);
+  if (reads === undefined) return t.skip(NO_BROWSER);
+  // At 390 x 844, in page px. The first use closes the details, so all below it moves up by 20.
+  // - `Shipping` closes the details: its text is drawn no more and keeps a box at 60..80, where the
+  //   paragraph after the details now stands.
+  // - `Save for later` (984..1014) scrolls the page to 170: the link of the sticky bar (170..210)
+  //   stands over the paragraph at 180..200.
+  // - `Pick one`, the last in a list 100 high, scrolls that list by 230: the rows scrolled out of its
+  //   view keep boxes over the text above the list and over the button above that.
+  assert.deepEqual(
+    reads.map((read) => [read.name, read.effect, read.overlapping]),
+    [
+      ['Shipping', 'own', []],
+      ['Save for later', 'own', []],
+      ['Pick one', 'own', []],
+    ],
+  );
+});
+
+test('text behind a panel a use made full screen is no new overlap; text pulled over its own layer is', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const seen = await withFixture('press-full.html', async (page, facts) => ({
+    reads: await readsOf(page, facts),
+    upper: indexOf(facts, 'upper'),
+    lower: indexOf(facts, 'lower'),
+  }));
+  if (seen === undefined) return t.skip(NO_BROWSER);
+  // At 390 x 844, in page px: heading 0..20, intro 20..40, upper 40..60, lower 60..80, `Pull up`
+  // 80..110, then the panel: its text 110..130 and `Full screen` 130..160.
+  // - `Pull up` moves the lower paragraph up by 20, to 40..60, onto the upper one.
+  // - `Full screen` puts the panel's text at 0..20, over the heading, and its button at 20..50,
+  //   over the paragraphs, all behind the opaque panel.
+  assert.deepEqual(
+    seen.reads.map((read) => [read.name, read.effect, read.overlapping]),
+    [
+      ['Pull up', 'page', [[seen.upper, seen.lower]]],
+      ['Full screen', 'page', []],
+    ],
+  );
+});
+
 test('a dialog marked by its role is closed before the next use, so a later menu is not covered', {
   timeout: TEST_MS,
 }, async (t) => {

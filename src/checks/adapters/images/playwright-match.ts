@@ -7,6 +7,7 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { ownPath } from '../../../shared/index.ts';
 import { matchScale, pngSize } from '../../domain/kit/match-scale.ts';
 import { SCAN_TIMEOUT_MS } from '../../domain/scan/scan-facts.ts';
 import type { Match, MatchReport } from '../../ports/browser.ts';
@@ -145,7 +146,7 @@ export async function matchRendered(
   const taken = await shoot(browser, input);
   if (taken.state !== 'shot') return taken;
   try {
-    mkdirSync(dirname(input.shot), { recursive: true });
+    mkdirSync(dirname(ownPath(input.shot)), { recursive: true });
     writeFileSync(input.shot, taken.bytes);
   } catch {
     return failed(PROBLEMS.unwritten('the screenshot'));

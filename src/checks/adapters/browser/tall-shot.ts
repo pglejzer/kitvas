@@ -5,6 +5,7 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { ownPath } from '../../../shared/index.ts';
 import type { Box, FactNode } from '../../domain/page/facts.ts';
 import { stackPngs } from './png-stack.ts';
 import { STILL } from './still.ts';
@@ -59,17 +60,17 @@ export async function takeSectionShots(
   const parts = join(folder, '..', 'parts');
   for (const [name, [x, y, w, h]] of sectionBoxes(nodes)) {
     const stem = `${name}-${width}`;
-    mkdirSync(folder, { recursive: true });
+    mkdirSync(ownPath(folder), { recursive: true });
     for (let top = 0, number = 1; top < h; top += PART_HEIGHT, number += 1) {
       const clip = { x, y: y + top, width: w, height: Math.min(PART_HEIGHT, h - top) };
       const bytes = await page.screenshot({ fullPage: true, clip, style: STILL });
       if (number === 1) {
-        writeFileSync(join(folder, `${stem}.png`), bytes);
+        writeFileSync(ownPath(join(folder, `${stem}.png`)), bytes);
         continue;
       }
-      mkdirSync(parts, { recursive: true });
+      mkdirSync(ownPath(parts), { recursive: true });
       const index = String(number).padStart(2, '0');
-      writeFileSync(join(parts, `${stem}.part${index}.png`), bytes);
+      writeFileSync(ownPath(join(parts, `${stem}.part${index}.png`)), bytes);
     }
   }
 }
@@ -85,16 +86,16 @@ export async function wholeShot(page: Page, options: ShotOptions = {}): Promise<
 export async function takeShot(page: Page, file: string, options: ShotOptions = {}): Promise<void> {
   const height = await page.evaluate(documentHeight);
   if (height <= PART_HEIGHT) {
-    await page.screenshot({ path: file, fullPage: true, style: STILL, ...options });
+    await page.screenshot({ path: ownPath(file), fullPage: true, style: STILL, ...options });
     return;
   }
   const parts = await partsOf(page, height, options);
   const folder = join(dirname(file), 'parts');
   const stem = basename(file, '.png');
-  mkdirSync(folder, { recursive: true });
+  mkdirSync(ownPath(folder), { recursive: true });
   for (const [index, part] of parts.entries()) {
     const number = String(index + 1).padStart(2, '0');
-    writeFileSync(join(folder, `${stem}.part${number}.png`), part);
+    writeFileSync(ownPath(join(folder, `${stem}.part${number}.png`)), part);
   }
-  writeFileSync(file, stackPngs(parts));
+  writeFileSync(ownPath(file), stackPngs(parts));
 }

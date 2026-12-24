@@ -26,7 +26,7 @@ function list(options: Options = {}): string {
       t,
       skin: '/* skin */',
       frame: { port: 5001, key: 'k3y' },
-      version: '1.7.0',
+      version: '1.8.0',
       projectKit: () => projectKit,
     },
     { query: new URLSearchParams(query), host: '127.0.0.1:5000', nonce: 'N0nce' },

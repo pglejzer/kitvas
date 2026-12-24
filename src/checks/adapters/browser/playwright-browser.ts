@@ -6,6 +6,7 @@ import {
   KitvasError,
   loadDep,
   OPTION_PARAM,
+  ownPath,
   pageAddress,
   resolveDep,
 } from '../../../shared/index.ts';
@@ -31,7 +32,7 @@ import { cardPicture, sectionPictures, writePictures } from './card-picture.ts';
 import { consoleLine } from './console-line.ts';
 import { answerFromDisk, buildOf, onMissing, openPage, serveFrom } from './disk-pages.ts';
 import { keepPages } from './kept-pages.ts';
-import { BROWSER_ARGS } from './launch-args.ts';
+import { BROWSER_ARGS, CHROMIUM_SANDBOX, NO_HOSTS } from './launch-args.ts';
 import { PAGE_HOST, startPageServer } from './page-server.ts';
 import { inspectPage } from './playwright-inspect.ts';
 import { prepare } from './prepare.ts';
@@ -223,6 +224,9 @@ function createSession(
         });
         page.on('pageerror', (error) => report.pageErrors.push(error.message));
         page.on('requestfailed', (request) => {
+          // A draft brings no font and no sheet: they are its kit's, the studio draws the page
+          // without the web's ones too, and nothing in the draft could mend them.
+          if (['font', 'stylesheet'].includes(request.resourceType())) return;
           report.failedRequests.push({
             url: request.url(),
             reason: request.failure()?.errorText ?? '',
@@ -257,7 +261,7 @@ function createSession(
         report.violations = axe.violations;
         report.contrastUnsure = axe.unsure;
         if (screenshot !== null) {
-          mkdirSync(dirname(screenshot), { recursive: true });
+          mkdirSync(dirname(ownPath(screenshot)), { recursive: true });
           await takeShot(page, screenshot);
           report.shot = true;
         }
@@ -321,7 +325,7 @@ export function createPlaywrightBrowser({
   shared,
 }: PlaywrightOptions): Browser {
   return {
-    async open() {
+    async open(reach) {
       // playwright-core reads this once, when it is loaded.
       process.env.PLAYWRIGHT_BROWSERS_PATH = browsersDir;
       const { chromium } = await loadDep<Playwright>('playwright-core', roots);
@@ -337,10 +341,15 @@ export function createPlaywrightBrowser({
       }
       // A browser of our own reaches the page address at the page server, by a host rule.
       const server = await startPageServer();
-      const pages = `--host-resolver-rules=MAP ${PAGE_HOST} 127.0.0.1:${server.port}`;
+      const pages = `MAP ${PAGE_HOST} 127.0.0.1:${server.port}`;
+      const hosts = `--host-resolver-rules=${reach === 'web' ? pages : `${pages},${NO_HOSTS}`}`;
       for (const { name, channel } of CANDIDATES) {
         try {
-          const options = { headless: true, args: [...BROWSER_ARGS, pages] };
+          const options = {
+            headless: true,
+            args: [...BROWSER_ARGS, hosts],
+            chromiumSandbox: CHROMIUM_SANDBOX,
+          };
           const browser = await chromium.launch(channel ? { ...options, channel } : options);
           serveFrom(browser, server);
           // The server ends with the browser, however the browser ends.

@@ -9,6 +9,7 @@ import {
   type ScenePlayed,
   type Survey,
   type SurveyReport,
+  type TypeChecker,
   type Visit,
 } from '../../../src/checks/index.ts';
 import { createFolderKitStore } from '../../../src/kit/adapters/folder-store.ts';
@@ -20,7 +21,7 @@ import { renderTools, writeShopSections } from './render.ts';
 export const t = createTranslator(loadMessages(join(PLUGIN_ROOT, 'locales'), 'en'));
 
 /** A `shop` draft with its sections written, checked with the real tools. */
-export function checkShop(options: { browser?: Browser } = {}) {
+export function checkShop(options: { browser?: Browser; types?: TypeChecker } = {}) {
   const { store, root } = shopDraft();
   const dir = join(root, 'shop');
   writeShopSections(dir);

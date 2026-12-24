@@ -129,6 +129,17 @@ function insideOf(
   return { inside: null, around: [] };
 }
 
+/** Where `declared` stands among `all`, and the one that may hold it when it stands in none. */
+export function placeOf(declared: Declared, all: readonly Declared[]) {
+  const placed = drawnIn(declared, insideOf(declared, all), all);
+  const host = all.find((one) => one.className === placed.inside);
+  // One that draws the template it would stand on there stands within that part, which draws it.
+  const within = drawsItsTemplate(declared, host, all) ? placed.inside : null;
+  const inside = within === null ? placed.inside : null;
+  const holder = inside === null ? holderOf(declared, all) : null;
+  return { inside, around: placed.around, within, holder };
+}
+
 /**
  * The boolean input of `parent` its code reads where it draws the template `declared` stands on:
  * the first one read after the content query that asks for what `declared` gives, in the statement
@@ -266,15 +277,15 @@ const ASSIGNED = /\bthis\.([\w$]+) = ([^;]+);/g;
 function askedParts(
   declared: Declared,
   all: readonly Declared[],
-): { query: string; part: Declared }[] {
-  return declared.queries.flatMap(({ name, predicate }) => {
+): { query: string; first: boolean; part: Declared }[] {
+  return declared.queries.flatMap(({ name, first, predicate }) => {
     const part = all.find(
       (one) =>
         one.kind === 'component' &&
         one.className !== declared.className &&
         one.className === predicate,
     );
-    return part === undefined ? [] : [{ query: name, part }];
+    return part === undefined ? [] : [{ query: name, first, part }];
   });
 }
 
@@ -437,18 +448,15 @@ export function standOf(
     ...startsOf(declared, declarations, thrown),
   };
   const asks = asksOf(declared, all, read);
+  const every = askedParts(declared, all).filter(({ first }) => !first);
+  const finds = every.map(({ part }) => part.className);
   const queried = queriedOf(declared, all, read, tools);
   const requires = requiresOf(declared, all, thrown);
   const refers = refersOf(declared, all, declarations, thrown);
-  const placed = drawnIn(declared, insideOf(declared, all), all);
+  const { inside, around, within, holder } = placeOf(declared, all);
   const drawsTemplates = drawsTemplatesOf(declared, all);
-  const host = all.find((one) => one.className === placed.inside);
-  // One that draws the template it would stand on there stands within that part, which draws it.
-  const within = drawsItsTemplate(declared, host, all) ? placed.inside : null;
-  const { inside, around } = within === null ? placed : { ...placed, inside: null };
   const named = namedOf(declared, all);
   const provides = providesOf(declared, all, services);
-  const holder = inside === null ? holderOf(declared, all) : null;
   const container = all.find((one) => one.className === inside);
   const parent = onTemplate(declared) ? container : undefined;
   const shownWhen = parent === undefined ? null : shownWhenOf(declared, parent);
@@ -475,6 +483,7 @@ export function standOf(
     ...(defines === null ? {} : { defines }),
     ...(Object.keys(starts).length === 0 ? {} : { starts }),
     ...(asks === null ? {} : { asks }),
+    ...(finds.length === 0 ? {} : { finds }),
     ...(queried === null ? {} : { queried }),
     ...(drawsTemplates === null ? {} : { drawsTemplatesOf: drawsTemplates }),
     ...(requires === null ? {} : { requires }),

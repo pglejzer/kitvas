@@ -4,6 +4,30 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-24
+
+### Added
+
+- **Share a draft with a link:** Press Share in a draft and send somebody a link to it. They open it in a browser, on a computer or a phone, with nothing to install and no account.
+  - **You say who gets in:** First you read what will happen and tick that you know what you show and to whom. Every person then gets a link of their own, for at most ten people. A link opens at once, or asks for a code that you tell them another way.
+  - **They watch it change:** A change made by you or by Claude shows on their screen as it is made. They see the version, the width and the state that you are looking at. On a phone the draft fits the phone's own screen, and one press shows it at your width. A guest can press Follow, and their page then scrolls with yours.
+  - **Everybody's pointer:** Each pointer carries a name, and you see what each person selected. Press "Show" to go to where somebody is.
+  - **Comments on the page:** Right-click anything on the page to write a comment about it; on a phone, press and hold it. Each comment stands there as a number in its author's colour, and the pointer over it opens what was written, to reply or give a thumbs up. One click hides the numbers on your own screen. Everyone edits and deletes their own, and you can also delete any comment or mark it as done. The comments stay on your computer, and Claude does not read them.
+  - **Your draft stays yours:** Guests cannot change it, open your other drafts or reach Claude. You can remove one person or stop the whole sharing at once, and it also ends when the studio stops. The draft then leaves their screens.
+  - **One free program:** Sharing needs `cloudflared`, and the window shows you the one command that installs it. Your draft travels from your computer through Cloudflare, with no kitvas server in between. On Linux and macOS sharing is experimental.
+
+### Fixed
+
+- **Projects you download, safer drafts:** When a project you got from somebody else already had kitvas drafts in it, such a draft could copy a file from your computer into its page, or go online while kitvas checked it. Neither works any more. If a folder in the draft leads somewhere else on your computer, kitvas tells you and leaves that place alone.
+- **The studio, only one at a time:** When the studio was busy for a moment, kitvas could take it for closed and open a second one beside it. It now finds the one that runs.
+- **The studio, nothing you write is lost:** In Preview the page could load again after a change while you had a window open or a note half written. It now waits until you are done.
+- **The studio on Windows:** When many files changed at once, for example when Claude made a new version, the open page could stay on the old one. It now shows the new one.
+- **Checks, Show on canvas:** In a narrow window the panel stayed open and covered the part of the page it should show. Now it closes.
+- **Checks, text out of sight:** A check could say that two texts lay over each other after a press, when one of them was only scrolled away, folded in a closed section or behind a panel that covers the page. It no longer does.
+- **Checks, a faint logo:** A pale logo with a dark mark or dot in it passed the contrast check. The check now reports it.
+- **Angular kits, groups:** A radio button, a toggle or a tab now knows the group it stands in. A group in a draft shows its selection as the original does.
+- **Kits, the list of missing components:** A component added when a design system was read again could stay on the list of missing ones. It now leaves the list.
+
 ## [1.7.0] - 2026-12-23
 
 ### Highlights

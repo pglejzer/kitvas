@@ -369,6 +369,14 @@ With `--json`, `studio` answers `started`, `url`, `port`, `pid`, `version`, `dra
 | `--kit` | a kit id | none | Opens the page of that kit instead of the start page. |
 | `--open` | none | off | Opens the link in your default browser. |
 
+## share
+
+`kitvas share` says whether a draft of the project is shared with a link: "No draft is shared.", or the title, since when, whether its address works yet, and each guest with their state ("Nobody is invited yet." without one). `kitvas share stop` ends the sharing: its links and codes stop working. With no sharing it says "No draft was shared."
+
+A sharing cannot be started from the terminal, and no command prints a link or a code: you start it with **Share** on the draft's page ([share](share.md)). Any other word is a usage error, and a project without `.kitvas` is `WORKSPACE_MISSING` (13).
+
+With `--json`, `share` answers `{"on":false}`, or `on`, `slug`, `title`, `since`, `ready` (whether its address works for guests yet), `host` (your name for guests) and `guests`, each with `id`, `name` (the one you gave them), `tone` and `state` (`waiting`, `here`, `away` or `blocked`). `share stop` answers `stopped`, true or false.
+
 ## inbox
 
 `kitvas inbox` waits for notes and requests from the studio and prints them. It takes the requests it prints. It prints "Note on <draft> (<element>): …" and "Request <id> (<kind>) on …", or "No new notes or requests from the studio." when the time is up, or "No studio runs for this project." One waiter works at a time. The studio keeps at most 100 unread notes; past that it is `INBOX_FULL` (33). How a message reaches Claude or another tool is in [how it works](how-it-works.md#a-message-from-the-editor).
@@ -475,7 +483,7 @@ Success exits 0. An error exits with the number of its code. The studio's API us
 | `NOTE_NOT_FOUND` | 58 | The draft has no note with that id. | Check the id. |
 | `NOTE_LIMIT` | 59 | The draft holds 500 notes. | Delete some first. |
 | `DOCTOR_FAILED` | 60 | A doctor check failed. The report is still printed. | Run `kitvas doctor --report` for text to paste into an issue; see [troubleshooting.md](troubleshooting.md). |
-| `DRAFT_LOCKED` | 61 | Another program holds the draft's files, so it cannot be moved. | Close it there and try again. |
+| `DRAFT_LOCKED` | 61 | Another program holds the draft's files, so it cannot be moved or removed. | Close it there and try again. |
 | `DRAFT_NOT_DELETED` | 62 | The slug is not in the trash. | Run `kitvas draft list --deleted`. |
 | `IMAGE_NOT_FOUND` | 63 | The latest version has no such image. | Check the file name. |
 | `PREVIEWS_FAILED` | 64 | The kit's examples do not build, so no previews can be shot. | Run `kitvas kit build <id>` to see why. |
@@ -497,3 +505,11 @@ Success exits 0. An error exits with the number of its code. The studio's API us
 | `FONT_INVALID` | 80 | The file is no font kitvas can read, or the package holds none. | Give a TTF, OTF, WOFF or WOFF2 file, or another font package. |
 | `FONT_LETTER_MISSING` | 81 | The font lacks a letter of the name. | Pick a font that has the letters named in the message, or have the name drawn. |
 | `REQUEST_UNDO_STALE` | 82 | The change of a message cannot be put back: its place was edited since. | Studio API. Undo the later edit first, or keep the change. |
+| `SHARE_TOOL_MISSING` | 83 | Sharing a draft needs `cloudflared`, and it is not installed. | Studio API. Install it with the command in the Share panel. |
+| `SHARE_TUNNEL_FAILED` | 84 | The tunnel did not open: `cloudflared` ended or did not reach Cloudflare. | Studio API. The message says which. Try again, or try another network. |
+| `SHARE_NOT_BUILT` | 85 | The version to show has no build. | Studio API. Build the draft first. |
+| `SHARE_ON` | 86 | A draft is shared already. | Studio API. Stop that sharing first. |
+| `SHARE_OFF` | 87 | No draft is shared. | Studio API. Start sharing first. |
+| `SHARE_FULL` | 88 | The sharing holds its most guests. | Studio API. Remove a guest first. |
+| `WORKSPACE_LINK` | 89 | A file or folder inside `.kitvas/` is a link, which may lead to your other files. | Delete the link and run the command again. |
+| `STUDIO_NOT_STOPPED` | 90 | The studio is busy and still runs. | Try again in a moment, or end the process named in the message. |

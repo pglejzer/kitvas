@@ -1,5 +1,5 @@
-// What the facts walk marks hidden for lying off the page or cut away by an ancestor (plan 12, C4),
-// and its two roots: a draft's #root and the body of any page. The pages are in
+// What the facts walk marks hidden for lying off the page, cut away by an ancestor (plan 12, C4) or
+// not drawn, and its two roots: a draft's #root and the body of any page. The pages are in
 // test/fixtures/checks/ (read its README), opened from disk at 390 × 844. `measureFacts` is called
 // on the page directly, so a test can choose the root. Skips when this machine has no browser.
 
@@ -177,6 +177,24 @@ test('cut away: a slide past the edge of an overflow: hidden track is hidden, on
   assert.deepEqual(['first', 'second', 'later'].map(hidden), [false, false, false]);
   assert.equal(left('later'), 436);
   assert.equal(facts.scrollWidth, 390);
+});
+
+test('a closed details draws none of its content: that text is hidden, an open one shows it', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const facts = await withPage(null, async (page) => {
+    await page.setContent(`<!doctype html><div id="root">
+      <details><summary id="ask">Shipping</summary><p id="shut">Sent within two days</p></details>
+      <details open><summary>Returns</summary><p id="shown">Free for a month</p></details>
+    </div>`);
+    return measureFacts(page);
+  });
+  if (facts === undefined) return t.skip(NO_BROWSER);
+  // The closed content still has a box, so the walk lists it and no size tells that it is not drawn.
+  assert.deepEqual(
+    ['ask', 'shut', 'shown'].map((id) => find(facts, id).node.hidden),
+    [false, true, false],
+  );
 });
 
 test('an element with no box hides nothing: links in a display: contents row show', {

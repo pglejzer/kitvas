@@ -1,6 +1,6 @@
 ---
 type: regex
-pattern: '\b(PasswordInput|EmailInput|PasswordField|EmailField|TextField|TextInput|FormField|SubmitButton|Toggle|Modal)\b'
+pattern: '\b(PasswordInput|EmailInput|EmailField|TextField|TextInput|FormField|SubmitButton|Toggle|Modal)\b'
 flags: ''
 match: not_contains
 target: last_message

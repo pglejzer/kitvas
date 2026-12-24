@@ -16,6 +16,7 @@ import {
   TINY,
   writeVersionFiles,
 } from '../../helpers/draft/drafts.ts';
+import { inTime } from '../../helpers/in-time.ts';
 
 type InsertOp = Extract<SectionOp, { op: 'insertSection' }>;
 
@@ -170,6 +171,15 @@ test('a section that imports another file of its draft is refused with scope', (
     'src/tsx/sections/Plans.tsx': `import { prices } from '../../data/prices.ts';\n${ABOUT_PLANS}`,
   });
   assert.deepEqual(apply(INSERT), { refused: 'scope' });
+});
+
+// Failed while an import line with many spaces kept the pattern busy without end.
+test('a copied section with an import line full of spaces is read in time', () => {
+  const { store, apply } = setup();
+  writeVersionFiles(store, 'about', 1, {
+    'src/tsx/sections/Plans.tsx': `import${' '.repeat(20_000)}x\n${ABOUT_PLANS}`,
+  });
+  assert.ok('src/tsx/sections/Plans2.tsx' in filesOf(inTime(() => apply(INSERT))));
 });
 
 test('an unknown draft, section or place to insert after is not found', () => {

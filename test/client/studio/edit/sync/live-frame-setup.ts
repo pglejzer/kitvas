@@ -4,12 +4,12 @@
 import type { EditStudioBody } from '../../../../../client/channel/edit-protocol.ts';
 import type { Bridge } from '../../../../../client/studio/edit/bridge.ts';
 import { createStore } from '../../../../../client/studio/edit/store.ts';
-import { frameAddress } from '../../../../../client/studio/edit/sync/frame-address.ts';
 import {
   createLiveFrame,
   type LiveFrameIo,
 } from '../../../../../client/studio/edit/sync/live-frame.ts';
 import type { Frame } from '../../../../../client/studio/frames.ts';
+import { frameAddress } from '../../../../../client/studio/live/swap/frame-address.ts';
 import type { EditState } from '../../../../../src/studio/api/edit/edit-schemas.ts';
 import { fakeClock } from '../../../../helpers/studio/fake-clock.ts';
 

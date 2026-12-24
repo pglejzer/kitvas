@@ -2,7 +2,7 @@
 
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { workspaceDir } from '../env/paths.ts';
+import { ownPath, workspaceDir } from '../env/paths.ts';
 import { decisionsTemplate } from './decisions.ts';
 import { DECISIONS_FILE, readDecisionsText } from './project-file.ts';
 
@@ -13,6 +13,6 @@ export function initWorkspace(cwd: string): { path: string; created: boolean } {
   readDecisionsText(cwd);
   const created = !existsSync(decisions);
   for (const folder of ['drafts', 'cache']) mkdirSync(join(path, folder), { recursive: true });
-  if (created) writeFileSync(decisions, decisionsTemplate());
+  if (created) writeFileSync(ownPath(decisions), decisionsTemplate());
   return { path, created };
 }

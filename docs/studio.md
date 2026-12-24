@@ -15,7 +15,7 @@ The studio is kitvas's local web app: your drafts, their checks, your kits and a
 | `kitvas studio --kit <id>` | Opens that kit's page (`/kit/<id>`). |
 | `kitvas studio --open` | Also opens the link in your default browser. |
 | `kitvas studio status` | Prints the address, the version and the process id, or "No studio runs for this project." |
-| `kitvas studio stop` | Stops it ("The studio (process N) stopped.") or says that none runs. |
+| `kitvas studio stop` | Stops it ("The studio (process N) stopped.") or says that none runs. A studio too busy to stop is an error that names its process. |
 
 Every flag and the `--json` answer are in [commands](commands.md).
 
@@ -196,6 +196,7 @@ Everything you see is in the address, so a link shows what you see.
 - **Notes.** The count of open notes, hidden while there is none (a phone always shows it).
 - **Compare.** See [Compare](#compare).
 - **Play from here.** Opens the player on this screen. See [The player](#the-player-and-flows).
+- **Share.** Shows the draft live to other people with a link; the button reads "Sharing" while it is on. See [Share a draft with a link](share.md).
 - **More.** The compare links, "Keyboard shortcuts" and "Delete draft…".
 - **View.** As described under [The frame of every page](#the-frame-of-every-page).
 
@@ -247,7 +248,7 @@ Zooming never changes the prototype's real width.
 
 ### Panels
 
-Left of the canvas are Drafts, Screens, Layers, Insert, Why and Notes; right are Properties, Changes, Checks, Chat, and Sketches for a craft draft. The left panel starts folded and the right starts on Checks. In Preview, Properties says "Switch to Edit and select an element to see its properties." The editing panes are in [editor](editor.md), [properties](properties.md), [history](history.md) and [claude](ask-claude.md).
+Left of the canvas are Drafts, Screens, Layers, Insert, Why, Notes and Comments; right are Properties, Changes, Checks, Chat, and Sketches for a craft draft. The left panel starts folded and the right starts on Checks. In Preview, Properties says "Switch to Edit and select an element to see its properties." The editing panes are in [editor](editor.md), [properties](properties.md), [history](history.md) and [claude](ask-claude.md). The Comments pane lists what you and your guests wrote about the draft, and their numbers stand on the page; see [share](share.md#comments).
 
 | Do | Result |
 | --- | --- |

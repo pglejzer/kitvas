@@ -14,6 +14,8 @@
 // The lens pins (plan 19, `lens/pins.ts`) have a reader of their own (`lens-protocol.ts`), asked
 // before the others; their overlay is made first, so its listeners on the window run first.
 //
+// The people of a shared draft (plan 69, `people/people.ts`) have a reader of their own too.
+//
 // A frame asked for one thing of the board (`?thing=`, plan 30) is a card like any other, and also
 // tells the studio its thing's box (`page/thing.ts`) after every render. Any frame told `only`
 // (plan 31) shows one element alone for the board while a drag is carried (`page/only.ts`).
@@ -27,6 +29,7 @@ import {
   MAX_LONGHANDS,
   type NotePin,
 } from '../channel/live-protocol.ts';
+import { readPeopleStudio } from '../channel/people-protocol.ts';
 import {
   type FrameMessage,
   type Mark,
@@ -34,6 +37,7 @@ import {
   readHash,
   type Scroll,
 } from '../channel/protocol.ts';
+import { studioOrigin } from '../channel/studio-origin.ts';
 import { createMotion } from './drag/motion/motion.ts';
 import { createEdit } from './edit/edit.ts';
 import { createPreview } from './edit/preview.ts';
@@ -56,6 +60,7 @@ import { createShow } from './page/show.ts';
 import { type Bundle, createSwap, pagePorts, register, running } from './page/swap.ts';
 import { createThemeSwitch } from './page/theme-attributes.ts';
 import { createThing, thingOf } from './page/thing.ts';
+import { createPeople } from './people/people.ts';
 import { refreshRender } from './refresh/refresh.ts';
 import { setTones } from './tones/tones.ts';
 
@@ -113,11 +118,9 @@ export function startFrame(input: FrameInput): void {
 
   const { channel } = link;
   const studio = window.parent;
-  // The studio and the prototype origin share the host name; only the port differs. `URL` writes
-  // it the way `event.origin` does (no `:80`).
-  const studioOrigin = new URL(`http://${location.hostname}:${link.studioPort}`).origin;
+  const origin = studioOrigin(location, link.studioPort);
   const post = (message: FrameMessage): void => {
-    studio.postMessage(message, studioOrigin);
+    studio.postMessage(message, origin);
   };
   // In a player, a press on a linked element or on a link to an address goes to the studio.
   const caught = catchLinked((press) => post({ kitvas: 1, channel, type: 'press', ...press }));
@@ -131,7 +134,7 @@ export function startFrame(input: FrameInput): void {
   const thing = asked ? createThing({ channel, post, ...asked }) : null;
   // First of all: a press on a lens pin is stopped before the editor and the gestures hear it.
   const lensPins = createLensPins({
-    report: (key) => studio.postMessage({ kitvas: 1, channel, type: 'pin', key }, studioOrigin),
+    report: (key) => studio.postMessage({ kitvas: 1, channel, type: 'pin', key }, origin),
   });
   const marks = createMarks();
   const motion = createMotion();
@@ -146,6 +149,11 @@ export function startFrame(input: FrameInput): void {
   const shownMarks = hushed<Mark[]>((value) => marks.draw(value), []);
   const shownPins = hushed<NotePin[]>((value) => pins.set(value), []);
   const shownLens = hushed<LensPin[]>((value) => lensPins.set(value), []);
+  // A shared draft's others: their pointers and outlines, and what this person tells them.
+  const people = createPeople({
+    channel,
+    post: (message) => studio.postMessage(message, origin),
+  });
   // Made before the canvas: its listeners on the window run before the canvas's keys.
   const structure = createStructure({
     channel,
@@ -155,9 +163,10 @@ export function startFrame(input: FrameInput): void {
       shownMarks.hush(on);
       shownPins.hush(on);
       shownLens.hush(on);
+      people.hush(on);
     },
     // A gesture that was lost (`drag/gesture/gesture-log.ts`): its last steps, for whoever reads them.
-    report: (message) => studio.postMessage(message, studioOrigin),
+    report: (message) => studio.postMessage(message, origin),
   });
   // The screen's canvas (plan 15): forwards the zoom wheel, Space and the screen's keys.
   const canvas = createCanvas({ channel, post });
@@ -183,6 +192,7 @@ export function startFrame(input: FrameInput): void {
       marks.follow(moved);
       edit.follow(moved);
       lensPins.follow(moved);
+      people.follow(moved);
       thing?.measure();
     },
     answer: (state, choice) =>
@@ -204,6 +214,7 @@ export function startFrame(input: FrameInput): void {
     if (rendered) structure.swapped();
     // The pins find their elements in the new render.
     lensPins.swapped();
+    people.update();
     thing?.measure();
   };
 
@@ -275,12 +286,18 @@ export function startFrame(input: FrameInput): void {
   register(swap.hand);
 
   window.addEventListener('message', (event) => {
-    if (event.source !== studio || event.origin !== studioOrigin) return;
+    if (event.source !== studio || event.origin !== origin) return;
     // The lens's pins, in Preview as in Edit (plan 19).
     const lens = readLensStudio(event.data, channel);
     if (lens) {
       heard = true;
       shownLens.set(lens.pins);
+      return;
+    }
+    const others = readPeopleStudio(event.data, channel);
+    if (others) {
+      heard = true;
+      people.handle(others);
       return;
     }
     const message = parseStudioMessage(event.data, channel);
@@ -337,6 +354,7 @@ export function startFrame(input: FrameInput): void {
       if (message.type === 'zoom') {
         edit.scale(1 / message.value);
         structure.scale(1 / message.value);
+        people.scale(1 / message.value);
       } else canvas.handle(message);
     }
     // Every other message the parser lets through is one of the editor's.

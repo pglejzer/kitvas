@@ -12,6 +12,12 @@ import {
 } from '../channel/lens-protocol.ts';
 import type { LiveStudioBody } from '../channel/live-protocol.ts';
 import {
+  type PeopleFrameMessage,
+  type PeopleStudioBody,
+  type PeopleStudioMessage,
+  readPeopleFrame,
+} from '../channel/people-protocol.ts';
+import {
   type FrameMessage,
   flashIds,
   type Mark,
@@ -70,13 +76,33 @@ export function lensMessage(
   return message ? { frame, message } : undefined;
 }
 
+/** A pointer, a pick or an answer to `reveal` from one of `frames` (`people-protocol.ts`). */
+export function peopleMessage(
+  frames: readonly Frame[],
+  event: MessageEvent,
+): { frame: Frame; message: PeopleFrameMessage } | undefined {
+  if (event.origin !== 'null' || event.source === null) return undefined;
+  const frame = frames.find((item) => item.element.contentWindow === event.source);
+  if (!frame) return undefined;
+  const message = readPeopleFrame(event.data, frame.channel);
+  return message ? { frame, message } : undefined;
+}
+
 /** A sandboxed frame has an opaque origin, so the target is `*`; nothing secret is ever sent. */
-function post(frame: Frame, message: StudioMessage | LensStudioMessage): void {
+function post(
+  frame: Frame,
+  message: StudioMessage | LensStudioMessage | PeopleStudioMessage,
+): void {
   frame.element.contentWindow?.postMessage(message, '*');
 }
 
 /** The pins of the lens that is on (client/channel/lens-protocol.ts); `[]` takes them away. */
 export function sendLens(frame: Frame, body: LensStudioBody): void {
+  post(frame, { kitvas: 1, channel: frame.channel, ...body });
+}
+
+/** The other people of a shared draft (client/channel/people-protocol.ts). */
+export function sendPeople(frame: Frame, body: PeopleStudioBody): void {
   post(frame, { kitvas: 1, channel: frame.channel, ...body });
 }
 

@@ -51,7 +51,8 @@ export function callStudio(address: StudioAddress, call: StudioCall): Promise<St
       },
     );
     req.setTimeout(call.timeoutMs, () => {
-      req.destroy(new Error(`no answer within ${call.timeoutMs} ms`));
+      const late = new Error(`no answer within ${call.timeoutMs} ms`);
+      req.destroy(Object.assign(late, { code: 'ETIMEDOUT' }));
     });
     req.on('error', reject);
     req.end(body);

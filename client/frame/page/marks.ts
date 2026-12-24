@@ -2,12 +2,13 @@
 // changed or added element, and an outline around it. The findings are the Checks lens's pins. Everything sits in one
 // overlay at the end of `body`, inside a closed shadow root: the prototype's styles do not reach
 // it and its own styles do not leak. It never takes pointer events and is hidden from assistive
-// technology. Positions are page coordinates, so the marks scroll with the page; they are worked
-// out again on scroll, resize and size changes, once per animation frame.
+// technology. Positions are page coordinates, so the marks scroll with the page; `follow/follow.ts`
+// has them worked out again as the page changes.
 
 import type { Mark, Tone } from '../../channel/protocol.ts';
 import { toned } from '../tones/tones.ts';
-import { firstById, overlayHostStyle, setPlace } from './overlay-host.ts';
+import { createFollow } from './follow/follow.ts';
+import { firstById, overlayHostStyle, setPlace } from './overlay/host.ts';
 import { DOT, placeDots, placeRing } from './place.ts';
 import { pageRect } from './rect.ts';
 
@@ -105,9 +106,7 @@ function makeGroup(layer: Layer, id: string, element: Element, marks: Mark[]): G
 export function createMarks(): Marks {
   let layer: Layer | undefined;
   let groups: Group[] = [];
-  let frame = 0;
-  const observer =
-    typeof ResizeObserver === 'function' ? new ResizeObserver(() => schedule()) : undefined;
+  const page = createFollow(update);
 
   /** Puts every mark where its element is now. */
   function update(): void {
@@ -122,7 +121,7 @@ export function createMarks(): Marks {
         const again = document.querySelector(`[data-ks="${group.id}"]`);
         if (again) {
           group.element = again;
-          observer?.observe(again);
+          page.observe(again);
         }
       }
       const rect = pageRect(group.element);
@@ -144,29 +143,7 @@ export function createMarks(): Marks {
     }
   }
 
-  function schedule(): void {
-    if (frame !== 0) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      update();
-    });
-  }
-
-  function listen(): void {
-    // Capture: scrolling inside any scroll box of the prototype moves its elements too.
-    document.addEventListener('scroll', schedule, { capture: true, passive: true });
-    window.addEventListener('resize', schedule);
-    window.addEventListener('load', schedule);
-  }
-
-  function unlisten(): void {
-    document.removeEventListener('scroll', schedule, { capture: true });
-    window.removeEventListener('resize', schedule);
-    window.removeEventListener('load', schedule);
-  }
-
   function clear(): void {
-    observer?.disconnect();
     for (const group of groups) {
       for (const dot of group.dots) dot.remove();
       group.ring?.remove();
@@ -178,19 +155,12 @@ export function createMarks(): Marks {
     draw(marks) {
       clear();
       if (marks.length === 0) {
-        if (layer) {
-          layer.host.remove();
-          unlisten();
-        }
+        layer?.host.remove();
         layer = undefined;
+        page.stop();
         return;
       }
-      if (!layer) {
-        layer = createLayer();
-        listen();
-        // Web fonts that arrive later change the boxes.
-        document.fonts?.ready.then(schedule, () => undefined);
-      }
+      layer ??= createLayer();
       const elements = firstById();
       for (const [id, list] of byElement(marks)) {
         const element = elements.get(id);
@@ -199,25 +169,11 @@ export function createMarks(): Marks {
       }
       // One layout for all the widths, after every dot is in place.
       for (const group of groups) group.widths = group.dots.map((dot) => dot.offsetWidth || DOT);
-      observer?.observe(document.documentElement);
-      observer?.observe(document.body);
-      for (const group of groups) observer?.observe(group.element);
+      page.watch();
+      for (const group of groups) page.observe(group.element);
       update();
     },
 
-    follow(until) {
-      let active = true;
-      const tick = (): void => {
-        if (!active) return;
-        update();
-        requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-      const end = (): void => {
-        active = false;
-        schedule();
-      };
-      until.then(end, end);
-    },
+    follow: page.until,
   };
 }

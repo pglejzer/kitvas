@@ -43,12 +43,16 @@ export type PageReply = {
   type?: string;
 };
 
-/** `read` needs the token or the page cookie; `write` also needs the studio's own Origin. */
+/**
+ * `read` needs the token or the page cookie; `write` also needs the studio's own Origin. `person` is
+ * what only a page of the studio may ask for: the page cookie alone, never the token. The Origin is
+ * asked of a `write` or `person` route unless it is a GET, which a browser sends without one.
+ */
 export type ApiRouteSpec<P, B> = Common<P> & {
   summary: string;
   method: Method;
-  policy: 'read' | 'write';
-  /** The JSON body; `null` when the route reads none. Every `write` route has one. */
+  policy: 'read' | 'write' | 'person';
+  /** The JSON body; `null` when the route reads none. Every `write` and `person` change has one. */
   request: Zod.ZodType<B> | null;
   /** Largest body in bytes for this route; the studio's own limit when absent (image upload). */
   bodyLimit?: number;

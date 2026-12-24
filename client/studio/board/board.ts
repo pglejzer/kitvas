@@ -400,7 +400,7 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
     if (entry && message.type === 'ready') entry.figure.loaded(() => entry.drew);
   });
 
-  canvas.areaFrom(() => (editing() ? all().map(shownOf) : []));
+  canvas.areaFrom(() => (editing() ? all().map(shownOf) : null));
   list.onChange(() => {
     markEdit();
     // The width handle tells every frame of its drag: the things follow once a frame.

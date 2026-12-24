@@ -116,6 +116,17 @@ test('every page with the studio links has one popover; the editor screen has no
   assert.ok(!screen.includes('data-view-open'));
 });
 
+test('a page with the studio links carries the words of sharing, a locked page none', () => {
+  const block = /id="share-texts" nonce="N">(.*?)<\/script>/s.exec(page({ ...frame, skin: '' }));
+  const texts = JSON.parse(block?.[1] ?? '{}') as Record<string, string>;
+  assert.equal(texts.on, t('studio.share.on'));
+  // A text with a name in it is left for the script to fill.
+  assert.equal(texts.mark, t('studio.share.mark'));
+  assert.equal(texts.copy, t('studio.page.copy'));
+  const locked = lockedPage({ t, nonce: 'N', skin: '', reason: 'closed' });
+  assert.ok(!locked.includes('share-texts'));
+});
+
 test('a locked page has no bar and no popover, and still shows the chosen view', () => {
   const locked = lockedPage({ t, nonce: 'N', skin: skinWith(DARK), reason: 'closed' });
   assert.ok(!locked.includes('data-view-pop'));

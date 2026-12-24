@@ -1,13 +1,12 @@
-// The minimap (plan 31, goal 9): in Edit, where the page has a board, at the bottom right of the
-// canvas above the zoom pill, never over a panel or the bottom row. It shows the whole scrolled
-// area at most 200 by 140 px: the cards filled, the things outlined, the view as a frame. A press
-// outside the frame centres the view there and is a jump (Back returns to where it was); a press on
-// the frame carries it, and either drag moves the view, one scroll a frame, with the area held as
-// it was at the press. It is drawn again when the canvas was drawn (while it sleeps, once it
-// wakes), and its frame moves on scroll, both in `requestAnimationFrame`. It shows while the view
-// moves (a pan, a scroll, a zoom, its own drag) and goes `MAP_AWAKE_MS` after the last move,
-// unless the pointer is on it, as a scroll bar does. The rules (`mapOf`, `onMap`, `fromMap`) are
-// pure.
+// The minimap (plan 31, goal 9): while a board shows, at the bottom right of the canvas above the
+// zoom pill, never over a panel or the bottom row. It shows the whole scrolled area at most 200 by
+// 140 px: the cards filled, the things outlined, the view as a frame. A press outside the frame
+// centres the view there and is a jump (Back returns to where it was); a press on the frame carries
+// it, and either drag moves the view, one scroll a frame, with the area held as it was at the press.
+// It is drawn again when the canvas was drawn (while it sleeps, once it wakes), and its frame moves
+// on scroll, both in `requestAnimationFrame`. It shows while the view moves (a pan, a scroll, a
+// zoom, its own drag) and goes `MAP_AWAKE_MS` after the last move, unless the pointer is on it, as a
+// scroll bar does. The rules (`mapOf`, `onMap`, `fromMap`) are pure.
 
 import { text } from '../edit/texts.ts';
 import type { Box, Point } from './zoom.ts';
@@ -53,7 +52,7 @@ export type MinimapDeps = {
   region: HTMLElement;
   scroll: HTMLElement;
   world: HTMLElement;
-  /** In Edit, where the page has a board. */
+  /** Whether a board shows. */
   shown(): boolean;
   /** The scrolled area, the things and the view shown, in world pixels. */
   area(): Box;
@@ -143,7 +142,7 @@ export function mountMinimap(deps: MinimapDeps): Minimap {
     marks.replaceChildren(...filled, ...things.map(drawn('minimap-thing')));
   }
 
-  /** Why the map hides, its scale aside: not in Edit with a board, or the view rests unwatched. */
+  /** Why the map hides, its scale aside: no board shows, or the view rests unwatched. */
   const asleep = (): boolean => !deps.shown() || !(awake || over);
 
   function drawView(): void {

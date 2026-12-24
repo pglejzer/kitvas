@@ -8,7 +8,7 @@
 // motion a ring does not grow or fade: it shows still for the same time.
 
 import { flashIds, MAX_FLASH } from '../../channel/protocol.ts';
-import { overlayHostStyle } from '../page/overlay-host.ts';
+import { overlayHostStyle } from '../page/overlay/host.ts';
 import { placeRing, type Rect } from '../page/place.ts';
 import { pageRect } from '../page/rect.ts';
 import { toned } from '../tones/tones.ts';

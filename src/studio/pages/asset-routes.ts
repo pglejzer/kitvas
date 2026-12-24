@@ -5,7 +5,7 @@ import { z } from '../../shared/index.ts';
 import { type PageRoute, pageRoute } from '../http/router.ts';
 import { FONT_FILES, FONT_TYPE, type FontFile } from './fonts.ts';
 
-export const SCRIPT_NAMES = ['draft', 'gallery', 'kit', 'page', 'play'] as const;
+export const SCRIPT_NAMES = ['draft', 'gallery', 'guest', 'kit', 'page', 'play'] as const;
 export type ScriptName = (typeof SCRIPT_NAMES)[number];
 
 export type StudioAssets = {

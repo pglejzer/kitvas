@@ -149,7 +149,16 @@ export const test = (emit: Emit, expr: IrExpr): string =>
   expr.kind === 'literal' ? `(${js(emit, expr)} as unknown)` : js(emit, expr);
 
 function read(emit: Emit, expr: Extract<IrExpr, { kind: 'read' }>): string {
-  if (expr.from === 'prop') return emit.props.get(expr.name) ?? 'undefined';
+  if (expr.from === 'prop') {
+    const local = emit.props.get(expr.name);
+    if (local === undefined) return 'undefined';
+    // An input the carried class answers (`heldInputs`), never the open state a method may share
+    // its name with.
+    const { gives } = emit.component.stand;
+    return emit.open.has(expr.name) && Object.hasOwn(gives, expr.name)
+      ? `self.${expr.name}`
+      : local;
+  }
   if (expr.from === 'event') return emit.events.get(expr.name) ?? 'undefined';
   if (expr.from === 'local') return expr.name;
   if (expr.from === 'slot') return slotProp(expr.name);

@@ -4,6 +4,11 @@ export interface BuildFs {
   exists(path: string): boolean;
   /** Files under a folder, recursive, relative with forward slashes, sorted. Empty when missing. */
   listFiles(dir: string): string[];
+  /**
+   * The first link (a symbolic link or a Windows junction) at `dir` or anywhere under it;
+   * `undefined` when every file and folder there is a real one.
+   */
+  linkIn(dir: string): string | undefined;
   readBytes(file: string): Uint8Array;
   /** The file's content as a SHA-256 in hex; `null` when it is missing or no file. */
   digest(file: string): string | null;

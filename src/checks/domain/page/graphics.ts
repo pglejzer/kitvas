@@ -48,8 +48,9 @@ function spanOf(ats: number[], width: number): [number, number] {
  * `covered`: the pixels the graphic draws fully, those that change when it is hidden or inverted
  * (the inverted shot finds a graphic painted in its backdrop's own colour) and where it is opaque.
  * `share`: of those, the part whose contrast between the graphic and the backdrop under it is below
- * `ratio`; 0 when none, and when the other pixels span `reach` of the graphic by themselves. A
- * graphic that covers `fill` of its box or more is a picture: nothing.
+ * `ratio`; 0 when none, and when the other pixels carry the graphic by themselves: they stand in
+ * `reach` or more of its columns and of its rows. A graphic that covers `fill` of its box or more
+ * is a picture: nothing.
  */
 export function graphicShare(
   shown: Pixels,
@@ -70,8 +71,9 @@ export function graphicShare(
     return { covered: 0, share: 0 };
   }
   const [width, height] = spanOf(covered, shown.width);
-  const [clearWidth, clearHeight] = spanOf(clear, shown.width);
-  const carried = clearWidth >= reach * width && clearHeight >= reach * height;
+  const columns = new Set(clear.map((at) => at % shown.width)).size;
+  const rows = new Set(clear.map((at) => Math.floor(at / shown.width))).size;
+  const carried = columns >= reach * width && rows >= reach * height;
   return {
     covered: covered.length,
     share: carried ? 0 : (covered.length - clear.length) / covered.length,

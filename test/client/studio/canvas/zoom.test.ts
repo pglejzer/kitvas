@@ -8,6 +8,7 @@ import {
   fromFramePoint,
   MAX_ZOOM,
   MIN_ZOOM,
+  NO_PAD,
   PAD,
   parsePercent,
   percentOf,
@@ -18,8 +19,6 @@ import {
   wheelPixels,
   wheelZoom,
 } from '../../../../client/studio/canvas/zoom.ts';
-
-const NO_PAD = { x: 0, top: 0, bottom: 0 };
 
 test('"Element at every width" zooms to the box around the element in every card', () => {
   assert.equal(unionBox([]), null);
@@ -150,6 +149,13 @@ test('a world that fits sits in the middle, between the rooms kept for the pills
   // 800 high, 400 of world, the pills' rooms above and below kept free: the rest is shared.
   assert.equal(place.top, PAD.top + (800 - 400 - PAD.top - PAD.bottom) / 2);
   assert.ok(place.width <= 1000 && place.height <= 800);
+});
+
+test('with no room kept free, a world as large as the room fills it at 100 % from the corner', () => {
+  const size = { width: 390, height: 700 };
+  assert.equal(fitZoom(size, size, NO_PAD), 1);
+  const place = placeWorld(size, size, 1, NO_PAD);
+  assert.deepEqual(place, { ...size, left: 0, top: 0, centred: true });
 });
 
 test('a world larger than the room starts after the padding and makes the canvas scroll', () => {

@@ -4,16 +4,14 @@
 // written, so Restore gives it back byte for byte; a change by another writer (Claude, another
 // editor) is found by comparing the texts with whitespace collapsed (`collapseSource`). Hide stays a preview in the frame. Pure: `app/view.ts` reads and writes the file.
 
-import { type Zod, z } from '../../shared/index.ts';
+import { ELEMENT_ID, type Zod, z } from '../../shared/index.ts';
 
 export const VIEW_FILE = 'view.json';
 export const MAX_VIEW_IDS = 500;
 /** The longest element source a lock keeps; a larger element cannot be locked. */
 export const MAX_LOCK_TEXT = 20_000;
 
-/** Copy of `ELEMENT_ID` in `src/edit/domain/ops.ts`: this module cannot import the edit module. */
-const ELEMENT = /^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*:[A-Za-z0-9_.$-]+(?:\/[A-Za-z0-9_.$-]+)*$/;
-export const ViewElementSchema = z.string().max(200).regex(ELEMENT);
+export const ViewElementSchema = z.string().max(200).regex(ELEMENT_ID);
 
 export const LockSchema = z.strictObject({
   id: ViewElementSchema,

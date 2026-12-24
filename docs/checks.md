@@ -89,7 +89,7 @@ In the tables, "Severity" is what a finding of the rule gets.
 
 | Rule | Severity | What it asks for |
 | --- | --- | --- |
-| `ds/foreign-import` | fix | Import only from the kit, `react`, the kit's icon package and the draft's own files. |
+| `ds/foreign-import` | fix | Import only from the kit, `react`, the kit's icon package and the draft's own files. A comment or a text that reads like an import from outside them counts too. |
 | `ds/style-import` | fix | Do not import a style file in a section; `index.scss` already includes each section's styles. |
 | `ds/not-in-catalog` | fix | Use a component the kit's catalog lists. |
 | `ds/raw-control` | review | A plain tag stands where the kit has a component; use the component. |

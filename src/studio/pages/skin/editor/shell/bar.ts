@@ -13,10 +13,11 @@
 // cut with an ellipsis before anything meets it; that switch and Save version never shrink. As
 // the bar narrows, what gives way, in order: the session line, Claude's status words (the dot
 // stays), then the words of View, More and Compare (their icons stay), then the findings' words
-// (their dot stays). Each mode holds other things at the end, so each has its own widths. What
-// gives way is hidden for the eye only: it still names its control, and a screen reader still
-// reads the status. Below 768 px the bar splits around the body (`phone.ts`), where it is no
-// container and none of these rules apply.
+// (their dot stays), and last Compare itself (More holds its links) with the room Edit has over
+// its word, before the bar splits on a phone. Each mode holds other things at the end, so each
+// has its own widths. A word that gives way is hidden for the eye only: it still names its
+// control, and a screen reader still reads the status. Below 768 px the bar splits around the
+// body (`phone.ts`), where it is no container and none of these rules apply.
 
 /** What gives way: out of the layout and out of sight, still in the page for assistive technology. */
 export const AWAY = `position: absolute;
@@ -91,6 +92,12 @@ export const SKIN_EDITOR_BAR = `
 [data-mode="edit"] .bar-in-preview, [data-mode="preview"] .bar-in-edit { display: none; }
 .bar-sep { margin: 0 var(--st-space-4); }
 .bar-save { flex: none; margin-left: var(--st-space-4); }
+/* The comments button is the phone's alone: from 768 px the rail with its count is in view. */
+@media (min-width: 768px) {
+  .bar-editor [data-bar-comments] { display: none; }
+}
+/* No open comment, no count. */
+[data-bar-comments] > .k-count:empty { display: none; }
 
 /* What gives way as the bar narrows (see the head of this file). */
 @container editor-bar (max-width: 1319px) {
@@ -120,5 +127,9 @@ export const SKIN_EDITOR_BAR = `
   .bar-editor [data-bar-findings] > .k-dot + span {
     ${AWAY}
   }
+}
+@container editor-bar (max-width: 839px) {
+  .bar-editor [data-shell="compare"] { display: none; }
+  .bar-modes > button { min-width: 0; }
 }
 `;

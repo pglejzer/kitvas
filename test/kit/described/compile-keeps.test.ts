@@ -58,11 +58,12 @@ const compiler = (answer: Described): KitCompiler => ({
 });
 
 /** A project whose kit.json holds `entries` as the components of an earlier compile. */
-const projectWith = (entries: unknown[]): string =>
+const projectWith = (entries: unknown[], gaps: unknown[] = []): string =>
   packageProject(
     packageKitJson({
       source: { type: 'npm', package: PACKAGE_NAME, version: '1.0.0' },
       components: entries.map(asJson),
+      gaps,
       runtime: {
         packages: [
           { name: PACKAGE_NAME, version: '1.0.0' },
@@ -205,6 +206,18 @@ test('a component the source no longer has goes with what was filled in it', asy
     readKit(project).components.some((one) => one.name === 'Tag'),
     false,
   );
+});
+
+test('a gap the compile filled leaves, one still missing and one under a component stay', async () => {
+  const chip = component('Chip');
+  const open = [
+    { path: 'Tag', reason: 'missing' },
+    { path: 'Chip.size', reason: 'unsupported' },
+  ];
+  const project = projectWith([], [{ path: 'Chip', reason: 'missing' }, ...open]);
+  await compile(project, describedOf(chip));
+  const { gaps } = JSON.parse(kitText(project, 'kit.json')) as { gaps: unknown };
+  assert.deepEqual(gaps, open);
 });
 
 test('compiling twice gives the same bytes with filled places', async () => {

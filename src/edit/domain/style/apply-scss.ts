@@ -43,7 +43,6 @@ export {
 } from './shorthand.ts';
 export { varKindOf } from './shorthand-source.ts';
 export {
-  IMAGE_FILE,
   imageOfUrl,
   imageUrl,
   keywordOfWord,

@@ -18,7 +18,7 @@ import { elementSpan, offsetOf } from '../../edit/index.ts';
 import { cssVarName, type FlatToken, iconPackageOf, type LoadedKit } from '../../kit/index.ts';
 import { type BuildError, type BuildFs, buildDraft, type RenderDeps } from '../../render/index.ts';
 import { KitvasError, TAILWIND_FILE, type Translate } from '../../shared/index.ts';
-import { importFindings, rawControlFindings } from '../domain/code/code.ts';
+import { importFindings, outsideImports, rawControlFindings } from '../domain/code/code.ts';
 import { type IdEntry, idEntries } from '../domain/code/ids.ts';
 import { sourceRuleFindings } from '../domain/code/source-rules.ts';
 import { type SizeToken, styleFindings } from '../domain/code/styles.ts';
@@ -186,6 +186,18 @@ const draftSources = (fs: BuildFs, versionDir: string): Sources => ({
   code: folderFiles(fs, versionDir, 'tsx', /\.tsx?$/),
   sheets: folderFiles(fs, versionDir, 'scss', /\.scss$/),
 });
+
+/** `outsideImports` of every code file `tsc` can reach, the board's things too. */
+const outsideFindings = (fs: BuildFs, versionDir: string): RawFinding[] =>
+  fs
+    .listFiles(join(versionDir, 'src'))
+    .filter((name) => /\.[cm]?tsx?$/.test(name))
+    .flatMap((name) =>
+      outsideImports({
+        file: `src/${name}`,
+        text: fs.readText(join(versionDir, 'src', name)) ?? '',
+      }),
+    );
 
 /** The rules that read sources (ADR 0043). A TSX finding gets the element written at its place. */
 function sourceFindings({ code, sheets }: Sources, ids: IdEntry[]): RawFinding[] {
@@ -369,15 +381,20 @@ export async function runChecks(
       )
     : [];
 
-  const messages = await deps.types.check({
-    workingDir: versionDir,
-    entry: join(versionDir, 'src', 'tsx', 'index.tsx'),
-    kitEntry: kit.entry,
-    project: kit.project,
-    resolve: kit.kit.resolve,
-  });
-  // A project kit's own files and the project's are checked by `kit verify`.
-  raw.push(...typeFindings(messages, ids, { onlyDraft: kit.project !== undefined }));
+  // `tsc` opens what a file names by path, so a draft that names a module outside is not given to it.
+  const outside = outsideFindings(fs, versionDir);
+  raw.push(...outside);
+  if (outside.length === 0) {
+    const messages = await deps.types.check({
+      workingDir: versionDir,
+      entry: join(versionDir, 'src', 'tsx', 'index.tsx'),
+      kitEntry: kit.entry,
+      project: kit.project,
+      resolve: kit.kit.resolve,
+    });
+    // A project kit's own files and the project's are checked by `kit verify`.
+    raw.push(...typeFindings(messages, ids, { onlyDraft: kit.project !== undefined }));
+  }
   const sources = draftSources(fs, versionDir);
   raw.push(...dsFindings({ fs, versionDir, kit, ids, built: build.built, sources }));
   raw.push(...sourceFindings(sources, ids));
@@ -436,7 +453,7 @@ export async function runChecks(
     version,
     checks: {
       build: 'ran',
-      types: 'ran',
+      types: outside.length === 0 ? 'ran' : 'skipped',
       ds: 'ran',
       a11y: browserRan,
       ui: browserRan,

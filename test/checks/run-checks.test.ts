@@ -138,6 +138,28 @@ test('a thing on the board changes none of the findings: the checks read the pag
   }
 });
 
+test('a draft that names a module outside it is not given to the type checker', async () => {
+  const types: TypeChecker = {
+    check: async () => assert.fail('the type checker ran'),
+  };
+  const shop = checkShop({ types });
+  try {
+    // A thing of the board is no part of the page, and `tsc` reads it too.
+    shop.write(
+      'src/tsx/board/Quote.tsx',
+      "import type Far from '//host/share/far';\nexport function Quote() {\n  return <div />;\n}\n",
+    );
+    const report = await shop.check();
+    assert.equal(report.checks.types, 'skipped');
+    assert.deepEqual(
+      report.findings.map((finding) => [finding.rule, finding.file, finding.line]),
+      [['ds/foreign-import', 'src/tsx/board/Quote.tsx', 1]],
+    );
+  } finally {
+    await shop.close();
+  }
+});
+
 test('a build error is a finding; the other file checks still run', async () => {
   const shop = checkShop();
   try {

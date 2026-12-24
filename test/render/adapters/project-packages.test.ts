@@ -74,7 +74,7 @@ test("a draft part leaves the project's packages to the vendor part", async () =
   const work = tempProject([]);
   const own = join(work, 'src');
   mkdirSync(own);
-  const part = await bundler.draftPart({ ...input(work, outside), own });
+  const part = await bundler.draftPart({ ...input(work, outside), own, icons: null });
   assert.deepEqual(part.errors, []);
   assert.deepEqual(part.outside.map((file) => basename(file)).sort(), ['index.js', 'index.js']);
   assert.ok(!part.js.includes('only-of-project'));

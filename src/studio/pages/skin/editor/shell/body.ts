@@ -70,7 +70,17 @@ body.screen { height: 100vh; height: 100dvh; margin: 0; padding: 0; overflow: hi
 }
 .rail-grow { display: none; }
 :root[data-panels="flush"] .rail-grow { display: block; flex: 1 1 auto; }
-.rail-btn { width: 38px; height: 38px; border-radius: var(--st-radius-md); }
+.rail-btn { position: relative; width: 38px; height: 38px; border-radius: var(--st-radius-md); }
+/* A count on a rail button is a badge at its top right corner, inside it; none at no count. */
+.rail-btn > .k-count {
+  position: absolute;
+  top: 0;
+  right: 0;
+  background: var(--st-color-accent);
+  color: var(--st-color-on-accent);
+  pointer-events: none;
+}
+.rail-btn > .k-count:empty { display: none; }
 /* The fold says whether the panel is open, but only a pane is the active item. */
 .rail-fold[aria-expanded="true"]:not(:hover) { background: none; color: var(--st-color-ink-mid); }
 

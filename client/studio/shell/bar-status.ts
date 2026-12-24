@@ -14,6 +14,7 @@ import { isRecord as isObject } from '../../../src/shared/values/guards.ts';
 import type { Listening } from '../../../src/studio/api/requests/request-schemas.ts';
 import { onStudioEvent, onStudioHealth, openStudioStream } from '../live/live.ts';
 import type { StreamEvent, StreamHealth } from '../live/sse.ts';
+import { mountShareMark } from '../share/mark.ts';
 
 /** What the bar shows: the dot and the words of a state, or nothing. */
 export type BarState = 'listening' | 'working' | null;
@@ -236,12 +237,14 @@ const REAL_TIMER: BarTimer = {
 };
 
 /**
- * Finds the bar's status slot and keeps it current; does nothing on a page with no slot. Call it
- * once from the page's entry script. It hears the page's one events stream, and opens it when no
- * other part of the page has.
+ * Finds the bar's status slot and keeps it current, with the mark "Sharing" beside it; does nothing
+ * on a page with no slot. Call it once from the page's entry script. It hears the page's one events
+ * stream, and opens it when no other part of the page has.
  */
 export function mountBarStatus(): void {
-  if (!slotOf()) return;
+  const slot = slotOf();
+  if (!slot) return;
+  mountShareMark(slot);
   paintBarStatus(recallBarState(sessionStore));
   const watch = watchBar({ paint: paintBarStatus, read: readNow, timer: REAL_TIMER });
   onStudioEvent((event) => watch.heard(event));

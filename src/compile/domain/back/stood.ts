@@ -19,12 +19,13 @@ export const propsOf = (part: IrComponent, values: Record<string, string>): stri
 };
 
 /**
- * The props of a part an example stands in, as the run's mount gives them: the input its class
- * throws without when it starts (`stand.starts`), with its value, and each input that takes a
- * component of the package (`stand.refers`), given the copy of that component, which stands after
- * the example (the class runtime gives the input the instance of the copy drawn there).
+ * The props of a part an example stands in, or of a component that holds the parts it is given, as
+ * the run's mount gives them: the input its class throws without when it starts (`stand.starts`),
+ * with its value, and each input that takes a component of the package (`stand.refers`), given the
+ * copy of that component, which stands after the example (the class runtime gives the input the
+ * instance of the copy drawn there).
  */
-const startProps = (part: IrComponent): string =>
+export const startProps = (part: IrComponent): string =>
   propsOf(part, { ...part.stand.starts, ...part.stand.refers });
 
 /**

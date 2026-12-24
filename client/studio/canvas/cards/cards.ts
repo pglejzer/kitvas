@@ -5,20 +5,14 @@
 // preset each, on channels of their own. Cards are added and removed, never moved, so no frame
 // loads again: the order on screen is CSS `order`. The rules are in `card-rules.ts`.
 
-import { isPlainClick } from '../clicks.ts';
-import { text } from '../edit/texts.ts';
-import type { Frame } from '../frames.ts';
-import { cardSize, fitMark } from './caption.ts';
-import type { CardList } from './card-list.ts';
-import {
-  type CardCount,
-  cardAddress,
-  cardsAddress,
-  channelOf,
-  extraWidths,
-  parseCards,
-} from './card-rules.ts';
-import { frameHeight, readShown, shownWidth } from './width.ts';
+import { isPlainClick } from '../../clicks.ts';
+import { text } from '../../edit/texts.ts';
+import type { Frame } from '../../frames.ts';
+import { cardSize, fitMark } from '../caption.ts';
+import type { CardList } from '../card-list.ts';
+import { type CardCount, cardsAddress, extraWidths, parseCards } from '../card-rules.ts';
+import { readShown, shownWidth } from '../width.ts';
+import { createWidthCard, sizeFrame, type WidthCard } from './width-card.ts';
 
 export type CardsDeps = {
   main: HTMLElement;
@@ -40,8 +34,6 @@ export type Cards = {
   links(): void;
 };
 
-type Extra = { width: number; figure: HTMLElement; frame: Frame };
-
 const COUNT_LINK = 'a[data-dock-cards]';
 /** The pills' other links keep the cards shown. */
 const KEEP_LINKS = 'a[data-dock-width], a[data-dock-size], [data-dock="states"] a[data-state]';
@@ -53,19 +45,6 @@ export function replaceAddress(href: string): void {
   } catch {
     // A browser that limits how often the address changes: the page is right all the same.
   }
-}
-
-/** A channel for a new card: it only tells the frames of this page apart, nothing secret. */
-function newChannel(): string {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  return channelOf(bytes);
-}
-
-function sizeFrame(element: HTMLIFrameElement, width: number): void {
-  element.style.width = `${width}px`;
-  element.style.height = `${frameHeight(width)}px`;
-  element.width = String(width);
 }
 
 /** The label's "Editing" chip, made once per card and shown by the skin on the edit card. */
@@ -90,13 +69,13 @@ export function mountCards(deps: CardsDeps): Cards {
   // Compare (and a rework's original) has a card per version instead.
   const off = control === null || control.hasAttribute('data-off') || address.has('compare');
   const on = world !== null && !off;
-  const extras = new Map<number, Extra>();
+  const extras = new Map<number, WidthCard>();
   const leadFigure = lead.element.closest<HTMLElement>('figure');
   let count: CardCount = on ? parseCards(address.get('cards')) : 1;
 
   const shown = (): number => shownWidth(readShown(main.dataset.width, main.dataset.view));
 
-  function drop(extra: Extra): void {
+  function drop(extra: WidthCard): void {
     extra.figure.remove();
     extras.delete(extra.width);
     list.remove(extra.frame);
@@ -120,44 +99,13 @@ export function mountCards(deps: CardsDeps): Cards {
     }
   }
 
-  /** The same markup as the server's (`widthCard` in `src/studio/pages/draft/draft-stage.ts`). */
   function create(width: number): void {
-    if (!world) return;
-    const channel = newChannel();
-    const src = cardAddress(lead.element.src, channel, main.dataset.state);
-    if (src === undefined) return;
-    const figure = document.createElement('figure');
-    figure.className = 'card-box';
-    figure.dataset.card = 'width';
-    figure.dataset.cardWidth = String(width);
-    const caption = document.createElement('figcaption');
-    caption.className = 'card-caption';
-    const name = document.createElement('span');
-    name.className = 'card-name';
-    name.textContent = leadFigure?.querySelector('.card-name')?.textContent ?? '';
-    const size = document.createElement('span');
-    size.className = 'card-size';
-    size.dataset.cardSize = '';
-    size.textContent = cardSize(width, text);
-    caption.append(name, size);
-    const box = document.createElement('div');
-    box.className = 'card-frame';
-    const element = document.createElement('iframe');
-    // The sandbox is on before the frame is in the page, so it never loads without it.
-    element.setAttribute('sandbox', 'allow-scripts');
-    element.setAttribute('referrerpolicy', 'no-referrer');
-    element.title = text('canvas.cardTitle', { title: lead.element.title, width });
-    element.dataset.frame = 'width';
-    element.dataset.channel = channel;
-    sizeFrame(element, width);
-    element.src = src;
-    box.append(element);
-    figure.append(caption, box);
-    const frame: Frame = { role: 'current', channel, element, ready: false };
-    extras.set(width, { width, figure, frame });
+    const card = createWidthCard(lead, lead.element.src, main.dataset.state, width);
+    if (!world || !card) return;
+    extras.set(width, card);
     // Appended after the others: no card already there moves in the DOM.
-    world.append(figure);
-    list.add(frame);
+    world.append(card.figure);
+    list.add(card.frame);
   }
 
   /** Narrow to wide on screen, with CSS `order`; one card keeps its place as the server drew it. */

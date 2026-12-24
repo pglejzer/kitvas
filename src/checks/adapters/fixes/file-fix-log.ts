@@ -2,6 +2,7 @@
 
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ownPath } from '../../../shared/index.ts';
 import type { Fix } from '../../domain/fixes/fix.ts';
 import { FIX_LOG_FILE, FIX_LOG_MAX } from '../../domain/fixes/fix.ts';
 import type { FixLog } from '../../ports/fix-log.ts';
@@ -12,7 +13,7 @@ export function createFileFixLog(workspace: string): FixLog {
     append(fixes: readonly Fix[]): void {
       if (fixes.length === 0) return;
       mkdirSync(workspace, { recursive: true });
-      appendFileSync(file, fixes.map((fix) => `${JSON.stringify(fix)}\n`).join(''));
+      appendFileSync(ownPath(file), fixes.map((fix) => `${JSON.stringify(fix)}\n`).join(''));
       const lines = readFileSync(file, 'utf8')
         .split('\n')
         .filter((line) => line !== '');

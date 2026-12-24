@@ -49,7 +49,7 @@ import {
   utilityBuild,
   writeTailwindFile,
 } from './project-kit.ts';
-import { sourceHash } from './source-hash.ts';
+import { mayRead, sourceHash } from './source-hash.ts';
 
 export type CatalogDeps = {
   kits: KitStore;
@@ -158,6 +158,12 @@ function catalogHash(
   });
 }
 
+/** The catalog stamp in `dir`; one whose files may not be read is no stamp. */
+function stampIn(fs: BuildFs, dir: string): CatalogStamp | undefined {
+  const stamp = readCatalogStamp(fs.readText(join(dir, CATALOG_STAMP)));
+  return mayRead(stamp?.utility ?? [], dir) ? stamp : undefined;
+}
+
 /**
  * The key a catalog build of the kit would compare now, without building or writing anything: the
  * stamp's key when nothing changed since the last good build (ADR 0075). A project kit's generated
@@ -171,7 +177,7 @@ export function currentCatalogKey(
   options: CatalogOptions = {},
 ): string {
   const loaded = requireKit(deps.kits, kitId);
-  const previous = readCatalogStamp(deps.fs.readText(join(dir, CATALOG_STAMP)));
+  const previous = stampIn(deps.fs, dir);
   return catalogHash(deps, loaded, probeNames(loaded, options.probe), previous?.utility ?? []);
 }
 
@@ -205,7 +211,7 @@ export async function buildCatalog(
 
   const probe = probeNames(loaded, options.probe);
   const keyOf = (utilityFiles: string[]): string => catalogHash(deps, loaded, probe, utilityFiles);
-  const previous = readCatalogStamp(fs.readText(stampFile));
+  const previous = stampIn(fs, dir);
   const before = keyOf(previous?.utility ?? []);
   if (previous?.key === before && previous.kit === kitId && fs.exists(page)) {
     return { ...report, cached: true, shown: previous.shown, skipped: previous.skipped };

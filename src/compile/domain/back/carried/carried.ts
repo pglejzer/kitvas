@@ -21,15 +21,33 @@ function nullMembers(component: IrComponent): string[] {
 }
 
 /**
+ * The inputs the view reads of a component another may hold (`stand.holder`): there a getter of its
+ * class may ask the holder, and the holder's code may set one, so what the copy is given is not
+ * what the class holds. None for any other.
+ */
+function heldInputs(component: IrComponent): string[] {
+  const { holder, gives } = component.stand;
+  if (holder === undefined) return [];
+  const found: string[] = [];
+  for (const { expr } of expressions(component))
+    each(expr, (inner) => {
+      if (inner.kind === 'read' && inner.from === 'prop' && Object.hasOwn(gives, inner.name))
+        found.push(inner.name);
+    });
+  return found;
+}
+
+/**
  * The open members the view reads that the component's carried class answers. A copy that makes
  * its class for one of them, or though it answers none (`made`), reads from it each member that is
- * null standing alone too: the class's code runs there, and may hold a value.
+ * null standing alone too, and each input of one another may hold (`heldInputs`): the class's code
+ * runs there, and may hold a value.
  */
 export function carriedMembers(component: IrComponent): Set<string> {
   const read = openMembers(component);
   const answered = (component.carried?.members ?? []).filter((name) => read.has(name));
   if (answered.length === 0 && component.carried?.made !== true) return new Set();
-  return new Set([...answered, ...nullMembers(component)]);
+  return new Set([...answered, ...nullMembers(component), ...heldInputs(component)]);
 }
 
 /**
@@ -98,10 +116,12 @@ export function carriedSelf(
       inputs.push(`${JSON.stringify(`#${template}`)}: given.${slotProp(name)}`);
   const events = component.events.map((event) => `${key(event.name)}: ${eventName(event.source)}`);
   const values = memberValues(component, measured);
-  // A member that is no open one is null standing alone: that is what answers for it.
-  const fallback = [...carried].map(
-    (name) => `${key(name)}: ${values.get(name)?.value ?? 'null as unknown'}`,
-  );
+  // What answers for a member that is no open one: an input by what the copy is given, and any other,
+  // null standing alone, by null.
+  const fallback = [...carried].map((name) => {
+    const alone = `${names.get(name) ?? 'null'} as unknown`;
+    return `${key(name)}: ${values.get(name)?.value ?? alone}`;
+  });
   return {
     made: `  const ${MADE} = useCarried($carried, ${tag}, { ${inputs.join(', ')} }, { ${events.join(', ')} });`,
     fallback,

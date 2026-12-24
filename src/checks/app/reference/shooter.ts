@@ -27,7 +27,7 @@ export async function withShooter<T>(
   use: (shoot: Shoot) => Promise<T>,
 ): Promise<T> {
   const policy = scanPolicy(deps.lookup, allowPrivate);
-  const session = await deps.browser.open();
+  const session = await deps.browser.open('web');
   try {
     const { survey } = session;
     if (!survey) throw new KitvasError('BROWSER_MISSING');

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { createNodeBuildFs } from '../../../src/render/adapters/node-build-fs.ts';
+import { KitvasError } from '../../../src/shared/index.ts';
 import { tempDir } from '../../helpers/tmp.ts';
 
 test('a digest follows the file: the same text gives the same one, a new text a new one', () => {
@@ -47,6 +48,42 @@ test('syncDir with no source leaves no files and does not throw', () => {
   writeFileSync(join(dir, 'to', 'old.png'), 'x');
   fs.syncDir(join(dir, 'missing'), join(dir, 'to'));
   assert.deepEqual(fs.listFiles(join(dir, 'to')), []);
+});
+
+test('a link is named at the folder itself and anywhere under it', () => {
+  const dir = tempDir();
+  const fs = createNodeBuildFs();
+  const real = join(dir, 'real');
+  mkdirSync(join(real, 'deep'), { recursive: true });
+  writeFileSync(join(real, 'deep', 'a.png'), 'a');
+  assert.equal(fs.linkIn(real), undefined);
+  const nested = join(real, 'deep', 'link');
+  mkdirSync(join(dir, 'elsewhere'));
+  symlinkSync(join(dir, 'elsewhere'), nested, 'junction');
+  assert.equal(fs.linkIn(real), nested);
+  assert.equal(fs.linkIn(nested), nested);
+});
+
+test('nothing is written, copied or removed through a link inside .kitvas', () => {
+  const dir = tempDir();
+  const outside = tempDir();
+  mkdirSync(join(outside, 'kept'));
+  writeFileSync(join(outside, 'kept', 'a.txt'), 'mine');
+  const from = join(dir, 'from');
+  mkdirSync(from);
+  writeFileSync(join(from, 'b.png'), 'new');
+  const catalog = join(dir, '.kitvas', 'cache', 'catalog', 'tiny');
+  mkdirSync(catalog, { recursive: true });
+  const previews = join(catalog, 'previews');
+  symlinkSync(outside, previews, 'junction');
+  const fs = createNodeBuildFs();
+  const refused = (error: unknown): boolean =>
+    error instanceof KitvasError && error.code === 'WORKSPACE_LINK';
+  assert.throws(() => fs.remove(join(previews, 'kept')), refused);
+  assert.throws(() => fs.writeText(join(previews, 'c.txt'), 'c'), refused);
+  assert.throws(() => fs.syncDir(from, previews), refused);
+  assert.throws(() => fs.copyFile(join(from, 'b.png'), join(previews, 'b.png')), refused);
+  assert.deepEqual(fs.listFiles(outside), ['kept/a.txt']);
 });
 
 test('a missing file and a folder have no digest', () => {

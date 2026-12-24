@@ -1,6 +1,7 @@
 // The skin of the studio's other pages, one file per page.
 
 import { SKIN_GALLERY } from './gallery.ts';
+import { SKIN_GUEST } from './guest.ts';
 import { SKIN_INFO } from './info.ts';
 import { SKIN_KIT } from './kit.ts';
 import { SKIN_LIBRARY } from './library.ts';
@@ -12,6 +13,7 @@ import { SKIN_TRASH } from './trash.ts';
 /** Each area's rules under its file's name; the tests check every one. */
 export const PAGE_PARTS = {
   gallery: SKIN_GALLERY,
+  guest: SKIN_GUEST,
   info: SKIN_INFO,
   kit: SKIN_KIT,
   play: SKIN_PLAY,

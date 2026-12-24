@@ -259,6 +259,12 @@ export function revealBlock(top: number, bottom: number, view: number): 'center'
 
 /** After a `scroll-to`, the scrolls it causes are not reported back for this long. */
 export const FOLLOW_QUIET_MS = 120;
+/**
+ * A scroll this soon after a wheel, a finger, a key or a press on a link to a place on the page is
+ * the person's own. The browser also moves a page by itself (less content, a new build, a picture
+ * loading), with none of them.
+ */
+const HAND_MS = 300;
 
 export function createCanvas({ channel, post }: CanvasDeps): Canvas {
   const head = { kitvas: 1 as const, channel };
@@ -323,6 +329,13 @@ export function createCanvas({ channel, post }: CanvasDeps): Canvas {
   // page hears each scroll, once a frame, with the section at the top of the view.
   let quietUntil = 0;
   let scrollFrame = 0;
+  let handAt = Number.NEGATIVE_INFINITY;
+  const byHand = (): void => {
+    handAt = performance.now();
+  };
+  for (const type of ['wheel', 'touchmove', 'keydown', 'pointerdown']) {
+    window.addEventListener(type, byHand, { capture: true, passive: true });
+  }
   const page = (): { top: number; height: number; view: number } => ({
     top: window.scrollY,
     height: document.documentElement.scrollHeight,
@@ -340,7 +353,14 @@ export function createCanvas({ channel, post }: CanvasDeps): Canvas {
         const tops = seen.map(({ id, rect }) => ({ id, top: rect.top, height: rect.height }));
         const anchor = anchorOf(tops, 0);
         const ratio = scrollRatio(top, height, view);
-        post({ ...head, type: 'scrolled', ratio, ...(anchor ? { anchor } : {}) });
+        const hand = performance.now() - handAt < HAND_MS;
+        post({
+          ...head,
+          type: 'scrolled',
+          ratio,
+          ...(anchor ? { anchor } : {}),
+          ...(hand ? { hand } : {}),
+        });
       });
     },
     { passive: true },

@@ -144,6 +144,32 @@ export const figmaClientViolations = (files: SourceFile[]): string[] =>
 export const compileViolations = (files: SourceFile[]): string[] =>
   ownFolderViolations('src/compile/', files);
 
+const DOOR = 'src/studio/door/';
+const DOOR_MAY_REACH =
+  /^src\/(?:studio\/(?:door\/|http\/listen\.ts$|security\/(?:token|response-headers|host-names)\.ts$)|shared\/(?:values\/|deps\/(?:deps|zod|ws)\.ts$|env\/paths\.ts$|errors\/errors\.ts$))/;
+const DOOR_PACKAGES = new Set(['node:http', 'node:crypto', 'node:stream']);
+
+/**
+ * Strangers on the internet reach the door, so no code it can run may read a draft, a kit or a file:
+ * all that its imports reach, through any file on the way, is on this short list.
+ */
+export function doorViolations(files: SourceFile[]): string[] {
+  const own = files.filter((file) => file.path.startsWith(DOOR));
+  // Its direct imports too: `valueReach` tells only of files under `src/`.
+  const starts = own.map((file) => file.path);
+  const reached = new Set([...valueReach(files, starts), ...own.flatMap(valueImports)]);
+  return [
+    ...[...reached]
+      .filter((path) => !DOOR_MAY_REACH.test(path))
+      .map((path) => `${path}: the door may not reach it`),
+    ...own.flatMap((file) =>
+      (file.packages ?? [])
+        .filter((name) => !DOOR_PACKAGES.has(name))
+        .map((name) => `${file.path} -> ${name}: the door may not import it`),
+    ),
+  ];
+}
+
 /** The compiler's back end serves every source framework, so it takes nothing from a front end (ADR 0139). */
 export const compileBackViolations = (files: SourceFile[]): string[] =>
   files
