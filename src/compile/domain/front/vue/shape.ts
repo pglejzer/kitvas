@@ -4,6 +4,7 @@ import { keyText, type Node } from './sfc.ts';
 
 /** A function as it is written. */
 export type Run = Extract<Node, { params: unknown[]; body: unknown }>;
+export type Call = Extract<Node, { type: 'CallExpression' | 'OptionalCallExpression' }>;
 /** A piece of code with the names in its reach. */
 export type Written<Kind extends Node = Node> = { node: Kind; scope: Scope };
 
@@ -19,7 +20,7 @@ export type Shape = {
   isCalled: boolean;
   /** As a member it may be missing. */
   isOptional: boolean;
-  /** Of a function the component hands to a slot: who draws the slot calls it. */
+  /** Of a function the component hands to who uses it, who calls it. */
   isHanded?: boolean;
   /** Of a ref: what its `value` holds. */
   ref?: () => Shape | undefined;
@@ -27,11 +28,11 @@ export type Shape = {
   isUnwrapped?: boolean;
   /** Of a function or an object written out: its code, found when it is asked for. */
   code?: () => Written | undefined;
-  /** Of the function that draws a slot: each place it is drawn in, with the data it is given there. */
-  draws?: Draw[];
+  /** An object written out: the members it has are all there are. */
+  isWrittenOut?: boolean;
+  /** Of what draws a slot and of what sends an event: each call of it. */
+  calls?: Written<Call>[];
 };
-/** `name`: none for one that is worked out. `data`: nothing for data that is spread. */
-export type Draw = { name: string | undefined; data: Map<string, Shape> };
 
 /** What the names in reach stand for; one that hides another and says nothing of a value has none. */
 export type Scope = Map<string, Shape | undefined>;
@@ -84,7 +85,7 @@ const CALLED = '(...args: never[]) => unknown';
 const DATE = 'string | number | Date';
 
 /** The type of what is read; none when nothing is, or when the reads contradict each other. */
-function typeOf({ members, item, ...shape }: Shape): string | undefined {
+export function typeOf({ members, item, ...shape }: Shape): string | undefined {
   const types: string[] = [];
   if (members.size > 0) {
     const fields = Array.from(members, ([name, member]) => {
@@ -103,28 +104,6 @@ function typeOf({ members, item, ...shape }: Shape): string | undefined {
   if (shape.isCalled) types.push(CALLED);
   if (shape.isHanded) types.push('(...args: unknown[]) => unknown');
   return types.length === 1 ? types[0] : undefined;
-}
-
-/** The type of the slots that are drawn with data; none when no slot is. */
-export function slotsType(draws: Draw[]): string | undefined {
-  const members = [...new Set(draws.map(({ name }) => name))].flatMap((name) => {
-    if (name === undefined) return [];
-    const places = draws.filter((one) => one.name === name);
-    const scope = emptyShape();
-    for (const { data } of places) join(scope, { ...emptyShape(), members: data });
-    for (const [key, shape] of scope.members) {
-      shape.isOptional = places.some(({ data }) => !data.has(key));
-    }
-    const type = typeOf(scope);
-    return type === undefined ? [] : [`${keyText(name)}(scope: ${type}): unknown`];
-  });
-  if (members.length === 0) return undefined;
-  // A name that is worked out may be the default's, which a type that names slots must then say.
-  const isAny = draws.some(({ name }) => name === undefined);
-  if (isAny && !members.some((one) => one.startsWith('default('))) {
-    members.push('default(): unknown');
-  }
-  return `{ ${members.join('; ')} }`;
 }
 
 /** The type of a prop declared as `kind`; none when its reads say no more than that, or another. */

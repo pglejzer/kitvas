@@ -59,7 +59,8 @@ const isOffered = (statement: Statement): boolean =>
 /**
  * The text of the types file of `path`, a file from the project's root. `rebased` gives a module's
  * name in an import of it as the types file writes it, `constants` what a name of its scripts is
- * given, and `known` what the file reads off its props and hands to its slots.
+ * given, and `known` what the file reads off its props and hands to its slots and
+ * events.
  */
 export function sfcTypes(
   path: string,
@@ -71,6 +72,7 @@ export function sfcTypes(
   const names = new Set<string>();
   const values = new Set<string>();
   const copy = (node: Node, { text }: Block): string => {
+    if (node === known?.events?.node) return known.events.text;
     const piece = copied(node, text, rebased, constants, known?.types);
     for (const name of piece.names) names.add(name);
     for (const name of piece.values) values.add(name);

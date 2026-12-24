@@ -4,6 +4,7 @@
 import { childrenOf } from './copied.ts';
 import { type Block, keyOf, type Node, type Statement } from './sfc.ts';
 import {
+  type Call,
   codeShape,
   emptyShape,
   itemIn,
@@ -14,9 +15,7 @@ import {
   type Written,
 } from './shape.ts';
 
-type Of<Type extends Node['type']> = Extract<Node, { type: Type }>;
-type Member = Of<'MemberExpression' | 'OptionalMemberExpression'>;
-export type Call = Of<'CallExpression' | 'OptionalCallExpression'>;
+type Member = Extract<Node, { type: 'MemberExpression' | 'OptionalMemberExpression' }>;
 
 /** The methods of an array that give its items again. */
 const KEEPS_ITEMS = /^(?:filter|slice|sort|toSorted|reverse|toReversed|concat)$/;
@@ -103,6 +102,8 @@ function givenByCall({ callee, arguments: args }: Call, scope: Scope): Shape | u
     case 'defineProps':
     case 'withDefaults':
       return scope.get('$props');
+    case 'defineEmits':
+      return scope.get('$emit');
     case '_resolveComponent':
       return node?.type === 'StringLiteral'
         ? scope.get('_resolveComponent')?.members.get(node.value)
@@ -163,7 +164,8 @@ export function shapeAt(node: Node, scope: Scope): Shape | undefined {
         const value = member.type === 'ObjectProperty' ? member.value : member;
         return name === undefined ? [] : [[name, shapeAt(value, scope) ?? emptyShape()]];
       });
-      return { ...codeShape(() => ({ node, scope })), members: new Map(members) };
+      const code = codeShape(() => ({ node, scope }));
+      return { ...code, members: new Map(members), isWrittenOut: true };
     }
   }
   if (!isMember(node)) return undefined;

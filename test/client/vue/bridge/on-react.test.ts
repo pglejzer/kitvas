@@ -158,6 +158,19 @@ test('a slot the option `slots` names is a function of its data, and the childre
   assert.equal(listed.children, 'Text');
 });
 
+test('a listener may type more narrowly what the option `emits` names, and a model has the type of its prop', () => {
+  const Picker = defineComponent({
+    props: { modelValue: String },
+    emits: {} as { pick: (id: unknown, at?: number) => void; idle: null },
+  });
+  type Sent = 'pick' | 'idle' | 'update:modelValue';
+  const picker: ComponentProps<OnReact<typeof Picker, never, Sent>> = {
+    onPick: (id: string) => id.trim(),
+    onUpdateModelValue: (value) => value.trim(),
+  };
+  assert.deepEqual(Object.keys(picker), ['onPick', 'onUpdateModelValue']);
+});
+
 type Table = DefineComponent<{ columns: { key: string; render?: (row: string) => VNodeChild }[] }>;
 
 test('where a component takes a node of Vue, a page may write its own element', () => {

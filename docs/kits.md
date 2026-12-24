@@ -131,7 +131,7 @@ kitvas kit compile acme
 - A folder with `.vue` files is compiled by `kit new` itself, with no agent. Its own code runs on React in your drafts, and `kitvas kit verify` compares the kit with what Vue draws. The folder may lie in another project. Run `kit compile` after the files change.
 - It needs Vue 3 installed in that project and a browser. Nothing is installed for you.
 - It reads `<script setup>` and options components, TypeScript and JavaScript, and `<style>` blocks in CSS or SCSS (Less and Stylus when the project has their package). Descriptions come from your comments.
-- Your Sass variables become the kit's tokens, and a slot says which data it hands over.
+- Your Sass variables become the kit's tokens, and slots and events say what they hand over.
 - What your application gives its components comes too: what `createApp` registers, the page-wide styles of the root component, and the names your build gives without an import.
 - Your build configuration is read as text, never run, for its aliases and the Sass put before each sheet.
 - Not read: `lang="tsx"` and `lang="jsx"` scripts, and a path with a space. A change to a file outside the folder does not start a new compile by itself.
