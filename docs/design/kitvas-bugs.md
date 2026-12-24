@@ -38,7 +38,8 @@ Each entry is fixed in code with a named test and waits only for its case to be 
 - **Cause:** a fitter has no tool to delete a file, its report (`FitReportSchema`, `src/handoff/domain/code/fit.ts`) had no place to name one, and `skills/handoff/code.md` had no step for them. R-FIT-25 put a fresh project's unused demo files under `open`, as prose.
 - **Fix:** the report has `remove`, the paths inside the scope the result makes unneeded. `readFit` refuses a path that leaves the project (`HANDOFF_OUTSIDE`), a protected one (`.git/`, `.env*`, a lockfile) and one outside the write set (`HANDOFF_INVALID`, `at: remove.N`). Rule R-FIT-26 (`reference/handoff-code.md`) and `agents/fitter.md` tell the fitter to list them; step C4b of `skills/handoff/code.md` shows the list and deletes each file on the person's yes. R-FIT-25's demo files now go under `remove`. Any stack: the list holds paths only.
 - **Closed:** `test/handoff/code/fit.test.ts` (a new test for `remove`; the full report carries one) and `test/cli/handoff/handoff-code.test.ts`, red first: 8 failed on the old schema, 20 of 20 pass on the new.
-- **Confirm:** in the lab, a code hand-off of a draft that replaces a page made of parts: `fit.json` lists the old parts under `remove`, and the skill asks before it deletes them.
+- **Seen in the lab (2026-12-24):** `returns-primevue` handed off over a Vue page made of parts, two of which the new screen has no use for: `fit.json` and `handoff changes` list exactly those two under `remove`, the fitter left them in place, and nothing in the new page names them.
+- **Confirm:** the skill asks before it deletes them (a hand-off with a person).
 
 ### KB-329 · `handoff compare` shot a page before its code and its data had come
 
