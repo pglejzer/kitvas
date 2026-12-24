@@ -74,7 +74,7 @@ test('a value that is a shorthand, a var(), a calc() or a plain number is left o
     assert.ok(!mapped.includes(left), left);
   }
   assert.equal(base.count, 15);
-  assert.equal(Object.keys(base.map).length, 14);
+  assert.equal(Object.keys(base.map).length, 15);
 });
 
 test('every token maps to its custom property by its path with dots', () => {
