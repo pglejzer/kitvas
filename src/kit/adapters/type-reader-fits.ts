@@ -5,16 +5,8 @@
 import { type ExportFacts, PROVIDER_NAME, type PropFacts } from '../../compile/index.ts';
 import type { TsSignature, TsSymbol, TsType } from './type-reader-api.ts';
 import { once } from './type-reader-checker.ts';
-import {
-  branches,
-  isGeneric,
-  isOptionalParam,
-  kindOf,
-  namedKey,
-  type Reading,
-  signaturesOf,
-  typed,
-} from './type-reader-props.ts';
+import { branches, kindOf, namedKey, type Reading, typed } from './type-reader-props.ts';
+import { isGeneric, isOptionalParam, signaturesOf } from './type-reader-signatures.ts';
 import {
   callOf,
   declaredUnder,

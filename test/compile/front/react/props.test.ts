@@ -122,6 +122,17 @@ test('props come from the last signature; the fields read from the facts', () =>
   ]);
 });
 
+test('a prop whose kind does not say what it takes tells it as its types do', () => {
+  const told = (type: PropFacts['type']) =>
+    describeOne([prop('x', { type, takes: 'the type' })]).props[0]?.takes;
+  assert.equal(told(typeFacts({ kinds: ['callable'] })), 'the type');
+  assert.equal(told(typeFacts({ kinds: ['number', 'string'] })), 'the type');
+  assert.equal(told(typeFacts({ literals: ['sm'], kinds: ['number'] })), 'the type');
+  assert.equal(told(typeFacts({ literals: ['sm', 'lg'] })), undefined);
+  assert.equal(told(TEXT), undefined);
+  assert.equal(told(typeFacts({ kinds: ['object'], unknown: true })), undefined);
+});
+
 test('@description says a prop whose doc comment holds no other text', () => {
   const tags = [{ name: 'description', text: 'Size of  the\nbutton. Not this.' }];
   const said = (doc: string) =>

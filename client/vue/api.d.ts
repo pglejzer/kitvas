@@ -61,9 +61,16 @@ type IsPassedOn<P, K> = 'itemscope' extends keyof P
     : false
   : false;
 
+/**
+ * A function a person writes, called with `A`. Written as a method, it may type what it is handed
+ * more narrowly: a Vue component names every value it may hold where a React one has a type
+ * parameter.
+ */
+type Called<A extends unknown[], R> = { call(...args: A): R }['call'];
+
 /** A listener as one function type written out; Vue's may be a list of them too. */
 type Listener<T> = T extends (...args: infer A) => unknown
-  ? (...args: A) => void
+  ? Called<A, void>
   : T extends readonly unknown[] | undefined
     ? never
     : T;
@@ -96,9 +103,11 @@ type Given<P, Slotted> = {
     : P[K] | Content<P[K], K, Slotted>;
 };
 
+/** A record of `any` members (a table's row) as that `any`: a person's own type of it fits. */
+type Data<T> = string extends keyof T ? (0 extends 1 & T[string] ? T[string] : T) : T;
 type Filled<S> = S extends (...args: infer A) => unknown
   ? A extends [infer T, ...unknown[]]
-    ? ReactElement | ((scope: T) => ReactNode)
+    ? ReactElement | Called<[scope: { [K in keyof T]: Data<T[K]> }], ReactNode>
     : ReactElement
   : ReactElement;
 
@@ -122,11 +131,8 @@ type Children<S> = S extends { default?: infer D }
     }
   : { children?: ReactNode };
 
-/**
- * The handler of an event whose values no type tells: written as a method, it takes one whose
- * parameters a person typed, and a parameter without a type is `unknown`.
- */
-type Handler = { handle(...args: unknown[]): void }['handle'];
+/** The handler of an event whose values no type tells: a parameter without a type is `unknown`. */
+type Handler = Called<unknown[], void>;
 /**
  * The events of `Emitted` that no prop of `P` (the props, under React's names) is the listener of.
  * `update:x` hands the new value of the prop `x`: the type leaves out its empty values, so that the
@@ -135,7 +141,7 @@ type Handler = { handle(...args: unknown[]): void }['handle'];
 type Events<P, Emitted extends string> = {
   [E in Emitted as Exclude<`on${Capitalize<Name<E>>}`, keyof P>]?: E extends `update:${infer X}`
     ? Name<X> extends infer K extends keyof P
-      ? (value: NonNullable<P[K]>) => void
+      ? Called<[value: NonNullable<P[K]>], void>
       : Handler
     : Handler;
 };

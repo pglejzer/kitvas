@@ -8,16 +8,14 @@ import { eachUnder, type JsNode } from './js-props.ts';
 import type { TsSignature, TsSymbol, TsType } from './type-reader-api.ts';
 import {
   branches,
-  isOptionalParam,
   kindOf,
   namedKey,
   propFacts,
   type Reading,
-  requiredParams,
-  signaturesOf,
   typed,
   typeFacts,
 } from './type-reader-props.ts';
+import { isOptionalParam, requiredParams, signaturesOf } from './type-reader-signatures.ts';
 
 export type ValueFacts = Pick<
   TypeFacts,

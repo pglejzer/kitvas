@@ -79,6 +79,8 @@ export type PropFacts = {
   optional: boolean;
   /** Of the type without `null` and `undefined`. */
   type: TypeFacts;
+  /** That type as TypeScript writes it, a long one cut; for an own prop of a component only. */
+  takes?: string;
   /** Every declaration sits in React's own type files. */
   fromReact: boolean;
   /** The interfaces or type aliases whose bodies declare it, each once, sorted. */

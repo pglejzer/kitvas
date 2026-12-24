@@ -34,19 +34,15 @@ import type { SyncModule, TsChecker, TsSignature, TsSymbol, TsType } from './typ
 import { rememberingChecker } from './type-reader-checker.ts';
 import { familyKey, propsFamiliesOf } from './type-reader-elements.ts';
 import { addFits, type ExportedValue } from './type-reader-fits.ts';
+import { namedKey, REACT_VALUES, type Reading, tagsOf, typed } from './type-reader-props.ts';
 import {
   genericProps,
   isGeneric,
-  namedKey,
   propsOf,
-  REACT_VALUES,
-  type Reading,
   signaturesOf,
-  tagsOf,
   takenBy,
   takesProps,
-  typed,
-} from './type-reader-props.ts';
+} from './type-reader-signatures.ts';
 import { isBase, passedOn, targetOf, valuesOfModule } from './type-reader-values.ts';
 
 type Opened = {

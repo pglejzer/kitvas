@@ -22,6 +22,9 @@ export function propType(type: TypeFacts): Pick<DescribedProp, 'type' | 'values'
   return { type: only === 'callable' ? 'callback' : only };
 }
 
+/** The kinds that do not say what a prop takes: which types, items, members or arguments. */
+const UNTOLD: DescribedProp['type'][] = ['array', 'callback', 'object', 'union'];
+
 const tagText = (tags: DocTag[], name: string): string | undefined =>
   tags.find((tag) => tag.name === name)?.text.trim();
 
@@ -48,6 +51,7 @@ export function describeProp(facts: PropFacts): DescribedProp {
       : typeof tagged === 'string' && resolved.values?.includes(tagged));
   const value = takes ? tagged : undefined;
   const description = summaryOf(facts);
+  const untold = (resolved.open ?? UNTOLD.includes(resolved.type)) && !facts.type.unknown;
   return {
     name: facts.name,
     ...resolved,
@@ -55,5 +59,6 @@ export function describeProp(facts: PropFacts): DescribedProp {
     ...(value === undefined ? {} : { default: value }),
     ...(tagText(facts.tags, 'deprecated') === undefined ? {} : { deprecated: true as const }),
     ...(description === '' ? {} : { description }),
+    ...(untold && facts.takes !== undefined ? { takes: facts.takes } : {}),
   };
 }

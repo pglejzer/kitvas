@@ -89,6 +89,31 @@ const project = tempProject(['vue'], {
     '>(Own);',
     '',
   ].join('\n'),
+  'kit/Grid.tsx': [
+    "import { onReact } from 'kitvas-vue';",
+    "import type { DefineComponent } from 'vue';",
+    '',
+    '// A row of any members, as a package writes it.',
+    'type Data = Record<PropertyKey, ReturnType<typeof JSON.parse>>;',
+    'declare const Own: DefineComponent<{',
+    '  onPick?: (row: Data, at: string | number) => void;',
+    '}> & {',
+    '  new (): { $slots: { default(scope: { row: Data; at: number }): unknown } };',
+    '};',
+    'export const Grid = onReact(Own);',
+    '',
+  ].join('\n'),
+  'rows/src/tsx/index.tsx': [
+    "import { Grid } from '@kit';",
+    '',
+    'type Row = { name: string };',
+    'export const right = (',
+    '  <Grid onPick={(row: Row, at: 1) => row.name + at}>{({ row }: { row: Row }) => row.name}</Grid>',
+    ');',
+    'export const wrong = <Grid onPick={(row: Row, at: boolean) => row.name + at} />;',
+    'export const wrongToo = <Grid>{({ at }: { at: string }) => at}</Grid>;',
+    '',
+  ].join('\n'),
   'use/src/tsx/index.tsx': [
     "import { useState } from 'react';",
     "import { Drawer } from '@kit';",
@@ -170,6 +195,16 @@ test('a prop of words that a slot shares its name with takes both, and a slot on
     [],
   );
 
+  // What a prop takes is written as the types write it, without its empty values.
+  const taken = new Map(
+    exports.flatMap(({ signatures }) =>
+      (signatures.at(-1) ?? []).map((prop) => [prop.name, prop.takes]),
+    ),
+  );
+  assert.match(taken.get('foot') ?? '', /\(scope: \{ size: number;? \}\) => ReactNode/);
+  assert.doesNotMatch(taken.get('foot') ?? '', /undefined/);
+  assert.equal(taken.get('onClick'), undefined, 'one of React’s own');
+
   const shelf = typesOf('Shelf');
   assert.equal(shelf.get('heading')?.node, true);
   assert.equal(shelf.get('menu')?.element, true);
@@ -202,6 +237,23 @@ test('a handler of such an event takes a setter, a typed parameter or none, and 
   assert.deepEqual(
     messages.map((message) => [message.file, message.line]),
     [['src/tsx/index.tsx', 20]],
+  );
+});
+
+test('a listener and a slot that is handed data take the type a person gives that data, never one of another kind', async () => {
+  const workingDir = join(project, 'rows');
+  const messages = await createTscChecker({ roots: [PLUGIN_ROOT] }).check({
+    workingDir,
+    entry: join(workingDir, 'src', 'tsx', 'index.tsx'),
+    kitEntry: join(project, 'kit', 'Grid.tsx'),
+    project,
+  });
+  assert.deepEqual(
+    messages.map((message) => [message.file, message.line]),
+    [
+      ['src/tsx/index.tsx', 7],
+      ['src/tsx/index.tsx', 8],
+    ],
   );
 });
 

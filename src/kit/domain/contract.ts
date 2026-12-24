@@ -117,6 +117,8 @@ export const PropSchema = z.strictObject({
   responsive: z.boolean().optional(),
   deprecated: z.boolean().optional(),
   description: z.string().optional(),
+  /** Its type as TypeScript writes it, where `type` and `values` do not say what it takes. */
+  takes: z.string().optional(),
   /**
    * Only with `type: 'enum'`: `values` are the choices the system names, and any other value of
    * that kind is valid too (a theme key or any CSS value).

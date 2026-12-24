@@ -25,6 +25,8 @@ export type DescribedProp = {
   default?: string | number | boolean;
   deprecated?: true;
   description?: string;
+  /** Its type as TypeScript writes it, where `type` and `values` do not say what it takes. */
+  takes?: string;
 };
 
 export type DescribedExample = {

@@ -65,6 +65,7 @@ export type TsChecker = {
   isTypeAssignableTo(source: TsType, target: TsType): boolean;
   isArrayType(type: TsType): boolean;
   isTupleType(type: TsType): boolean;
+  typeToString(type: TsType): string;
   getDocumentationCommentOfSymbol(symbol: TsSymbol): string;
   getJsDocTagsOfSymbol(symbol: TsSymbol): readonly { name: string; text?: string | undefined }[];
 };
