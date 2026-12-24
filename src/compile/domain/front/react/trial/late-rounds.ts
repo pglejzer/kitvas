@@ -9,6 +9,7 @@ import { heldIn } from './elements.ts';
 import { missedBy, siblingsOf } from './first-phase.ts';
 import { inDrawn, withChild } from './holder.ts';
 import { SVG_PARTS } from './html-content.ts';
+import { withChoice } from './models.ts';
 import { fullerForms } from './second-phase.ts';
 import { type Holder, type Round, roundOf, type Trial, type Tried, type Variant } from './trial.ts';
 import {
@@ -171,9 +172,9 @@ export function partRound(
 /**
  * The round after `partRound`: each component with a kept example, none of whose clean drawings
  * shows it in a box, with what it does not require (`fullerForms`, then its `full` with its flags
- * on too), then with a button in place of its words, which its styles may hide, then the same forms
- * in the chain its example stands in, else its name chain. `chosenVariants` keeps the first that
- * shows a box, else the example it had. Not covered: a bare element between the wrappers of that
+ * on too), then with a button in place of its words, which its styles may hide, then in the chain
+ * its example stands in, else its name chain: as the part its parent chooses (`withChoice`), then
+ * the same forms. `chosenVariants` keeps the first that shows a box, else the example it had. Not covered: a bare element between the wrappers of that
  * chain, which is left out.
  */
 export function boxRound(
@@ -196,9 +197,11 @@ export function boxRound(
       forms.push({ example, chain: [] }, wrapped(chain, example));
     }
     const button = withButton(c);
+    const chosen = withChoice(family, c, c.alone);
     const variants = untried(tried, [
       ...forms.filter((one) => one.chain.length === 0),
       ...(button === null ? [] : [{ example: button, chain: [] }]),
+      ...(chosen === null ? [] : [chosen]),
       ...forms.filter((one) => one.chain.length > 0),
     ]);
     if (variants.length > 0) round.set(c.name, variants);

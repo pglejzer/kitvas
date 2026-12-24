@@ -391,6 +391,50 @@ test('a component whose words have no box is tried with a button in their place 
   assert.equal(chosenExamples(kit, after, NOTHING).get('ChoiceSet')?.code, button);
 });
 
+// Failed while the parts held no value of their parent's choice: each stood closed in its example.
+test('a part kept with no box is tried with the value its parent chooses by written on both (PaneText, Slide)', () => {
+  const holder = (name: string) =>
+    unit(name, {
+      props: [
+        { name: 'modelValue', type: 'union' },
+        { name: 'onUpdateModelValue', type: 'callback' },
+      ],
+    });
+  const pane = unit('Pane', {
+    props: [{ name: 'value', type: 'number', required: true }],
+    opening: '<Pane value={0}>',
+  });
+  const slide = unit('Slide', { props: [{ name: 'value', type: 'union' }] });
+  const kit = [holder('Panes'), pane, unit('PaneText'), holder('Slides'), slide];
+  const trial = first(kit, { Panes: boxOf('Panes'), Pane: boxOf('Pane'), Slides: boxOf('Slides') });
+  const landed = (name: string) => drawing({ shown: true, clean: true, classed: [name] });
+  trial.set('PaneText', [
+    {
+      example: ex('<Panes><Pane value={0}><PaneText>Pane text</PaneText></Pane></Panes>', []),
+      chain: ['Panes', 'Pane'],
+      drawing: landed('PaneText'),
+    },
+  ]);
+  trial.set('Slide', [
+    {
+      example: ex('<Slides><Slide>Slide</Slide></Slides>', []),
+      chain: ['Slides'],
+      drawing: landed('Slide'),
+    },
+  ]);
+  const round = boxRound(kit, trial, NOTHING);
+  const inChain = (name: string) =>
+    round.get(name)?.find((one) => one.chain.length > 0)?.example.code;
+  assert.equal(
+    inChain('PaneText'),
+    '<Panes modelValue={0}><Pane value={0}><PaneText>Pane text</PaneText></Pane></Panes>',
+  );
+  assert.equal(
+    inChain('Slide'),
+    '<Slides modelValue="value"><Slide value="value">Slide</Slide></Slides>',
+  );
+});
+
 test('a component that shows a box, or that is open, is given no other form (Choice, Count)', () => {
   const kit = [CHOICE, COUNT];
   const rendered = drawing({

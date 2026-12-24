@@ -51,7 +51,7 @@ export function describeProp(facts: PropFacts): DescribedProp {
       : typeof tagged === 'string' && resolved.values?.includes(tagged));
   const value = takes ? tagged : undefined;
   const description = summaryOf(facts);
-  const untold = (resolved.open ?? UNTOLD.includes(resolved.type)) && !facts.type.unknown;
+  const untold = resolved.open ?? UNTOLD.includes(resolved.type);
   return {
     name: facts.name,
     ...resolved,

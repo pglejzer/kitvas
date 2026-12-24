@@ -710,12 +710,12 @@ test('describeSource, repo: the folder is the path, the version is ignored, no s
   assert.deepEqual(described?.missing, []);
 });
 
-test('a prop whose type nothing declares is left out and named open; a required one stays as a union', () => {
+test('a prop whose type nothing declares is a union that says so, and is named open', () => {
   const component = byName(
     [
       widget('Count', [
         prop('value', { optional: false, type: typeFacts({ unknown: true }) }),
-        prop('step', { type: typeFacts({ unknown: true }) }),
+        prop('step', { type: typeFacts({ unknown: true }), takes: 'any' }),
         prop('label', { type: TEXT }),
       ]),
     ],
@@ -723,6 +723,7 @@ test('a prop whose type nothing declares is left out and named open; a required 
   );
   assert.deepEqual(component.props, [
     { name: 'value', type: 'union', required: true },
+    { name: 'step', type: 'union', takes: 'any' },
     { name: 'label', type: 'string' },
   ]);
   assert.deepEqual(

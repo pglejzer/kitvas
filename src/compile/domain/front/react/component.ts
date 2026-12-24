@@ -152,19 +152,19 @@ export function describeComponent(entry: Entry, styleProps: string[]): Described
     if (p.name === 'className' || p.name === 'style' || isShared(p)) return false;
     return !p.fromReact || p.name === 'children' || paired.has(p.name) || keeps(p.name);
   });
-  // A prop nothing declares a type for is named open, never guessed; a required one stays, as a union.
-  const kept = shown.filter((p) => !p.type.unknown || !p.optional);
+  // What a prop of no declared type takes is never guessed: it is a union, and is named open.
+  const typed = shown.filter((p) => !p.type.unknown || !p.optional);
   const joined = facts.signatures
     .slice(0, -1)
     .flat()
     .filter((p) => p === polymorphicProp(facts) && !props.some((q) => q.name === p.name))
     .map((p): DescribedProp => describeProp({ ...p, optional: true }));
   // An element fits a plain object or a record too, which an empty object fits and a slot does not.
-  const slots = kept
+  const slots = typed
     .filter(({ type }) => type.node || (type.takesElement && !type.takesEmpty))
     .map((p) => p.name)
     .filter((name) => name !== 'children');
-  const clicked = kept.find((p) => p.type.literals.includes('click'))?.name;
+  const clicked = typed.find((p) => p.type.literals.includes('click'))?.name;
   const description = summaryOf(facts);
   const polymorphic = polymorphicOf(facts, props);
   const open: string[] = [];
@@ -178,7 +178,7 @@ export function describeComponent(entry: Entry, styleProps: string[]): Described
     deprecated: isDeprecated(facts.tags),
     host: { tags, role: null },
     controls,
-    props: [...kept.map(describeProp), ...joined],
+    props: [...shown.map(describeProp), ...joined],
     pairs,
     ...(polymorphic === undefined ? {} : { polymorphic }),
     parts: entry.parts,

@@ -130,7 +130,7 @@ test('a prop whose kind does not say what it takes tells it as its types do', ()
   assert.equal(told(typeFacts({ literals: ['sm'], kinds: ['number'] })), 'the type');
   assert.equal(told(typeFacts({ literals: ['sm', 'lg'] })), undefined);
   assert.equal(told(TEXT), undefined);
-  assert.equal(told(typeFacts({ kinds: ['object'], unknown: true })), undefined);
+  assert.equal(told(typeFacts({ kinds: ['object'], unknown: true })), 'the type');
 });
 
 test('@description says a prop whose doc comment holds no other text', () => {

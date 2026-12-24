@@ -1,11 +1,13 @@
 // A component's own models and the method that shows it: what a person's page switches or calls to
-// see it, tried right after the compiled examples. A model is a prop `x` with a callback `onUpdateX`
-// beside it, as Vue names the event of one.
+// see it, tried right after the compiled examples; and the model of a parent that chooses one of its
+// parts. A model is a prop `x` with a callback `onUpdateX` beside it, as Vue names the event of one.
 
-import type { DescribedComponent, DescribedProp } from '../../../described.ts';
+import type { DescribedComponent, DescribedExample, DescribedProp } from '../../../described.ts';
 import { cap } from '../component.ts';
 import { enumValue, kindValue } from '../values.ts';
 import { inWords } from '../words.ts';
+import { wrapped } from './chains.ts';
+import { tagOf } from './elements.ts';
 import type { Round, Variant } from './trial.ts';
 import { pushed, withAttrs, withoutAttr } from './variants.ts';
 import { shownClean } from './verdicts.ts';
@@ -41,6 +43,44 @@ export const modelForms = (c: DescribedComponent, code: string): string[] => [
   ...switched(c, code),
   ...valued(c, code),
 ];
+
+/** Whether `c` has a prop of this name that is no flag. */
+const holds = (c: DescribedComponent, name: string): boolean =>
+  c.props.some((p) => p.name === name && p.type !== 'boolean');
+
+/** The model by which `c` chooses one of its parts. */
+const choiceOf = (c: DescribedComponent): string | undefined =>
+  modelsOf(c).find((p) => p.type !== 'boolean' && ['modelValue', 'value'].includes(p.name))?.name;
+
+/**
+ * `example` of `c` in `chain` with one part chosen: the innermost of them with a `value` that is no
+ * choice of its own, and each wrapper around it that chooses a part, hold the same value (the one
+ * the part writes, else a word), as a part whose value its parent does not hold stays closed. Null
+ * when there is no such pair.
+ */
+export function withChoice(
+  chain: DescribedComponent[],
+  c: DescribedComponent,
+  example: DescribedExample,
+): Variant | null {
+  const all = [...chain, c];
+  const at = all.findLastIndex((one) => holds(one, 'value') && choiceOf(one) !== 'value');
+  const part = all[at];
+  if (part === undefined || !all.slice(0, at).some((one) => choiceOf(one) !== undefined)) {
+    return null;
+  }
+  const codeOf = (one: DescribedComponent): string =>
+    one === c ? example.code : (one.opening ?? '');
+  const [, value = '"value"'] =
+    /\svalue=("[^"]*"|\{[^{}]*\})/.exec(tagOf(part.name, codeOf(part))) ?? [];
+  const given = (one: DescribedComponent, name: string): string =>
+    withAttrs(one.name, withoutAttr(one.name, codeOf(one), name), ` ${name}=${value}`);
+  const wrappers = chain.map((one, i) => {
+    const name = i === at ? 'value' : i < at ? choiceOf(one) : undefined;
+    return name === undefined || one.opening === null ? one : { ...one, opening: given(one, name) };
+  });
+  return wrapped(wrappers, part === c ? { ...example, code: given(c, 'value') } : example);
+}
 
 /**
  * For each component of `taking` with no clean drawing that shows its mark in a box: its `alone` with
