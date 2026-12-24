@@ -150,6 +150,17 @@ test('text, font and colour are compared', () => {
   }
 });
 
+test('a time of day with seconds is compared by its hours and minutes', () => {
+  const at = (characters: string) => changed(1, { text: layerText({ characters }) });
+  const differ = (copy: string, theirs: string): number =>
+    compareLayers(at(copy), at(theirs)).diffs.length;
+  assert.equal(differ('10:30:04', '10:30:07'), 0);
+  assert.equal(differ('At 9:30:04 PM', 'At 9:30:59 PM'), 0);
+  assert.equal(differ('10:30:04', '10:31:04'), 1);
+  assert.equal(differ('10:30:04', '10:30'), 1);
+  assert.equal(differ('10:30', '10:31'), 1);
+});
+
 test('outlines are compared by place', () => {
   const ring = { place: '/0', element: 'button', value: '2px solid rgb(31, 95, 208), offset 2px' };
   assert.deepEqual(compareOutlines([], [ring]), [

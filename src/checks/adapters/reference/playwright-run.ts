@@ -8,7 +8,7 @@ import { join, parse, sep } from 'node:path';
 import { pageAddress } from '../../../shared/index.ts';
 import type { PageRun, PageRunReport, PageStarted } from '../../ports/browser.ts';
 import { routeFromDisk } from '../browser/disk-pages.ts';
-import { prepare } from '../browser/prepare.ts';
+import { fixedClock, prepare } from '../browser/prepare.ts';
 import { firstLine } from '../images/playwright-images.ts';
 import { type Called, endIn, type WalkWindow, walkStates } from './playwright-walk.ts';
 
@@ -80,6 +80,7 @@ export async function runScript(
   const answered = (async (): Promise<PageRunReport> => {
     // Offline, so the page may be answered from the whole disk, as the judge's pages are.
     await prepare(context);
+    await context.addInitScript(fixedClock);
     await routeFromDisk(context, parse(input.dir).root);
     const page = await context.newPage();
     page.on('pageerror', (error) => thrown.push(error.message));

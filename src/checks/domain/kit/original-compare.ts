@@ -13,7 +13,7 @@ export const DIFFS_MAX = 20;
 
 export type OriginalDiff = { element: string; property: string; copy: string; original: string };
 
-/** A value read from a node: numbers are compared with a tolerance, text exactly. */
+/** A value read from a node: numbers are compared with a tolerance, text exactly (`toMinute`). */
 type Part = number | string;
 type Property = {
   name: string;
@@ -117,6 +117,13 @@ function print(parts: Part[], kind: Property['kind']): string {
     .join(' ');
 }
 
+/**
+ * `text` with each time of day by its hours and minutes: both pages' clocks begin at one moment,
+ * but each is read some seconds into its life.
+ */
+const toMinute = (text: string): string =>
+  text.replace(/\b(\d{1,2}:\d{2}):\d{2}\b/g, (_time, minute: string) => `${minute}:ss`);
+
 function same(a: Part[], b: Part[], tolerance: number): boolean {
   if (a.length !== b.length) return false;
   return a.every((part, at) => {
@@ -124,7 +131,10 @@ function same(a: Part[], b: Part[], tolerance: number): boolean {
     if (typeof part === 'number' && typeof other === 'number') {
       return Math.abs(part - other) <= tolerance;
     }
-    return part === other;
+    if (typeof part === 'string' && typeof other === 'string') {
+      return toMinute(part) === toMinute(other);
+    }
+    return false;
   });
 }
 

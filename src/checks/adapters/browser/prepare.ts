@@ -61,6 +61,27 @@ export function quietErrors(): void {
   );
 }
 
+/**
+ * Runs in the page before its own code, on the pages of an original and of its copy: their clock
+ * begins at one fixed moment, 15 January 2026, 10:30 local time, and runs on at its true pace, so
+ * the time of day and today are the same on both, whenever each is read. The proxy is also what
+ * `constructor` of every date names: code asks both that and `instanceof`.
+ */
+export function fixedClock(): void {
+  const RealDate = Date;
+  const moved = new RealDate(2026, 0, 15, 10, 30).getTime() - RealDate.now();
+  const now = (): number => RealDate.now() + moved;
+  const clock = new Proxy(RealDate, {
+    construct: (target, given: unknown[], made): object =>
+      Reflect.construct(target, given.length === 0 ? [now()] : given, made),
+    apply: () => new RealDate(now()).toString(),
+    get: (target, key, receiver): unknown =>
+      key === 'now' ? now : Reflect.get(target, key, receiver),
+  });
+  RealDate.prototype.constructor = clock;
+  globalThis.Date = clock;
+}
+
 /** Before any page opens in the context. */
 export async function prepare(context: Context): Promise<void> {
   await context.addInitScript(watchWaits);

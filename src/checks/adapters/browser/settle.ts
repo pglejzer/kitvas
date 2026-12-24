@@ -14,6 +14,19 @@ export function finishEntrances(): void {
 }
 
 /**
+ * Runs in the page, once the style that turns motion off is in: every animation without an end is
+ * cancelled. The style took the ones of CSS, so what is left was started by a script; an original
+ * is markup alone and holds none. Only where a copy is held to its original: the motion rules of a
+ * draft's check read such an animation after its states pass.
+ */
+export function cancelEndless(): void {
+  for (const animation of document.getAnimations()) {
+    if (animation.effect?.getComputedTiming().endTime === Number.POSITIVE_INFINITY)
+      animation.cancel();
+  }
+}
+
+/**
  * Runs in the page: every lazy image is made eager and waited for (at most 3 s), so one below the
  * first screen is drawn in the shot and has its size in the facts. No scroll: a scroll fires
  * observers and moves sticky bars.

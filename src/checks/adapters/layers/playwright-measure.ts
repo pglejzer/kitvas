@@ -17,8 +17,8 @@ import { LAYER_SVG_MAX, LAYER_TEXT_MAX, LAYERS_NODE_CAP } from '../../domain/pag
 import type { Measure, MeasuredFrame, MeasureReport, MeasureState } from '../../ports/browser.ts';
 import { openPage, routeFromDisk } from '../browser/disk-pages.ts';
 import type { KeptPages } from '../browser/kept-pages.ts';
-import { prepare } from '../browser/prepare.ts';
-import { settle, timersOver } from '../browser/settle.ts';
+import { fixedClock, prepare } from '../browser/prepare.ts';
+import { cancelEndless, settle, timersOver } from '../browser/settle.ts';
 import { STILL } from '../browser/still.ts';
 import { walkNodes } from '../facts/playwright-facts-walk.ts';
 import {
@@ -163,6 +163,7 @@ export async function measurePage(
       offline: true,
     });
     await prepare(context);
+    await context.addInitScript(fixedClock);
     await routeFromDisk(context, root);
     return context.newPage();
   };
@@ -256,6 +257,7 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
     id: STYLE_ID,
     motion: MOTION_OFF,
   });
+  await page.evaluate(cancelEndless);
   await page.mouse.move(...AWAY);
   // Nothing focused as the read begins, as the reference run's walk began: focus the page's script
   // gave at its start is no state of rest.
