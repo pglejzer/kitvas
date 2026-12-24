@@ -1,6 +1,6 @@
 # kitvas bugs: the backlog in 13 groups
 
-Date: 2026-12-02, rows added up to 2026-12-17. Covers the 16 findings of `kitvas-bugs.md` that are not yet fixed and confirmed (count of 2026-12-25): 0 open, and 16 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 13 of them are in the groups below; `KB-296`, `KB-305`, `KB-309`, `KB-310` and `KB-330` have no row yet. Group 00 holds the 3 known from before.
+Date: 2026-12-02, rows added up to 2026-12-17. Covers the 14 findings of `kitvas-bugs.md` that are not yet fixed and confirmed (count of 2026-12-25): 0 open, and 14 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 10 of them are in the groups below; `KB-296`, `KB-309`, `KB-310` and `KB-330` have no row yet. Group 00 holds the 3 known from before.
 
 Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: what was seen, where, the cause, the code and the wanted fix. A finding that is fixed, committed and confirmed is removed from both files (git keeps it; the 200 removed on 2026-12-06 are in `602158b:docs/design/kitvas-bugs.md`, the 12 removed after `0f83428` in `0f83428:docs/design/kitvas-bugs.md`, the 43 removed after `20647ef` in `20647ef:docs/design/kitvas-bugs.md`, the 101 removed after `31074491` in `31074491:docs/design/kitvas-bugs.md`). This file adds what that list lacks: the groups, which findings share a cause, what kind each one is, what depends on what, and what must be true before a group is called done.
 
@@ -226,11 +226,7 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 
 ## 12. Full regression and release
 
-**Holds:** one finding of the gate itself. It is the last gate.
-
-| Id | Finding | Kind | Same cause | Notes |
-| --- | --- | --- | --- | --- |
-| KB-156 | The stage-one end-to-end test runs out of time inside the whole gate | investigation · to confirm | | fixed: tempDir removes its folders; gate 433 s |
+It is the last gate.
 
 **Acceptance.**
 1. `npm run check` is green.
