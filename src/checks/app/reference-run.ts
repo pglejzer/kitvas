@@ -1,7 +1,7 @@
 // The reference run of a compiled kit: the installed package bundled with a starter and started in
-// an offline page of the check's browser (a Vue package in several, each given a part of the
-// examples), and what it drew for each example. Never throws: a run that cannot happen, and an
-// example the package refuses, are answers.
+// an offline page of the check's browser (a Vue package in one for each example, as the kit's own
+// page shows it alone), and what it drew for each example. Never throws: a run that cannot happen,
+// and an example the package refuses, are answers.
 
 import { sep } from 'node:path';
 import {
@@ -59,16 +59,10 @@ const GIVEN: Record<ReferenceRequest['technology'], string[]> = {
 };
 
 /**
- * What the start has beside `RUN_MS` for each example, by technology: one whose starter mounts the
- * examples one after another waits for each to settle.
+ * How long a page may take to start, by technology. A page of one example waits at most 5 s for it
+ * to settle; the rest is for loading the bundle beside the other pages.
  */
-const START_SHARE_MS: Record<ReferenceRequest['technology'], number> = { angular: 0, vue: 1000 };
-
-/**
- * How many examples of a Vue package one page draws. The same on every machine, however many pages
- * it opens at once: what a package counts over the page (its ids) comes out the same on each.
- */
-const VUE_PART = 10;
+const START_MS: Record<ReferenceRequest['technology'], number> = { angular: RUN_MS, vue: 30_000 };
 
 /**
  * The walk's time for each example in each window (ADR 0129), each walked as the judge walks an
@@ -173,9 +167,9 @@ function angularSource(
 
 /**
  * The script the page runs for a Vue package: the project's Vue, the kit's entry, each example as a
- * function that gives its nodes, and one global function that hands the starter those of the page's
- * input by key with what the kit gives an application. The function of an example that does not
- * parse throws that, so the starter refuses it and draws the others.
+ * function that gives its nodes, and one global function that hands the starter the one the page is
+ * asked for by its key, with what the kit gives an application. The function of an example that does
+ * not parse throws that, so the starter refuses it.
  */
 async function vueSource(
   bundler: Bundler,
@@ -202,8 +196,8 @@ async function vueSource(
     `const { ${[...names].join(', ')} } = KitvasKit;`,
     ...functions,
     `const kitvasExamples = { ${keyed.join(', ')} };`,
-    `globalThis.${CALL} = ({ examples }) =>`,
-    '  start(kitvasFramework, usesOf(), examples.map(({ key }) => [key, kitvasExamples[key]]));',
+    `globalThis.${CALL} = ({ examples: [{ key }] }) =>`,
+    '  start(kitvasFramework, usesOf(), key, kitvasExamples[key]);',
     '',
   ].join('\n');
 }
@@ -240,28 +234,16 @@ async function sheetOf(
   }
 }
 
-/** The examples of the request by page, in its order: an Angular package's all in one. */
-function partsOf(request: ReferenceRequest): Part[] {
-  if (request.technology === 'angular') return [request.examples];
-  const { examples } = request;
-  return Array.from({ length: Math.ceil(examples.length / VUE_PART) }, (_, at) =>
-    examples.slice(at * VUE_PART, (at + 1) * VUE_PART),
-  );
-}
-
-/** What one page drew of `examples`, in the time of that many. */
+/** What one page drew of `examples`. */
 async function drawnOn(
   page: (input: PageRun) => Promise<PageRunReport>,
-  setup: Pick<PageRun, 'dir' | 'css' | 'script'>,
-  shareMs: number,
+  setup: Pick<PageRun, 'dir' | 'css' | 'script' | 'timeoutMs'>,
   examples: Part,
 ): Promise<ReferenceRun> {
-  const timeoutMs = RUN_MS + shareMs * examples.length;
   const report = await page({
     ...setup,
     call: CALL,
     input: { examples },
-    timeoutMs,
     // In each window the judge reads an original in: a state the code sizes by it differs there.
     walk: {
       controls: CONTROLS_MAX,
@@ -269,48 +251,34 @@ async function drawnOn(
       windows: WINDOWS,
     },
   });
-  if (report.state === 'late') return notRun(`the package did not settle in ${timeoutMs / 1000} s`);
+  if (report.state === 'late')
+    return notRun(`the package did not settle in ${setup.timeoutMs / 1000} s`);
   if (report.state === 'failed') return notRun(WHY.start(firstLine(report.error)));
   const answer = answerOf(report.value, examples);
   return answer === undefined ? notRun(WHY.noAnswer) : { state: 'ran', ...answer };
 }
 
 /**
- * The sheets of every page as one page would hold them, each text once, where the first page with
- * it wrote it last: one that only a later page wrote stands right before the sheet it stood before
- * there, or last.
+ * The answers of a Vue package's pages, one for each example, as one run in their order: each sheet
+ * the pages wrote once, and for each drawn example the numbers of its own page's, in that page's
+ * order. The example of a page that gave no answer is refused with its reason; when no page gave
+ * one, the run did not happen. `imported`: the css the package's modules import.
  */
-function joinedSheets(pages: string[][]): string[] {
-  const joined: string[] = [];
-  for (const sheets of pages) {
-    let at = joined.length;
-    for (const text of sheets.toReversed()) {
-      const found = joined.indexOf(text);
-      if (found === -1) joined.splice(at, 0, text);
-      else at = Math.min(at, found);
-    }
-  }
-  return joined;
-}
-
-/**
- * The pages' answers as one, in the parts' order. The examples of a page that gave no answer are
- * refused with its reason; when no page gave one, the run did not happen.
- */
-function joinedRun(pages: { examples: Part; run: ReferenceRun }[]): ReferenceRun {
+function joinedRun(pages: { key: string; run: ReferenceRun }[], imported: string): ReferenceRun {
   const [first] = pages;
-  if (first && (pages.length === 1 || pages.every(({ run }) => run.state === 'not-run')))
-    return first.run;
-  const written = joinedSheets(pages.map(({ run }) => (run.state === 'ran' ? run.written : [])));
+  if (first && pages.every(({ run }) => run.state === 'not-run')) return first.run;
+  // Vue adds no sheet of its own: all the text of a page is what the package's code wrote.
+  const written = [
+    ...new Set(pages.flatMap(({ run }) => (run.state === 'ran' ? run.written : []))),
+  ];
   return {
     state: 'ran',
-    examples: pages.flatMap(({ examples, run }): ReferenceDrawn[] =>
-      run.state === 'ran'
-        ? run.examples
-        : examples.map(({ key }) => ({ key, state: 'refused', why: run.why })),
-    ),
-    // Vue adds no sheet of its own: all the text of a page is what the package's code wrote.
-    css: written.join('\n'),
+    examples: pages.flatMap(({ key, run }): ReferenceDrawn[] => {
+      if (run.state === 'not-run') return [{ key, state: 'refused', why: run.why }];
+      const sheets = run.written.map((text) => written.indexOf(text));
+      return run.examples.map((one) => (one.state === 'drawn' ? { ...one, sheets } : one));
+    }),
+    css: `${imported}${written.map((text) => `${RUN_LINE}\n${text}\n`).join('')}`,
     written,
   };
 }
@@ -349,13 +317,16 @@ async function run(deps: ReferenceRunDeps, request: ReferenceRequest): Promise<R
   try {
     if (!session.run) return notRun(WHY.noBrowser);
     const page = session.run.bind(session);
-    const setup = { dir: workingDir, css, script: bundle.js };
-    const shareMs = START_SHARE_MS[request.technology];
-    const pages = await eachPage(partsOf(request), { limit: deps.pages }, async (examples) => ({
-      examples,
-      run: await drawnOn(page, setup, shareMs, examples),
-    }));
-    const ran = joinedRun(pages);
+    const timeoutMs = START_MS[request.technology];
+    const setup = { dir: workingDir, css, script: bundle.js, timeoutMs };
+    if (request.technology === 'vue') {
+      const pages = await eachPage(request.examples, { limit: deps.pages }, async (one) => ({
+        key: one.key,
+        run: await drawnOn(page, setup, [one]),
+      }));
+      return joinedRun(pages, bundle.css);
+    }
+    const ran = await drawnOn(page, setup, request.examples);
     if (ran.state === 'not-run' || bundle.css === '') return ran;
     return { ...ran, css: `${bundle.css}${RUN_LINE}\n${ran.css}` };
   } finally {

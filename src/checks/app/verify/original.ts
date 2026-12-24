@@ -19,6 +19,7 @@ import {
   parseStates,
   REFERENCE_FILE,
   statesPath,
+  wornSheet,
 } from '../../../kit/index.ts';
 import {
   type BuildFs,
@@ -101,7 +102,7 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
   const source = kit.source;
 
   const record = parseReference(input.fs.readText(join(loaded.dir, REFERENCE_FILE)));
-  /** The style text the package put in its page, for the originals it drew. */
+  /** The style text the package brought to its pages, for the originals it drew. */
   const packageSheet = input.fs.readText(join(loaded.dir, ...PACKAGE_SHEET.split('/')));
   const byKey = new Map(examples.map((example) => [example.key, example]));
   const shown = new Set(build.shown);
@@ -204,7 +205,8 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
       ];
       // What the package drew is styled by the kit's sheets and the package's own sheet; the
       // sheets of the components its markup marks belong to the compiler's drawing.
-      const byPackage = record?.examples[key]?.by === 'package';
+      const entry = record?.examples[key];
+      const byPackage = entry?.by === 'package';
       // The states the package's own code sets, when its run walked the example; each is markup
       // that stands in the page, so it is held to what an original may hold, as the original is.
       const walked = byPackage
@@ -248,7 +250,7 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
       }
 
       if (byPackage && packageSheet !== undefined) {
-        styles.push({ css: packageSheet, scope: undefined });
+        styles.push({ css: wornSheet(packageSheet, entry.sheets), scope: undefined });
       }
       const sheets = styles.map(sheetCss).join('\n');
       const scan = scans.get(sheets) ?? scanStyles(sheets);

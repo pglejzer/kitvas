@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { parseExamples } from '../../../src/checks/app/verify/example-parse.ts';
 import { originalStep } from '../../../src/checks/app/verify/original.ts';
 import type { Measure, MeasuredFrame, PlacedRead } from '../../../src/checks/index.ts';
+import { RUN_LINE } from '../../../src/kit/index.ts';
 import {
   ACME_CATALOG,
   catalog,
@@ -23,13 +24,13 @@ const COMPONENT_SHEET = 'src/button.css';
 const PAGE = join(ACME_CATALOG, 'originals', 'Button.1.html');
 
 /** The record of a package's render, as a run of `kit compile` leaves it beside `origins.json`. */
-const record = (by: 'package' | 'compiler') =>
+const record = (by: 'package' | 'compiler', sheets?: number[]) =>
   JSON.stringify({
     source: { package: '@tiny/widgets', version: '1.0.0' },
     examples: {
       'Button.1':
         by === 'package'
-          ? { by, markup: ORIGINAL_MARKUP, values: {} }
+          ? { by, markup: ORIGINAL_MARKUP, values: {}, sheets }
           : { by, why: 'the example did not settle' },
     },
   });
@@ -38,17 +39,23 @@ type States = NonNullable<Measure['states']>;
 
 /**
  * The step over one example whose original `by` drew; `states` is what the run's walk kept of it
- * (none when the run did not walk it), `measure` what the pages answer.
+ * (none when the run did not walk it), `measure` what the pages answer, `sheets` the numbers of its
+ * page's own sheets in the package's `css`.
  */
 async function run(
   by: 'package' | 'compiler',
-  { states, measure = fakeMeasure() }: { states?: States; measure?: FakeMeasure } = {},
+  {
+    states,
+    measure = fakeMeasure(),
+    css = '.marker-package { color: blue; }',
+    sheets,
+  }: { states?: States; measure?: FakeMeasure; css?: string; sheets?: number[] } = {},
 ) {
   const loaded = codeLoaded();
   const fs = memoryFs();
   fs.writeText(join(loaded.dir, 'originals', 'Button.1.html'), ORIGINAL_MARKUP);
-  fs.writeText(join(loaded.dir, 'originals', 'package.css'), '.marker-package { color: blue; }');
-  fs.writeText(join(loaded.dir, 'reference.json'), record(by));
+  fs.writeText(join(loaded.dir, 'originals', 'package.css'), css);
+  fs.writeText(join(loaded.dir, 'reference.json'), record(by, sheets));
   if (states !== undefined) {
     fs.writeText(join(loaded.dir, 'originals', 'Button.1.states.json'), JSON.stringify(states));
   }
@@ -83,6 +90,21 @@ test("an original the package drew is styled by the kit's sheets and the package
   assert.ok(kit >= 0, 'the kit sheet is in the page');
   assert.ok(pack > kit, "the package's sheet follows the kit's");
   assert.equal(page.includes('.marker-component'), false);
+});
+
+test("an original wears the css the package's modules import and its own page's sheets, in that page's order", async () => {
+  const put = ['one', 'other', 'three'].map((name) => `${RUN_LINE}\n.put-${name} { top: 0; }\n`);
+  const css = `.marker-package { color: blue; }\n${put.join('')}`;
+  const worn = async (sheets?: number[]): Promise<string[]> => {
+    const { page = '' } = await run('package', sheets ? { css, sheets } : { css });
+    return page.match(/\.marker-package|\.put-\w+/g) ?? [];
+  };
+  // Failed while each wore the whole text: also what a component of another example had written.
+  assert.deepEqual(await worn([2, 0]), ['.marker-package', '.put-three', '.put-one']);
+  assert.deepEqual(await worn([]), ['.marker-package']);
+  // A record that names none is of a page that drew every example.
+  const all = ['.marker-package', '.put-one', '.put-other', '.put-three'];
+  assert.deepEqual(await worn(), all);
 });
 
 test('an original the compiler drew is styled as today', async () => {

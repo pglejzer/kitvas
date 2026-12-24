@@ -487,8 +487,22 @@ const vueRequest = (project: string): VueRequest => ({
   ],
 });
 
+/** The keys of the examples a page was asked for. */
+const askedKeys = ({ input }: PageRun): string[] =>
+  (input as { examples: { key: string }[] }).examples.map(({ key }) => key);
+
+/** What a page that drew each example it was asked for answers, with the sheets it wrote. */
+const drewAll = (input: PageRun, written: string[] = []): PageRunReport => ({
+  state: 'returned',
+  value: {
+    examples: askedKeys(input).map((key) => ({ key, state: 'drawn', html: key, values: {} })),
+    css: written.join('\n'),
+    written,
+  },
+});
+
 test("a Vue package's examples are bundled as JSX over the kit's entry, with Vue's own names", async (t) => {
-  const { deps, bundles, runs } = shop();
+  const { deps, bundles, runs } = shop({ page: drewAll });
   const asked = vueRequest(vueProject(t));
 
   const run = await referenceRun(deps, asked);
@@ -506,16 +520,16 @@ test("a Vue package's examples are bundled as JSX over the kit's entry, with Vue
   // Each name once, however many examples use it.
   assert.ok(source.includes('const { TinyButton, TinyOpen, TinyListItem } = KitvasKit;'), source);
   assert.match(source, /function KitvasExample0\(\) \{\n\s*return \(<>\n<TinyButton>Save</);
-  // The starter is handed Vue, what the kit gives an application, and each example the page is
-  // asked for, by its key.
+  // The starter is handed Vue, what the kit gives an application, and the example the page is asked
+  // for, by its key.
   assert.ok(
     source.includes(
       '{ "TinyButton.1": KitvasExample0, "TinyButton.2": KitvasExample1, "TinyListItem.1": KitvasExample2 }',
     ),
     source,
   );
-  assert.ok(source.includes(`globalThis.${runs[0]?.call} = ({ examples }) =>`), source);
-  assert.deepEqual(runs[0]?.input, { examples: asked.examples });
+  assert.ok(source.includes(`globalThis.${runs[0]?.call} = ({ examples: [{ key }] }) =>`), source);
+  assert.deepEqual(runs[0]?.input, { examples: asked.examples.slice(0, 1) });
 });
 
 /** A Vue request of `count` examples, `Tiny.1` and on. */
@@ -528,21 +542,7 @@ const manyVue = (project: string, count: number): VueRequest => ({
   })),
 });
 
-/** The keys of the examples a page was asked for. */
-const askedKeys = ({ input }: PageRun): string[] =>
-  (input as { examples: { key: string }[] }).examples.map(({ key }) => key);
-
-/** What a page that drew each example it was asked for answers, with the sheets it wrote. */
-const drewAll = (input: PageRun, written: string[] = []): PageRunReport => ({
-  state: 'returned',
-  value: {
-    examples: askedKeys(input).map((key) => ({ key, state: 'drawn', html: key, values: {} })),
-    css: written.join('\n'),
-    written,
-  },
-});
-
-test('the examples of a Vue package are drawn ten to a page, a few pages at once, and come back in order whichever page ends first', async (t) => {
+test('each example of a Vue package is drawn on a page of its own, a few at once, and they come back in order whichever page ends first', async (t) => {
   let open = 0;
   let most = 0;
   const { deps, runs, bundles, opened, closed } = shop({
@@ -557,93 +557,83 @@ test('the examples of a Vue package are drawn ten to a page, a few pages at once
       return drewAll(input);
     },
   });
-  const asked = manyVue(vueProject(t), 25);
+  const asked = manyVue(vueProject(t), 5);
   const keys = asked.examples.map(({ key }) => key);
 
   const run = await referenceRun(deps, asked);
 
-  // Failed while one page drew every example.
-  assert.deepEqual(runs.map(askedKeys), [keys.slice(0, 10), keys.slice(10, 20), keys.slice(20)]);
+  // Failed while a page drew several: one wore the sheets another's component had written.
+  assert.deepEqual(
+    runs.map(askedKeys),
+    keys.map((key) => [key]),
+  );
   assert.equal(most, deps.pages);
   assert.ok(run.state === 'ran');
   assert.deepEqual(
     run.examples.map(({ key }) => key),
     keys,
   );
-  // One bundle and one browser for them all; each page has the time of its own examples.
+  // One bundle and one browser for them all.
   assert.deepEqual([bundles.length, opened(), closed()], [1, 1, 1]);
-  assert.deepEqual(
-    runs.map(({ timeoutMs, walk }) => `${timeoutMs} ${walk?.ms}`),
-    ['70000 100000', '70000 100000', '65000 50000'],
-  );
+  const [first] = runs;
+  assert.deepEqual([first?.timeoutMs, first?.walk?.ms], [30_000, 10_000]);
 });
 
-test('a style written on several pages stands once, in the order the pages wrote it, whichever ends first', async (t) => {
-  // The second page puts a sheet between two the first page wrote too, and one ahead of all.
-  const sheets = [
-    ['.base{}', '.button{}', '.last{}'],
-    ['.reset{}', '.base{}', '.menu{}', '.last{}'],
-  ];
+test("a style written on several pages stands once, and each example names its own page's in their order, whichever ends first", async (t) => {
+  // The second page has a sheet ahead of the one it shares with the first; the third has none.
+  const sheets: Record<string, string[]> = {
+    'Tiny.1': ['.base{}', '.button{}'],
+    'Tiny.2': ['.reset{}', '.base{}'],
+  };
   const project = vueProject(t);
-  for (const slow of [0, 1]) {
+  for (const slow of ['Tiny.1', 'Tiny.2']) {
     const { deps } = shop({
       async page(input) {
-        const at = askedKeys(input).includes('Tiny.1') ? 0 : 1;
-        await new Promise((resolve) => setTimeout(resolve, at === slow ? 20 : 1));
-        return drewAll(input, sheets[at]);
+        const [key = ''] = askedKeys(input);
+        await new Promise((resolve) => setTimeout(resolve, key === slow ? 20 : 1));
+        return drewAll(input, sheets[key]);
       },
     });
 
-    const run = await referenceRun(deps, manyVue(project, 11));
+    const run = await referenceRun(deps, manyVue(project, 3));
 
     assert.ok(run.state === 'ran');
-    const joined = ['.reset{}', '.base{}', '.button{}', '.menu{}', '.last{}'];
-    assert.deepEqual(run.written, joined, `page ${slow} ends last`);
-    assert.equal(run.css, joined.join('\n'));
+    assert.deepEqual(run.written, ['.base{}', '.button{}', '.reset{}'], `${slow} ends last`);
+    const put = run.written.map((text) => `${RUN_LINE}\n${text}\n`);
+    assert.equal(run.css, put.join(''));
+    const worn = run.examples.map((one) => (one.state === 'drawn' ? one.sheets : undefined));
+    assert.deepEqual(worn, [[0, 1], [2, 0], []]);
   }
-});
-
-test('a style one page wrote twice stands once, where it stood last, and moves no other', async (t) => {
-  const { deps } = shop({
-    page: (input) =>
-      drewAll(input, askedKeys(input).includes('Tiny.1') ? ['.a{}', '.b{}', '.c{}', '.b{}'] : []),
-  });
-
-  const run = await referenceRun(deps, manyVue(vueProject(t), 11));
-
-  // Failed while a sheet met again moved the place of the ones before it.
-  assert.ok(run.state === 'ran');
-  assert.deepEqual(run.written, ['.a{}', '.c{}', '.b{}']);
 });
 
 test("the css the package's modules import is on the page after the kit's sheets, and comes back ahead of what its code wrote", async (t) => {
   const css = '.wd-button { border: 0; }\n';
   const asked = { ...vueRequest(vueProject(t)), styles: ['src/theme.scss'] };
-  const { deps, runs } = shop({ css });
+  const { deps, runs } = shop({ css, page: (input) => drewAll(input, ['.ran{}']) });
 
   const run = await referenceRun(deps, asked);
 
   // Failed while the run dropped it: the package drew, and its original stood, without its look.
   assert.deepEqual(runs[0]?.css, ['/* src/theme.scss */', css, ...FRAME]);
   assert.ok(run.state === 'ran');
-  assert.equal(run.css, `${css}${RUN_LINE}\n${answer().css}`);
-  // Of it, the code wrote none as it ran.
-  assert.deepEqual(run.written, []);
+  assert.equal(run.css, `${css}${RUN_LINE}\n.ran{}\n`);
+  assert.deepEqual(run.written, ['.ran{}']);
 });
 
-test('the examples of a page that did not answer are refused with its reason, and the other pages keep theirs', async (t) => {
+test('the example of a page that did not answer is refused with its reason, and the other pages keep theirs', async (t) => {
   const { deps } = shop({
     page: (input) => (askedKeys(input).includes('Tiny.1') ? { state: 'late' } : drewAll(input)),
   });
 
-  const run = await referenceRun(deps, manyVue(vueProject(t), 12));
+  const run = await referenceRun(deps, manyVue(vueProject(t), 3));
 
   assert.ok(run.state === 'ran');
-  const why = 'the package did not settle in 70 s';
+  const why = 'the package did not settle in 30 s';
   assert.deepEqual(run.examples[0], { key: 'Tiny.1', state: 'refused', why });
-  const drawn = run.examples.filter(({ state }) => state === 'drawn');
-  assert.equal(run.examples.length, 12);
-  assert.deepEqual(drawn, [run.examples[10], run.examples[11]]);
+  assert.deepEqual(
+    run.examples.map(({ state }) => state),
+    ['refused', 'drawn', 'drawn'],
+  );
 });
 
 test('an example that does not parse is a function that says so, and the others are bundled', async (t) => {
@@ -661,14 +651,13 @@ test('an example that does not parse is a function that says so, and the others 
   assert.ok(source.includes('<TinyListItem />'), source);
 });
 
-test('a start that mounts the examples one after another has a second more for each', async (t) => {
-  const { deps, runs } = shop({ page: () => ({ state: 'late' }) });
+test('a Vue run no page of which answered did not happen, with the reason of the first', async (t) => {
+  const { deps } = shop({ page: () => ({ state: 'late' }) });
 
   assert.deepEqual(await referenceRun(deps, vueRequest(vueProject(t))), {
     state: 'not-run',
-    why: 'the package did not settle in 63 s',
+    why: 'the package did not settle in 30 s',
   });
-  assert.equal(runs[0]?.timeoutMs, 63_000);
 });
 
 test('a project without Vue is told to install it', async () => {

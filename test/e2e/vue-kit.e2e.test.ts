@@ -88,6 +88,15 @@ test('a Vue package becomes a kit whose examples look as the package draws them'
       "the kit's app gives the package its plugin",
     );
 
+    // Failed while the examples shared a page: each wore the sheet the note's code puts in.
+    const { examples } = JSON.parse(readFileSync(join(kitDir, 'reference.json'), 'utf8')) as {
+      examples: Record<string, { sheets?: number[] }>;
+    };
+    assert.deepEqual(examples['TinyNote.1']?.sheets, [0]);
+    assert.deepEqual(examples['TinyTabs.1']?.sheets, []);
+    const sheet = readFileSync(join(kitDir, 'originals', 'package.css'), 'utf8');
+    assert.equal(sheet.split('.tw-note{').length, 2, "the note's sheet stands once");
+
     const first = filesOf(kitDir);
     await kitvas(box, ['kit', 'compile', KIT], COMPILE_MS);
     assert.deepEqual(filesOf(kitDir), first, 'a second compile changes no file');

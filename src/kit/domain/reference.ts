@@ -12,22 +12,51 @@ import { originalIssue } from './original-issue.ts';
 /** The record, beside `origins.json`. */
 export const REFERENCE_FILE = 'reference.json';
 /**
- * The style text the package brought to its page, as it stood there: the css its modules import and
- * `RUN_LINE`, when they import any, then every sheet put in as it ran.
+ * The style text the package brought to its page: the css its modules import, then what was put in
+ * as it ran. Where each example had a page of its own, `RUN_LINE` stands before each sheet put in,
+ * and an example's record names its own by number (`wornSheet`); else it stands once, after the
+ * imported css, when there is any.
  */
 export const PACKAGE_SHEET = 'originals/package.css';
 export const RUN_LINE = '/* put in the page as the package ran */';
 
 /**
- * The package's sheet after a run of some components: `now` with what `before` holds of the sheets
- * put in as the others ran. The css the modules import is taken from `now` alone: the kit's entry
- * imports every component's module, whichever are drawn.
+ * What of the package's sheet an original wears: the css the modules import and the sheets its
+ * record names, in that order; the whole text for a record that names none.
  */
-export function joinedSheet(before: string, now: string): string {
-  const ran = (sheet: string): string => sheet.split(RUN_LINE).at(-1) ?? '';
-  const [kept, own] = [ran(before), ran(now)];
-  const imported = now.slice(0, now.length - own.length);
-  return `${imported}${kept.includes(own) ? kept : `${kept}${own}`}`;
+export function wornSheet(sheet: string, sheets: number[] | undefined): string {
+  if (sheets === undefined) return sheet;
+  const [imported, ...ran] = sheet.split(RUN_LINE);
+  return [imported, ...sheets.map((at) => ran[at])].join(RUN_LINE);
+}
+
+/**
+ * The package's sheet and record after a run of some components (`now`): the sheets put in that
+ * `before` holds, which the others' records number, then the run's new ones, and the run's record
+ * with the numbers they have there. The css the modules import is taken from `now` alone: the kit's
+ * entry imports every component's module, whichever are drawn.
+ */
+export function joinedSheet(
+  before: string,
+  now: { sheet: string | undefined; record: ReferenceRecord | undefined },
+): { sheet: string; record: ReferenceRecord | undefined } {
+  const { sheet = before, record } = now;
+  const [imported, ...own] = sheet.split(RUN_LINE);
+  const all = [...new Set([...before.split(RUN_LINE).slice(1), ...own])];
+  const numbers = own.map((text) => all.indexOf(text));
+  const numbered = (entry: Entry): Entry =>
+    entry.by === 'package' && entry.sheets
+      ? { ...entry, sheets: entry.sheets.map((at) => numbers[at] ?? at) }
+      : entry;
+  return {
+    sheet: [imported, ...all].join(RUN_LINE),
+    record: record && {
+      ...record,
+      examples: Object.fromEntries(
+        Object.entries(record.examples).map(([key, entry]) => [key, numbered(entry)]),
+      ),
+    },
+  };
 }
 
 /**
@@ -39,7 +68,9 @@ export const PACKAGE_STYLES = 'styles/package.css';
 /**
  * For each example, by its key (`<Name>.<n>`), in the kit's order: who drew its original; `whole`
  * when the package's is the whole stand the run held the part in, which its copy stands in too;
- * `held` when the run stood it as its mount's `held` gives it, which its copy stands as too.
+ * `held` when the run stood it as its mount's `held` gives it, which its copy stands as too;
+ * `sheets`, for one drawn on a page of its own, the sheets put in there as it ran: their numbers in
+ * `PACKAGE_SHEET`, from 0, in the page's order.
  */
 export type ReferenceRecord = {
   source: { package: string; version: string };
@@ -51,6 +82,7 @@ export type ReferenceRecord = {
         values: Record<string, unknown>;
         whole?: true;
         held?: true;
+        sheets?: number[];
       }
     | { by: 'compiler'; why: string }
   >;
@@ -59,13 +91,17 @@ export type ReferenceRecord = {
 type Entry = ReferenceRecord['examples'][string];
 
 const isText = (value: unknown): value is string => typeof value === 'string';
+const areNumbers = (value: unknown): value is number[] =>
+  Array.isArray(value) && value.every((one) => typeof one === 'number');
 
 function entryOf(value: unknown): Entry | undefined {
   if (!isRecord(value)) return undefined;
   if (value.by === 'package' && isText(value.markup) && isRecord(value.values)) {
     const whole = value.whole === true ? { whole: true as const } : {};
     const held = value.held === true ? { held: true as const } : {};
-    return { by: 'package', markup: value.markup, values: value.values, ...whole, ...held };
+    const sheets = areNumbers(value.sheets) ? { sheets: value.sheets } : {};
+    const { markup, values } = value;
+    return { by: 'package', markup, values, ...whole, ...held, ...sheets };
   }
   if (value.by === 'compiler' && isText(value.why)) return { by: 'compiler', why: value.why };
   return undefined;
@@ -191,7 +227,9 @@ function fromRun(asked: Asked[], run: Extract<ReferenceRun, { state: 'ran' }>): 
     const states = kept?.every((each) => originalIssue(each.html) === undefined)
       ? { states: `${JSON.stringify(kept, null, 2)}\n` }
       : {};
-    const entry: Entry = { by: 'package', markup, values: answer.values, ...whole, ...held };
+    const sheets = answer.sheets ? { sheets: answer.sheets } : {};
+    const { values } = answer;
+    const entry: Entry = { by: 'package', markup, values, ...whole, ...held, ...sheets };
     return [{ key, original, entry, ...states }];
   });
 }

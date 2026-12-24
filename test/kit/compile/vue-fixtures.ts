@@ -67,11 +67,12 @@ export const vueCompiler = (components: DescribedComponent[]): KitCompiler => ({
 
 /**
  * Vue draws every example it is asked, but those `refused` names by key with why; `css` is the style
- * text of its page.
+ * text of its pages, and `sheets` the numbers of each example's own in it, by key.
  */
 export function vueReference(
   refused: Record<string, string> = {},
   css = PACKAGE_CSS,
+  sheets: Record<string, number[]> = {},
 ): PackageReference & { requests: VueRequest[] } {
   const requests: VueRequest[] = [];
   return {
@@ -85,9 +86,9 @@ export function vueReference(
         written: [],
         examples: request.examples.map(({ key }) => {
           const why = refused[key];
-          return why === undefined
-            ? { key, state: 'drawn', html: drawnHtml(key.split('.')[0] ?? '', key), values: {} }
-            : { key, state: 'refused', why };
+          if (why !== undefined) return { key, state: 'refused', why };
+          const html = drawnHtml(key.split('.')[0] ?? '', key);
+          return { key, state: 'drawn', html, values: {}, sheets: sheets[key] };
         }),
       });
     },

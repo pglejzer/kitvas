@@ -70,7 +70,8 @@ export type ReferenceState = {
  * `whole`: the part draws nothing where it stands, or has no element there, so `html` is the whole
  * stand, the parts the run stood it in with it; `held`: the run stood it as its `held` gives it, as
  * it drew no area where it stood first. `states`: only for an example the run walked; empty when
- * its code sets no state.
+ * its code sets no state. `sheets`: for one drawn on a page of its own, which of the run's `written`
+ * that page had, by number, in its order.
  */
 export type ReferenceDrawn =
   | {
@@ -81,12 +82,13 @@ export type ReferenceDrawn =
       whole?: true | undefined;
       held?: true | undefined;
       states?: ReferenceState[] | undefined;
+      sheets?: number[] | undefined;
     }
   | { key: string; state: 'refused'; why: string };
 
 /**
- * The answer of a run, or why the run did not happen. Its `css` begins with what the package's
- * modules import, when they import any, and `RUN_LINE`.
+ * The answer of a run, or why the run did not happen. Its `css` is the text of `PACKAGE_SHEET`: it
+ * begins with what the package's modules import, when they import any.
  */
 export type ReferenceRun = ({ state: 'ran' } & StartOutput) | { state: 'not-run'; why: string };
 

@@ -280,14 +280,14 @@ async function writeOriginals(
   for (const [key, html] of found.drawn) files.set(originalPath(key), `${html}\n`);
   for (const [key, text] of found.walked) files.set(statesPath(key), text);
   const { components } = kit;
-  const record = namedRecord({ source, components }, taking, found.record, kitRecord);
+  const joined = joinedSheet(whole ? '' : (read(PACKAGE_SHEET) ?? ''), found);
+  const record = namedRecord({ source, components }, taking, joined.record, kitRecord);
   const leaving = new Set<string>();
   if (record === undefined) {
     leaving.add(REFERENCE_FILE).add(PACKAGE_SHEET);
   } else {
     files.set(REFERENCE_FILE, `${JSON.stringify(record, null, 2)}\n`);
-    const before = whole ? '' : (read(PACKAGE_SHEET) ?? '');
-    files.set(PACKAGE_SHEET, joinedSheet(before, found.sheet ?? ''));
+    files.set(PACKAGE_SHEET, joined.sheet);
   }
   const entries = new Set(components.map((one) => one.name));
   for (const path of Object.keys(deps.kits.readTree?.(id, 'originals') ?? {})) {

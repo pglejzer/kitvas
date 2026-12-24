@@ -478,7 +478,12 @@ test('a record that does not parse is no record', () => {
   const good: ReferenceRecord = {
     source: { package: PACKAGE, version: VERSION },
     examples: {
-      'Button.1': { by: 'package', markup: '<button data-kv-scope="Button"></button>', values: {} },
+      'Button.1': {
+        by: 'package',
+        markup: '<button data-kv-scope="Button"></button>',
+        values: {},
+        sheets: [1, 0],
+      },
       'Chip.1': { by: 'compiler', why: 'no browser' },
     },
   };

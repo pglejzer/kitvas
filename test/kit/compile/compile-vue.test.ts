@@ -297,25 +297,46 @@ test('with names only those are drawn, the others keep their originals, and an u
   );
 });
 
-test("a run of some components takes the css the modules import from that run, once, and keeps what the others' code wrote", async () => {
+test("a run of some components takes the css the modules import from that run, keeps what the others' code wrote, and numbers its own sheets after it", async () => {
   const project = packageProject();
-  const sheetAfter = async (css: string, names: string[] | undefined): Promise<string> => {
-    const reference = vueReference({}, css);
+  const put = (...names: string[]): string =>
+    names.map((name) => `${RUN_LINE}\n.${name} {}\n`).join('');
+  const sheetsIn = (key: string): unknown =>
+    (recordOf(project) as Record<string, { sheets?: unknown }>)[key]?.sheets;
+  const sheetAfter = async (
+    css: string,
+    sheets: Record<string, number[]>,
+    names?: string[],
+  ): Promise<string> => {
+    const reference = vueReference({}, css, sheets);
     await compileVueKit(vueDeps(project, BOTH, { reference }), KIT_ID, names);
     return kitText(project, 'originals/package.css');
   };
   const old = '.button { border: 0; }\n';
   const imported = `${old}.chip { border: 0; }\n`;
-  const ran = '.ran-button {}\n.ran-chip {}';
-  await sheetAfter(`${old}${RUN_LINE}\n${ran}`, undefined);
+  await sheetAfter(`${old}${put('base', 'ran-chip')}`, { 'Button.1': [0], 'Chip.1': [0, 1] });
+  assert.deepEqual([sheetsIn('Button.1'), sheetsIn('Chip.1')], [[0], [0, 1]]);
 
-  // Failed while the whole text was added to the one before it: the imported css stood twice.
-  const next = await sheetAfter(`${imported}${RUN_LINE}\n.ran-button {}`, ['Button']);
-  assert.equal(next, `${imported}${RUN_LINE}\n${ran}`);
-  // A sheet no earlier run wrote is added, and the same run again changes nothing.
-  const more = `${imported}${RUN_LINE}\n.ran-menu {}`;
-  assert.equal(await sheetAfter(more, ['Button']), `${next}\n.ran-menu {}`);
-  assert.equal(await sheetAfter(more, ['Button']), `${next}\n.ran-menu {}`);
+  // Alone, the run numbers its own sheets from 0: the new one ahead of the one the kit has.
+  const more = `${imported}${put('ran-button', 'base')}`;
+  for (const _again of [1, 2]) {
+    assert.equal(
+      await sheetAfter(more, { 'Button.1': [0, 1] }, ['Button']),
+      `${imported}${put('base', 'ran-chip', 'ran-button')}`,
+    );
+    assert.deepEqual(
+      [sheetsIn('Button.1'), sheetsIn('Chip.1')],
+      [
+        [2, 0],
+        [0, 1],
+      ],
+    );
+  }
+
+  // A run that did not happen changes neither.
+  const before = filesOf(project);
+  await compileVueKit(vueDeps(project, BOTH, { reference: undefined }), KIT_ID, ['Button']);
+  assert.deepEqual(filesOf(project), before);
 });
 
 test("the sheets the project's root imports stand for the package's own, a font's package with them", async () => {
