@@ -2,7 +2,7 @@
 // reads its component files as the types say, and Vue's own render of the examples. The package is the
 // invented one of `fixtures.ts`.
 
-import type { DescribedComponent, VueFacts } from '../../../src/compile/index.ts';
+import type { DescribedComponent, VueFacts, VueWords } from '../../../src/compile/index.ts';
 import type {
   KitCompiler,
   PackageFacts,
@@ -50,8 +50,11 @@ export const filePiece = (
   ...extra,
 });
 
-/** A compiler for which the package is Vue's and the kit's component files are `components`. */
-export const vueCompiler = (components: DescribedComponent[]): KitCompiler => ({
+/** A compiler for which the package is Vue's, says `words` and the kit's component files are `components`. */
+export const vueCompiler = (
+  components: DescribedComponent[],
+  words: VueWords = {},
+): KitCompiler => ({
   ...fakeCompiler(),
   describe: () =>
     Promise.resolve({
@@ -69,6 +72,7 @@ export const vueCompiler = (components: DescribedComponent[]): KitCompiler => ({
     source: { name: PACKAGE, version: VERSION },
     modules: [PACKAGE],
     styles: [VUE_SHEET],
+    words,
   }),
   sheetFile: (_project, specifier) => `node_modules/${specifier}`,
 });

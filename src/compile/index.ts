@@ -47,6 +47,7 @@ export {
 export type { VueFacts } from './domain/front/vue/facts.ts';
 export { type AppUse, vueFiles } from './domain/front/vue/files.ts';
 export { readsVue, vueModules, vueStyles } from './domain/front/vue/front.ts';
+export { type VueWords, vueWords } from './domain/front/vue/words.ts';
 export * from './domain/ir.ts';
 export type * from './ports/source.ts';
 export type * from './ports/types.ts';

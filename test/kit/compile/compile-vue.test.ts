@@ -401,6 +401,32 @@ test("a prop's plain default comes from the package when the types name none and
   );
 });
 
+test('what the types leave unsaid of a component and its props is said in the words of its documentation', async () => {
+  const project = packageProject();
+  const props: DescribedComponent['props'] = [
+    { name: 'size', type: 'string' },
+    { name: 'tone', type: 'string', description: 'From the types.' },
+    { name: 'wide', type: 'boolean' },
+  ];
+  const words = {
+    Button: { description: 'Starts an action.', props: { size: 'How large.', tone: 'Its tone.' } },
+  };
+  const compiler = vueCompiler([filePiece('Button', { props, open: ['description'] })], words);
+  const facts = factsOf(['Button']);
+  await compileVueKit(
+    vueDeps(project, ['Button'], { facts, extra: { compiler } }),
+    KIT_ID,
+    undefined,
+  );
+
+  const button = entryOf(project, 'Button');
+  assert.equal(button.description, 'Starts an action.');
+  assert.deepEqual(
+    button.props.map((one) => one.description),
+    ['How large.', 'From the types.', undefined],
+  );
+});
+
 test("a prop the types require is written as the package's default, and as its sample with none or an empty one", async () => {
   const project = packageProject();
   const required = (name: string, type: 'string' | 'number') =>

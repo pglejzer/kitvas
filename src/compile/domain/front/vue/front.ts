@@ -23,7 +23,7 @@ const ENDINGS = ['', '.mjs', '.js', '/index.mjs', '/index.js'];
 const SPECIFIER = /\b(?:from|import)\s*['"]([^'"]+)['"]/g;
 const OTHER_FRAMEWORK = /^(?:react(?:\/|$)|@angular\/)/;
 
-function manifestOf(source: PackageSource): Manifest {
+export function manifestOf(source: PackageSource): Manifest {
   const manifest: unknown = JSON.parse(source.read('package.json') ?? '{}');
   return isRecord(manifest) ? manifest : {};
 }

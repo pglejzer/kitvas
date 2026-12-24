@@ -15,6 +15,7 @@ import {
   readsVue,
   vueModules,
   vueStyles,
+  vueWords,
 } from '../../compile/index.ts';
 import {
   defaultDepRoots,
@@ -186,7 +187,12 @@ export function createKitCompiler(): KitCompiler {
       const source = installed(project, createProjectFiles(project), pkg)?.source;
       if (source === undefined || !readsVue(source)) return undefined;
       const { name, version } = source;
-      return { source: { name, version }, modules: vueModules(source), styles: vueStyles(source) };
+      return {
+        source: { name, version },
+        modules: vueModules(source),
+        styles: vueStyles(source),
+        words: vueWords(source),
+      };
     },
     sheetFile(project, specifier) {
       const name = packageOf(specifier);

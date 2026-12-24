@@ -9,6 +9,7 @@ import {
   type DescribedComponent,
   type DescribedExample,
   type VueFacts,
+  type VueWords,
   vueFiles,
 } from '../../compile/index.ts';
 import { KitvasError } from '../../shared/index.ts';
@@ -55,6 +56,7 @@ export type VuePackage = {
   source: { name: string; version: string };
   /** The specifiers of its own sheets. */
   styles: string[];
+  words: VueWords;
   facts: VueFacts;
 };
 
@@ -81,13 +83,13 @@ export async function readVuePackage(
 ): Promise<VuePackage | undefined> {
   const found = deps.compiler.vue(project, pkg);
   if (found === undefined) return undefined;
-  const { source, modules, styles } = found;
+  const { source, modules, styles, words } = found;
   const answer = await deps.packageFacts.read({ project, package: pkg, modules });
   if (answer.state === 'not-read') {
     throw refuse(`the modules of ${pkg} could not be read: ${answer.why}`);
   }
   if (answer.facts.components.length === 0) throw refuse(NO_COMPONENT);
-  return { source, styles, facts: answer.facts };
+  return { source, styles, words, facts: answer.facts };
 }
 
 /** Each component file with the component its first line names. */
@@ -159,6 +161,27 @@ function withDefaultsWritten(one: DescribedComponent): DescribedComponent {
 }
 
 /**
+ * `one` with the words its package's documentation has where its types say nothing of the component
+ * or of a prop.
+ */
+function described(
+  one: DescribedComponent,
+  words: VueWords[string] | undefined,
+): DescribedComponent {
+  if (words === undefined) return one;
+  const { description, props } = words;
+  const untold = one.open.includes('description') && description !== '';
+  return {
+    ...one,
+    ...(untold ? { description, open: one.open.filter((path) => path !== 'description') } : {}),
+    props: one.props.map((prop) => {
+      const said = prop.description ?? props[prop.name];
+      return said === undefined ? prop : { ...prop, description: said };
+    }),
+  };
+}
+
+/**
  * The description of the kit's component files as the package's own: imports from the kit, a
  * prop's plain default from the package when the types name none, in the examples too where the
  * types require the prop, and no provider, as what an application gives the package stands in the
@@ -166,7 +189,7 @@ function withDefaultsWritten(one: DescribedComponent): DescribedComponent {
  */
 function asPackage(
   read: Described,
-  { source, facts }: VuePackage,
+  { source, facts, words }: VuePackage,
   styles: string[],
   offered: Offered,
   kitFolder: string,
@@ -191,7 +214,8 @@ function asPackage(
             : prop;
         }),
       }))
-      .map(withDefaultsWritten),
+      .map(withDefaultsWritten)
+      .map((one) => described(one, words[one.name])),
     helpers: read.helpers.map((one) => ({ ...one, import: inKit(one.import) })),
     styles,
     skipped: [...read.skipped, ...facts.skipped],

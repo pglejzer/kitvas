@@ -17,7 +17,7 @@ function importOf({ exported, from }: { exported: string; from: string }, local:
 }
 
 /** A component's name as a kit takes it: letters and digits, a capital first. */
-const kitName = (name: string): string =>
+export const kitName = (name: string): string =>
   name
     .split(/[^A-Za-z0-9]+/)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))

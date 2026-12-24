@@ -76,6 +76,7 @@ test('a Vue package answers its modules and sheets, each sheet as the file its i
     source: { name: 'vue-tiles', version: '2.1.0' },
     modules: ['vue-tiles'],
     styles: ['vue-tiles/styles'],
+    words: {},
   });
   assert.equal(compiler.vue(project, 'react-tiles'), undefined);
   assert.equal(compiler.vue(project, 'not-installed'), undefined);
