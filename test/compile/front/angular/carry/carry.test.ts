@@ -11,6 +11,7 @@ import {
   GRID,
   PAD,
   RAIL,
+  SASH,
   STEPPER,
   STEPPER_EXPORTS,
   STEPPER_LINES,
@@ -509,6 +510,15 @@ test('a class whose hook writes a style on its element and its parts is carried,
   const text = ir.carried?.find((file) => file.path.endsWith('/wd-grid.js'))?.text ?? '';
   // The hook the framework calls once the content is checked runs a step at a time.
   assert.match(text, /ngAfterContentChecked\(\) \{\s*\$step\(\); try \{ this\._layout\(\); \}/);
+});
+
+test('a class whose hook puts an element into the page, itself or in a method it reaches, is carried and makes its class, though its view reads no member; one whose hook only makes an element is not', () => {
+  const ir = irOfPackage(SASH);
+  for (const name of ['TinySash', 'TinyPeg']) {
+    assert.deepEqual(componentIn(ir, name).carried?.members, []);
+    assert.equal(componentIn(ir, name).carried?.made, true);
+  }
+  assert.equal(componentIn(ir, 'TinySpare').carried, undefined);
 });
 
 test('a component a query of a class the copy makes asks for, by a token it gives, makes its class too, though its view reads no member; one no query asks for stays as it is', () => {

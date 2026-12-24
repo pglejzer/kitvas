@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
-## [1.8.0] - 2026-12-23
+## [1.8.0] - 2026-12-24
 
 ### Added
 
@@ -25,6 +25,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Checks, Show on canvas:** In a narrow window the panel stayed open and covered the part of the page it should show. Now it closes.
 - **Checks, text out of sight:** A check could say that two texts lay over each other after a press, when one of them was only scrolled away or folded in a closed section. It no longer does.
 - **Checks, a faint logo:** A pale logo with a dark mark or dot in it passed the contrast check. The check now reports it.
+- **Angular kits, groups:** A radio button, a toggle or a tab now knows the group it stands in. A group in a draft shows its selection as the original does.
 
 ## [1.7.0] - 2026-12-23
 

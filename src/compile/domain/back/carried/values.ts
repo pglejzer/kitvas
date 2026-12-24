@@ -2,7 +2,8 @@
 // read by calling it (a signal, an input, a model), what a class emits (an output) as a stream a
 // library of streams takes and pipes through its operators, and an input's text read as a switch or
 // a number; and which signals an effect read, so it runs again once one changes (`after` of the
-// runtime). Part of the runtime's one script: `markRead` and `changed` are the runtime's.
+// runtime). Part of the runtime's one script: `markRead`, `changed` and `checking` are the
+// runtime's.
 
 /** The framework's values, a part of the class runtime's script. */
 export const VALUES = `const SIGNAL = Symbol('signal');
@@ -60,7 +61,7 @@ export function cell(initial, options) {
     if (equal(value, next)) return;
     value = next;
     read[VERSION] += 1;
-    changed();
+    if (!checking) changed();
   };
   read.update = (change) => read.set(change(unwatched(read)));
   read.asReadonly = () => readable(() => read());
@@ -96,7 +97,7 @@ export function linked(spec) {
     if (Object.is(value, next)) return;
     value = next;
     read[VERSION] += 1;
-    changed();
+    if (!checking) changed();
   };
   read.update = (change) => read.set(change(unwatched(read)));
   read.asReadonly = () => readable(() => read());
@@ -136,7 +137,7 @@ function settable(initial, transform, model) {
     if (Object.is(value, next)) return;
     value = next;
     read[VERSION] += 1;
-    changed();
+    if (!checking) changed();
     if (typeof read[TO] === 'function') read[TO](next);
   };
   read.update = (change) => read.set(change(value));

@@ -32,7 +32,7 @@ What earlier rounds taught. A lost round costs about 15 minutes of compile and v
 
 A test copies the real package's shape: who writes the field, which member the view reads. A guessed fixture can pass with no fix. When a test passes without its fix, or fails with it, check the fixture first:
 
-- The copy makes a carried class only when its view reads a member of that class, so a class that must run hooks needs a read in its view (`[attr.data-at]="_at()"`).
+- The copy makes a carried class when its view reads a member of that class, and without one only where `carried.made` says so (`front/angular/carry/carry.ts`: its hooks style or add to the page, a part that makes its class may stand in it, a query asks for it), so a class that must only run hooks needs a read in its view (`[attr.data-at]="_at()"`).
 - A fixture that adds styles gives the opposite result whichever class runs first.
 - In a declaration, the third argument holds the decorator's fields (an input as `'inputs: { x: "x" }'`); class members go in the fourth.
 - A carried member stays in the IR's `open`, and only the back's `leftOpen` takes it out: assert `carried.members`.
@@ -60,7 +60,7 @@ A test copies the real package's shape: who writes the field, which member the v
 - What a kept part computes: `front/angular/computed.ts`.
 - What the run reads on a mounted example: `back/reads.ts`.
 - An input the start reads through, and the object an input holds that its reads go two members deep through (`objectsOf`): `front/angular/starts.ts`.
-- What a class takes from where it stands and the services of the package nothing gives (the application gives them, `stand.provides`): `front/angular/needs.ts`, `back/mount.ts`. A template mark nothing of the package asks for is skipped (`unasked`), and a part that draws the template it would stand on stands within its container (`drawsItsTemplate`, `shownBy` of `back/within.ts`): `front/angular/asked.ts`, `back/within.ts`.
+- What a class takes from where it stands and the services of the package nothing gives (the application gives them, `stand.provides`): `front/angular/needs.ts`, `back/mount.ts`. A field that holds what the part's possible holder gives (`stand.holder`, `fromHolder`) is a state, null at rest, and the part's copy reads its inputs from its class (`heldInputs` of `back/carried/carried.ts`), as the holder may answer or set them. A template mark nothing of the package asks for is skipped (`unasked`), and a part that draws the template it would stand on stands within its container (`drawsItsTemplate`, `shownBy` of `back/within.ts`): `front/angular/asked.ts`, `back/within.ts`.
 - A table's rows from its row, column and cell definitions (paired by shared name words): `front/angular/{words,stand,asked,outlets,trigger,starts}.ts`, `back/{rows,elements,mount,examples,in-place}.ts`. ADR 0128.
 - The copy of an example the run held whole stands in the parts the run stood it in, a part a definition draws in its parent on the definition, a part only another view draws as that view's example, a column's part in the table: `back/stood.ts`, `back/{mount,examples,rows}.ts`; a part on a named template stands in the parts the element around that template's outlet holds (`onNamed` of `back/in-place.ts`). ADR 0132.
 - A content slot drawn only once a query holds it (a template given as a prop fills the query that asks for it, `templateGiven`), and a part on a template drawn where an outlet is given it: `back/carried/{queries,templates}.ts`. ADR 0133.

@@ -126,7 +126,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0119](0119-a-compiled-kit-takes-its-originals-from-the-running-package.md) | A compiled kit takes its originals from the running package | 2026-12-02 | accepted |
 | [0120](0120-the-package-run-opens-what-its-code-opens-and-measures-more.md) | The package's run opens what its code opens, and measures more of each instance | 2026-12-03 | accepted, changed in part by ADR 0121 |
 | [0121](0121-a-copy-draws-what-one-item-of-a-list-holds-and-a-default-its-tag-sets.md) | A copy draws what one item of a list holds, and a default its element's tag sets | 2026-12-03 | accepted, changed in part by ADR 0123 |
-| [0122](0122-a-parent-that-keeps-the-parts-it-is-given-gets-them-in-its-example.md) | A parent that keeps the parts it is given gets them in its example, and its copy reads them from its children | 2026-12-03 | accepted |
+| [0122](0122-a-parent-that-keeps-the-parts-it-is-given-gets-them-in-its-example.md) | A parent that keeps the parts it is given gets them in its example, and its copy reads them from its children | 2026-12-03 | accepted, changed in part by ADR 0179 |
 | [0123](0123-a-copy-draws-what-the-package-s-code-changes-once-drawn.md) | A copy draws what the package's code changes once drawn: a moved element, and a mark on a part's inner element inside its parent | 2026-12-03 | accepted |
 | [0124](0124-a-compiled-copy-carries-its-package-s-own-class-code.md) | A compiled copy carries its package's own class code | 2026-12-03 | accepted, changed in part by ADR 0141 |
 | [0125](0125-carried-copies-find-their-parent-their-parts-and-their-element.md) | Carried copies find their parent, their parts and their element as the framework links them | 2026-12-03 | accepted, changed in part by ADR 0133 |
@@ -183,3 +183,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0176](0176-guests-come-in-by-a-door-of-their-own.md) | Guests come in by a door of their own | 2026-12-23 | accepted (owner decision) |
 | [0177](0177-a-comment-is-a-number-on-the-page.md) | A comment is a number on the page | 2026-12-23 | accepted (owner decision) |
 | [0178](0178-a-written-kit-of-a-tailwind-source-keeps-its-classes.md) | A written kit of a Tailwind source keeps its classes | 2026-12-24 | accepted |
+| [0179](0179-a-part-knows-the-group-it-stands-in.md) | A part knows the group it stands in | 2026-12-24 | accepted |

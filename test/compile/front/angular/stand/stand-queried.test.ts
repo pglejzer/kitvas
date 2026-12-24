@@ -2,8 +2,8 @@
 // finds: its code fills a member it draws from with them, each time what the query holds changes.
 // The stand names that member and the part, and the component's example holds three of the part.
 // A component whose code only walks what its query holds (its drawing draws its content through its
-// slot), or fills a member its drawing never reads, names none and keeps its text. The package is
-// invented.
+// slot), or fills a member its drawing never reads, names no such member: it holds three of the part
+// when the part may stand in it, else its text. The package is invented.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -22,11 +22,15 @@ import {
 /**
  * A tab, whose template is only its content for its parent to draw; tabs that draw a label for
  * each tab they keep; a rack that places each cell its query finds from its code and draws its
- * content through its slot; a bar that keeps the cells it finds in a member it never draws.
+ * content through its slot, whose cell takes it as optional; a bar that keeps the cells it finds in
+ * a member it never draws; a lead that asks for its first cell only.
  */
 const TABS = packageOf(
   '@tiny/tabs',
   [
+    "import * as i0 from '@tiny/core';",
+    "import { InjectionToken, inject } from '@tiny/core';",
+    "const TINY_RACK = new InjectionToken('TinyRack');",
     declaration(
       'class TinyTab',
       'Component',
@@ -60,10 +64,18 @@ const TABS = packageOf(
         '}',
       ],
     ),
-    declaration('class TinyRackCell', 'Component', [
-      ...drawn('wd-rack-cell', '<div class="wd-rack-cell__inner"><ng-content></ng-content></div>'),
-      'host: { classAttribute: "wd-rack-cell" }',
-    ]),
+    declaration(
+      'class TinyRackCell',
+      'Component',
+      [
+        ...drawn(
+          'wd-rack-cell',
+          '<div class="wd-rack-cell__inner"><ng-content></ng-content></div>',
+        ),
+        'host: { classAttribute: "wd-rack-cell" }',
+      ],
+      ['_rack = inject(TINY_RACK, { optional: true });'],
+    ),
     declaration(
       'class TinyRack',
       'Component',
@@ -71,6 +83,7 @@ const TABS = packageOf(
         ...drawn('wd-rack', '<div class="wd-rack__cells"><ng-content></ng-content></div>'),
         'inputs: { cols: "cols" }',
         'host: { classAttribute: "wd-rack" }',
+        'providers: [{ provide: TINY_RACK, useExisting: TinyRack }]',
         'queries: [{ propertyName: "_cells", predicate: TinyRackCell, descendants: true }]',
       ],
       [
@@ -99,8 +112,12 @@ const TABS = packageOf(
         '}',
       ],
     ),
+    declaration('class TinyLead', 'Component', [
+      ...drawn('wd-lead', '<div class="wd-lead__cell"><ng-content></ng-content></div>'),
+      'queries: [{ propertyName: "_lead", first: true, predicate: TinyRackCell }]',
+    ]),
   ],
-  ['TinyBar', 'TinyRack', 'TinyRackCell', 'TinyTab', 'TinyTabs'],
+  ['TinyBar', 'TinyLead', 'TinyRack', 'TinyRackCell', 'TinyTab', 'TinyTabs'],
 );
 
 const IR = irOfPackage(TABS);
@@ -146,13 +163,29 @@ test('its example holds three of the part, in the run and in the copy alike', ()
   assert.deepEqual(tabs.imports, ['TinyTabs', 'TinyTab']);
 });
 
-test('a component whose code only walks what its query finds, or fills a member it never draws, names none and keeps its text', () => {
+test('a component whose code only walks what its query finds, or fills a member it never draws, names no such member', () => {
   // The rack draws its cells through its slot; where each stands, its code works out.
   for (const name of ['TinyRack', 'TinyBar', 'TinyTab', 'TinyRackCell']) {
     assert.equal(Object.hasOwn(standOf(name), 'queried'), false, name);
   }
+});
+
+test('it names each component its queries keep every match of; a query of the first match alone names none', () => {
+  assert.deepEqual(standOf('TinyRack').finds, ['TinyRackCell']);
+  assert.deepEqual(standOf('TinyBar').finds, ['TinyRackCell']);
+  assert.equal(Object.hasOwn(standOf('TinyLead'), 'finds'), false);
+  assert.equal(Object.hasOwn(standOf('TinyRackCell'), 'finds'), false);
+});
+
+// Failed while it held its text alone: its code laid out no part, in the run and in the copy alike.
+test('it holds three of the part that may stand in it, in the run and in the copy alike, and keeps its text when the part stands elsewhere', () => {
+  assert.equal(standOf('TinyRackCell').holder, 'TinyRack');
   const rack = atRest('TinyRack');
-  assert.equal(rack.code, '<TinyRack>Tiny rack</TinyRack>');
-  assert.equal(rack.mount.markup, '<wd-rack data-kv-scope="TinyRack">Tiny rack</wd-rack>');
+  const given = [1, 2, 3].map((at) => `<wd-rack-cell>Tiny rack cell ${at}</wd-rack-cell>`).join('');
+  assert.equal(rack.mount.markup, `<wd-rack data-kv-scope="TinyRack">${given}</wd-rack>`);
+  const cells = [1, 2, 3].map((at) => `<TinyRackCell>Tiny rack cell ${at}</TinyRackCell>`).join('');
+  assert.equal(rack.code, `<TinyRack>${cells}</TinyRack>`);
+  assert.deepEqual(rack.imports, ['TinyRack', 'TinyRackCell']);
+  // The bar's query asks for the same cell, which knows nothing of the bar.
   assert.equal(atRest('TinyBar').code, '<TinyBar>Tiny bar</TinyBar>');
 });

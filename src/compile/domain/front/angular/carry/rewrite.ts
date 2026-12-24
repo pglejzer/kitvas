@@ -183,22 +183,28 @@ export function readsIn(code: string, chain: Shaped[]): Set<string> {
   return found;
 }
 
-/** A style written on an element: `.style.top = …`, `.style[name] = …`. */
-const STYLED = new RegExp(String.raw`\.\s*style\s*(?:\.\s*${ID}|\[[^\]]*\]+)\s*=(?![=>])`, 'u');
+/**
+ * A write on the page: a style written on an element (`.style.top = …`, `.style[name] = …`), or
+ * an element put into it by one of the DOM's own calls, whatever it is called on.
+ */
+const WRITES = new RegExp(
+  String.raw`\.\s*(?:style\s*(?:\.\s*${ID}|\[[^\]]*\]+)\s*=(?![=>])|(?:appendChild|insertBefore|append|prepend|insertAdjacentElement|insertAdjacentHTML|replaceChildren)\s*\()`,
+  'u',
+);
 
 /**
  * Whether the hooks the framework calls as a class (`chain[0]`, then each class it extends) starts
- * or once it is drawn write a style on an element, its own or a part's, there or in the methods
- * and getters they reach on the instance (`readsIn`): the class lays out the page.
+ * or once it is drawn write on the page (`WRITES`), at its own element or a part's, there or in the
+ * methods and getters they reach on the instance (`readsIn`): the class makes part of the page.
  */
-export function stylesPage(chain: Shaped[]): boolean {
+export function writesPage(chain: Shaped[]): boolean {
   return [...HOOKS.start, ...HOOKS.shown].some((hook) => {
     const code = definitionIn(chain, hook, ['method']);
     if (code === undefined) return false;
     const reached = [...readsIn(code, chain)].map(
       (name) => definitionIn(chain, name, ['method', 'get']) ?? '',
     );
-    return [code, ...reached].some((one) => STYLED.test(one));
+    return [code, ...reached].some((one) => WRITES.test(one));
   });
 }
 

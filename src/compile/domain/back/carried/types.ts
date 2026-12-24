@@ -9,7 +9,14 @@ import type { ReactElement, ReactNode } from 'react';
 export type Carried = {
   /** The class: what asks for a provider it lists gets that provider's value. */
   type: new () => object;
-  hooks: { changes: string; start: string[]; check: string; shown: string[]; end: string };
+  hooks: {
+    changes: string;
+    start: string[];
+    check: string;
+    shown: string[];
+    checked: string[];
+    end: string;
+  };
   providers: (() => unknown)[];
   /** The classes of the package its class names: what something it builds may name to be drawn. */
   parts: readonly unknown[];

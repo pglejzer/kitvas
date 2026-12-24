@@ -14,8 +14,8 @@
 // that element before the class, which is given them when it asks (`hostedOn`), and the mark of
 // the element finds them made. Until it is used, a directive adds nothing. A pipe of the package the
 // view uses is made once for the copy, inside it (`piped`). Part of the runtime's one script: `started`,
-// `giveInputs`, `connect`, `run`, `kept`, `viewed`, `later`, `changed`, `drawing` and `handTo` are the runtime's; a copy's own
-// element keeps its classes the same way (`keepClasses`, `noted`).
+// `giveInputs`, `connect`, `run`, `rechecked`, `kept`, `viewed`, `later`, `changed`, `drawing` and `handTo` are the
+// runtime's; a copy's own element keeps its classes the same way (`keepClasses`, `noted`).
 
 /**
  * The key, among what the view gives a directive, of the function that answers the classes the
@@ -147,6 +147,7 @@ export function directed(carried, instance, bound, heard, mark) {
       else if (holder.instance !== null) {
         giveInputs(holder, inputs, false);
         connect(holder.instance, listens);
+        rechecked(holder.instance, carried.hooks);
         // Its effects run again on what changed since they last read it, as a class's do.
         for (const effect of holder.effects) effect.again?.();
       }

@@ -1,6 +1,6 @@
 # 0122. A parent that keeps the parts it is given gets them in its example, and its copy reads them from its children
 
-Date: 2026-12-03. Status: accepted. Builds on ADRs 0119 and 0120. Plan 45, round G.
+Date: 2026-12-03. Status: accepted, changed in part by ADR 0179. Builds on ADRs 0119 and 0120. Plan 45, round G.
 
 ## Context
 

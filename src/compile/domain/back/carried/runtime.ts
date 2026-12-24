@@ -248,7 +248,7 @@ ${ITEMS}
 
 function started(carried, element, inputs, redraw, parents) {
   const host = element === null ? null : new HOST(element);
-  const holder = { carried, instance: null, last: {}, effects: [], redraw, ref: host, node: null, forward: null, early: [], refs: new Map(), fresh: false, directives: [], within: new Set(), view: null, drawers: new Set(), slotted: new Set() };
+  const holder = { carried, instance: null, last: {}, effects: [], redraw, ref: host, node: null, forward: null, early: [], refs: new Map(), fresh: false, shown: false, directives: [], within: new Set(), view: null, drawers: new Set(), slotted: new Set() };
   register(carried.providers);
   const before = context;
   const own = { host, effects: holder.effects, parents, place: null, holder, type: carried.type, hosted: hostedOn(carried, element, redraw, parents, holder.effects) };
@@ -292,6 +292,8 @@ function arrive() {
     // Its view queries hold what its view marks by now, whatever drew it, before its hooks read them.
     refreshView(holder);
     for (const hook of holder.carried.hooks.shown) run(holder.instance, hook, []);
+    // From now on each later drawing of its copy checks it again (rechecked).
+    holder.shown = true;
     for (const effect of holder.effects) (effect.again ?? effect)();
   }
   changed();
@@ -305,7 +307,8 @@ function arrive() {
  * Where nothing is drawn (no window: a server's render) it is made on the first render, its host
  * what the document there gives. Each render gives it the props that changed and hands its outputs
  * the callbacks (giveInputs, connect), and after it its view queries find what its view marks
- * (refreshView); as the copy ends, its end hook runs. Null until it is made, and when it could not start.
+ * (refreshView) and, at a later drawing of a class that has started, its checks run (rechecked); as
+ * the copy ends, its end hook runs. Null until it is made, and when it could not start.
  */
 export function useCarried(carried, tag, inputs, events) {
   const [, setTick] = useState(0);
@@ -328,6 +331,8 @@ export function useCarried(carried, tag, inputs, events) {
     if (holder !== null) {
       refreshView(holder);
       contained(holder, content);
+      // A class made in the drawing before may not have started its hooks yet (arrive).
+      if (holder.shown) rechecked(holder.instance, carried.hooks);
       // Its effects run again on what changed since they last read it; a host directive's run once.
       for (const effect of holder.effects) effect.again?.();
       // What draws its view's template somewhere else draws it again.

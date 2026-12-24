@@ -3,9 +3,11 @@
 
 import type { IrComponent } from '../ir.ts';
 import { alternatives, fit } from '../selector.ts';
+import { itemsOf } from './at-rest.ts';
 import { definedBy, elementOf, ITEM, scriptText } from './elements.ts';
 import { label } from './names.ts';
 import { EACH, fieldsOf } from './reads.ts';
+import { takesChildren } from './view.ts';
 
 /** True when the slot's selection `select` asks for the element `one`'s selector makes. */
 export const asks = (select: string, one: IrComponent): boolean =>
@@ -41,12 +43,30 @@ export type Given = {
 };
 
 /**
+ * The first component whose every match a content query of `component` keeps (`finds`) that stands
+ * in it, or may be held in it, and goes into its content: no slot of its own asks for it. Undefined
+ * when none, and for one given a list of items (`itemsOf`), which holds those.
+ */
+function keptIn(component: IrComponent, all: ReadonlyMap<string, IrComponent>): string | undefined {
+  if (!takesChildren(component) || Object.keys(itemsOf(component)).length > 0) return undefined;
+  return component.stand.finds?.find((name) => {
+    const part = all.get(name);
+    return (
+      part !== undefined &&
+      (part.stand.inside ?? part.stand.holder) === component.name &&
+      !component.slots.some(({ select }) => select !== null && asks(select, part))
+    );
+  });
+}
+
+/**
  * What a parent of the package fills `component` with: three of the part its definition draws for
  * each item of its list (`defines`), of the part whose members its drawing reads (`queried`), of
  * the part whose template of its content it draws (`drawsTemplatesOf`), or, for one a trigger
  * opens, of the part its content query asks for (`asks`), each with its label numbered; else one of
- * the part its class cannot start without (`requires`), with no text. Null for any other, and for
- * one whose part or definition is none of the package's components.
+ * the part its class cannot start without (`requires`), with no text; else three of the part a
+ * content query keeps that stands in it (`keptIn`). Null for any other, and for one whose part or
+ * definition is none of the package's components.
  */
 export function partsGiven(
   component: IrComponent,
@@ -54,7 +74,12 @@ export function partsGiven(
 ): Given | null {
   const { defines, asks, trigger, queried, requires, drawsTemplatesOf } = component.stand;
   const definition = defines === undefined ? null : all.get(defines.definition);
-  const three = defines?.part ?? queried?.part ?? drawsTemplatesOf ?? (trigger ? asks : undefined);
+  const three =
+    defines?.part ??
+    queried?.part ??
+    drawsTemplatesOf ??
+    (trigger ? asks : undefined) ??
+    (requires === undefined ? keptIn(component, all) : undefined);
   const part = all.get(three ?? requires ?? '');
   if (part === undefined || definition === undefined) return null;
   const read = fieldsOf(component, 'open').get(queried?.member ?? '') ?? [];
