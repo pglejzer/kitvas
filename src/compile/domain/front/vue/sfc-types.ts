@@ -2,7 +2,6 @@
 // holds the declarations its props, events and slots reach, and none of the code it runs.
 
 import { type Constants, copied } from './copied.ts';
-import { shapesOf } from './reads.ts';
 import {
   type Block,
   constantsOf,
@@ -79,18 +78,19 @@ function constantsIn(sfc: Sfc, constantOf: ConstantOf): Constants {
 
 /**
  * The text of the types file of `path`, a file from the project's root. `rebased` gives a module's
- * name in an import of it as the types file writes it.
+ * name in an import of it as the types file writes it, and `shapes` the type of what a prop holds, by
+ * the node of its runtime `type`.
  */
 export function sfcTypes(
   path: string,
   sfc: Sfc,
   rebased: (specifier: string) => string,
   constantOf: ConstantOf,
+  shapes: Map<Node, string>,
 ): string {
   const names = new Set<string>();
   const values = new Set<string>();
   const constants = constantsIn(sfc, constantOf);
-  const shapes = shapesOf(sfc);
   const copy = (node: Node, { text }: Block): string => {
     const piece = copied(node, text, rebased, constants, shapes);
     for (const name of piece.names) names.add(name);

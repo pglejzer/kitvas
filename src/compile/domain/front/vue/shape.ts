@@ -1,0 +1,105 @@
+// What the code of a project reads off one value, by all its reads together, and the type that says so.
+
+import { keyText, type Node } from './sfc.ts';
+
+/** A function with the names in its reach. */
+export type Run = Extract<Node, { params: unknown[]; body: unknown }>;
+export type Closure = { node: Run; scope: Scope };
+
+export type Shape = {
+  members: Map<string, Shape>;
+  /** What it holds as a list, or as a record that is looped over. */
+  item: Shape | undefined;
+  /** Its items are gone over: a string has a first letter too, and is no list for it. */
+  isLooped: boolean;
+  isNumber: boolean;
+  /** A date is made of it. */
+  isDate: boolean;
+  isCalled: boolean;
+  /** As a member it may be missing. */
+  isOptional: boolean;
+  /** Of what `computed` gives a script: what its `value` holds. */
+  ref?: Shape;
+  /** Of a name that stands for a function: that function, found when it is called. */
+  run?: () => Closure | undefined;
+};
+
+/** What the names in reach stand for; one that hides another and says nothing of a value has none. */
+export type Scope = Map<string, Shape | undefined>;
+
+export const emptyShape = (): Shape => ({
+  members: new Map(),
+  item: undefined,
+  isLooped: false,
+  isNumber: false,
+  isDate: false,
+  isCalled: false,
+  isOptional: false,
+});
+
+export const functionShape = (run: () => Closure | undefined): Shape => ({ ...emptyShape(), run });
+
+export function memberIn(whole: Shape, name: string): Shape {
+  const member = whole.members.get(name) ?? emptyShape();
+  whole.members.set(name, member);
+  return member;
+}
+
+export function itemIn(list: Shape | undefined): Shape | undefined {
+  if (list !== undefined) list.item ??= emptyShape();
+  return list?.item;
+}
+
+/** The item of what is gone over. */
+export function loopedIn(list: Shape | undefined): Shape | undefined {
+  if (list !== undefined) list.isLooped = true;
+  return itemIn(list);
+}
+
+/** Adds to `shape` all that is read off `other`. */
+export function join(shape: Shape, other: Shape): void {
+  shape.isLooped ||= other.isLooped;
+  shape.isNumber ||= other.isNumber;
+  shape.isDate ||= other.isDate;
+  shape.isCalled ||= other.isCalled;
+  shape.isOptional ||= other.isOptional;
+  for (const [name, member] of other.members) join(memberIn(shape, name), member);
+  if (other.item !== undefined) {
+    shape.item ??= emptyShape();
+    join(shape.item, other.item);
+  }
+}
+
+const CALLED = '(...args: never[]) => unknown';
+const DATE = 'string | number | Date';
+
+/** The type of what is read; none when nothing is, or when the reads contradict each other. */
+function typeOf({ members, item, ...shape }: Shape): string | undefined {
+  const types: string[] = [];
+  if (members.size > 0) {
+    const fields = Array.from(members, ([name, member]) => {
+      const mark = member.isOptional ? '?' : '';
+      return `${keyText(name)}${mark}: ${typeOf(member) ?? 'unknown'}`;
+    });
+    types.push(`{ ${fields.join('; ')} }`);
+  }
+  const held = item && typeOf(item);
+  if (shape.isLooped || held !== undefined) {
+    types.push(held === CALLED || held === DATE ? `(${held})[]` : `${held ?? 'unknown'}[]`);
+  }
+  // A date is made of a number too.
+  if (shape.isNumber) types.push('number');
+  else if (shape.isDate) types.push(DATE);
+  if (shape.isCalled) types.push(CALLED);
+  return types.length === 1 ? types[0] : undefined;
+}
+
+/** The type of a prop declared as `kind`; none when its reads say no more than that, or another. */
+export function propType(kind: string, shape: Shape): string | undefined {
+  const type = typeOf(shape);
+  const item = shape.item && typeOf(shape.item);
+  if (type === undefined) return undefined;
+  if (kind === 'Array') return item === undefined ? undefined : type;
+  if (shape.members.size > 0) return type;
+  return item === undefined ? undefined : `Record<string, ${item}>`;
+}

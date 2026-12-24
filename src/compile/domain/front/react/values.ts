@@ -19,6 +19,12 @@ export const SRC_SAMPLE =
 /** A neutral grey: the sample of a required `color`, the name of a colour in CSS, HTML and SVG. */
 export const COLOR_SAMPLE = '#ccc';
 
+/** A day, the same in every compile: words make no date, and a formatter may throw on that. */
+const DATE_SAMPLE = '2026-01-15';
+
+/** A string that names a date: `date`, `startDate`, or a past participle with `At`. */
+const NAMES_DATE = /^date$|Date$|(?:ed|sent|paid|seen)At$/;
+
 /**
  * The sample of the DOM's `File`: a small image with its type, as a part that previews it reads the
  * type. The `\u003c` and `\u003e` stand for the angle brackets in the code it writes, so the written
@@ -34,6 +40,7 @@ export type Takers = Map<string, Taker[]> | null;
 function textOf(name: string): string {
   if (name === 'src' || name.endsWith('Src')) return SRC_SAMPLE;
   if (name === 'color') return COLOR_SAMPLE;
+  if (NAMES_DATE.test(name)) return DATE_SAMPLE;
   // The page knows no element of another name.
   if (name === 'tag') return 'div';
   return name === 'id' || name.endsWith('Id') ? 'id' : inWords(name);
@@ -209,6 +216,10 @@ function plainValue(facts: PropFacts, means: Means): Written | undefined {
   // A type that says nothing takes words; a template literal its sample.
   if (type.unknown) return plain(`"${textOf(name)}"`);
   if (type.sample !== undefined) return plain(`"${type.sample}"`);
+  // A string beside a `Date` is what one is made of.
+  if (type.constructs?.name === 'Date' && type.kinds.includes('string')) {
+    return plain(`"${DATE_SAMPLE}"`);
+  }
   if (prop.type === 'callback') {
     const answer = returned(facts, means);
     return { ...answer, code: `() => ${answer.code}` };

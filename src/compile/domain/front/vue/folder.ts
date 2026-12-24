@@ -2,9 +2,9 @@
 // application for and its own words, and the types files TypeScript reads their props from.
 
 import { joined } from '../angular/carry/packs.ts';
-import { kitName } from './files.ts';
+import { type Export, kitName } from './files.ts';
+import { projectFiles } from './project.ts';
 import {
-  constantIn,
   defaultExport,
   keyOf,
   macrosOf,
@@ -12,7 +12,6 @@ import {
   modelOf,
   type Node,
   objectOf,
-  parseSfc,
   type Sfc,
   type SfcCompiler,
   saidOf,
@@ -49,24 +48,39 @@ export type VueFolderRequest = {
   read: (path: string) => string | undefined;
   /** The files an import without `./` may lead to by the project's patterns, absolute. */
   aliased: (specifier: string) => string[];
+  /** What the project's build gives without an import: to its scripts, and to its templates to draw. */
+  names: { values: Map<string, Export>; components: Map<string, Export> };
 };
 
-/** A name for each file: its own, or with its folders' in front where one nearer the root has it. */
-function kitNames(paths: string[]): Map<string, string> {
+/**
+ * A name for each file: the first the project's build gives it, else its own, or that with its
+ * folders' in front where another file has it, one nearer the root first.
+ */
+function kitNames({ project, paths, names: { components } }: VueFolderRequest) {
   const depth = (path: string): number => path.split('/').length;
   // Some systems read `Row.tsx` and `row.tsx` as one file, and `components/app.ts` is the kit's.
   const taken = new Set(['app']);
   const names = new Map<string, string>();
   const isFree = (name: string): boolean => /^[A-Z]/.test(name) && !taken.has(name.toLowerCase());
+  const give = (path: string, name: string): void => {
+    taken.add(name.toLowerCase());
+    names.set(path, name);
+  };
+  for (const [given, { from, exported }] of components) {
+    const path = paths.find((one) => from === `${project}/${one}`);
+    const name = kitName(given);
+    if (path === undefined || exported !== 'default' || names.has(path)) continue;
+    if (isFree(name)) give(path, name);
+  }
   for (const path of paths.toSorted((a, b) => depth(a) - depth(b))) {
+    if (names.has(path)) continue;
     const parts = path.replace(/\.vue$/, '').split('/');
     if (parts.length > 1 && parts.at(-1)?.toLowerCase() === 'index') parts.pop();
     let name = parts.map((_, at) => kitName(parts.slice(-1 - at).join('/'))).find(isFree);
     for (let at = 1; name === undefined; at++) {
       if (isFree(`Component${at}`)) name = `Component${at}`;
     }
-    taken.add(name.toLowerCase());
-    names.set(path, name);
+    give(path, name);
   }
   return names;
 }
@@ -113,9 +127,6 @@ function wordsOf(sfc: Sfc): VueFolder['components'][number]['words'] {
   return { description: description ?? '', props };
 }
 
-/** What an import may leave out of the name of a script file, in the order it is tried. */
-const SCRIPT_ENDS = ['', '.ts', '.js', '.mjs', '/index.ts', '/index.js'];
-
 /** The name of the file `target` in an import of the file `from`, both absolute. */
 function between(from: string, target: string): string {
   const folder = from.split('/').slice(0, -1);
@@ -127,22 +138,9 @@ function between(from: string, target: string): string {
 }
 
 export function readVueFolder(request: VueFolderRequest): VueFolder {
-  const { compiler, project, kitFolder, paths, read, aliased } = request;
-  const parsed = new Map<string, Sfc | { why: string }>();
-  const load = (path: string): Sfc | { why: string } => {
-    const known = parsed.get(path);
-    if (known !== undefined) return known;
-    let found: Sfc | { why: string };
-    try {
-      const text = read(path);
-      found = text === undefined ? { why: 'cannot be read' } : parseSfc(compiler, path, text);
-    } catch (error) {
-      const why = error instanceof Error ? error.message : String(error);
-      found = { why: why.split('\n')[0] ?? why };
-    }
-    parsed.set(path, found);
-    return found;
-  };
+  const { project, kitFolder, paths } = request;
+  const names = kitNames(request);
+  const { load, targets, constantOf, reads } = projectFiles(request, names);
 
   const types = new Map<string, string>();
   const inKit = (path: string): string => joined(`${project}/-`, `${kitFolder}/${path}`);
@@ -154,35 +152,20 @@ export function readVueFolder(request: VueFolderRequest): VueFolder {
     // Known before it is written: two files may reach each other.
     types.set(path, '');
     const from = inKit(`generated/vue/${path}.ts`);
-    const ownFile = (specifier: string): string | undefined =>
-      specifier.startsWith('.') ? joined(`${project}/${path}`, specifier) : undefined;
-    /** The files of the project an import may name, from its root. */
-    const targets = (specifier: string): string[] =>
-      [ownFile(specifier) ?? aliased(specifier)]
-        .flat()
-        .filter((target) => target.startsWith(`${project}/`))
-        .map((target) => target.slice(project.length + 1));
     const rebased = (specifier: string): string => {
-      const component = targets(specifier)
+      const component = targets(path, specifier)
         .filter((target) => target.endsWith('.vue'))
         .find(write);
       if (component !== undefined) return between(from, inKit(`generated/vue/${component}`));
-      const own = ownFile(specifier);
-      return own === undefined ? specifier : between(from, own);
+      return specifier.startsWith('.')
+        ? between(from, joined(`${project}/${path}`, specifier))
+        : specifier;
     };
-    const constantOf = (specifier: string, name: string): Node | undefined => {
-      const files = targets(specifier).flatMap((target) => SCRIPT_ENDS.map((end) => target + end));
-      for (const file of files.filter((one) => /\.(?:ts|js|mjs)$/.test(one))) {
-        const text = read(file);
-        if (text !== undefined) return constantIn(compiler, file, text, name);
-      }
-      return undefined;
-    };
-    types.set(path, sfcTypes(path, sfc, rebased, constantOf));
+    const constant = (specifier: string, name: string) => constantOf(path, specifier, name);
+    types.set(path, sfcTypes(path, sfc, rebased, constant, reads(path)?.types ?? new Map()));
     return true;
   };
 
-  const names = kitNames(paths);
   const folder: VueFolder = { components: [], types: [], skipped: [] };
   for (const path of paths) {
     const name = names.get(path) ?? '';

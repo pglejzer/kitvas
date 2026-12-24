@@ -13,8 +13,8 @@ type FolderFile = Pick<VueFolder['components'][number], 'name' | 'path' | 'asks'
   from: string;
 };
 
-/** An export of a module, as a file of the kit's `components/` imports it. */
-type Export = { from: string; exported: string };
+/** An export of a module, `from` as an import of it names it, or the absolute path of its file. */
+export type Export = { from: string; exported: string };
 
 export type VueFolderFiles = {
   /** The files of the components. */

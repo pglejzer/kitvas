@@ -5,15 +5,22 @@ import { readVueFolder } from '../../../../src/compile/index.ts';
 
 const KIT = '.kitvas/kits/acme';
 
-/** Reads `files` as a project at `/work/app`; those under `src/ui/` are the folder. */
-function read(files: Record<string, string>, folder = 'src/ui/') {
+/**
+ * Reads `files` as a project at `/work/app`; those under `src/ui/` are the folder. `components`: the
+ * file its build gives a name.
+ */
+function read(files: Record<string, string>, components: Record<string, string> = {}) {
+  const named = Object.entries(components).map(
+    ([name, path]) => [name, { from: `/work/app/${path}`, exported: 'default' }] as const,
+  );
   return readVueFolder({
     compiler,
     project: '/work/app',
     kitFolder: KIT,
-    paths: Object.keys(files).filter((path) => path.startsWith(folder)),
+    paths: Object.keys(files).filter((path) => path.startsWith('src/ui/')),
     read: (path) => files[path],
     aliased: (name) => (name.startsWith('@/') ? [`/work/app/src/${name.slice(2)}`] : []),
+    names: { values: new Map(), components: new Map(named) },
   });
 }
 
@@ -413,6 +420,27 @@ test('each file has a name of its own: the nearest keeps it, another takes the n
       ['src/ui/forms/Row.vue', 'FormsRow'],
       ['src/ui/my-tile.vue', 'MyTile'],
       ['src/ui/Row.vue', 'Row'],
+    ],
+  );
+});
+
+test('a file the project has a name for keeps that name, and no other file takes it', () => {
+  const paths = ['src/ui/Row.vue', 'src/ui/base/Button.vue', 'src/ui/loans/Row.vue'];
+  const folder = read(
+    Object.fromEntries(paths.map((path) => [path, '<template><p /></template>'])),
+    {
+      BaseButton: 'src/ui/base/Button.vue',
+      LazyBaseButton: 'src/ui/base/Button.vue',
+      Row: 'src/ui/loans/Row.vue',
+      Elsewhere: 'src/pages/Elsewhere.vue',
+    },
+  );
+  assert.deepEqual(
+    folder.components.map(({ path, name }) => [path, name]),
+    [
+      ['src/ui/Row.vue', 'UiRow'],
+      ['src/ui/base/Button.vue', 'BaseButton'],
+      ['src/ui/loans/Row.vue', 'Row'],
     ],
   );
 });

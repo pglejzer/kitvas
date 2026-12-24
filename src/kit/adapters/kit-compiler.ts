@@ -26,6 +26,7 @@ import {
   loadVueCompiler,
   packageDirFrom,
   pathTargets,
+  readGlobalNames,
   readProjectResolve,
   resolveDep,
 } from '../../shared/index.ts';
@@ -220,6 +221,7 @@ export function createKitCompiler(): KitCompiler {
           return bytes && new TextDecoder().decode(bytes);
         },
         aliased: (specifier) => pathTargets(patterns, specifier),
+        names: readGlobalNames(resolve(project)),
       });
     },
     sheetFile(project, specifier) {

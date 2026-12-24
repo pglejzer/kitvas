@@ -76,7 +76,7 @@ const bare = (node: Node | undefined): Node | undefined =>
     ? bare(node.expression)
     : node;
 
-const isName = (node: Node, name: string): boolean =>
+export const isName = (node: Node, name: string): boolean =>
   node.type === 'Identifier' && node.name === name;
 
 /** A string or a number written out, `-1` too. */
@@ -87,7 +87,7 @@ export function literalOf(node: Node | null | undefined): string | number | unde
 }
 
 /** The two sides of `<object>.<method>(<argument>)`. */
-function calledOn(node: Node, method: string): { object: Node; argument: Node } | undefined {
+export function calledOn(node: Node, method: string): { object: Node; argument: Node } | undefined {
   if (node.type !== 'CallExpression' || node.arguments.length !== 1) return undefined;
   const { callee } = node;
   const [argument] = node.arguments;

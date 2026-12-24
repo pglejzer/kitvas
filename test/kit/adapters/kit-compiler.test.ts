@@ -104,6 +104,8 @@ defineSlots<{ default(): unknown }>();
     'src/ui/Field.spec.vue': field,
     'src/ui/.old/Field.vue': field,
     'src/plain/index.ts': 'export {};\n',
+    'components.d.ts':
+      "export interface GlobalComponents {\n  LabelTag: typeof import('./src/ui/Tag.vue')['default']\n}\n",
     'src/ui/Tag.vue': `<script setup>
 const TONES = ['neutral', 'info'];
 defineProps({
@@ -135,8 +137,12 @@ defineProps({
 
   const folder = await compiler.vueFolder(project, 'src/ui', 'kit');
   assert.deepEqual(
-    folder?.components.map(({ path }) => path),
-    ['src/ui/Field.vue', 'src/ui/Tag.vue'],
+    folder?.components.map(({ path, name }) => [path, name]),
+    [
+      ['src/ui/Field.vue', 'Field'],
+      // The name the project's build gives it.
+      ['src/ui/Tag.vue', 'LabelTag'],
+    ],
   );
   for (const { path, text } of folder?.types ?? []) writeFile(project, `kit/${path}`, text);
 

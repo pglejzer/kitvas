@@ -3,24 +3,31 @@ import { test } from 'node:test';
 import * as compiler from 'vue/compiler-sfc';
 import { readVueFolder } from '../../../../src/compile/index.ts';
 
-/** The types file of `src/ui/Card.vue`, in a project at `/work/app` that also holds `beside`. */
-function typesOf(card: string, beside: Record<string, string> = {}): string {
-  const files: Record<string, string> = { ...beside, 'src/ui/Card.vue': card };
+type Names = Parameters<typeof readVueFolder>[0]['names'];
+const NO_NAMES: Names = { values: new Map(), components: new Map() };
+
+/**
+ * The types file of `src/ui/Card.vue`, in a project at `/work/app` that also holds `beside` and whose
+ * build gives `names`.
+ */
+function typesOf(card: string, beside: Record<string, string> = {}, names = NO_NAMES): string {
+  const files: Record<string, string> = { 'src/ui/Card.vue': card, ...beside };
   const { types, skipped } = readVueFolder({
     compiler,
     project: '/work/app',
     kitFolder: '.kitvas/kits/acme',
-    paths: ['src/ui/Card.vue'],
+    paths: Object.keys(files).filter((path) => /^src\/ui\/.*\.vue$/.test(path)),
     read: (path) => files[path],
     aliased: (name) => (name.startsWith('@/') ? [`/work/app/src/${name.slice(2)}`] : []),
+    names,
   });
   assert.deepEqual(skipped, []);
   return types.find(({ path }) => path === 'generated/vue/src/ui/Card.vue.ts')?.text ?? '';
 }
 
 /** The line of each prop of `card` that holds an object or a list, as the types file writes it. */
-const shapesIn = (card: string): string[] =>
-  typesOf(card)
+const shapesIn = (...given: Parameters<typeof typesOf>): string[] =>
+  typesOf(...given)
     .split('\n')
     .filter((line) => /\b(?:Object|Array)\b/.test(line))
     .map((line) => line.trim());
@@ -163,7 +170,8 @@ export default defineComponent({
 <template><p>{{ label }} {{ seed.name }}</p></template>
 `);
   assert.deepEqual(shapes, [
-    'seed: Object as PropType<{ label: unknown; code: unknown; name: unknown }>,',
+    // What a computed gives is known before the code around it is read.
+    'seed: Object as PropType<{ code: unknown; label: unknown; name: unknown }>,',
     'rows: { required: true, type: Array as PropType<{ title: unknown }[]> },',
   ]);
 });
@@ -186,8 +194,163 @@ const code = () => seed.code;
 `);
   assert.deepEqual(shapes, [
     'seed: Object as PropType<{ code: unknown; name: unknown }>,',
-    'rows: Array as PropType<{ text: unknown; title: unknown }[]>,',
+    'rows: Array as PropType<{ text: { other: unknown }; title: unknown }[]>,',
     'spot: Object,',
+  ]);
+});
+
+test('a value handed to a function of the project is read as the function reads its parameter', () => {
+  const from = '/work/app/src/utils/format';
+  const shapes = shapesIn(
+    `<script setup>
+import { weigh, span as range } from '../utils/format';
+defineProps({
+  seed: { type: Object, required: true },
+  tree: Object,
+});
+const twice = (count) => count * 2;
+</script>
+<template>
+  <p>{{ weigh(seed.grams) }} {{ range(seed.from, seed.to) }} {{ twice(seed.packs) }}</p>
+  <p>{{ madeOn(seed) }} {{ deep(tree) }}</p>
+</template>
+`,
+    {
+      'src/utils/format.js': `const MONTHS = ['one', 'two'];
+export function weigh(grams) {
+  return round(grams) + ' g';
+}
+function round(value) {
+  return value.toFixed(1);
+}
+export const span = (from, to) => MONTHS[from - 1] + MONTHS[to - 1];
+export const madeOn = ({ at }) => new Date(at).toLocaleDateString();
+export function deep(node) {
+  return node.parts.map((part) => deep(part)).concat(node.label);
+}
+`,
+    },
+    {
+      ...NO_NAMES,
+      values: new Map([
+        ['madeOn', { from, exported: 'madeOn' }],
+        ['deep', { from, exported: 'deep' }],
+      ]),
+    },
+  );
+  assert.deepEqual(shapes, [
+    'seed: { type: Object as PropType<{ grams: number; from: number; to: number; packs: number; at: string | number | Date }>, required: true },',
+    'tree: Object as PropType<{ parts: unknown[]; label: unknown }>,',
+  ]);
+});
+
+test('what a date is made of is a string, a number or a date', () => {
+  assert.deepEqual(
+    propsRead(
+      'rows: Array,\n  seed: Object,',
+      `<p v-for="row in rows">{{ new Date(row.start) }} {{ Date.parse(row.end) }}</p>
+<p v-for="day in seed.days">{{ new Date(day) }}</p>`,
+    ),
+    [
+      'rows: Array as PropType<{ start: string | number | Date; end: string | number | Date }[]>,',
+      'seed: Object as PropType<{ days: (string | number | Date)[] }>,',
+    ],
+  );
+});
+
+test('a computed value stands for what it gives: the list its methods keep, or an item of it', () => {
+  const shapes = shapesIn(`<script setup>
+const props = defineProps({
+  rows: Array,
+  shelf: Array,
+  seed: Object,
+});
+const shown = computed(() => props.rows.filter((row) => row.on).slice(0, 5));
+const first = computed(() => {
+  return [...props.shelf].reverse().find((one) => one.isFirst);
+});
+const last = computed(() => props.shelf[0]);
+const initial = computed(() => props.seed.name[0].toUpperCase());
+shown.value.forEach((row) => console.log(row.weight));
+</script>
+<template>
+  <p v-for="row in shown">{{ row.title }}</p>
+  <p>{{ first.label }} {{ last.place }} {{ initial }}</p>
+</template>
+`);
+  assert.deepEqual(shapes, [
+    'rows: Array as PropType<{ on: unknown; weight: unknown; title: unknown }[]>,',
+    'shelf: Array as PropType<{ isFirst: unknown; label: unknown; place: unknown }[]>,',
+    // A string has a first letter as a list has a first item.
+    'seed: Object as PropType<{ name: unknown }>,',
+  ]);
+});
+
+test('the computed values and the methods of a component of options are read the same way', () => {
+  const shapes = shapesIn(`<script>
+export default {
+  props: {
+    rows: Array,
+  },
+  computed: {
+    shown() {
+      return this.rows.slice();
+    },
+  },
+  methods: {
+    weigh(row) {
+      return row.grams.toFixed(1);
+    },
+  },
+};
+</script>
+<template><p v-for="row in shown">{{ row.title }} {{ weigh(row) }}</p></template>
+`);
+  assert.deepEqual(shapes, ['rows: Array as PropType<{ title: unknown; grams: number }[]>,']);
+});
+
+test('a value handed to a component of the project takes the shape of the prop it fills', () => {
+  const shapes = shapesIn(
+    `<script setup>
+import RowLine from '../lines/RowLine.vue';
+defineProps({
+  rows: Array,
+  seed: Object,
+});
+</script>
+<template>
+  <RowLine v-for="row in rows" :key="row.id" :row="row" />
+  <side-note :size="seed.size" :all-lines="seed.lines" />
+  <BaseMark :mark="seed.mark" />
+  <Card :seed="seed.next" />
+</template>
+`,
+    {
+      'src/lines/RowLine.vue': `<script setup>
+defineProps({ row: Object });
+</script>
+<template><p>{{ row.title }}</p><i v-if="row.note" /><RowLine :row="row.part" /></template>
+`,
+      'src/ui/SideNote.vue': `<script setup>
+defineProps({ size: Number, allLines: { type: Array } });
+</script>
+`,
+      'src/base/Mark.vue': `<script setup>
+defineProps({ mark: Object });
+</script>
+<template><b>{{ mark.tone }}</b></template>
+`,
+    },
+    {
+      ...NO_NAMES,
+      components: new Map([
+        ['BaseMark', { from: '/work/app/src/base/Mark.vue', exported: 'default' }],
+      ]),
+    },
+  );
+  assert.deepEqual(shapes, [
+    'rows: Array as PropType<{ id: unknown; title: unknown; note?: unknown; part: unknown }[]>,',
+    'seed: Object as PropType<{ size: number; lines: unknown[]; mark: { tone: unknown }; next: unknown }>,',
   ]);
 });
 

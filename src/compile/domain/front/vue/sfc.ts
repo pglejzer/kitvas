@@ -131,16 +131,10 @@ export const constantsOf = (blocks: Block[]): Map<string, Node> =>
     ),
   );
 
-/** What the `const` `name` of the script file `path` is given; none when the file does not parse. */
-export function constantIn(
-  compiler: SfcCompiler,
-  path: string,
-  text: string,
-  name: string,
-): Node | undefined {
+/** The text of the script file `path` read; none when it does not parse. */
+export function parseScript(compiler: SfcCompiler, path: string, text: string): Block | undefined {
   try {
-    const script = blockOf(compiler, text, path.endsWith('.ts') ? 'ts' : 'js');
-    return constantsOf([script]).get(name);
+    return blockOf(compiler, text, path.endsWith('.ts') ? 'ts' : 'js');
   } catch {
     return undefined;
   }
