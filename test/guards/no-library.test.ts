@@ -15,6 +15,7 @@ const LIBRARIES = [
   'primeuix',
   'primevue',
   'vuetify',
+  'element-plus',
   '@mui/',
   '@mantine/',
   '@chakra-ui/',
@@ -25,12 +26,16 @@ const LIBRARIES = [
   '@radix-ui/',
 ];
 
-/** The compiler, the starters that run a package, and the run that reads its originals. */
+/** The compiler, what runs a package in a page or a draft, and the run that reads its originals. */
 const SCOPE = [
   'src/compile',
   'client/starters',
+  'client/vue',
   'src/checks/adapters/reference',
+  'src/checks/app/reference',
   'src/checks/app/reference-run.ts',
+  'src/kit/app/compile-vue.ts',
+  'src/render/adapters/vue-names.ts',
 ];
 
 test('the compiler and the run of a package name no component library', () => {
