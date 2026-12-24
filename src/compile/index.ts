@@ -38,6 +38,7 @@ export {
   chosenExamples,
   landed,
   lateUnmarked,
+  openedUnmarked,
   openOf,
   shownIn,
   unmarkedCandidates,

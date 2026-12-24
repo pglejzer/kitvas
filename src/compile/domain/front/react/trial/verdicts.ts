@@ -124,7 +124,8 @@ const shownOn = (drawing: Drawing): string =>
   ]);
 
 /**
- * Each component's first variant that drew, shown and clean; when React made only text of the
+ * Each component's first variant that drew, shown and clean, one of `modelRound` that drew a box
+ * before any other, as a mark may land by class on what is closed; when React made only text of the
  * component there, its first one with an element of it in layout, if any. A variant that asks for the render
  * (`renders`) drew only where React rendered something of the component, or mounted it (a key in
  * `rendered`, with nothing of its own in layout: what holds it may draw the item from a hidden copy)
@@ -183,11 +184,16 @@ export function chosenVariants(
     const all = tried.filter((t) => shownClean(t.drawing) && drew(t));
     const [first] = all;
     if (first === undefined) continue;
+    const models = all.filter((t) => t.model === true);
+    const best =
+      models.find((t) => t.drawing.drawn.includes(c.name)) ??
+      models.find((t) => renderedOf(t.drawing, c.name) !== undefined) ??
+      first;
     const element =
-      first.drawing.rendered[c.name] === '#text'
+      best.drawing.rendered[c.name] === '#text'
         ? all.find((t) => (renderedOf(t.drawing, c.name) ?? '#text') !== '#text')
         : undefined;
-    chosen.set(c.name, element ?? first);
+    chosen.set(c.name, element ?? best);
   }
   const plain = [...chosen.values()].filter(
     (t) => t.opens === undefined && t.server === undefined && t.act === undefined,
@@ -327,6 +333,24 @@ export function lateUnmarked(
             dataHolderOf(c, components, chosen) !== undefined)),
     )
     .map((c) => c.name);
+}
+
+/**
+ * The components a variant of `modelRound` drew with no mark landed, to be written unmarked at once:
+ * they are done, and their parts stand in them so opened.
+ */
+export function openedUnmarked(
+  components: DescribedComponent[],
+  trial: Trial,
+  unmarked: ReadonlySet<string>,
+): string[] {
+  const chosen = chosenVariants(components, trial, unmarked);
+  return components.flatMap(({ name }) =>
+    !chosen.has(name) &&
+    trial.get(name)?.some((t) => t.model === true && shownClean(t.drawing) && drewUnmarked(t, name))
+      ? [name]
+      : [],
+  );
 }
 
 /**

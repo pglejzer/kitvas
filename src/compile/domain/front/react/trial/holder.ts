@@ -4,6 +4,7 @@
 import type { DescribedComponent, DescribedExample } from '../../../described.ts';
 import { FUNCTION_END, inChain, insideEach } from './chains.ts';
 import { elementsOf, heldIn, tagOf } from './elements.ts';
+import { modelForms } from './models.ts';
 import type { Holder, Round, Variant } from './trial.ts';
 import { pushed, withFlags, withOwnFlags, withoutAttr } from './variants.ts';
 
@@ -56,7 +57,7 @@ export function withChild(
 
 /**
  * `c` with the opening its chosen `example` has: with an item pushed, the rest of that code its
- * closing; by its `full`; or with its flags on. One kept in another form opens as it is described.
+ * closing; by its models (`modelForms`); by its `full`; or with its flags on. One kept in another form opens as it is described.
  */
 export function asChosen(c: DescribedComponent, example: DescribedExample | undefined): Holder {
   const { alone, full } = c;
@@ -74,6 +75,9 @@ export function asChosen(c: DescribedComponent, example: DescribedExample | unde
       closing: code.slice(at + HELD.length),
     };
   }
+  const model = modelForms(c, alone.code).findIndex((code) => example.code.includes(code));
+  const opening = modelForms(c, c.opening)[model];
+  if (opening !== undefined) return { ...c, opening };
   if (full !== null && kept(full)) {
     return { ...c, alone: { ...alone, imports: full.imports }, opening: c.fullOpening };
   }

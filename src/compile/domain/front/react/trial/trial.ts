@@ -11,6 +11,7 @@ import { nameChain, nameParent } from './family.ts';
 import { firstPhase } from './first-phase.ts';
 import { asChosen } from './holder.ts';
 import { NO_TEXT } from './html-content.ts';
+import { modelRound } from './models.ts';
 import { secondPhase } from './second-phase.ts';
 import { chosenVariants, firstOf, tagsOf } from './verdicts.ts';
 
@@ -64,6 +65,8 @@ export type Variant = {
   opens?: true;
   server?: true;
   act?: Act;
+  /** One of `modelRound`: where it draws a box it is kept before the compiled example, which may be closed. */
+  model?: true;
   /** Words the page must show as whole words for this variant to count as drawn: shown and clean with them showing, it counts whether or not a mark landed. */
   shows?: string;
   /** This variant counts as drawn only once React rendered something of the component, or mounted it and the page shows its words (a hidden copy draws the item): never by a landed mark, nor by words where React never mounted it, as what holds it may read it as data. */
@@ -178,7 +181,7 @@ export function roundOf(
   };
 }
 
-/** The variants to draw next, per component, in the order tried: only for components none of whose variants is chosen (`unmarked`: the components written with no mark), each variant at most once; phase one's while it offers any, else phase two's. Empty when the trial is done. Only `taking` is offered any: one never drawn would keep phase one going for ever. */
+/** The variants to draw next, per component, in the order tried: `modelRound` first, by itself, so what it opens holds its parts from the start; then only for components none of whose variants is chosen (`unmarked`: the components written with no mark), each variant at most once; phase one's while it offers any, else phase two's. Empty when the trial is done. Only `taking` is offered any: one never drawn would keep phase one going for ever. */
 export function nextRound(
   components: DescribedComponent[],
   trial: Trial,
@@ -186,6 +189,8 @@ export function nextRound(
   taking: ReadonlySet<string> = new Set(components.map((c) => c.name)),
 ): Map<string, Variant[]> {
   const round = roundOf(components, trial, unmarked);
+  const models = modelRound(round, taking);
+  if (models.size > 0) return models;
   const first = offered(round, taking, firstPhase);
   return first.size > 0 ? first : offered(round, taking, secondPhase);
 }

@@ -58,7 +58,7 @@ const BUTTON_KEEP = ['onClick', 'disabled', 'type'];
 const IMAGE_KEEP = ['src', 'alt'];
 const FIELD_KEEP = ['name', 'autoComplete', 'inputMode', 'required', 'placeholder', 'disabled'];
 
-const cap = (text: string): string => text.slice(0, 1).toUpperCase() + text.slice(1);
+export const cap = (text: string): string => text.slice(0, 1).toUpperCase() + text.slice(1);
 
 /**
  * A prop `x` with its change handler (and `defaultX` when there is one) is a state pair. A Vue

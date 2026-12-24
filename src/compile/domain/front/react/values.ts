@@ -38,7 +38,10 @@ function textOf(name: string): string {
 }
 
 /** The value a kind gets as a prop, as an expression; undefined when the kind has none to write. */
-function kindValue(kind: DescribedProp['type'] | TypeKind, name: string): string | undefined {
+export function kindValue(
+  kind: DescribedProp['type'] | TypeKind,
+  name: string,
+): string | undefined {
   switch (kind) {
     case 'string':
     case 'node':

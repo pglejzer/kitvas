@@ -22,6 +22,7 @@ import {
   landed,
   lateUnmarked,
   nextRound,
+  openedUnmarked,
   openOf,
   outerHelpers,
   partRound,
@@ -399,6 +400,7 @@ export async function trialKit(
     let round = nextRound(components, trial, unmarked, taking);
     while (round.size > 0) {
       await play(round);
+      for (const name of openedUnmarked(components, trial, unmarked)) unmarked.add(name);
       await probe();
       round = nextRound(components, trial, unmarked, taking);
     }
