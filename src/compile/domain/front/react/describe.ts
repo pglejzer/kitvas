@@ -10,7 +10,7 @@ import { exampleOf, piecesOf } from './example.ts';
 import { itemExamples } from './items.ts';
 import { providerCandidates } from './providers.ts';
 import { takersOf } from './takers.ts';
-import { firstSentence, inWords } from './words.ts';
+import { inWords, summaryOf } from './words.ts';
 
 /** A name the kit can hold; React reads a lower-case JSX tag as an HTML element, so one is no component. */
 const KIT_NAME = /^[A-Z][A-Za-z0-9]*$/;
@@ -40,7 +40,7 @@ export function describeReact(
     name: facts.name,
     import: { from: from(facts.module), name: facts.name },
     kind,
-    description: firstSentence(facts.doc) || inWords(facts.name),
+    description: summaryOf(facts) || inWords(facts.name),
   });
 
   const flat: Entry[] = [];

@@ -122,6 +122,14 @@ test('props come from the last signature; the fields read from the facts', () =>
   ]);
 });
 
+test('@description says a prop whose doc comment holds no other text', () => {
+  const tags = [{ name: 'description', text: 'Size of  the\nbutton. Not this.' }];
+  const said = (doc: string) =>
+    describeOne([prop('size', { type: TEXT, doc, tags })]).props[0]?.description;
+  assert.equal(said(''), 'Size of the button.');
+  assert.equal(said('How large it is.'), 'How large it is.');
+});
+
 test('@default: a quoted text, true and false, a number; anything else is none', () => {
   const defaults = (text: string, type = TEXT) =>
     describeOne([prop('x', { type, tags: [{ name: 'default', text }] })]).props[0]?.default;

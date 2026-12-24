@@ -4,7 +4,7 @@
 import type { DescribedComponent, DescribedProp } from '../../described.ts';
 import type { DocTag, ExportFacts, PropFacts } from '../../type-facts.ts';
 import { describeProp, propType } from './props.ts';
-import { firstSentence, inWords } from './words.ts';
+import { inWords, summaryOf } from './words.ts';
 
 export type Entry = {
   /** The kit name. */
@@ -165,7 +165,7 @@ export function describeComponent(entry: Entry, styleProps: string[]): Described
     .map((p) => p.name)
     .filter((name) => name !== 'children');
   const clicked = kept.find((p) => p.type.literals.includes('click'))?.name;
-  const description = firstSentence(facts.doc);
+  const description = summaryOf(facts);
   const polymorphic = polymorphicOf(facts, props);
   const open: string[] = [];
   if (description === '') open.push('description');

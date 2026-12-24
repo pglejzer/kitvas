@@ -3,7 +3,7 @@
 
 import type { DescribedProp } from '../../described.ts';
 import type { DocTag, PropFacts, TypeFacts } from '../../type-facts.ts';
-import { firstSentence } from './words.ts';
+import { summaryOf } from './words.ts';
 
 export function propType(type: TypeFacts): Pick<DescribedProp, 'type' | 'values' | 'open'> {
   if (type.elementType) return { type: 'component' };
@@ -47,7 +47,7 @@ export function describeProp(facts: PropFacts): DescribedProp {
       ? typeof tagged !== 'boolean'
       : typeof tagged === 'string' && resolved.values?.includes(tagged));
   const value = takes ? tagged : undefined;
-  const description = firstSentence(facts.doc);
+  const description = summaryOf(facts);
   return {
     name: facts.name,
     ...resolved,
