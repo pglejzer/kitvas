@@ -1,6 +1,6 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-24):** 0 open · 20 fixed in code, to confirm in the lab · 0 fixed, not committed · 360 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-24):** 0 open · 18 fixed in code, to confirm in the lab · 0 fixed, not committed · 362 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
@@ -13,16 +13,6 @@ None is open.
 ## Fixed in code, to confirm in the lab
 
 Each entry is fixed in code with a named test and waits only for its case to be seen gone in the lab (or checked by hand). When it is seen, and the fix is committed, the entry is removed from this file.
-
-### KB-338 · R-COMPOSE-45 left a kit control with no way to carry its name outside kitvas UI
-
-- **Seen:** 2026-12-13, kitvas-lab, drafts `revenue-overview-mui`, `revenue-overview-shadcn` and `product-page-shadcn` v1 (kits `mui`, `shadcn-ui`).
-  - R-COMPOSE-45 (`reference/compose.md:52`) says `id`, `aria-*` and `title` go, with a kit other than kitvas-ui, "only on plain elements or where the context lists them", and "No other `id` attributes". R-COMPOSE-22 asks every control for a visible label or an `aria-label`, and a field's label needs the control's `id`.
-  - Makers wrapped kit controls in a plain `div role="group" aria-label` or a `fieldset` to carry the name (a group around the component's own group); put `id` on an input component for its label's `htmlFor`, against the rule; put `aria-label` on a toggle group only because the kit's own example does it. Each named the conflict in its report.
-- **Cause:** the check already treats a prop that the element carrying the component takes as a rest prop and skips it (`src/checks/domain/page/usage.ts`), so the components pass these attributes to their element. The rule and the context did not say so.
-- **Fix:** R-COMPOSE-45 (`reference/compose.md:52`) now allows `id`, `aria-*` and `title` on a kit component to name it or tie its label, says the check catches one that drops them, and forbids a wrapper group only to carry a name.
-- **Closed:** by the rule text (no code); `test/guards/rules-budget.test.ts` passes.
-- Confirm: the next compose in kit `mui` or `shadcn-ui`; makers name controls on the component, with no wrapper group.
 
 ### KB-330 · A code hand-off could not take away the files its result made unneeded
 
@@ -63,12 +53,6 @@ Each entry is fixed in code with a named test and waits only for its case to be 
 - Wanted: R-COMPOSE-26 allows `<img>` with a `../img/` address for pictures that come from data, or images in styles stop being inlined above a size.
 - Fixed in code by plan 40 (2026-12-02, committed 0fdb893 to fb90c6f): rule text only. R-COMPOSE-26 of `reference/compose.md` allows `<img src="../img/<file>" loading="lazy">` for a picture that comes from data (a gallery, avatars), and a background or decoration stays in styles. No test in the gate covers the rule text; not closed: needs an eval case, which the owner runs.
 - Confirm: an eval case for R-COMPOSE-26 (the owner runs it), and the `kitvas-showcase` gallery loading its pictures as the page scrolls.
-
-### KB-028 · A fixed overlay example gets no preview (antd Modal, Tour)
-
-- `kit previews` wrote no picture for antd `Modal` and `Tour`: both draw in `position: fixed` outside the example's box, so the Insert pane and the kit page's first picture have nothing for them. They render fine (shot from the catalog page by hand, 2026-11-30).
-- Fixed in code by plan 36 (2026-12-01): an example whose own box is empty is shot by the union of what it drew (a part fixed to the window), cut to the viewport, and the previews format number went up so older previews are made again (`src/checks/adapters/images/playwright-shoot.ts`, `src/checks/domain/kit/previews.ts`); tests: "an example whose own box is empty is shot by what it drew: a part fixed to the window", "an example that draws nothing at all still fails, and says it rendered no element", "a part fixed to the window and larger than it is cut to the window" (`test/checks/adapters/images/playwright-images.test.ts`), "the shot of an example that draws a fixed part changed, so older previews are made again" (`test/checks/kit/previews.test.ts`); not closed: `kit previews` was not run again for antd `Modal` and `Tour`, and no picture of them is in either ledger.
-- Confirm: the antd kit, `kit previews` again: `Modal` and `Tour` each have a picture.
 
 ### KB-090 · W9a's page sheet is outside every CSS layer, so a Tailwind kit's reset kills every padding and margin utility
 

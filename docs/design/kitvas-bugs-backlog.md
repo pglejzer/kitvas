@@ -1,6 +1,6 @@
 # kitvas bugs: the backlog in 13 groups
 
-Date: 2026-12-02, rows added up to 2026-12-17. Covers the 20 findings of `kitvas-bugs.md` that are not yet fixed and confirmed (count of 2026-12-24): 0 open, and 20 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 13 of them are in the groups below; `KB-296`, `KB-305`, `KB-309`, `KB-310`, `KB-328`, `KB-329` and `KB-330` have no row yet. Group 00 holds the 3 known from before.
+Date: 2026-12-02, rows added up to 2026-12-17. Covers the 18 findings of `kitvas-bugs.md` that are not yet fixed and confirmed (count of 2026-12-24): 0 open, and 18 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 13 of them are in the groups below; `KB-296`, `KB-305`, `KB-309`, `KB-310`, `KB-328`, `KB-329` and `KB-330` have no row yet. Group 00 holds the 3 known from before.
 
 Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: what was seen, where, the cause, the code and the wanted fix. A finding that is fixed, committed and confirmed is removed from both files (git keeps it; the 200 removed on 2026-12-06 are in `602158b:docs/design/kitvas-bugs.md`, the 12 removed after `0f83428` in `0f83428:docs/design/kitvas-bugs.md`, the 43 removed after `20647ef` in `20647ef:docs/design/kitvas-bugs.md`, the 101 removed after `31074491` in `31074491:docs/design/kitvas-bugs.md`). This file adds what that list lacks: the groups, which findings share a cause, what kind each one is, what depends on what, and what must be true before a group is called done.
 
@@ -183,12 +183,7 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 
 ## 08. Visual editor and studio
 
-| Id | Finding | Kind | Notes |
-| --- | --- | --- | --- |
-| KB-028 | A fixed overlay example gets no preview | bug · to confirm | a part fixed to the window; fixed in code, previews not made again in the lab |
-
 **Acceptance.**
-- `KB-028`: an example that draws outside its box has a picture.
 - Each change holds at 390, 768 and 1280 px, with `npm run sweep:layout`.
 
 **Regression.** The layout sweep; the previews test with a fixed overlay.
@@ -200,7 +195,6 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 | KB-032 | Compose: one maker per section, with no rule for a big section | limitation · to confirm | fixed in code (2026-12-08, rule text); needs an eval case |
 | KB-045 | R-SLOP-20 against a kit whose own component is uppercase | limitation · to confirm | a rule's wording; fixed in code (2026-12-08, rule text); needs an eval case |
 | KB-080 | The skills stop after two fix rounds and never ask | limitation · to confirm | the owner's word of 2026-11-30; fixed in code (2026-12-08, rule text); needs an eval case |
-| KB-338 | R-COMPOSE-45 leaves a kit control with no way to carry its name outside kitvas UI | limitation · to confirm | fixed in the rule text (2026-12-14): `id`, `aria-*` and `title` allowed on a kit component; not seen in the lab |
 
 **Acceptance.**
 - `KB-080`: after every capped loop (compose 8, rework 6.5, craft, learn 7b, 8 and 10), the skill says what is left and asks whether to go on.
