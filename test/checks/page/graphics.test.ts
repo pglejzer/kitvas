@@ -95,3 +95,15 @@ test('a pale graphic with one dark spot still reads under the ratio', () => {
   const read = graphicShare(icon(DARK, PALE), bare, icon(negative(DARK), negative(PALE)), LIMITS);
   assert.deepEqual(read, { covered: 48, share: 47 / 48 });
 });
+
+// A pale word read as carried: the box round a mark at one end and a dot at the other was its own.
+test('a pale word between a dark mark and a dark dot still reads under the ratio', () => {
+  const logo = (mark: Rgb, word: Rgb): Pixels =>
+    drawn((x, y) => {
+      if (y === 0 || y === HEIGHT - 1) return undefined;
+      return x < 2 || (x === WIDTH - 1 && y === 4) ? mark : word;
+    });
+  const read = graphicShare(logo(DARK, PALE), bare, logo(negative(DARK), negative(PALE)), LIMITS);
+  // Dark: the mark's 12 pixels and the dot, in all 6 rows but only 3 of the 12 columns.
+  assert.deepEqual(read, { covered: 72, share: 59 / 72 });
+});
