@@ -26,6 +26,7 @@ import { realPath } from './real-path.ts';
 import type { ScssCompile, ScssLookup } from './sass-pipeline.ts';
 import { SCSS_PLUGIN, scssLookup, scssPlugin } from './scss-plugin.ts';
 import { draftPartPlugin, vendorSource } from './vendor-part.ts';
+import { OWN_JSX, vueNames } from './vue-names.ts';
 
 type Esbuild = typeof import('esbuild');
 
@@ -157,9 +158,9 @@ export function createEsbuildBundler({
   const packageDir = (name: string): string => dirname(resolveDep(`${name}/package.json`, roots));
 
   /** The dev runtime, and `createElement` for the bare source (a `key` after a spread). */
-  const jsxAlias = (): Record<string, string> => ({
-    [`${JSX_SOURCE}/jsx-dev-runtime`]: jsxRuntime,
-    [JSX_SOURCE]: join(dirname(jsxRuntime), 'create-element.ts'),
+  const jsxAlias = (vue?: BundleInput['vue']): Record<string, string> => ({
+    [`${JSX_SOURCE}/jsx-dev-runtime`]: vue === 'own' ? OWN_JSX : jsxRuntime,
+    [JSX_SOURCE]: vue === 'own' ? OWN_JSX : join(dirname(jsxRuntime), 'create-element.ts'),
   });
 
   /**
@@ -214,7 +215,7 @@ export function createEsbuildBundler({
    * missing; `plugins` run before the Sass one, which compiles with `sass`.
    */
   const optionsOf = (
-    { workingDir, alias, project, resolve, script }: BundleInput,
+    { workingDir, alias, project, resolve, script, vue }: BundleInput,
     plugins: Plugin[],
     sass: ScssCompile | undefined,
   ): ((missing: readonly string[]) => PageOptions) => {
@@ -225,6 +226,7 @@ export function createEsbuildBundler({
     );
     const elsewhere =
       project !== undefined && pathInside(realPath(project), realPath(workingDir)) === undefined;
+    const names = vueNames(project, vue);
     return (missing) => ({
       // Given none, esbuild would take the nearest tsconfig.json on the way up, a draft's own first,
       // whose `paths` and `extends` lead anywhere.
@@ -239,17 +241,19 @@ export function createEsbuildBundler({
       jsxImportSource: JSX_SOURCE,
       alias: {
         ...alias,
-        ...jsxAlias(),
+        ...jsxAlias(vue),
         ...reactDirs(project),
+        ...names.alias,
       },
       loader: LOADERS,
       plugins: [
         ...plugins,
+        ...names.plugins,
         ...(sass ? [scssPlugin({ compile: sass, lookup, workingDir })] : []),
         ...(elsewhere ? [projectPackagesPlugin(project)] : []),
         ...(missing.length > 0 ? [missingPackagePlugin(missing)] : []),
       ],
-      define: defineFor(project),
+      define: { ...defineFor(project), ...names.define },
       ...(script === undefined ? {} : { globalName: script.globalName, minify: true }),
       logLevel: 'silent',
     });
@@ -365,6 +369,7 @@ export function createEsbuildBundler({
       if (modules.length === 0) return { names: [], errors: [] };
       const { build } = await esbuild();
       const { found, lookup } = projectLookup(project, resolve);
+      const names = vueNames(project, undefined);
       // Nothing is written into the project: kitvas's tsconfig lives in a folder of its own for
       // as long as the build runs.
       const scratch =
@@ -385,13 +390,14 @@ export function createEsbuildBundler({
           jsx: 'automatic',
           jsxDev: true,
           jsxImportSource: JSX_SOURCE,
-          alias: { ...jsxAlias(), ...reactDirs(project) },
+          alias: { ...jsxAlias(), ...reactDirs(project), ...names.alias },
           loader: LOADERS,
           plugins: [
             exportsProbe(modules, workingDir),
+            ...names.plugins,
             ...(scss ? [scssPlugin({ compile: scss, lookup, workingDir })] : []),
           ],
-          define: defineFor(project),
+          define: { ...defineFor(project), ...names.define },
           logLevel: 'silent',
         });
         return { names: exportedNames(result.metafile), errors: [] };

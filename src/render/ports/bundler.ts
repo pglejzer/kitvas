@@ -22,6 +22,11 @@ export type BundleInput = {
    * the entry's exports kept on `var <globalName>`. Absent for drafts and catalogs.
    */
   script?: { globalName: string } | undefined;
+  /**
+   * `own`: Vue draws the page itself, as for the originals of a Vue package. Absent, a Vue
+   * package's components run on React.
+   */
+  vue?: 'own' | undefined;
 };
 
 export type BundleOutput = {
@@ -32,7 +37,7 @@ export type BundleOutput = {
 };
 
 /** A draft's own part: the entry and the modules inside `own`. */
-export type DraftPartInput = Omit<BundleInput, 'script'> & {
+export type DraftPartInput = Omit<BundleInput, 'script' | 'vue'> & {
   /** Absolute folder whose modules the part holds: the version's `src/`. */
   own: string;
   /**
@@ -58,7 +63,7 @@ export type DraftPartOutput = BundleOutput & {
 };
 
 /** The vendor part of a draft: the modules a draft part named in `outside`. */
-export type VendorPartInput = Omit<BundleInput, 'entry' | 'script'> & {
+export type VendorPartInput = Omit<BundleInput, 'entry' | 'script' | 'vue'> & {
   modules: string[];
   /** The key the part carries; a draft part runs only on the vendor part with its key. */
   key: string;

@@ -2,9 +2,10 @@ import { join } from 'node:path';
 import { PLUGIN_ROOT } from '../../shared/index.ts';
 
 /**
- * Everything of kitvas's own that a prototype or catalog bundle holds beside the JSX runtime: the
- * frame runtimes, the protocol they speak and the package-free `src/` files the frame imports
- * (ADR 0080). A change to one rebuilds drafts and catalogs.
+ * Everything of kitvas's own that a prototype or catalog bundle may hold beside the JSX runtime: the
+ * frame runtimes, the protocol they speak, the package-free `src/` files the frame imports
+ * (ADR 0080) and what draws a Vue package's components on React. A change to one rebuilds drafts
+ * and catalogs.
  */
 export const RUNTIME_FILES: readonly string[] = [
   ...[
@@ -100,6 +101,28 @@ export const RUNTIME_FILES: readonly string[] = [
     'frame/refresh/refresh.ts',
     'frame/edit/structure.ts',
     'frame/edit/tree.ts',
+    'vue/bridge/given.ts',
+    'vue/bridge/nodes.ts',
+    'vue/bridge/on-react.ts',
+    'vue/draw/attributes.ts',
+    'vue/draw/builtins.ts',
+    'vue/draw/draw.ts',
+    'vue/draw/element.ts',
+    'vue/draw/events.ts',
+    'vue/draw/fields.ts',
+    'vue/draw/models.ts',
+    'vue/draw/slots.ts',
+    'vue/draw/transition-hooks.ts',
+    'vue/draw/transition.ts',
+    'vue/index.ts',
+    'vue/instance/app.ts',
+    'vue/instance/hooks.ts',
+    'vue/instance/instance.ts',
+    'vue/instance/options.ts',
+    'vue/instance/props.ts',
+    'vue/instance/proxy.ts',
+    'vue/instance/schedule.ts',
+    'vue/vue.ts',
   ].map((file) => join(PLUGIN_ROOT, 'client', file)),
   ...[
     'edit/domain/op-limits.ts',

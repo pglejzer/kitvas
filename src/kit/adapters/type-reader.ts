@@ -20,6 +20,7 @@ import {
   readProjectResolve,
   typesConfig,
   typesDir,
+  vuePaths,
 } from '../../shared/index.ts';
 import { mergedProps, withDefaults } from './js-merge.ts';
 import {
@@ -364,19 +365,16 @@ export function createTypeReader({
     const probe = probeText(specifiers, []);
     const reactTypes = slashes(realpathSync.native(reactTypesDir(roots, home)));
     writeFileSync(probeFile, probe.text);
+    const found = readProjectResolve(home, resolve);
     const base = typesConfig({
       entry: probeFile,
       reactTypes,
       assets: slashes(realpathSync.native(ASSETS)),
-      project: readProjectResolve(home, resolve),
+      project: { ...found, paths: { ...found.paths, ...vuePaths(home) } },
     });
     // JavaScript modules are read too, a package's own tree and a dependency without types.
-    const compilerOptions = {
-      ...base.compilerOptions,
-      allowJs: true,
-      maxNodeModuleJsDepth: JS_DEPTH,
-    };
-    const config = { ...base, compilerOptions };
+    const scripts = { allowJs: true, maxNodeModuleJsDepth: JS_DEPTH };
+    const config = { ...base, compilerOptions: { ...base.compilerOptions, ...scripts } };
     writeFileSync(configFile, `${JSON.stringify(config, null, 2)}\n`);
 
     /** The reading of one snapshot's project, and the namespaces of the request's modules. */
@@ -469,13 +467,8 @@ export function createTypeReader({
       }
       // The probe draws each generic component; its names keep their places, so the reading of
       // the next snapshot finds React's values where the first did.
-      writeFileSync(
-        probeFile,
-        probeText(
-          specifiers,
-          pending.map((one) => one.expression),
-        ).text,
-      );
+      const drawn = pending.map((one) => one.expression);
+      writeFileSync(probeFile, probeText(specifiers, drawn).text);
       const next = open(
         api
           .updateSnapshot({ openProjects: [configFile], fileChanges: { changed: [probeFile] } })

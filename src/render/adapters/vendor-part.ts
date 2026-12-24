@@ -15,6 +15,7 @@ import { refreshFooter } from '../domain/refresh.ts';
 import { inPackage } from './missing-package.ts';
 import { CODE, FROM_PROJECT } from './project-packages.ts';
 import { realPath, relativeFile } from './real-path.ts';
+import { VUE_ON_REACT } from './vue-names.ts';
 
 /** The plugin's name and the namespace of its stubs. */
 const VENDOR = 'kitvas-vendor';
@@ -91,8 +92,11 @@ export function draftPartPlugin(
         }
         const file = realPath(found.path);
         if (file.startsWith(root)) return undefined;
-        // A whole name of the kit only: `@kit/../x` leads anywhere.
-        if (byDraft && !inPackage(file) && !kitNames.has(args.path)) return refused(args.path);
+        // A whole name of the kit only: `@kit/../x` leads anywhere. `vue` is a package that kitvas
+        // answers with a file of its own.
+        const allowed =
+          inPackage(file) || kitNames.has(args.path) || file === realPath(VUE_ON_REACT);
+        if (byDraft && !allowed) return refused(args.path);
         outside.add(found.path);
         return { path: vendorId(found.path), namespace: VENDOR };
       });
