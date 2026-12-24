@@ -1,10 +1,11 @@
 // `this` of a component.
 
 import type { ComponentPublicInstance } from 'vue';
-import { nextTick, watch } from 'vue';
+import { nextTick } from 'vue';
 import { type Instance, publicOf, type Values } from './instance.ts';
 import { type Fn, getterOf, optionsOf, type WatchRule } from './options.ts';
 import { queueRedraw } from './schedule.ts';
+import { watch } from './watch.ts';
 
 const NAMED: Record<string, (inst: Instance) => unknown> = {
   $: (inst) => inst,

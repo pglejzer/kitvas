@@ -14,7 +14,6 @@ import {
   shallowRef,
   Teleport,
   type VNode,
-  watch,
 } from 'vue';
 import { app } from '../../../../client/vue/instance/app.ts';
 import {
@@ -43,6 +42,7 @@ import {
   treeOf,
   type Values,
 } from '../../../../client/vue/instance/instance.ts';
+import { watch, watchEffect } from '../../../../client/vue/instance/watch.ts';
 
 type Setup = (props: Values, context: { emit: Instance['emit']; slots: Slots }) => unknown;
 type Part = { setup?: Setup } & Values;
@@ -170,6 +170,64 @@ test('a prop given later reaches a watcher and a computed value, and asks for no
   await nextTick();
   assert.deepEqual(seen, [4]);
   assert.equal(redraws, 0);
+});
+
+test('the watchers of a component given new props run before it draws', () => {
+  const drawn: string[] = [];
+  let redraws = 0;
+  const inst = life(
+    {
+      props: { open: Boolean },
+      setup(props) {
+        // As a layer does that stays until its leaving is done.
+        const wasOpen = ref(false);
+        const seen = ref(0);
+        watch(
+          () => props.open,
+          () => {
+            wasOpen.value = true;
+          },
+        );
+        watchEffect(() => {
+          seen.value = wasOpen.value ? 1 : 0;
+        });
+        return () => {
+          drawn.push(`${props.open || wasOpen.value} ${seen.value}`);
+          return h('p');
+        };
+      },
+    },
+    { open: true },
+    { redraw: () => redraws++ },
+  );
+  rootOf(inst);
+  give(inst, { open: false });
+  rootOf(inst);
+  assert.deepEqual(drawn, ['true 0', 'true 1']);
+  assert.equal(redraws, 0);
+});
+
+test('a watcher that runs before the draw finds the element the component has', () => {
+  const found: unknown[] = [];
+  const inst = life(
+    {
+      props: { open: Boolean },
+      setup(props) {
+        const self = current();
+        watch(
+          () => props.open,
+          () => found.push(self?.proxy.$el),
+        );
+        return () => h('p');
+      },
+    },
+    { open: true },
+  );
+  rootOf(inst);
+  const el = { tag: 'p' } as unknown as VNode['el'];
+  inst.vnode.el = el;
+  give(inst, { open: false });
+  assert.deepEqual(found, [el]);
 });
 
 test('slots stay one object, with the functions of the last draw', () => {

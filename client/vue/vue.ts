@@ -1,7 +1,7 @@
 // `vue` as a package gets it in a page of kitvas: Vue itself, and over it each name whose original
-// needs Vue's renderer or the instance that its renderer sets up. `h`, `withCtx`, `withDirectives`,
-// `renderSlot` and the watchers stay Vue's own: a render runs with its instance known to Vue, and
-// a setup in its instance's scope.
+// needs Vue's renderer or the instance that its renderer sets up. `h`, `withCtx`, `withDirectives`
+// and `renderSlot` stay Vue's own: a render runs with its instance known to Vue, and a setup in its
+// instance's scope.
 
 import { createPortal } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
@@ -48,6 +48,7 @@ export {
   useTemplateRef,
   useTransitionState,
 } from './instance/hooks.ts';
+export { watch, watchEffect } from './instance/watch.ts';
 
 // Vue looks a name up in the instance that renders; a setup may ask too.
 const lookedUp = <T>(run: () => T): T => runIn(current(), 'render', run);

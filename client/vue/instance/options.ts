@@ -2,11 +2,12 @@
 // The merge rules and the order follow Vue's runtime-core (MIT, (c) Yuxi (Evan) You).
 
 import type { ComponentOptions, WatchOptions } from 'vue';
-import { camelize, computed, isRef, reactive, watch } from 'vue';
+import { camelize, computed, isRef, reactive } from 'vue';
 import { appContext } from './app.ts';
 import { inject, provide } from './hooks.ts';
 import type { HookName, Instance, Values } from './instance.ts';
 import type { PropRule } from './props.ts';
+import { watch } from './watch.ts';
 
 export type Fn = (this: unknown, ...args: unknown[]) => unknown;
 export type WatchRule = WatchOptions & { handler?: unknown };

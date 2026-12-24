@@ -11,6 +11,16 @@ const waiting = new Set<() => void>();
 /** How often each ran in this flush. */
 const ran = new Map<() => void, number>();
 
+/** Whether `run` may run once more in this flush; `name` is for the error. */
+export function mayRun(run: () => void, name: string): boolean {
+  if (ran.size === 0) void nextTick().finally(() => ran.clear());
+  const times = (ran.get(run) ?? 0) + 1;
+  ran.set(run, times);
+  if (times <= LIMIT) return true;
+  console.error(new Error(`${name} was stopped: it asks for itself without an end.`));
+  return false;
+}
+
 /** Vue's queue of what runs once all of a draw is in the page, such as the `mounted` hooks. */
 const after: (() => void)[] = [];
 let isDrawing = false;
@@ -54,16 +64,10 @@ watch(asked, () => {
   settled.value = {};
 });
 watch(settled, () => {
-  if (ran.size === 0) void nextTick().finally(() => ran.clear());
   const runs = [...waiting];
   waiting.clear();
   drawNow(() => {
-    for (const run of runs) {
-      const times = (ran.get(run) ?? 0) + 1;
-      ran.set(run, times);
-      if (times <= LIMIT) run();
-      else console.error(new Error(`${run.name} was stopped: its redraws never end.`));
-    }
+    for (const run of runs) if (mayRun(run, run.name)) run();
   });
 });
 

@@ -38,6 +38,7 @@ import { applyOptions, optionsOf } from './options.ts';
 import { splitProps } from './props.ts';
 import { proxyOf } from './proxy.ts';
 import { queueRedraw } from './schedule.ts';
+import { runWatchers } from './watch.ts';
 
 export type HookName =
   | 'bm'
@@ -102,7 +103,7 @@ type Living = Instance & {
 type Render = (...args: unknown[]) => unknown;
 
 /** Vue's own call: an error goes to `errorCaptured` and to the application's handler. */
-const guarded = callWithAsyncErrorHandling as unknown as (
+export const guarded = callWithAsyncErrorHandling as unknown as (
   run: Render | Render[],
   inst: Instance,
   from: ErrorCodes | HookName,
@@ -298,6 +299,8 @@ function write(to: Values, from: Values): void {
 
 export function given(inst: Instance, vnode: VNode, slots: Slots): void {
   const living = inst as Living;
+  // Until the new draw is in the page, the element is the one it has.
+  vnode.el = living.vnode.el;
   living.vnode = vnode;
   vnode.component = living as unknown as VNode['component'];
   const { props, attrs } = valuesOf(living);
@@ -306,6 +309,7 @@ export function given(inst: Instance, vnode: VNode, slots: Slots): void {
     write(living.props, props);
     write(living.attrs, attrs);
     write(living.slots, slots);
+    runWatchers(inst);
   } finally {
     living.quiet = false;
   }
