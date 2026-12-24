@@ -80,11 +80,15 @@ export const pageSheet = (font: string | undefined): string =>
 
 /**
  * The base of a theme sheet's properties: each one whose value is one token value is a token, keyed
- * without the shared prefix, in the group its type and its name give (colour, font, fontWeight,
- * shadow, duration, easing, lineHeight, fontSize, letterSpacing, radius, size, else space).
+ * without the shared prefix and its group's own words, in the group its type and its name give
+ * (colour, font, fontWeight, shadow, duration, easing, lineHeight, fontSize, letterSpacing, radius,
+ * size, else space).
  */
 export function themeBase(properties: ThemeProperty[]): ThemeBase {
   const prefix = sharedPrefix(properties.map((property) => property.name));
+  const bare = (name: string): string =>
+    name.slice(name.startsWith(prefix) ? prefix.length : '--'.length);
+  const names = new Set(properties.map((property) => bare(property.name)));
   const tokens: ThemeBase['tokens'] = {};
   const map: Record<string, string> = {};
   const families = new Map<string, string[]>();
@@ -94,8 +98,12 @@ export function themeBase(properties: ThemeProperty[]): ThemeBase {
     const typed = typedValue(name, value);
     if (typed === undefined) continue;
     const group = groupOf(name, typed);
-    const key = name.slice(name.startsWith(prefix) ? prefix.length : '--'.length);
+    // The path names the group already: `color.ink`, not `color.color-ink`.
+    const words = group.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+    const whole = bare(name);
+    const short = whole.replace(new RegExp(`^${words}s?-`), '');
     tokens[group] ??= { $type: typed.type };
+    const key = names.has(short) || short in tokens[group] ? whole : short;
     const own = tokens[group].$type === typed.type ? {} : { $type: typed.type };
     tokens[group][key] = { ...own, $value: typed.value };
     if (!valueOnly) map[`${group}.${key}`] = name;

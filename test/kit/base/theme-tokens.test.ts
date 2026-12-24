@@ -54,8 +54,8 @@ test('each custom property that is one token value becomes a token of its group,
   const named = (group: string): string[] =>
     Object.keys(base.tokens[group] ?? {}).filter((key) => !key.startsWith('$'));
   assert.deepEqual(named('color'), ['primary', 'on-primary']);
-  assert.deepEqual(named('radius'), ['corner-small', 'radius-large']);
-  assert.deepEqual(named('fontSize'), ['body-size', 'font-size-small']);
+  assert.deepEqual(named('radius'), ['corner-small', 'large']);
+  assert.deepEqual(named('fontSize'), ['body-size', 'small']);
   assert.deepEqual(named('lineHeight'), ['body-line-height']);
   assert.deepEqual(named('space'), ['gap']);
   assert.deepEqual(named('size'), ['height-small', 'bar-width']);
@@ -107,6 +107,24 @@ test('the token file is one the kit reads whole, every token at its path', () =>
     read.tokens.map((token) => token.path.join('.')).sort(),
     Object.keys(base.map).sort(),
   );
+});
+
+// `--kit-color-color-ink` before: the group stands in the path already.
+test("a name leaves out its group's own words at its start, but where another token has that name", () => {
+  const base = themeBase(
+    properties(
+      'html { --a-color-ink: #000; --a-color-border: #111; --a-border: #222; --a-font-size-sm: 12px; --a-font-size: 14px; --a-sizes-4: 16px; --a-size-4: 1rem; }',
+    ),
+  );
+  assert.deepEqual(base.map, {
+    'color.ink': '--a-color-ink',
+    'color.color-border': '--a-color-border',
+    'color.border': '--a-border',
+    'fontSize.sm': '--a-font-size-sm',
+    'fontSize.font-size': '--a-font-size',
+    'size.4': '--a-sizes-4',
+    'size.size-4': '--a-size-4',
+  });
 });
 
 test('a number among the lengths of its group keeps its own type', () => {
@@ -198,11 +216,11 @@ test('one name in ten with another start leaves the prefix as it is, and keeps i
   assert.equal(themeBase([other, { ...other, name: '--field-ink' }, ...sizes]).prefix, '--');
 });
 
-test('the scales of a theme by the words they go by: plural corners, text sizes, sizes, blurs, breakpoints', () => {
+test('the scales of a theme by the words they go by: plural corners, text sizes, blurs, breakpoints', () => {
   const groups = {
     radius: ['radii-sm', 'radii-full'],
     fontSize: ['text-xs', 'text-2xl', 'text-base'],
-    size: ['sizes-4', 'size-large', 'blur-xs', 'breakpoint-md', 'container-sm'],
+    size: ['blur-xs', 'breakpoint-md', 'container-sm'],
     space: ['spacing-4', 'text-gap'],
   };
   const { tokens } = themeBase(

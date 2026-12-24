@@ -94,7 +94,7 @@ test('the leaves become tokens of their types, with no map and the page sheet of
     fontSize: { $type: 'dimension', 'font-size': { $value: { value: 14, unit: 'px' } } },
     radius: { $type: 'dimension', 'border-radius': { $value: { value: 3, unit: 'px' } } },
     easing: { $type: 'cubicBezier', 'cubic-bezier': { $value: [0.4, 0, 0.2, 1] } },
-    font: { $type: 'fontFamily', 'font-family': { $value: ['Inter', 'sans-serif'] } },
+    font: { $type: 'fontFamily', family: { $value: ['Inter', 'sans-serif'] } },
   });
   // Nothing on the page has the theme's names, so its font is not read from one.
   assert.match(base?.files[1]?.text ?? '', /font-family: system-ui/);
