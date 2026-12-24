@@ -4,7 +4,7 @@
 
 import type * as Core from '@angular/core';
 import { EXAMPLE_MARK } from '../../src/checks/domain/kit/original-page.ts';
-import { PROVIDER_NAME } from '../../src/kit/domain/provider-calls.ts';
+import { PROVIDER_NAME } from '../../src/kit/domain/calls/provider-calls.ts';
 import type { ReferenceExample } from '../../src/kit/ports/package-reference.ts';
 import { watch } from './data.ts';
 

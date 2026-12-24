@@ -5,13 +5,13 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import type { DescribedComponent, VueFacts } from '../../../src/compile/index.ts';
-import { createFolderKitWriter } from '../../../src/kit/adapters/folder-writer.ts';
-import { createProjectFiles } from '../../../src/kit/adapters/project-files.ts';
-import { type CompileVueDeps, compileVueKit } from '../../../src/kit/app/compile-vue.ts';
-import { loadKit, newVueKit, type PackageReference, RUN_LINE } from '../../../src/kit/index.ts';
-import { KitvasError, projectKitsDir } from '../../../src/shared/index.ts';
-import { type Json, layeredStore, tempProject } from '../helpers/project-kit.ts';
+import type { DescribedComponent, VueFacts } from '../../../../src/compile/index.ts';
+import { createFolderKitWriter } from '../../../../src/kit/adapters/folder-writer.ts';
+import { createProjectFiles } from '../../../../src/kit/adapters/project-files.ts';
+import { type CompileVueDeps, compileVueKit } from '../../../../src/kit/app/vue/compile-vue.ts';
+import { loadKit, newVueKit, type PackageReference, RUN_LINE } from '../../../../src/kit/index.ts';
+import { KitvasError, projectKitsDir } from '../../../../src/shared/index.ts';
+import { type Json, layeredStore, tempProject } from '../../helpers/project-kit.ts';
 import {
   compileDeps,
   drawnHtml,
@@ -28,8 +28,8 @@ import {
   recording,
   VERSION,
   writeKitFile,
-} from './fixtures.ts';
-import { drawing } from './trial/trial-fixtures.ts';
+} from '../fixtures.ts';
+import { drawing } from '../trial/trial-fixtures.ts';
 import {
   factsOf,
   factsReader,

@@ -1,9 +1,10 @@
 // What a package's modules offer, read by running them in one offline page of the check's browser.
 // Never throws: a read that cannot happen, and a module that does not bundle, are answers.
 
+import { posix } from 'node:path';
 import type { PackageFacts } from '../../../kit/index.ts';
 import type { BuildError, BundleOutput } from '../../../render/index.ts';
-import { packageDirFrom, z } from '../../../shared/index.ts';
+import { packageDirFrom, referenceDir, z } from '../../../shared/index.ts';
 import { bundlePage, type PackagePageDeps, runPage } from './package-page.ts';
 import { firstLine, WHY, whyThrown } from './why.ts';
 
@@ -36,30 +37,42 @@ const FactsSchema = z.strictObject({
   skipped: z.array(z.strictObject({ name: z.string(), why: z.string() })),
 });
 
-/** The modules that keep a bundle from building: those its errors name, else those that fail alone. */
+/**
+ * The modules that keep a bundle from building: those its errors name or stand in (`dir`: the
+ * build's folder, which an error's file is told from), else those that fail alone, looked for in
+ * each half of the modules that does not build.
+ */
 async function unbundled(
   build: (modules: string[]) => Promise<BundleOutput>,
+  dir: string,
   modules: string[],
   errors: BuildError[],
 ): Promise<Left[]> {
+  const from = dir.replaceAll('\\', '/');
   const named = modules.flatMap((name) => {
-    const error = errors.find((one) => one.message.includes(`"${name}"`));
+    const error = errors.find(
+      (one) => one.message.includes(`"${name}"`) || posix.join(from, one.file) === name,
+    );
     return error ? [{ name, why: firstLine(error.message) }] : [];
   });
   if (named.length > 0) return named;
-  const alone: Left[] = [];
-  for (const name of modules) {
-    const [error] = (await build([name])).errors;
-    if (error) alone.push({ name, why: firstLine(error.message) });
+  if (modules.length < 2) {
+    return modules.map((name) => ({ name, why: firstLine(errors[0]?.message ?? '') }));
   }
-  return alone;
+  const left: Left[] = [];
+  const middle = Math.ceil(modules.length / 2);
+  for (const half of [modules.slice(0, middle), modules.slice(middle)]) {
+    const { errors: found } = await build(half);
+    if (found.length > 0) left.push(...(await unbundled(build, dir, half, found)));
+  }
+  return left;
 }
 
-async function run(deps: PackagePageDeps, { project, modules }: Request): Promise<Answer> {
+async function run(deps: PackagePageDeps, { project, modules, names }: Request): Promise<Answer> {
   if (!deps.browser) return notRead(WHY.noBrowser);
   if (packageDirFrom(project, 'vue') === undefined) return notRead(WHY.notInstalled('vue'));
 
-  const reads = { starter: 'vue-facts', reader: 'factsOf' };
+  const reads = { starter: 'vue-facts', reader: 'factsOf', names };
   const build = (taken: string[]): Promise<BundleOutput> =>
     bundlePage(deps, project, reads, [...taken, 'vue']);
 
@@ -67,7 +80,7 @@ async function run(deps: PackagePageDeps, { project, modules }: Request): Promis
   let taken = modules;
   let bundle = await build(taken);
   for (let [error] = bundle.errors; error !== undefined; [error] = bundle.errors) {
-    const left = await unbundled(build, taken, bundle.errors);
+    const left = await unbundled(build, referenceDir(project), taken, bundle.errors);
     // With no module to leave out, or none left, the failure is the whole package's.
     if (left.length === 0 || left.length === taken.length) {
       return notRead(WHY.bundle(firstLine(error.message)));

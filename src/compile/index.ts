@@ -47,7 +47,8 @@ export {
 export { inWords } from './domain/front/react/words.ts';
 // What is read of a Vue package without running it, and the text of its kit's files.
 export type { VueFacts } from './domain/front/vue/facts.ts';
-export { type AppUse, vueFiles } from './domain/front/vue/files.ts';
+export { type AppUse, type FolderFile, vueFiles } from './domain/front/vue/files.ts';
+export { readVueFolder, type VueFolder } from './domain/front/vue/folder.ts';
 export { readsVue, vueModules, vueStyles } from './domain/front/vue/front.ts';
 export { type VueWords, vueWords } from './domain/front/vue/words.ts';
 export * from './domain/ir.ts';

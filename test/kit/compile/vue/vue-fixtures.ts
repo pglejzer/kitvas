@@ -7,15 +7,15 @@ import type {
   DescribedComponent,
   VueFacts,
   VueWords,
-} from '../../../src/compile/index.ts';
+} from '../../../../src/compile/index.ts';
 import type {
   KitCompiler,
   PackageFacts,
   PackageReference,
   VueRequest,
-} from '../../../src/kit/index.ts';
-import { drawnHtml, fakeCompiler, KIT_FOLDER, PACKAGE, PACKAGE_CSS, VERSION } from './fixtures.ts';
-import { piece } from './trial/trial-fixtures.ts';
+} from '../../../../src/kit/index.ts';
+import { drawnHtml, fakeCompiler, KIT_FOLDER, PACKAGE, PACKAGE_CSS, VERSION } from '../fixtures.ts';
+import { piece } from '../trial/trial-fixtures.ts';
 
 /** The package's own sheet, as an application imports it. */
 export const VUE_SHEET = `${PACKAGE}/style.css`;

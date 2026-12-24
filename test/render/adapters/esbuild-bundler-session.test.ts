@@ -18,7 +18,7 @@ function tools(first: string[] = []) {
   const bundler = createEsbuildBundler({
     roots: [...first, PLUGIN_ROOT],
     jsxRuntime: JSX_RUNTIME,
-    scss: styles.compileFile,
+    sass: styles,
   });
   const close = async (): Promise<void> => {
     await bundler.dispose();

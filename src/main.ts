@@ -137,7 +137,7 @@ export function main(argv: string[]): Promise<number> {
     const styles = createSassPipeline({ roots });
     const fs = createNodeBuildFs();
     return {
-      bundler: createEsbuildBundler({ roots, jsxRuntime, scss: styles.compileFile }),
+      bundler: createEsbuildBundler({ roots, jsxRuntime, sass: styles }),
       styles,
       fs,
       utility: createTailwindCss(),

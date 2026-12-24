@@ -23,7 +23,7 @@ import { exportedNames, exportsProbe, probeEntries } from './exports-probe.ts';
 import { escapeRegExp, missingPackagePlugin, missingPackages } from './missing-package.ts';
 import { projectPackagesPlugin } from './project-packages.ts';
 import { realPath } from './real-path.ts';
-import type { ScssCompile, ScssLookup } from './sass-pipeline.ts';
+import type { SassPipeline, ScssCompile, ScssLookup } from './sass-pipeline.ts';
 import { SCSS_PLUGIN, scssLookup, scssPlugin } from './scss-plugin.ts';
 import { draftPartPlugin, vendorSource } from './vendor-part.ts';
 import { OWN_JSX, vueNames } from './vue-names.ts';
@@ -38,8 +38,11 @@ export type EsbuildBundlerOptions = {
   roots: string[];
   /** Absolute path of kitvas's JSX dev runtime. */
   jsxRuntime: string;
-  /** Compiles a `.scss` file a module imports; without it such an import is a bundle error. */
-  scss?: ScssCompile | undefined;
+  /**
+   * Compiles a `.scss` file a module imports, without it a bundle error, and the Sass of a `.vue`
+   * file, without it read by the project's own.
+   */
+  sass?: Pick<SassPipeline, 'compileFile' | 'compileText'> | undefined;
 };
 
 /** Import source esbuild writes into the code; the alias below points it at `jsxRuntime`. */
@@ -148,7 +151,7 @@ function toErrors(cause: unknown): BuildError[] {
 export function createEsbuildBundler({
   roots,
   jsxRuntime,
-  scss,
+  sass: styles,
 }: EsbuildBundlerOptions): SessionBundler {
   let loaded: Promise<Esbuild> | undefined;
   const esbuild = (): Promise<Esbuild> => {
@@ -212,13 +215,15 @@ export function createEsbuildBundler({
 
   /**
    * How a page is bundled into one classic script, all but its entry, for the packages known to be
-   * missing; `plugins` run before the Sass one, which compiles with `sass`.
+   * missing; `plugins` run before the Sass one. `draft`: the files are a draft's own, so its sheets
+   * compile with `draft.sass`, and it has no `.vue` file, whose parts could lead outside it.
    */
   const optionsOf = (
     { workingDir, alias, project, resolve, script, vue }: BundleInput,
     plugins: Plugin[],
-    sass: ScssCompile | undefined,
+    draft: { sass: ScssCompile | undefined } | undefined,
   ): ((missing: readonly string[]) => PageOptions) => {
+    const sass = draft === undefined ? styles?.compileFile : draft.sass;
     const { found, lookup } = projectLookup(project, resolve);
     const tsconfig = writeTsconfig(
       found,
@@ -226,7 +231,9 @@ export function createEsbuildBundler({
     );
     const elsewhere =
       project !== undefined && pathInside(realPath(project), realPath(workingDir)) === undefined;
-    const names = vueNames(project, vue);
+    const files =
+      draft === undefined ? { workingDir, lookup, sass: styles?.compileText } : undefined;
+    const names = vueNames(project, vue, files);
     return (missing) => ({
       // Given none, esbuild would take the nearest tsconfig.json on the way up, a draft's own first,
       // whose `paths` and `extends` lead anywhere.
@@ -263,10 +270,10 @@ export function createEsbuildBundler({
   const run = async (
     input: BundleInput,
     plugins: Plugin[],
-    sass: ScssCompile | undefined = scss,
+    draft?: { sass: ScssCompile | undefined },
   ): Promise<BundleOutput> => {
     const { build } = await esbuild();
-    const options = optionsOf(input, plugins, sass);
+    const options = optionsOf(input, plugins, draft);
     const stdin = {
       contents: input.entry.source,
       sourcefile: input.entry.name,
@@ -296,7 +303,7 @@ export function createEsbuildBundler({
     const rebuild = async (input: BundleInput): Promise<BuildResult<PageOptions>> => {
       if (kept === undefined) {
         const { context } = await esbuild();
-        const options = optionsOf(input, [sessionEntry(input, () => source)], scss);
+        const options = optionsOf(input, [sessionEntry(input, () => source)], undefined);
         kept = await context({ ...options(missing), entryPoints: [SESSION_ENTRY] });
       }
       return kept.rebuild();
@@ -344,13 +351,13 @@ export function createEsbuildBundler({
       // What Sass loads for a module's sheet is read by the part too. The sheet is the draft's, so
       // it loads from `own` alone, not by the project's lookup.
       const sass =
-        scss &&
+        styles &&
         (async (file: string) => {
-          const result = await scss(file, { paths: {}, loadPaths: [], own });
+          const result = await styles.compileFile(file, { paths: {}, loadPaths: [], own });
           for (const loaded of result.loaded) read.add(loaded);
           return result;
         });
-      const part = await run(input, [draftPartPlugin(own, icons, outside, read)], sass);
+      const part = await run(input, [draftPartPlugin(own, icons, outside, read)], { sass });
       // The React every module gets and the way the project's imports are found: the vendor
       // part's code depends on them as much as on its files.
       const { found } = projectLookup(input.project, input.resolve);
@@ -369,7 +376,7 @@ export function createEsbuildBundler({
       if (modules.length === 0) return { names: [], errors: [] };
       const { build } = await esbuild();
       const { found, lookup } = projectLookup(project, resolve);
-      const names = vueNames(project, undefined);
+      const names = vueNames(project, undefined, { workingDir, lookup, sass: styles?.compileText });
       // Nothing is written into the project: kitvas's tsconfig lives in a folder of its own for
       // as long as the build runs.
       const scratch =
@@ -395,7 +402,7 @@ export function createEsbuildBundler({
           plugins: [
             exportsProbe(modules, workingDir),
             ...names.plugins,
-            ...(scss ? [scssPlugin({ compile: scss, lookup, workingDir })] : []),
+            ...(styles ? [scssPlugin({ compile: styles.compileFile, lookup, workingDir })] : []),
           ],
           define: { ...defineFor(project), ...names.define },
           logLevel: 'silent',

@@ -410,6 +410,9 @@ test('a kit runs its source when its components are the source itself', () => {
   code.runtime.packages.push({ name: '@acme/ui', version: '1.0.0' });
   assert.equal(runsItsSource(kitOf(code)), true);
   assert.equal(runsItsSource(kitOf(webKitJson())), false);
+  assert.equal(runsItsSource(kitOf(codeKitJson())), false, 'an agent writes its components');
+  const runs = { ...codeKitJson(), source: { type: 'code', path: 'src/app/ui', runs: 'vue' } };
+  assert.equal(runsItsSource(kitOf(runs)), true);
 });
 
 test('code:<folder> is a source flag', () => {

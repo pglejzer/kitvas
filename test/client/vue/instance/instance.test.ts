@@ -496,6 +496,20 @@ test('a ref to a component holds what it exposed, and its proxy where it exposed
   assert.equal((bare.proxy as unknown as Values)._, bare);
 });
 
+test('a template reads the CSS modules of its component by name, after its own state', () => {
+  const inst = life({
+    __cssModules: { $style: { box: 'box_x1' }, look: { box: 'box_x2' }, tone: { box: 'box_x3' } },
+    setup: () => ({ tone: 'calm' }),
+    render: () => null,
+  });
+  const self = inst.proxy as unknown as Values;
+  assert.deepEqual(self.$style, { box: 'box_x1' });
+  assert.deepEqual(self.look, { box: 'box_x2' });
+  assert.equal(self.tone, 'calm');
+  assert.ok('$style' in self);
+  assert.ok(!('$other' in self));
+});
+
 test('a model keeps its own value until a parent binds it', () => {
   const sent: unknown[] = [];
   let model: Ref<unknown> = shallowRef();

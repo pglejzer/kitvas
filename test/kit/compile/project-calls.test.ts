@@ -1,10 +1,14 @@
-// The project's own calls of a package's provider functions, read from the files of an invented
-// project on disk.
+// The project's own calls of a package's provider functions, and what its application is given, read
+// from the files of an invented project on disk.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createProjectFiles } from '../../../src/kit/adapters/project-files.ts';
-import { projectAppUses, projectProviderCalls } from '../../../src/kit/app/project-calls.ts';
+import {
+  folderAppUses,
+  projectAppUses,
+  projectProviderCalls,
+} from '../../../src/kit/app/project-calls.ts';
 import { tempProject } from '../helpers/project-kit.ts';
 import { PACKAGE } from './fixtures.ts';
 
@@ -165,6 +169,142 @@ test('of two files that give the same of the package the first by path gives the
     found.map((one) => one.given),
     ["createAcme('early')"],
   );
+});
+
+const given = (files: Record<string, string>) => {
+  const project = tempProject(files);
+  const src = `${project.replaceAll('\\', '/')}/src`;
+  return { src, found: folderAppUses(createProjectFiles(project), project) };
+};
+
+test('all the application is given comes in the order of the file, each as what `use` takes', () => {
+  const { src, found } = given({
+    'src/main.ts': [
+      "import { createApp } from 'vue';",
+      "import { createStore } from '@acme/store';",
+      "import focus from '@acme/focus';",
+      "import router from './router';",
+      "import Badge from './ui/Badge.vue';",
+      "import App from './App.vue';",
+      '',
+      "const tone = 'calm';",
+      'const options = { tone };',
+      'const vueApp = createApp(App);',
+      'vueApp.use(router).use(createStore(), options);',
+      "vueApp.component('Badge', Badge);",
+      "vueApp.directive('focus', focus);",
+      "vueApp.provide('tone', tone);",
+      'vueApp.config.globalProperties.$money = (value) => `${value} ${tone}`;',
+      "vueApp.mount('#app');",
+      '',
+    ].join('\n'),
+  });
+
+  const none = { imports: [], consts: [] };
+  const tone = "const tone = 'calm';";
+  assert.deepEqual(found, [
+    { ...none, imports: [`import router from "${src}/router";`], given: 'router' },
+    {
+      imports: ['import { createStore } from "@acme/store";'],
+      consts: [tone, 'const options = { tone };'],
+      given: 'createStore(), options',
+    },
+    {
+      ...none,
+      imports: [`import Badge from "${src}/ui/Badge.vue";`],
+      given: "(app) => app.component('Badge', Badge)",
+    },
+    {
+      ...none,
+      imports: ['import focus from "@acme/focus";'],
+      given: "(app) => app.directive('focus', focus)",
+    },
+    { ...none, consts: [tone], given: "(app) => app.provide('tone', tone)" },
+    {
+      ...none,
+      consts: [tone],
+      given: '(app) => { app.config.globalProperties.$money = (value) => `${value} ${tone}`; }',
+    },
+  ]);
+});
+
+test('an imported function that takes the application is given, and what a function binds is known', () => {
+  const focus = "'focus', { mounted(el) { const target = el; target.focus(); } }";
+  const first =
+    'function (list) { for (const one of list) { if (one) { return one; } } return this; }';
+  const tag = '{ of(one: Item): Label | string { return one.tag; } }';
+  const { src, found } = given({
+    'src/main.ts': [
+      "import { registerPlugins } from './plugins';",
+      "import setupStore from './store';",
+      'const app = createApp(App);',
+      'registerPlugins(app);',
+      `app.directive(${focus});`,
+      `app.config.globalProperties.$first = ${first};`,
+      'setupStore(app);',
+      `app.config.globalProperties.$tag = ${tag};`,
+      // A function of the file itself, which a kit's file could not import.
+      'function local(it) {}',
+      'local(app);',
+    ].join('\n'),
+  });
+
+  const none = { imports: [], consts: [] };
+  assert.deepEqual(found, [
+    {
+      ...none,
+      imports: [`import { registerPlugins } from "${src}/plugins";`],
+      given: 'registerPlugins',
+    },
+    { ...none, given: `(app) => app.directive(${focus})` },
+    { ...none, given: `(app) => { app.config.globalProperties.$first = ${first}; }` },
+    { ...none, imports: [`import setupStore from "${src}/store";`], given: 'setupStore' },
+    { ...none, given: `(app) => { app.config.globalProperties.$tag = ${tag}; }` },
+  ]);
+});
+
+test('a chain on `createApp` with no name for the application is read, in the first such file', () => {
+  const chain = (name: string): string =>
+    [
+      `import ${name} from '@acme/${name}';`,
+      `createApp(App).use(${name}).component('Mark', ${name}).mount('#app')`,
+    ].join('\n');
+  const { found } = given({ 'src/b.ts': chain('late'), 'src/a.ts': chain('early') });
+
+  assert.deepEqual(
+    found.map((one) => one.given),
+    ['early', "(app) => app.component('Mark', early)"],
+  );
+});
+
+test('a call that reads a local name, one of another object, and one in a string or a comment are not taken', () => {
+  const { found } = given({
+    'src/main.js': [
+      "import { createApp } from 'vue';",
+      "import parts from './parts';",
+      'const app = createApp({});',
+      'for (const [name, part] of Object.entries(parts)) {',
+      '  app.component(name, part);',
+      '}',
+      '// app.use(parts)',
+      "const note = 'app.use(parts)';",
+      'menu.use(parts);',
+      'menu.component("Mark", parts);',
+      'this.app.use(parts);',
+      // The application itself is no constant a kit's file could hold.
+      'app.use(parts, app);',
+    ].join('\n'),
+  });
+
+  assert.deepEqual(found, []);
+});
+
+test('a project with no call of `createApp` gives nothing', () => {
+  const { found } = given({
+    'src/main.ts': "import router from './router';\napp.use(router);\n",
+  });
+
+  assert.deepEqual(found, []);
 });
 
 test('of two files that call the same provider the first by path gives the call', () => {

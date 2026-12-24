@@ -133,7 +133,7 @@ function passingOf<T extends { name: string }>(
     .map((one) => one.name);
 }
 
-/** A kit that runs its package's own code holds nothing for an agent: no brief, and what passed. */
+/** A kit that runs its source's own code holds nothing for an agent: no brief, and what passed. */
 function ownCode(
   deps: BriefKitDeps,
   id: string,
@@ -153,7 +153,7 @@ function ownCode(
  * Writes `briefs/<n>.md` for the compiled components with an entry and an open member: by default
  * those whose behaviour file is a skeleton, whose values hold a fill marker, or that a fresh verify
  * found an issue in; with `names`, those named. `briefs/` is emptied first. KIT_NOT_FOUND and
- * KIT_SOURCE_INVALID as `compileKit`. A Vue package's kit gets none.
+ * KIT_SOURCE_INVALID as `compileKit`. The kit of a Vue package or folder gets none.
  */
 export async function briefKit(
   deps: BriefKitDeps,
@@ -165,9 +165,10 @@ export async function briefKit(
   const source = parseKitSource(own.kitJson, id);
   if (
     source.type === 'code' &&
-    source.package !== undefined &&
-    own.project !== undefined &&
-    deps.compiler.vue(own.project, source.package) !== undefined
+    (source.runs !== undefined ||
+      (source.package !== undefined &&
+        own.project !== undefined &&
+        deps.compiler.vue(own.project, source.package) !== undefined))
   )
     return ownCode(deps, id, own, names);
   const { files, project, compiled } = await compilePackageKit(deps, id);

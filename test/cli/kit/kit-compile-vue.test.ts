@@ -18,7 +18,7 @@ import {
   filePiece,
   vueCompiler,
   vueReference,
-} from '../../kit/compile/vue-fixtures.ts';
+} from '../../kit/compile/vue/vue-fixtures.ts';
 import { tempProject } from '../../kit/helpers/project-kit.ts';
 
 const NAMES = ['Button', 'Chip'];
@@ -52,6 +52,43 @@ test('`kit compile` of a Vue package prints what was read, tried, drawn and refu
   const data = h.data() as Record<string, unknown>;
   assert.equal(data.view, 'compile-described');
   assert.deepEqual(data.reference, REFERENCE);
+});
+
+test('`kit new` of a folder with .vue files compiles its kit at once', async () => {
+  const compiler = {
+    ...vueCompiler([filePiece('Tile')]),
+    vueFolder: () =>
+      Promise.resolve({
+        components: [
+          {
+            path: 'src/ui/Tile.vue',
+            name: 'Tile',
+            asks: [],
+            words: { description: '', props: {} },
+          },
+        ],
+        types: [],
+        skipped: [],
+      }),
+  };
+  const read = factsOf(['Tile']);
+  const components = read.components.map((one) => ({ ...one, exported: 'default' }));
+  const facts = { ...read, components };
+  const project = tempProject({ 'src/ui/Tile.vue': '<template><b /></template>\n' }, REACT);
+  const h = kitCli(project, compiler, vueReference(), drawing().draw, factsReader(facts));
+
+  assert.equal(await h.run('new', KIT_ID, '--from', 'code:src/ui', '--json'), 0);
+  const data = h.data() as { source: unknown; described: Record<string, unknown> };
+  assert.deepEqual(data.source, {
+    type: 'code',
+    path: 'src/ui',
+    runs: 'vue',
+    styles: [],
+    urls: [],
+  });
+  assert.equal(data.described.components, 1);
+  assert.equal(await h.run('compile', KIT_ID), 0);
+  assert.match(h.out.at(-1) ?? '', /1 components read from the types of src\/ui/);
 });
 
 test('`kit new` of a Vue package prints the kit and the report of its compile', async () => {

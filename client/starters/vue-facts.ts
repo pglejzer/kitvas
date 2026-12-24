@@ -219,13 +219,14 @@ function callsOf(
   });
 }
 
-export function factsOf(modules: Module[]): VueFacts {
+/** `names`: what the component a module exports by default is called, by module. */
+export function factsOf(modules: Module[], names: Record<string, string> = {}): VueFacts {
   const vue = modules.find((one) => one.from === 'vue')?.exports ?? {};
   const ofVue = new Set(Object.values(vue));
   const components: VueFacts['components'] = [];
   const skipped: VueFacts['skipped'] = [];
   const plugins: (Plugin & { plugin: unknown; used: Set<unknown> })[] = [];
-  const names = new Set<string>();
+  const taken = new Set<string>();
   const counted = new Set<unknown>();
   const tried = new Set<unknown>();
   const functions: { from: string; exported: string; value: unknown }[] = [];
@@ -245,15 +246,16 @@ export function factsOf(modules: Module[]): VueFacts {
         functions.push({ from, exported: exportName, value });
       }
       if (isOne && !counted.has(value)) {
-        const name = nameOf(exportName, value);
+        const given = exportName === 'default' ? names[from] : undefined;
+        const name = given ?? nameOf(exportName, value);
         if (name === '') {
           skipped.push({ name: exportName, why: 'it has no name' });
         } else if (!name.startsWith('_')) {
           counted.add(value);
-          if (names.has(name)) {
+          if (taken.has(name)) {
             skipped.push({ name, why: `another component of this name comes before ${from}` });
           } else {
-            names.add(name);
+            taken.add(name);
             components.push(componentOf(name, from, exportName, value));
           }
         }

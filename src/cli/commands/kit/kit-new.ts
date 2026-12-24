@@ -1,6 +1,8 @@
-// `kitvas kit new <id> --from <source>`: the skeleton of a kit, or a package's kit compiled at once.
-// A folder may lie in another project than the one kitvas runs in. `kit.ts` routes here.
+// `kitvas kit new <id> --from <source>`: the skeleton of a kit, or the kit of a package or of a
+// folder of `.vue` files compiled at once. A folder may lie in another project than the one kitvas
+// runs in. `kit.ts` routes here.
 
+import { resolve } from 'node:path';
 import {
   type CompileReport,
   type KitSource,
@@ -29,7 +31,7 @@ export type KitNewView = {
   compiled?: CompileReport;
   /** `code:npm:<package>`: the theme sheet the base took (null: the package has none) and its tokens. */
   base?: NewBase;
-  /** `code:npm:<package>` of a Vue package, in place of the two above: its compile from the types. */
+  /** A Vue package or a folder of `.vue` files, in place of the two above: its compile from the types. */
   described?: VueReport;
 };
 
@@ -40,14 +42,11 @@ export async function newView(deps: KitDeps, ctx: CommandContext, id: string): P
   const { kits, kitWriter, compiler, reference, projectFiles } = deps;
   const files = projectFiles(ctx.cwd);
   const newDeps = { kits, kitWriter, files, kitsDir: projectKitsDir(ctx.cwd) };
+  const { packageFacts, root, draw } = deps;
+  const vueDeps = { ...newDeps, compiler, reference, packageFacts, root, draw };
   if (from.package) {
     const project = ctx.cwd;
-    const { packageFacts, root, draw } = deps;
-    const vue = await newVueKit(
-      { ...newDeps, compiler, reference, packageFacts, root, draw, project },
-      id,
-      from,
-    );
+    const vue = await newVueKit({ ...vueDeps, project }, id, from);
     if (vue !== undefined) return { view: 'new', ...vue };
     const made = await newCompiledKit({ ...newDeps, compiler, reference, project }, id, from);
     return { view: 'new', ...made };
@@ -56,13 +55,13 @@ export async function newView(deps: KitDeps, ctx: CommandContext, id: string): P
     return { view: 'new', ...newKit(newDeps, id, from) };
   }
   const place = sourcePlace(projectFiles, { project: ctx.cwd, home: ctx.home }, from.value);
-  const created = newKit(
-    { ...newDeps, files: place.files },
-    id,
-    { ...from, value: place.path },
-    place.root,
-  );
-  return { view: 'new', ...created };
+  const at = { ...from, value: place.path };
+  if (from.type === 'code') {
+    const project = resolve(ctx.cwd, place.root ?? '');
+    const vue = await newVueKit({ ...vueDeps, files: place.files, project }, id, at, place.root);
+    if (vue !== undefined) return { view: 'new', ...vue };
+  }
+  return { view: 'new', ...newKit({ ...newDeps, files: place.files }, id, at, place.root) };
 }
 
 const sourceLabel = (source: KitSource): string => {

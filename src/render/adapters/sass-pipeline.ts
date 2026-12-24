@@ -35,7 +35,7 @@ export type ScssCompile = (file: string, lookup: ScssLookup) => Promise<ScssResu
 export type ScssFailure = Error & { file: string; line: number; column: number };
 
 /** Compiles a text as the file `file` (absolute): its relative loads start from that folder. */
-export type ScssTextCompile = CompileStyleText;
+export type ScssTextCompile = (...given: Parameters<CompileStyleText>) => Promise<ScssResult>;
 
 export type SassPipeline = StylePipeline & {
   compileFile: ScssCompile;
@@ -117,6 +117,12 @@ async function compileSheet(
   });
 }
 
+/** What Sass gave, with the files it read. */
+const resultOf = ({ css, loadedUrls }: CompileResult): ScssResult => ({
+  css,
+  loaded: loadedUrls.filter((url) => url.protocol === 'file:').map((url) => fileURLToPath(url)),
+});
+
 export function createSassPipeline({ roots }: { roots: string[] }): SassPipeline {
   let started: Promise<Compiler> | undefined;
   const compiler = (): Promise<Compiler> => {
@@ -144,11 +150,7 @@ export function createSassPipeline({ roots }: { roots: string[] }): SassPipeline
     async compileFile(file, lookup) {
       const sass = await compiler();
       try {
-        const result = await withTimeout(compileSheet(sass, file, lookup));
-        const loaded = result.loadedUrls
-          .filter((url) => url.protocol === 'file:')
-          .map((url) => fileURLToPath(url));
-        return { css: result.css, loaded };
+        return resultOf(await withTimeout(compileSheet(sass, file, lookup)));
       } catch (cause) {
         throw toFailure(cause, file);
       }
@@ -166,7 +168,7 @@ export function createSassPipeline({ roots }: { roots: string[] }): SassPipeline
             loadPaths,
           }),
         );
-        return { css: result.css };
+        return resultOf(result);
       } catch (cause) {
         throw toFailure(cause, file);
       }

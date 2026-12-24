@@ -417,6 +417,7 @@ export function fakeCompiler(
     },
     describe: () => Promise.resolve(undefined),
     vue: () => undefined,
+    vueFolder: () => Promise.resolve(undefined),
     sheetFile: (_project, specifier) => specifier,
   };
 }

@@ -95,12 +95,13 @@ export const isWrittenKit = (kit: Kit): boolean =>
 
 /**
  * A kit whose components are its source's own code, which kitvas runs and never writes: of an npm or
- * repo source, or of a package kitvas put behind a file for each component (a Vue one).
+ * repo source, or of a folder or a package kitvas put behind a file for each component (a Vue one).
  */
 export const runsItsSource = ({ source, runtime }: Kit): boolean =>
   source.type === 'npm' ||
   source.type === 'repo' ||
-  (source.type === 'code' && runtime.packages.some((one) => one.name === source.package));
+  (source.type === 'code' &&
+    (source.runs !== undefined || runtime.packages.some((one) => one.name === source.package)));
 
 /** The packages a kit names on purpose: its npm source and `runtime.packages`. */
 function declaredPackages(kit: Kit): Set<string> {
@@ -302,12 +303,15 @@ function codeKitIssues(kit: Kit): KitIssue[] {
   const isCode = kit.source.type === 'code';
   if (kit.source.type === 'code') {
     // A folder, or an installed package with its version: exactly one of the two.
-    const { root, path, package: name, version } = kit.source;
+    const { root, path, runs, package: name, version } = kit.source;
     const folder = path !== undefined && name === undefined && version === undefined;
     const installed =
       path === undefined && root === undefined && name !== undefined && version !== undefined;
     if (!folder && !installed) {
       issues.push({ path: 'source', key: 'kitIssue.codeSourceOneOf', params: {} });
+    }
+    if (runs !== undefined && path === undefined) {
+      issues.push({ path: 'source.runs', key: 'kitIssue.codeRunsFolder', params: {} });
     }
   }
   for (const component of kit.components) {

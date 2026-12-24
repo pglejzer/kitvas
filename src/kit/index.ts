@@ -9,7 +9,6 @@ export {
   type ReferenceReport,
 } from './app/compile-kit.ts';
 export { type TrialReport, trialKit } from './app/compile-trial.ts';
-export { compileVueKit, type VueReport } from './app/compile-vue.ts';
 export * from './app/craft-add.ts';
 export * from './app/describe.ts';
 export * from './app/detect.ts';
@@ -22,6 +21,7 @@ export { type AddedImages, addImages, type SkippedImage } from './app/new-writte
 export * from './app/origins.ts';
 export * from './app/project-checks.ts';
 export * from './app/source-place.ts';
+export { compileVueKit, type VueReport } from './app/vue/compile-vue.ts';
 export * from './domain/additions.ts';
 export type { ExportedObject } from './domain/base/exported-theme.ts';
 export type { ThemeProperty } from './domain/base/theme-sheet.ts';

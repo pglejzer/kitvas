@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { after, test } from 'node:test';
 import { packageFacts } from '../../../src/checks/app/reference/package-facts.ts';
 import type { PackagePageDeps } from '../../../src/checks/app/reference/package-page.ts';
@@ -51,6 +51,8 @@ type Options = {
   page?: PageRunReport;
   /** The message a bundle of these modules fails with; undefined when it builds. */
   fails?: (modules: string[]) => string | undefined;
+  /** The file that error stands in, from the build's folder. */
+  file?: string;
   browser?: 'none' | 'missing';
 };
 
@@ -85,7 +87,15 @@ function shop(options: Options = {}) {
       const errors =
         message === undefined
           ? []
-          : [{ source: 'bundle' as const, file: '', line: 0, column: 0, message }];
+          : [
+              {
+                source: 'bundle' as const,
+                file: options.file ?? '',
+                line: 0,
+                column: 0,
+                message,
+              },
+            ];
       return { js: errors.length > 0 ? '' : '/* script */', css: '', errors };
     },
     async draftPart() {
@@ -154,6 +164,38 @@ test('when the errors name no module, each is tried alone and the failing one le
 
   assert.equal(answer.state === 'read' && answer.facts.skipped[0]?.name, 'tiny/card');
   assert.deepEqual(imported(bundles.at(-1) as BundleInput), ['tiny', 'vue']);
+});
+
+test('a file an error stands in is left out by that error alone, and names reach the reader', async () => {
+  const at = PROJECT.replaceAll('\\', '/');
+  const [good, bad] = [`${at}/src/Good.vue`, `${at}/src/Bad.vue`];
+  const { deps, bundles } = shop({
+    fails: (modules) => (modules.includes(bad) ? 'Unexpected token' : undefined),
+    file: relative(referenceDir(PROJECT), bad).replaceAll('\\', '/'),
+  });
+
+  const names = { [good]: 'Good', [bad]: 'Bad' };
+  const answer = await packageFacts(deps, { ...request([good, bad]), names });
+
+  assert.deepEqual(answer.state === 'read' && answer.facts.skipped[0], {
+    name: bad,
+    why: 'Unexpected token',
+  });
+  assert.equal(bundles.length, 2);
+  assert.ok(bundles[1]?.entry.source.includes(`], ${JSON.stringify(names)});`));
+});
+
+test('one failing module of many is found by halves, not by a bundle each', async () => {
+  const many = Array.from({ length: 64 }, (_, at) => `tiny/${at}`);
+  const { deps, bundles } = shop({
+    fails: (modules) => (modules.includes('tiny/41') ? 'Could not resolve "absent"' : undefined),
+  });
+
+  const answer = await packageFacts(deps, request(many));
+
+  assert.equal(answer.state === 'read' && answer.facts.skipped[0]?.name, 'tiny/41');
+  // The whole, two for each of the six halvings, and the rest.
+  assert.equal(bundles.length, 14);
 });
 
 test('a package of which no module bundles is not read', async () => {

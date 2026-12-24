@@ -7,6 +7,7 @@ import type { Plugin, ResolveResult } from 'esbuild';
 import { PLUGIN_ROOT, packageDirFrom } from '../../shared/index.ts';
 import type { BundleInput } from '../ports/bundler.ts';
 import { realPath } from './real-path.ts';
+import { type VueFilesOptions, vueFilesPlugin } from './vue-files.ts';
 
 const RUNTIME = join(PLUGIN_ROOT, 'client', 'vue');
 
@@ -58,16 +59,23 @@ function vuePlugin(project: string, dir: string, vue: BundleInput['vue']): Plugi
   };
 }
 
-/** What a page's build takes for the project's `vue`; nothing for a project without one. */
+/**
+ * What a page's build takes for the project's `vue`; nothing for a project without one. `files`: how
+ * its `.vue` files are read, `undefined` for a build that takes none.
+ */
 export function vueNames(
   project: string | undefined,
   vue: BundleInput['vue'],
+  files: Omit<VueFilesOptions, 'project'> | undefined,
 ): { alias: Record<string, string>; plugins: Plugin[]; define: Record<string, string> } {
   const dir = project === undefined ? undefined : packageDirFrom(project, 'vue');
   if (project === undefined || dir === undefined) return { alias: {}, plugins: [], define: {} };
   return {
     alias: { 'kitvas-vue': join(RUNTIME, vue === 'own' ? 'own.ts' : 'index.ts') },
-    plugins: [vuePlugin(project, dir, vue)],
+    plugins: [
+      vuePlugin(project, dir, vue),
+      ...(files === undefined ? [] : [vueFilesPlugin({ ...files, project })]),
+    ],
     define: FLAGS,
   };
 }

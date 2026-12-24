@@ -72,15 +72,11 @@ export function mountProviders(fs: BuildFs, loaded: LoadedKit): MountProvider[] 
   }
 }
 
-/** The folder of the kit's components: a repo kit's source folder, an npm kit's package folder. */
-export function componentDir(loaded: LoadedKit): string | undefined {
-  const { project } = loaded;
-  const { source } = loaded.kit;
-  if (isWrittenKit(loaded.kit)) return join(loaded.dir, 'components');
-  if (project === undefined) return undefined;
-  if (source.type === 'repo') return inProject(project, source.path);
-  if (source.type !== 'npm') return undefined;
-  return packageFolder(project, source.package);
+/** The folder of the project whose own files the kit runs: a repo kit's, and a `code` one's (`runs`). */
+function sourceDir({ project, kit: { source } }: LoadedKit): string | undefined {
+  const runs = source.type === 'repo' || (source.type === 'code' && source.runs !== undefined);
+  if (project === undefined || !runs || source.path === undefined) return undefined;
+  return inProject(project, source.path);
 }
 
 /** Where the package is installed, or would be. */
@@ -88,41 +84,28 @@ const packageFolder = (project: string, name: string): string =>
   packageDirFrom(project, name) ?? join(project, 'node_modules', ...name.split('/'));
 
 /**
- * What of the project counts for a build's cache key besides the kit folder: every file of a repo
- * kit's folder; the `package.json` of a package whose code the kit runs (an npm kit, a compiled one
- * of a Vue package), so an upgrade of the package builds again; the kit's additions folder, for any kit that has one; the project files kit.json names (a provider, its
- * bindings, a style import).
+ * What of the project counts for a build's cache key besides the kit folder, which holds a written
+ * kit's components: every file of the folder whose files the kit runs; the `package.json` of a
+ * package whose code the kit runs (an npm kit, a compiled one of a Vue package), so an upgrade of
+ * the package builds again; the kit's additions folder, for any kit that has one; the project files
+ * kit.json names (a provider, its bindings, a style import).
  */
 export function projectInputs(fs: BuildFs, loaded: LoadedKit): { dirs: string[]; files: string[] } {
-  const added = loaded.additionsDir === undefined ? [] : [loaded.additionsDir];
-  const { project } = loaded;
+  const dirs = [sourceDir(loaded), loaded.additionsDir].filter((dir) => dir !== undefined);
+  const { project, kit } = loaded;
+  if (project === undefined) return { dirs, files: [] };
   // The bundle holds the public variables of these files (ADR 0095).
-  const env = project === undefined ? [] : ENV_FILES.map((name) => join(project, name));
-  const files = [...env, ...namedFiles(fs, loaded)];
-  const { source } = loaded.kit;
-  if (
-    project !== undefined &&
-    source.type === 'code' &&
-    source.package !== undefined &&
-    runsItsSource(loaded.kit)
-  )
-    files.push(join(packageFolder(project, source.package), 'package.json'));
-  const dir = componentDir(loaded);
-  if (dir === undefined) return { dirs: added, files };
-  // A written kit's components are inside the kit folder, which is hashed already.
-  if (isWrittenKit(loaded.kit)) return { dirs: added, files };
-  return source.type === 'repo'
-    ? { dirs: [dir, ...added], files }
-    : { dirs: added, files: [join(dir, 'package.json'), ...files] };
+  const env = ENV_FILES.map((name) => join(project, name));
+  const name = 'package' in kit.source && runsItsSource(kit) ? kit.source.package : undefined;
+  const manifest = name === undefined ? [] : [join(packageFolder(project, name), 'package.json')];
+  return { dirs, files: [...manifest, ...env, ...namedFiles(fs, loaded, project)] };
 }
 
 /**
  * The files of the project that kit.json's providers, bindings and style imports point at, a style
  * file of the package a `code` kit was compiled from included.
  */
-function namedFiles(fs: BuildFs, loaded: LoadedKit): string[] {
-  const { project, kit } = loaded;
-  if (project === undefined) return [];
+function namedFiles(fs: BuildFs, { kit }: LoadedKit, project: string): string[] {
   const { providers, styles } = kit.runtime;
   const bound = (bindings: Record<string, { from: string }>): string[] =>
     Object.values(bindings).map((binding) => binding.from);
@@ -144,7 +127,11 @@ function namedFiles(fs: BuildFs, loaded: LoadedKit): string[] {
   return [...new Set(found)];
 }
 
-const SCRIPTS = { repo: /\.(tsx|ts|jsx|js)$/, npm: /\.(js|mjs)$/, written: /\.(tsx|ts)$/ };
+const SCRIPTS = {
+  folder: /\.(tsx|ts|jsx|js|vue)$/,
+  npm: /\.(js|mjs)$/,
+  written: /\.(tsx|ts)$/,
+};
 
 /** Absolute files of the kit's components, its additions' included, that may hold class names. */
 export function componentSources(fs: BuildFs, loaded: LoadedKit): string[] {
@@ -161,15 +148,20 @@ function additionSources(fs: BuildFs, loaded: LoadedKit): string[] {
     .map((relPath) => join(dir, ...relPath.split('/')));
 }
 
+/** The kit's own scripts: of the folder it runs, of its `components/`, of its package. */
 function ownSources(fs: BuildFs, loaded: LoadedKit): string[] {
-  const dir = componentDir(loaded);
-  const { type } = loaded.kit.source;
-  if (dir === undefined || type === 'builtin') return [];
-  const scripts = isWrittenKit(loaded.kit)
-    ? SCRIPTS.written
-    : type === 'repo'
-      ? SCRIPTS.repo
-      : SCRIPTS.npm;
+  const { project, kit } = loaded;
+  const folder = sourceDir(loaded);
+  return [
+    ...(folder === undefined ? [] : scriptsOf(fs, folder, SCRIPTS.folder)),
+    ...(isWrittenKit(kit) ? scriptsOf(fs, join(loaded.dir, 'components'), SCRIPTS.written) : []),
+    ...(project !== undefined && kit.source.type === 'npm'
+      ? scriptsOf(fs, packageFolder(project, kit.source.package), SCRIPTS.npm)
+      : []),
+  ];
+}
+
+function scriptsOf(fs: BuildFs, dir: string, scripts: RegExp): string[] {
   return fs
     .listFiles(dir)
     .filter(

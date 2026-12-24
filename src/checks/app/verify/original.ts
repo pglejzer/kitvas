@@ -87,9 +87,9 @@ const label = (frame: MeasuredFrame): string =>
   frame.state === 'rest' ? 'rest' : `${frame.state} ${frame.control + 1}`;
 const labels = (frames: MeasuredFrame[]): string => frames.map(label).join(', ');
 
-/** A path from the folder kitvas runs in, forward slashes, for a person to open. */
-const fromWorkspace = (workspace: string, file: string): string =>
-  relative(workspace, file).replaceAll('\\', '/');
+/** The path of `file` from `folder`, forward slashes. */
+const fromFolder = (folder: string, file: string): string =>
+  relative(folder, file).replaceAll('\\', '/');
 
 const failure = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -101,6 +101,12 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
   if (kit.source.type !== 'code' || !build.built) return empty;
   if (project === undefined || workspace === undefined) return empty;
   const source = kit.source;
+  // `source.styles` names no file outside the project: where the kit runs the files of a folder of
+  // another project, its own sheets come from here.
+  const kitSheets =
+    source.runs === undefined || source.root === undefined
+      ? []
+      : kit.runtime.styles.files.map((file) => fromFolder(project, join(loaded.dir, file)));
 
   const record = parseReference(input.fs.readText(join(loaded.dir, REFERENCE_FILE)));
   /** The style text the package brought to its pages, for the originals it drew. */
@@ -219,7 +225,7 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
         ? walked.map((one) => ({ ...one, html: keptInPlace(one.html) }))
         : undefined;
       const wanted: { file: string; scope: string | undefined }[] = [
-        ...source.styles.map((file) => ({ file, scope: undefined })),
+        ...[...source.styles, ...kitSheets].map((file) => ({ file, scope: undefined })),
         ...kit.components
           .filter((other) => !byPackage && marks.has(other.name))
           .flatMap((other) =>
@@ -382,8 +388,8 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
                 size: score.size,
                 colour: score.colour,
                 structure: score.structure,
-                copy: fromWorkspace(workspace, shot('copy')),
-                original: fromWorkspace(workspace, shot('original')),
+                copy: fromFolder(workspace, shot('copy')),
+                original: fromFolder(workspace, shot('original')),
               },
             });
           }

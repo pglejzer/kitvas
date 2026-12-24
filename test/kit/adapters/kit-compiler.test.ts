@@ -5,8 +5,11 @@ import { test } from 'node:test';
 import { SCOPE_MARK } from '../../../src/compile/domain/back/original.ts';
 import type { Drawn } from '../../../src/compile/index.ts';
 import { brokenViews, createKitCompiler } from '../../../src/kit/adapters/kit-compiler.ts';
+import { createTypeReader } from '../../../src/kit/adapters/type-reader.ts';
+import { PLUGIN_ROOT } from '../../../src/shared/index.ts';
 import { TINY, TINY_BASE } from '../../compile/helpers/folder-source.ts';
 import { tempDir } from '../../helpers/tmp.ts';
+import { tempProject, writeFile } from '../../render/helpers/temp-project.ts';
 import { compiledOf, component, replaceFiles } from '../compile/fixtures.ts';
 
 const warnings: string[] = [];
@@ -84,6 +87,53 @@ test('a Vue package answers its modules and sheets, each sheet as the file its i
   assert.equal(compiler.sheetFile(project, 'vue-tiles/styles'), css);
   assert.equal(compiler.sheetFile(project, css), css);
   assert.equal(compiler.sheetFile(project, 'src/app.css'), 'src/app.css');
+});
+
+test("a folder's `.vue` files are read without tests and stories, and TypeScript reads their props", async () => {
+  const field = `<script setup lang="ts" generic="T extends string">
+withDefaults(defineProps<{ label: string; size?: 'sm' | 'lg'; value?: T }>(), { size: 'sm' });
+defineEmits<{ clear: []; pick: [at: number] }>();
+defineModel<string>('note');
+defineSlots<{ default(): unknown }>();
+</script>
+<template><p><slot /></p></template>
+`;
+  const project = tempProject(['vue'], {
+    'src/ui/Field.vue': field,
+    'src/ui/Field.stories.vue': field,
+    'src/ui/Field.spec.vue': field,
+    'src/ui/.old/Field.vue': field,
+    'src/plain/index.ts': 'export {};\n',
+    'kit/components/Field.tsx': [
+      "import type Types from '../generated/vue/src/ui/Field.vue';",
+      "import { onReact } from 'kitvas-vue';",
+      '',
+      'declare const Own: never;',
+      "export const Field = onReact<typeof Types, 'default', 'clear' | 'pick'>(Own);",
+      '',
+    ].join('\n'),
+  });
+  const compiler = createKitCompiler();
+  assert.equal(await compiler.vueFolder(project, 'src/plain', 'kit'), undefined);
+
+  const folder = await compiler.vueFolder(project, 'src/ui', 'kit');
+  assert.deepEqual(
+    folder?.components.map(({ path }) => path),
+    ['src/ui/Field.vue'],
+  );
+  for (const { path, text } of folder?.types ?? []) writeFile(project, `kit/${path}`, text);
+
+  const read = createTypeReader({ roots: [PLUGIN_ROOT] })(project, undefined, project);
+  const { exports } = await read({ kind: 'repo', modules: ['kit/components/Field.tsx'] });
+  const props = exports[0]?.signatures.at(-1) ?? [];
+  const optional = (name: string) => props.find((prop) => prop.name === name)?.optional;
+  assert.deepEqual(
+    ['label', 'size', 'value', 'note', 'onUpdateNote', 'onClear', 'children'].map(optional),
+    [false, true, true, true, true, true, true],
+  );
+  const size = props.find((prop) => prop.name === 'size');
+  assert.deepEqual([...(size?.type.literals ?? [])].sort(), ['lg', 'sm']);
+  assert.equal(props.find((prop) => prop.name === 'onPick')?.takes, '(at: number) => void');
 });
 
 test("the package's drawing reaches the back end through the compiler", async () => {

@@ -26,7 +26,8 @@ export function scssLookup(project: string, found: ProjectResolve): ScssLookup {
   return { paths: found.paths, loadPaths: nodeModulesFrom(project) };
 }
 
-function failureMessage(cause: unknown, path: string, workingDir: string): PartialMessage {
+/** A `ScssFailure`, or anything else thrown over `path`, as esbuild's message. */
+export function failureMessage(cause: unknown, path: string, workingDir: string): PartialMessage {
   const failure = cause as { message?: unknown; file?: unknown; line?: unknown; column?: unknown };
   const file = typeof failure.file === 'string' ? failure.file : path;
   const line = typeof failure.line === 'number' ? failure.line : 0;

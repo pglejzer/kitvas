@@ -24,7 +24,7 @@ export function renderTools() {
   const roots = [PLUGIN_ROOT];
   const styles = createSassPipeline({ roots });
   return {
-    bundler: createEsbuildBundler({ roots, jsxRuntime: JSX_RUNTIME, scss: styles.compileFile }),
+    bundler: createEsbuildBundler({ roots, jsxRuntime: JSX_RUNTIME, sass: styles }),
     styles,
     fs: createNodeBuildFs(),
     runtimeFiles: [JSX_RUNTIME],

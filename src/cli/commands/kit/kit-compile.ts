@@ -47,7 +47,7 @@ export async function compileView(
   return view;
 }
 
-/** The kit compiled by the road of its source: a Vue package, an `npm` or `repo` source, else a package copied. */
+/** The kit compiled by the road of its source: a Vue package or folder, an `npm` or `repo` source, else a package copied. */
 async function compiledView(
   deps: KitDeps,
   ctx: CommandContext,

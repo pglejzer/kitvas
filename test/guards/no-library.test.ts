@@ -34,7 +34,8 @@ const SCOPE = [
   'src/checks/adapters/reference',
   'src/checks/app/reference',
   'src/checks/app/reference-run.ts',
-  'src/kit/app/compile-vue.ts',
+  'src/kit/app/vue/compile-vue.ts',
+  'src/render/adapters/vue-files.ts',
   'src/render/adapters/vue-names.ts',
 ];
 

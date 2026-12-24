@@ -29,7 +29,7 @@ import {
   TABLE_WHY,
   writeKitFile,
 } from './fixtures.ts';
-import { vueCompiler } from './vue-fixtures.ts';
+import { vueCompiler } from './vue/vue-fixtures.ts';
 
 /** A project whose kit `ng` was compiled from `compiled`, and the compiler that did it. */
 async function compiledKit(
@@ -104,6 +104,11 @@ test('a kit that runs its package has no brief, and passing names what drew and 
   assert.equal(existsSync(join(kitDir(project), 'briefs')), false);
   const report = await briefKit(briefDeps(project, compiler, fresh(project)), KIT_ID);
   assert.deepEqual(report.passing, ['Button']);
+
+  const source = { type: 'code', path: 'src/ui', runs: 'vue' };
+  const folder = packageProject(packageKitJson({ components, source }));
+  const own = await briefKit(briefDeps(folder, fakeCompiler(), fresh(folder)), KIT_ID);
+  assert.deepEqual([own.briefs, own.passing], [[], ['Button']]);
 });
 
 test('seven open components of one file make two briefs', async () => {

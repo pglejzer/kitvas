@@ -16,6 +16,7 @@ export * from './project/public-env.ts';
 export * from './project/resolve.ts';
 export * from './project/tsconfig.ts';
 export * from './project/types-config.ts';
+export * from './project/vue-compiler.ts';
 export * from './settings/config.ts';
 export * from './settings/decision-warnings.ts';
 export * from './settings/decisions.ts';

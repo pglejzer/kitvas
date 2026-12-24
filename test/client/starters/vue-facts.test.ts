@@ -100,6 +100,16 @@ test('a component keeps the name its module exports it under, default and lower 
   );
 });
 
+test('a default export takes the name its module was given, before its own', () => {
+  const exports = { default: { name: 'Inner', render: setup } };
+  const from = 'C:/shop/src/ui/Tile.vue';
+  const { components } = factsOf([{ from, exports }], { [from]: 'Tile' });
+  assert.deepEqual(
+    components.map((one) => one.name),
+    ['Tile'],
+  );
+});
+
 test('a component with no name is left out with why', () => {
   assert.deepEqual(read({ default: { setup } }).skipped, [
     { name: 'default', why: 'it has no name' },

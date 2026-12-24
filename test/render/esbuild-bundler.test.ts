@@ -58,7 +58,7 @@ function tools(withScss = true) {
   const bundler = createEsbuildBundler({
     roots,
     jsxRuntime: JSX_RUNTIME,
-    ...(withScss ? { scss: styles.compileFile } : {}),
+    ...(withScss ? { sass: styles } : {}),
   });
   const close = async (): Promise<void> => {
     await bundler.dispose();

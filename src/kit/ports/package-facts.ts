@@ -7,7 +7,9 @@ export interface PackageFacts {
   read(request: {
     project: string;
     package: string;
-    /** The modules of the package to import. */
+    /** The modules to import: a package's specifiers, or absolute files with forward slashes. */
     modules: string[];
+    /** The name of the component a module exports by default, by module. */
+    names?: Record<string, string>;
   }): Promise<{ state: 'read'; facts: VueFacts } | { state: 'not-read'; why: string }>;
 }

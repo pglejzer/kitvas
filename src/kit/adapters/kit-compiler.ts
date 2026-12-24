@@ -13,6 +13,7 @@ import {
   type PackageSource,
   type Parsers,
   readsVue,
+  readVueFolder,
   vueModules,
   vueStyles,
   vueWords,
@@ -22,7 +23,10 @@ import {
   isRecord,
   KitvasError,
   loadDep,
+  loadVueCompiler,
   packageDirFrom,
+  pathTargets,
+  readProjectResolve,
   resolveDep,
 } from '../../shared/index.ts';
 import { dropFailed } from '../domain/compiled-entry.ts';
@@ -40,6 +44,9 @@ const PARSERS: Parsers = {
 
 /** A compiled view: `components/<Name>.tsx`. */
 const VIEW = /^components\/([^./]+)\.tsx$/;
+
+/** A `.vue` file that is no test and no story. */
+const OWN_VUE = /(?<!\.(?:spec|test|stories))\.vue$/;
 
 /** One installed package as text; nothing outside its folder is read. */
 function folderSource(dir: string, name: string, version: string): PackageSource {
@@ -193,6 +200,27 @@ export function createKitCompiler(): KitCompiler {
         styles: vueStyles(source),
         words: vueWords(source),
       };
+    },
+    async vueFolder(project, folder, kitFolder) {
+      const files = createProjectFiles(project);
+      const paths = files
+        .walk(folder, { skip: ['node_modules', '.*'], cap: Infinity })
+        .filter((path) => OWN_VUE.test(path))
+        .map((path) => posix.join(folder, path));
+      if (paths.length === 0) return undefined;
+      const compiler = await loadVueCompiler(project);
+      const { paths: patterns } = readProjectResolve(resolve(project), undefined);
+      return readVueFolder({
+        compiler,
+        project: resolve(project).split(sep).join('/'),
+        kitFolder,
+        paths,
+        read: (path) => {
+          const bytes = files.readBytes(path);
+          return bytes && new TextDecoder().decode(bytes);
+        },
+        aliased: (specifier) => pathTargets(patterns, specifier),
+      });
     },
     sheetFile(project, specifier) {
       const name = packageOf(specifier);

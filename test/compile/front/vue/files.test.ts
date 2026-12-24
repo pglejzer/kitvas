@@ -199,6 +199,52 @@ test('the application uses each plugin, a maker called, each default export unde
   );
 });
 
+test('a component of a folder runs its own file, its types from the kit, one asked for given to the application', () => {
+  const file = (name: string, asks: string[]) => ({
+    name,
+    path: `src/ui/${name}.vue`,
+    asks,
+    from: `../../src/ui/${name}.vue`,
+  });
+  const folder = [file('Tile', []), file('Shelf', ['Tile', 'Gone', 'Other']), file('Gone', [])];
+  // `Gone` did not run, and no file gives `Other`.
+  const components = ['Tile', 'Shelf'].map((name) =>
+    component(name, `C:/shop/src/ui/${name}.vue`, 'default'),
+  );
+  const source = { name: 'src/ui', version: '0.0.0' };
+  const files = vueFiles(source, facts({ components }), [], {}, folder);
+
+  assert.equal(
+    textOf(files, 'components/Tile.tsx'),
+    [
+      '// Compiled from `Tile` of src/ui/Tile.vue.',
+      "import Own from '../../src/ui/Tile.vue';",
+      "import type Types from '../generated/vue/src/ui/Tile.vue';",
+      "import { onReact } from 'kitvas-vue';",
+      "import './app';",
+      '',
+      'export const Tile = onReact<typeof Types, never, never>(Own as never);',
+      '',
+    ].join('\n'),
+  );
+  assert.equal(
+    textOf(files, 'components/app.ts'),
+    [
+      '// Compiled from src/ui: what an application gives the folder.',
+      "import component1 from '../../src/ui/Tile.vue';",
+      "import { app } from 'kitvas-vue';",
+      '',
+      "app.component('Tile', component1 as never);",
+      '',
+    ].join('\n'),
+  );
+
+  // The project's application registers it itself.
+  const use = { imports: [], consts: [], given: "(app) => app.component('tile', Own)" };
+  const own = vueFiles(source, facts({ components }), [use], {}, folder);
+  assert.doesNotMatch(textOf(own, 'components/app.ts') ?? '', /component1/);
+});
+
 test("the project's own uses replace every plugin, each import once", () => {
   const preset = 'import Preset from "C:/shop/src/preset";';
   const own = 'import { createAcme } from "acme-widgets";';

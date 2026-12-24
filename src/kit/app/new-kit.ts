@@ -22,20 +22,17 @@ import {
   compileInstalled,
   compileKit,
 } from './compile-kit.ts';
-import {
-  type CompileVueDeps,
-  compileVueKit,
-  readVuePackage,
-  type VueReport,
-} from './compile-vue.ts';
 import { EMPTY_TOKENS, type NewBase, packageBase, withBase } from './new-base.ts';
 import {
   checkFolder,
+  codeFolder,
   copyImages,
   type ImagePlan,
   resolveWrittenSource,
   type SkippedImage,
 } from './new-written-kit.ts';
+import { type CompileVueDeps, compileVueKit, type VueReport } from './vue/compile-vue.ts';
+import { type CodeSource, readVueSource } from './vue/vue-source.ts';
 
 export type NewKitDeps = {
   /** Both layers: an id taken by a built-in or a project kit is refused. */
@@ -206,21 +203,33 @@ export function newKit(deps: NewKitDeps, id: string, from: SourceFlag, root?: st
   return { id, path: join(deps.kitsDir, id), source, skipped: images?.skipped ?? [] };
 }
 
+/** The source `code:npm:<package>` or `code:<folder>` names. KIT_SOURCE_INVALID, KIT_PACKAGE_MISSING. */
+function vueSource(files: ProjectSetup, from: SourceFlag, root: string | undefined): CodeSource {
+  if (from.package) {
+    const { name, version } = installedPackage(files, from.value);
+    return { type: 'code', package: name, version, styles: [], urls: [] };
+  }
+  checkFolder(files, from.value);
+  return { ...codeFolder(from.value, root), runs: 'vue' };
+}
+
 /**
- * `kit new --from code:npm:<package>` of a Vue package: its kit, compiled at once; undefined for a
- * package that is not Vue's. Refuses as `newCompiledKit` does, a package whose modules could not be
- * read too (KIT_SOURCE_INVALID), before any file is written.
+ * `kit new --from code:npm:<package>` of a Vue package, or `code:<folder>` of a folder with `.vue`
+ * files (`root` as `newKit` takes it): its kit, compiled at once; undefined for any other package
+ * or folder. Refuses as `newCompiledKit` and `newKit` do, a source whose modules could not be read
+ * too (KIT_SOURCE_INVALID), before any file is written.
  */
 export async function newVueKit(
   deps: NewKitDeps & Omit<CompileVueDeps, 'projectFiles'> & { project: string },
   id: string,
   from: SourceFlag,
+  root?: string,
 ): Promise<(NewKit & { described: VueReport }) | undefined> {
   refuseId(deps, id);
-  const { name, version } = installedPackage(deps.files, from.value);
-  const read = await readVuePackage(deps, deps.project, name);
+  const source = vueSource(deps.files, from, root);
+  const read = await readVueSource(deps, deps.project, join(deps.kitsDir, id), source);
   if (read === undefined) return undefined;
-  const source: ProjectSource = { type: 'code', package: name, version, styles: [], urls: [] };
+  refuseOldTailwind(deps.files, read.from);
   writeSkeleton(deps, skeleton(id, source, deps.files), undefined);
   const described = await compileVueKit(
     { ...deps, projectFiles: () => deps.files },
@@ -268,6 +277,7 @@ export async function newCompiledKit(
         : deps.compiler.compile(project, pkg, values, drawn),
     describe: (...asked) => deps.compiler.describe(...asked),
     vue: (...asked) => deps.compiler.vue(...asked),
+    vueFolder: (...asked) => deps.compiler.vueFolder(...asked),
     sheetFile: (...asked) => deps.compiler.sheetFile(...asked),
   };
   const { kits, kitWriter, reference, files } = deps;

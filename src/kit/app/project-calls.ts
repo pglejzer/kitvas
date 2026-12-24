@@ -1,9 +1,10 @@
-// Use case: the calls the project's own code makes of a package, read from the source files under
-// its `src/` folder, to be made again: of its provider functions for the run of the package, and of
-// `use` for a kit's application.
+// Use case: the calls the project's own code makes, read from the source files under its `src/`
+// folder, to be made again: of a package's provider functions for the run of the package, of `use`
+// for a package's kit, and of all its application is given for a kit of its own components.
 
 import type { AppUse } from '../../compile/index.ts';
-import { appUses, providerCalls } from '../domain/provider-calls.ts';
+import { applicationUses, appUses } from '../domain/calls/app-calls.ts';
+import { providerCalls } from '../domain/calls/provider-calls.ts';
 import type { ProviderCall } from '../ports/package-reference.ts';
 import type { ProjectSetup } from '../ports/project-files.ts';
 
@@ -44,4 +45,12 @@ export function projectProviderCalls(
 /** What the project's own code gives its application from `pkg` with `use`. */
 export function projectAppUses(disk: SourceFiles, project: string, pkg: string): AppUse[] {
   return appUses(sourcesOf(disk, project), pkg);
+}
+
+/**
+ * All the project's application is given, in the first source file by path that calls `createApp`,
+ * each as something `use` takes.
+ */
+export function folderAppUses(files: SourceFiles, project: string): AppUse[] {
+  return applicationUses(sourcesOf(files, project));
 }

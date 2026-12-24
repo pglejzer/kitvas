@@ -20,22 +20,26 @@ const ENTRY = 'package-page.ts';
 /** The global function the bundle leaves in the page. */
 const CALL = 'kitvasRead';
 
+/** What reads a page: a function of a starter, with the `names` it takes after the modules. */
+type Reader = { starter: string; reader: string; names?: Record<string, string> | undefined };
+
 /** Every module as a namespace, and one global function that hands them to the starter's `reader`. */
-function entrySource(starter: string, reader: string, modules: string[]): string {
+function entrySource({ starter, reader, names }: Reader, modules: string[]): string {
   const listed = modules.map((from, at) => `{ from: ${JSON.stringify(from)}, exports: m${at} }`);
+  const named = names === undefined ? '' : `, ${JSON.stringify(names)}`;
   return [
     ...modules.map((from, at) => `import * as m${at} from ${JSON.stringify(from)};`),
     `import { ${reader} } from ${JSON.stringify(starter.split(sep).join('/'))};`,
-    `globalThis.${CALL} = () => ${reader}([${listed.join(', ')}]);`,
+    `globalThis.${CALL} = () => ${reader}([${listed.join(', ')}]${named});`,
     '',
   ].join('\n');
 }
 
-/** The script of a page that reads `modules` with the function `reader` of the starter `starter`. */
+/** The script of a page that reads `modules` as `reads` says. */
 export function bundlePage(
   deps: PackagePageDeps,
   project: string,
-  { starter, reader }: { starter: string; reader: string },
+  reads: Reader,
   modules: string[],
 ): Promise<BundleOutput> {
   const workingDir = referenceDir(project);
@@ -43,7 +47,10 @@ export function bundlePage(
   deps.makeDir(workingDir);
   return deps.bundler.bundle({
     workingDir,
-    entry: { name: ENTRY, source: entrySource(deps.starter(starter), reader, modules) },
+    entry: {
+      name: ENTRY,
+      source: entrySource({ ...reads, starter: deps.starter(reads.starter) }, modules),
+    },
     alias: {},
     project,
     // The real Vue answers here.

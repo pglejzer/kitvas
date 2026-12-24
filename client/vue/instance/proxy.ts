@@ -38,6 +38,9 @@ export function proxyOf(inst: Instance): ComponentPublicInstance {
     [inst.setupState, inst.data, inst.props, inst.ctx].find((state) => Object.hasOwn(state, key));
   const global = (key: string | symbol): boolean =>
     Object.hasOwn(inst.appContext.config.globalProperties, key);
+  /** The class names of the component's `<style module>` of this name. */
+  const sheet = (key: string | symbol): unknown =>
+    (inst.type as unknown as { __cssModules?: Values }).__cssModules?.[key as string];
 
   return new Proxy(inst.ctx, {
     get(_, key) {
@@ -47,12 +50,17 @@ export function proxyOf(inst: Instance): ComponentPublicInstance {
       const holder = holderOf(key);
       if (holder) return holder[name];
       if (Object.hasOwn(NAMED, key)) return NAMED[name]?.(inst);
+      if (sheet(key) !== undefined) return sheet(key);
       return global(key) ? inst.appContext.config.globalProperties[name] : undefined;
     },
     set(ctx, key, value) {
       const holder = [inst.setupState, inst.data].find((state) => Object.hasOwn(state, key));
       return Reflect.set(holder ?? ctx, key, value);
     },
-    has: (_, key) => holderOf(key) !== undefined || Object.hasOwn(NAMED, key) || global(key),
+    has: (_, key) =>
+      holderOf(key) !== undefined ||
+      Object.hasOwn(NAMED, key) ||
+      sheet(key) !== undefined ||
+      global(key),
   }) as unknown as ComponentPublicInstance;
 }

@@ -187,6 +187,7 @@ const irCompiler = (ir: Ir): KitCompiler => ({
     }),
   describe: () => Promise.resolve(undefined),
   vue: () => undefined,
+  vueFolder: () => Promise.resolve(undefined),
   sheetFile: (_project, specifier) => specifier,
 });
 

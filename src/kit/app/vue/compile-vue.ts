@@ -1,7 +1,7 @@
-// Use case: `kit compile` of a kit of an installed Vue package. Its components are files of the kit
-// that run the package's own code, one for each component the package offers, described from their
-// types as a folder of the project is and their examples tried in the catalog. Vue itself then
-// draws each example, and what it drew is that example's original.
+// Use case: `kit compile` of a kit of an installed Vue package or of a project's folder of `.vue`
+// files. Its components are files of the kit that run that code, one for each component it offers,
+// described from their types as a folder of the project is and their examples tried in the catalog.
+// Vue itself then draws each example, and what it drew is that example's original.
 
 import { join } from 'node:path';
 import {
@@ -12,11 +12,17 @@ import {
   type VueFacts,
   type VueWords,
   vueFiles,
-} from '../../compile/index.ts';
-import { KitvasError } from '../../shared/index.ts';
-import { fileOwner } from '../domain/compiled-entry.ts';
-import { exampleKey, parseKit, parseKitResolve, parseKitSource } from '../domain/contract.ts';
-import { GENERATED_ENTRY } from '../domain/generated-entry.ts';
+} from '../../../compile/index.ts';
+import { KitvasError } from '../../../shared/index.ts';
+import { fileOwner } from '../../domain/compiled-entry.ts';
+import {
+  exampleKey,
+  kitRoot,
+  parseKit,
+  parseKitResolve,
+  parseKitSource,
+} from '../../domain/contract.ts';
+import { GENERATED_ENTRY } from '../../domain/generated-entry.ts';
 import {
   joinedSheet,
   originalPath,
@@ -25,13 +31,13 @@ import {
   parseReference,
   REFERENCE_FILE,
   statesPath,
-} from '../domain/reference.ts';
-import type { DrawExamples } from '../ports/draw.ts';
-import type { KitFiles } from '../ports/kit-store.ts';
-import type { PackageFacts } from '../ports/package-facts.ts';
-import type { ProjectSetup } from '../ports/project-files.ts';
-import type { ReadProjectRoot } from '../ports/project-root.ts';
-import { type DescribedReport, openAfter, recordOf, writeDescribed } from './compile-described.ts';
+} from '../../domain/reference.ts';
+import type { DrawExamples } from '../../ports/draw.ts';
+import type { KitFiles } from '../../ports/kit-store.ts';
+import type { PackageFacts } from '../../ports/package-facts.ts';
+import type { ProjectSetup } from '../../ports/project-files.ts';
+import type { ReadProjectRoot } from '../../ports/project-root.ts';
+import { type DescribedReport, openAfter, recordOf, writeDescribed } from '../compile-described.ts';
 import {
   assertNames,
   COMPILED_LINE,
@@ -41,9 +47,10 @@ import {
   namedRecord,
   type ReferenceReport,
   referenceReport,
-} from './compile-kit.ts';
-import { type TrialReport, trialKit } from './compile-trial.ts';
-import { projectAppUses } from './project-calls.ts';
+} from '../compile-kit.ts';
+import { type TrialReport, trialKit } from '../compile-trial.ts';
+import { folderAppUses, projectAppUses } from '../project-calls.ts';
+import { NO_COMPONENT, readVueSource, refuse, type VueSource } from './vue-source.ts';
 
 export type CompileVueDeps = CompileKitDeps & {
   packageFacts: PackageFacts;
@@ -52,46 +59,16 @@ export type CompileVueDeps = CompileKitDeps & {
   projectFiles(project: string): ProjectSetup;
 };
 
-/** An installed Vue package and what its modules offer when they run. */
-export type VuePackage = {
-  source: { name: string; version: string };
-  /** The specifiers of its own sheets. */
-  styles: string[];
-  words: VueWords;
-  facts: VueFacts;
-};
-
 export type VueReport = DescribedReport & { trial: TrialReport; reference: ReferenceReport };
 
 /** The components the package's files give, by kit name, each with its plain defaults by prop. */
 type Offered = ReadonlyMap<string, Record<string, string | number | boolean>>;
 
-const refuse = (detail: string): KitvasError => new KitvasError('KIT_SOURCE_INVALID', { detail });
-
-const NO_COMPONENT = 'no module of the package exports a component.';
-
 /** A component of the kit: `components/<Name>.tsx`. */
 const VIEW = /^components\/([^./]+)\.tsx$/;
 
-/**
- * The installed package `pkg` as its modules run; undefined when it is no Vue package.
- * KIT_SOURCE_INVALID when the modules could not be run or offer no component.
- */
-export async function readVuePackage(
-  deps: Pick<CompileVueDeps, 'compiler' | 'packageFacts'>,
-  project: string,
-  pkg: string,
-): Promise<VuePackage | undefined> {
-  const found = deps.compiler.vue(project, pkg);
-  if (found === undefined) return undefined;
-  const { source, modules, styles, words } = found;
-  const answer = await deps.packageFacts.read({ project, package: pkg, modules });
-  if (answer.state === 'not-read') {
-    throw refuse(`the modules of ${pkg} could not be read: ${answer.why}`);
-  }
-  if (answer.facts.components.length === 0) throw refuse(NO_COMPONENT);
-  return { source, styles, words, facts: answer.facts };
-}
+/** The kit files that hold the types of a folder's `.vue` files: always written by kitvas. */
+const TYPES = 'generated/vue';
 
 /** Each component file with the component its first line names. */
 function offeredBy(files: { path: string; text: string }[], facts: VueFacts): Offered {
@@ -113,7 +90,7 @@ function offeredBy(files: { path: string; text: string }[], facts: VueFacts): Of
  */
 function functionsOf(
   files: { path: string; text: string }[],
-  { facts, words }: VuePackage,
+  { facts, words }: VueSource,
 ): Described['helpers'] {
   return facts.calls
     .filter(
@@ -133,9 +110,9 @@ function functionsOf(
 }
 
 /**
- * Writes the component files of the package into the kit, but none a person or an agent wrote (one
- * without the compiled line), and removes, in a whole compile, each compiled one the package no
- * longer gives. Answers the names removed.
+ * Writes the component files of the package, and a folder's types, into the kit, but none a person
+ * or an agent wrote (one without the compiled line), and removes, in a whole compile, each file of
+ * kitvas's own that is no longer given. Answers the names removed.
  */
 function writeFiles(
   { kits, kitWriter }: CompileKitDeps,
@@ -143,16 +120,19 @@ function writeFiles(
   given: { path: string; text: string }[],
   whole: boolean,
 ): Set<string> {
+  const isOwn = (path: string, text: string): boolean =>
+    path.startsWith(`${TYPES}/`) || text.startsWith(COMPILED_LINE);
   for (const { path, text } of given) {
     const current = kitWriter.readText(id, path);
-    if (current === text || current?.startsWith(COMPILED_LINE) === false) continue;
+    if (current === text || (current !== undefined && !isOwn(path, current))) continue;
     kitWriter.writeText(id, path, text);
   }
   const gone = new Set<string>();
   if (!whole) return gone;
   const paths = new Set(given.map((file) => file.path));
-  for (const [path, text] of Object.entries(kits.readTree?.(id, 'components') ?? {})) {
-    if (paths.has(path) || !text.startsWith(COMPILED_LINE)) continue;
+  const held = { ...kits.readTree?.(id, 'components'), ...kits.readTree?.(id, TYPES) };
+  for (const [path, text] of Object.entries(held)) {
+    if (paths.has(path) || !isOwn(path, text)) continue;
     kitWriter.remove(id, path);
     gone.add(fileOwner(path) ?? '');
   }
@@ -215,7 +195,7 @@ function described(
  */
 function asPackage(
   read: Described,
-  { source, facts, words }: VuePackage,
+  { from, facts, words }: VueSource,
   styles: string[],
   offered: Offered,
   functions: Described['helpers'],
@@ -227,7 +207,7 @@ function asPackage(
   });
   return {
     ...read,
-    source: { type: 'npm', package: source.name, version: source.version },
+    source: from,
     components: read.components
       .filter((one) => offered.has(one.name))
       .map((one) => ({
@@ -264,7 +244,7 @@ async function writeOriginals(
   { dir, kitJson }: KitFiles,
   id: string,
   at: { project: string; kitFolder: string },
-  { name, version }: VuePackage['source'],
+  { source: { name, version }, folder }: VueSource,
   taking: { has(name: string): boolean },
   whole: boolean,
 ): Promise<ReferenceReport> {
@@ -276,14 +256,19 @@ async function writeOriginals(
       .map((one) => one.name)
       .filter((one) => taking.has(one) && read(`components/${one}.tsx`)?.startsWith(COMPILED_LINE)),
   );
-  const { imports, files: sheets } = kit.runtime.styles;
-  // The page of an original has every sheet the kit's own page has.
+  const { imports, files: sheets, tailwind } = kit.runtime.styles;
+  // The page of an original has every sheet the kit's own page has, in its order.
+  const kitSheets = sheets.map((sheet) => `${at.kitFolder}/${sheet}`);
   const styles = [
     ...new Set([
+      ...(tailwind === undefined ? [] : [tailwind.entry]),
       ...imports.map((one) => compiler.sheetFile(at.project, one)),
-      ...sheets.map((sheet) => `${at.kitFolder}/${sheet}`),
+      ...kitSheets,
     ]),
   ];
+  // A path of kit.json never leaves the project: `kit verify` adds the sheets of a kit outside it.
+  const named =
+    kitRoot(kitJson) === undefined ? styles : styles.filter((one) => !kitSheets.includes(one));
   const examples = kit.components
     .filter((one) => compiled.has(one.name))
     .flatMap((one) =>
@@ -311,13 +296,17 @@ async function writeOriginals(
     run,
     { record: kitRecord, read },
   );
+  const placeOf = (component: string): { package: string } | { files: string[] } => {
+    const file = folder?.files.find((one) => one.name === component);
+    return file === undefined ? { package: name } : { files: [file.path] };
+  };
   const next = {
     ...kit,
-    source: { ...kit.source, styles },
+    source: { ...kit.source, styles: named },
     components: kit.components.map((one) => ({
       ...one,
       ...(compiled.has(one.name)
-        ? { project: { package: name, name: one.name, styles: [], scoped: false } }
+        ? { project: { ...placeOf(one.name), name: one.name, styles: [], scoped: false } }
         : {}),
       examples: !taking.has(one.name)
         ? one.examples
@@ -355,18 +344,18 @@ async function writeOriginals(
 }
 
 /**
- * Compiles the installed Vue package of kit `id`: its component files, kit.json with what their
- * types say and the examples that draw, and Vue's own drawing of each example. Undefined for a kit
- * of another source and for a package that is not Vue's. With `names` only the named components'
- * families are described, tried and drawn. `given` is the package when the caller read it already.
- * KIT_NOT_FOUND, KIT_COMPONENT_NOT_FOUND and KIT_SOURCE_INVALID for a package that could not be
- * read, before anything is written.
+ * Compiles the installed Vue package, or the folder of `.vue` files, of kit `id`: its component
+ * files, kit.json with what their types say and the examples that draw, and Vue's own drawing of
+ * each example. Undefined for a kit of another source and for a package that is not Vue's. With
+ * `names` only the named components' families are described, tried and drawn. `given` is the source
+ * when the caller read it already. KIT_NOT_FOUND, KIT_COMPONENT_NOT_FOUND and KIT_SOURCE_INVALID for
+ * a source that could not be read, before anything is written.
  */
 export async function compileVueKit(
   deps: CompileVueDeps,
   id: string,
   names: string[] | undefined,
-  given?: VuePackage,
+  given?: VueSource,
 ): Promise<VueReport | undefined> {
   const read = (): KitFiles => {
     const files = deps.kits.read(id);
@@ -377,18 +366,24 @@ export async function compileVueKit(
   const source = parseKitSource(files.kitJson, id);
   const { project, workspace } = files;
   if (project === undefined || workspace === undefined) return undefined;
-  if (source.type !== 'code' || source.package === undefined) return undefined;
-  const pkg = given ?? (await readVuePackage(deps, project, source.package));
-  if (pkg === undefined) return undefined;
+  if (source.type !== 'code') return undefined;
+  const pkg = given ?? (await readVueSource(deps, project, files.dir, source));
+  if (pkg === undefined) {
+    if (source.runs === undefined) return undefined;
+    throw refuse(`"${source.path}" holds no .vue file any more.`);
+  }
 
-  const { name, version } = pkg.source;
-  const uses = projectAppUses(deps.projectFiles(project), project, name);
-  const own = vueFiles(pkg.source, pkg.facts, uses, pkg.words);
+  const { folder } = pkg;
+  const disk = deps.projectFiles(project);
+  const uses = folder
+    ? folderAppUses(disk, project)
+    : projectAppUses(disk, project, pkg.source.name);
+  const own = vueFiles(pkg.source, pkg.facts, uses, pkg.words, folder?.files);
   const offered = offeredBy(own, pkg.facts);
   const all = [...offered.keys()].map((one) => ({ name: one }));
   if (names !== undefined) assertNames(all, id, names);
   const whole = names === undefined;
-  const gone = writeFiles(deps, id, own, whole);
+  const gone = writeFiles(deps, id, [...own, ...(folder?.types ?? [])], whole);
   const { components } = recordOf(files.kitJson);
   const persons = new Set(
     (Array.isArray(components) ? components : [])
@@ -413,7 +408,7 @@ export async function compileVueKit(
   const written = await writeDescribed(
     { ...deps, root: () => Promise.resolve(root) },
     { ...files, project, workspace },
-    { type: 'npm', package: name, version },
+    pkg.from,
     asPackage(types, pkg, imported ? [] : pkg.styles, offered, functionsOf(own, pkg), kitFolder),
     names,
     persons,
@@ -424,7 +419,7 @@ export async function compileVueKit(
     read(),
     id,
     { project, kitFolder },
-    pkg.source,
+    pkg,
     written.named?.taking ?? offered,
     whole,
   );

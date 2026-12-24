@@ -17,7 +17,7 @@ const wordsOf = ({ description }: Record<string, unknown>): string =>
   typeof description === 'string' ? summaryOf({ doc: description, tags: [] }) : '';
 
 /** `row-key` as `rowKey`, `update:modelValue` as `updateModelValue`. */
-const camel = (name: string): string =>
+export const camel = (name: string): string =>
   name.replace(/[-:]+(.)/g, (_, letter: string) => letter.toUpperCase());
 
 export function vueWords(source: PackageSource): VueWords {

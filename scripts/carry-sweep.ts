@@ -357,7 +357,7 @@ async function main(args: string[]): Promise<number> {
   const roots = defaultDepRoots();
   const jsxRuntime = join(PLUGIN_ROOT, 'client', 'jsx', 'jsx-dev-runtime.ts');
   const styles = createSassPipeline({ roots });
-  const bundler = createEsbuildBundler({ roots, jsxRuntime, scss: styles.compileFile });
+  const bundler = createEsbuildBundler({ roots, jsxRuntime, sass: styles });
   const utility = createTailwindCss();
   const compiler = createEsbuildCompiler(roots);
   const fs = createNodeBuildFs();

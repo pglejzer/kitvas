@@ -104,6 +104,7 @@ export const RUNTIME_FILES: readonly string[] = [
     'vue/bridge/given.ts',
     'vue/bridge/models.ts',
     'vue/bridge/nodes.ts',
+    'vue/bridge/on-hook.ts',
     'vue/bridge/on-react.ts',
     'vue/draw/attributes.ts',
     'vue/draw/builtins.ts',

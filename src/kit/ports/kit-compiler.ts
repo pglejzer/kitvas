@@ -1,7 +1,7 @@
 // The compiler as the kit module sees it (ADR 0112): an installed package of the project in, its
 // components as kit files out, each view checked, and those that do not parse left out.
 
-import type { Described, Drawn, VueWords } from '../../compile/index.ts';
+import type { Described, Drawn, VueFolder, VueWords } from '../../compile/index.ts';
 import type { DeclaredResolve } from '../../shared/index.ts';
 import type { KitCompiled } from '../domain/compiled-entry.ts';
 
@@ -48,6 +48,12 @@ export interface KitCompiler {
         words: VueWords;
       }
     | undefined;
+
+  /**
+   * The `.vue` files of a folder of the project; undefined when it holds none. `kitFolder`: the
+   * kit's folder from the project's root.
+   */
+  vueFolder(project: string, folder: string, kitFolder: string): Promise<VueFolder | undefined>;
 
   /**
    * The file a style import reaches, as `source.styles` names it (`node_modules/<package>/<path>`);
