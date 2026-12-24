@@ -303,7 +303,7 @@ test('a component whose required prop takes a function too is tried once with it
 
 /** The mark of `name` has a box. */
 const boxOf = (name: string): Drawing =>
-  drawing({ shown: true, clean: true, tags: { [name]: 'div' } });
+  drawing({ shown: true, clean: true, tags: { [name]: 'div' }, content: true });
 
 const CHOICE = unit('Choice', {
   props: [{ name: 'options', type: 'array' }],
@@ -348,6 +348,19 @@ test('a component that never shows a box keeps its first example and is tried on
   assert.equal(boxRound(kit, after, NOTHING).size, 0);
 });
 
+// Failed while an element of no size counted as a box: a group of choices with no choice.
+test('a component whose element has no size is tried once with what it does not require, and keeps the form that has one (Choice)', () => {
+  const kit = [CHOICE];
+  const trial = first(kit, { Choice: { ...boxOf('Choice'), content: false } });
+  const round = boxRound(kit, trial, NOTHING);
+  assert.deepEqual(codesOf(round, 'Choice'), ['<Choice options={["Options"]}>Choice</Choice>']);
+  const after = drawn(trial, round, () => boxOf('Choice'));
+  assert.equal(
+    chosenExamples(kit, after, NOTHING).get('Choice')?.code,
+    '<Choice options={["Options"]}>Choice</Choice>',
+  );
+});
+
 test('a component that shows a box, or that is open, is given no other form (Choice, Count)', () => {
   const kit = [CHOICE, COUNT];
   const rendered = drawing({
@@ -355,6 +368,7 @@ test('a component that shows a box, or that is open, is given no other form (Cho
     clean: true,
     classed: ['Count'],
     rendered: { Count: 'span' },
+    content: true,
   });
   assert.equal(
     boxRound(kit, first(kit, { Choice: boxOf('Choice'), Count: rendered }), NOTHING).size,

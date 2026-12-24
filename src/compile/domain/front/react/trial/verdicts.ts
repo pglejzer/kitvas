@@ -26,9 +26,12 @@ export const renderedOf = (drawing: Drawing, name: string): string | undefined =
   return made === undefined || made === '' || drawing.silent.includes(name) ? undefined : made;
 };
 
-/** `name` shows in a box: its mark has one, or something React made of it is in layout. A class may land on an element with none. */
+/**
+ * `name` shows in a box: the page shows something, and its mark is in layout or something React made
+ * of it is. A class may land on an element out of layout, and one in layout may have no size.
+ */
 export const hasBox = (drawing: Drawing, name: string): boolean =>
-  drawing.drawn.includes(name) || renderedOf(drawing, name) !== undefined;
+  drawing.content && (drawing.drawn.includes(name) || renderedOf(drawing, name) !== undefined);
 
 /**
  * One of the variants of `name` showed clean with something React made of it in layout: with no mark
@@ -138,7 +141,7 @@ const shownOn = (drawing: Drawing): string =>
  * words where React never mounted it, as what holds it may read it as data and spread its props on
  * an element of its own. Any other drew where the component landed;
  * where the page shows the words the variant names (`shows`); for one that makes no element HTML
- * renders in any variant and never landed, where React made such an element of it (a script, a
+ * renders and shows no text in any variant and never landed, where React made such an element of it (a script, a
  * style: all it draws) or it changed the page outside its boxes; for one
  * drawn by the server renderer, where its markup changed the page or gave `window` a key; where the
  * page fired a listener or an observer it gave it and that ran clean, which proves the wiring runs,
@@ -166,7 +169,9 @@ export function chosenVariants(
     );
     const injects =
       hostsOf(tried, c.name).every((tag) => UNRENDERED.has(tag)) &&
-      !tried.some((t) => landed(t.drawing, c.name));
+      !tried.some(
+        ({ drawing }) => landed(drawing, c.name) || renderedOf(drawing, c.name) !== undefined,
+      );
     const drew = (t: Tried): boolean => {
       const { drawing } = t;
       if (t.renders === true) {
