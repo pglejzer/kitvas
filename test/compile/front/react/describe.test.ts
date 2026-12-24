@@ -714,7 +714,6 @@ test('a prop whose type nothing declares is a union that says so, and is named o
   const component = byName(
     [
       widget('Count', [
-        // As the reader gives them: `any` fits a string, and `unknown` with no null is an object.
         prop('value', { optional: false, type: typeFacts({ unknown: true, kinds: ['object'] }) }),
         prop('step', { type: typeFacts({ unknown: true, kinds: ['string'] }), takes: 'any' }),
         prop('label', { type: TEXT }),

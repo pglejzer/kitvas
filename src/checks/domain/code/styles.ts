@@ -30,9 +30,10 @@ export const SIZE_KINDS = [
   {
     property: /^(?:margin|padding)(?:-[a-z-]+)?$|^(?:row-|column-)?gap$/,
     token: /space|spacing|gap|gutter/,
+    least: 4,
   },
-  { property: /^border(?:-[a-z-]+)?-radius$/, token: /radius|round|corner/ },
-  { property: /^font-size$/, token: /font-size|text-size|type-size/ },
+  { property: /^border(?:-[a-z-]+)?-radius$/, token: /radius|round|corner/, least: 1 },
+  { property: /^font-size$/, token: /font-size|text-size|type-size/, least: 3 },
 ] as const;
 
 const blank = (text: string): string => ' '.repeat(text.length);
@@ -149,7 +150,8 @@ export function styleFindings({ file, text, tokens, sizes }: StyleInput): RawFin
       }
 
       const kind = SIZE_KINDS.find((candidate) => candidate.property.test(property));
-      const scale = kind ? sizes.filter((size) => kind.token.test(size.name)) : [];
+      if (kind === undefined) continue;
+      const scale = sizes.filter((size) => kind.token.test(size.name));
       if (scale.length === 0) continue;
       for (const length of plain.matchAll(LENGTH)) {
         const px = Math.abs(toPx(Number(length[1]), length[2] ?? 'px'));
@@ -160,6 +162,7 @@ export function styleFindings({ file, text, tokens, sizes }: StyleInput): RawFin
             : best,
         );
         const exact = toPx(nearest.value, nearest.unit) === px;
+        if (!exact && scale.length < kind.least) continue;
         const params = { value: length[0], token: nearest.name };
         report(
           index + 1,
