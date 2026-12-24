@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
+import { EXAMPLE_ROOT } from '../../../../src/checks/domain/kit/previews.ts';
 import type {
   BrowserSession,
   Capture,
@@ -203,8 +204,8 @@ test('an example that rendered nothing, or failed, gives no rendering and says w
   assert.equal(failed.rendered, undefined);
 });
 
-/** A catalog page stand-in whose example is `body` inside `#root`, with a fixed panel's style. */
-function shotPage(dir: string, body: string): string {
+/** A catalog page stand-in whose example is `body` inside `#root`, `beside` it in the body, with a fixed panel's style. */
+function shotPage(dir: string, body: string, beside = ''): string {
   const file = join(dir, 'fixed.html');
   writeFileSync(
     file,
@@ -213,7 +214,7 @@ function shotPage(dir: string, body: string): string {
       '<html data-example="shown"><head><meta charset="utf-8"><style>',
       'body { margin: 0; background: #ffffff; }',
       '.panel { position: fixed; left: 20px; top: 30px; width: 120px; height: 60px; background: #0f7a52; }',
-      `</style></head><body><div id="root">${body}</div></body></html>`,
+      `</style></head><body><div id="root">${body}</div>${beside}</body></html>`,
     ].join('\n'),
   );
   return file;
@@ -224,7 +225,7 @@ const batch = (page: string, out: string): ShotBatch => ({
   width: 240,
   height: 480,
   scale: 1,
-  shots: [{ search: '', target: '#root > *', reach: false, out }],
+  shots: [{ search: '', target: EXAMPLE_ROOT, reach: false, out }],
 });
 
 test('an example whose own box is empty is shot by what it drew: a part fixed to the window', {
@@ -239,6 +240,30 @@ test('an example whose own box is empty is shot by what it drew: a part fixed to
   const [report] = await shoot(batch(page, out));
   assert.deepEqual(report, { state: 'written', width: 120, height: 60, backdrop: '#ffffff' });
   assert.ok(existsSync(out));
+});
+
+test('an example that draws beside the root, as a dialog does, is shot there, past what is hidden', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const shoot = session?.shoot;
+  if (shoot === undefined) return t.skip(NO_BROWSER);
+  const dir = tempDir('kitvas-shoot-');
+  const hidden = '<p style="visibility: hidden">Closed</p>';
+  const page = shotPage(dir, '', `${hidden}<div><div class="panel"></div></div>`);
+  const [report] = await shoot(batch(page, join(dir, 'previews', 'beside.png')));
+  assert.deepEqual(report, { state: 'written', width: 120, height: 60, backdrop: '#ffffff' });
+});
+
+test('styles a provider writes before its component are not the example', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const shoot = session?.shoot;
+  if (shoot === undefined) return t.skip(NO_BROWSER);
+  const dir = tempDir('kitvas-shoot-');
+  const body =
+    '<style>p { margin: 0; }</style><p style="width: 80px; height: 20px"></p><p>Next</p>';
+  const [report] = await shoot(batch(shotPage(dir, body), join(dir, 'previews', 'styled.png')));
+  assert.deepEqual(report, { state: 'written', width: 80, height: 20, backdrop: '#ffffff' });
 });
 
 test('an example that draws nothing at all still fails, and says it rendered no element', {

@@ -37,7 +37,7 @@ test('previews are fresh only for this kit, this format and the catalog key a bu
 
 test('the shot of an example that draws a fixed part changed, so older previews are made again', () => {
   // Format 2 was shot with a box that was empty for such an example (plan 36, the box by what it drew).
-  assert.ok(PREVIEWS_FORMAT >= 3);
+  assert.ok(PREVIEWS_FORMAT >= 4);
   assert.equal(previewsFresh(stamp({ format: 2 }), 'kitvas-ui', KEY), false);
 });
 

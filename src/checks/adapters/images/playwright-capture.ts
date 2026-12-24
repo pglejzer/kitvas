@@ -5,6 +5,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { ownPath, pageAddress } from '../../../shared/index.ts';
+import { EXAMPLE_ROOT } from '../../domain/kit/previews.ts';
 import type { Capture, CaptureReport } from '../../ports/browser.ts';
 import { answerFromDisk, buildOf, openPage } from '../browser/disk-pages.ts';
 import { settle } from '../browser/settle.ts';
@@ -55,7 +56,7 @@ async function shoot(
       errors.push(mark === 'failed' ? SAY.failed : SAY.unmarked);
       return undefined;
     }
-    const root = page.locator('#root > *').first();
+    const root = page.locator(EXAMPLE_ROOT).first();
     const box = (await root.count()) > 0 ? await root.boundingBox() : null;
     if (box === null) {
       errors.push(SAY.empty);
