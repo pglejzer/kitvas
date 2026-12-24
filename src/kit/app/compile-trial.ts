@@ -1,8 +1,8 @@
 // Use case: the trial of `kit compile` for an `npm` or `repo` kit. The examples read from the types
 // are drawn in the kit's catalog round after round, by the compiler's rules (`nextRound`), and
 // kit.json is written with what drew: a page provider when the kit has none, each component's
-// example, and the page sheet with the system's fonts when the page of an example kit.json ends with
-// has no font and the kit no base.
+// example, the tokens the pages hold when the kit has none, and the page sheet when the page of an
+// example kit.json ends with has no font and the kit no base.
 // After a compile with names only what takes part is drawn and written, and no provider is tried and
 // no sheet written.
 
@@ -42,7 +42,7 @@ import type { KitWriter } from '../ports/kit-writer.ts';
 import { lifted, type Named, recordOf } from './compile-described.ts';
 import { syncGeneratedEntry } from './generated.ts';
 import { loadKit } from './load-kit.ts';
-import { PAGE } from './new-base.ts';
+import { type BaseFiles, drawnBase, EMPTY_TOKENS, PAGE } from './new-base.ts';
 
 export type TrialReport = {
   /** False when no browser opened: nothing was tried and kit.json is as the compile wrote it. */
@@ -58,10 +58,12 @@ export type TrialReport = {
   /** The components whose category was `display` with the place open, and what they drew now names one. */
   categorised: string[];
   /**
-   * `kept`: the page has a font or the kit a base; `system`: the trial wrote the page sheet with the
-   * system's fonts; `none`: no browser. Always `kept` with names.
+   * `kept`: the page has a font or the kit a base; `system`: the trial wrote the page sheet, with
+   * the font of the theme it read or else the system's; `none`: no browser. Always `kept` with names.
    */
   base: 'kept' | 'system' | 'none';
+  /** How many tokens the kit, which had none, took from the pages. */
+  tokens: number;
 };
 
 const NO_BROWSER: TrialReport = {
@@ -72,6 +74,7 @@ const NO_BROWSER: TrialReport = {
   open: [],
   categorised: [],
   base: 'none',
+  tokens: 0,
 };
 
 /** What an example the catalog did not draw (its code does not parse) counts as. */
@@ -160,6 +163,8 @@ export async function trialKit(
   const categories = new Map<string, string>();
   /** The entries a write puts back as kit.json held them, by name. */
   const restored = new Map<string, unknown>();
+  /** The map of the tokens read from the pages, for the last write. */
+  let cssVars: BaseFiles['cssVars'] | undefined;
 
   /** kit.json with these providers and style files, and each named component's examples replaced. */
   const write = (
@@ -178,6 +183,7 @@ export async function trialKit(
       ...raw,
       ...(offered.length === 0 ? {} : { helpers: [...helpers, ...offered] }),
       runtime: { ...runtime, providers, styles: { ...styles, files: styleFiles } },
+      ...(cssVars === undefined ? {} : { tokens: { ...recordOf(raw.tokens), cssVars } }),
       components: entries.map((one) => {
         const name = String(recordOf(one).name);
         if (!taking.has(name)) return one;
@@ -451,7 +457,18 @@ export async function trialKit(
       [...trial.values()].some((all) =>
         all.some((t) => codes.has(t.example.code) && fontless.has(t.drawing)),
       );
-    if (system) deps.kitWriter.writeText(id, PAGE, pageSheet(undefined));
+    // A kit with no token takes those of the theme its pages hold.
+    const theme =
+      named === undefined && deps.kitWriter.readText(id, EMPTY_TOKENS.path) === EMPTY_TOKENS.text
+        ? drawnBase(
+            drawn.filter((one) => one.shown).map((one) => one.root),
+            components.map((one) => one.name),
+          )
+        : undefined;
+    cssVars = theme?.cssVars;
+    for (const { path, text } of theme?.files ?? [{ path: PAGE, text: pageSheet(undefined) }]) {
+      if (path !== PAGE || system) deps.kitWriter.writeText(id, path, text);
+    }
     write(
       providers,
       examples,
@@ -467,6 +484,7 @@ export async function trialKit(
       open,
       categorised: [...categories.keys()],
       base: system ? 'system' : 'kept',
+      tokens: theme?.count ?? 0,
     };
   } finally {
     await session.close();

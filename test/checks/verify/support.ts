@@ -273,6 +273,7 @@ export const report = (over: Partial<InspectReport> = {}): InspectReport => ({
   // No visible text, unless a test says otherwise.
   text: '',
   fonts: {},
+  root: [],
   ...over,
 });
 

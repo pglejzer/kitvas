@@ -1,9 +1,10 @@
 // Step `render`: every example of the built catalog shows in the browser without an error, and in
 // a written kit every component puts the element id kitvas hands it on the page (W10). The page
-// draws the first family of each font token: one that is neither loaded nor installed falls back
-// to another font in every draft. Each page is opened with the class probe: a component takes a
-// class when one shown example that writes it shows its class on the page. A few examples are open
-// at once (`Pages`); their reports are read in the catalog's order.
+// draws the first family of each font token, unless an operating system ships it: one that is
+// neither loaded nor installed falls back to another font in every draft. Each page is opened with
+// the class probe: a component takes a class when one shown example that writes it shows its class
+// on the page. A few examples are open at once (`Pages`); their reports are read in the catalog's
+// order.
 
 import type { FlatToken } from '../../../kit/index.ts';
 import { type Bundler, type CatalogReport, exampleMarkOf } from '../../../render/index.ts';
@@ -69,12 +70,30 @@ export type RenderResult = StepResult & { takesClass?: string[]; dropsClass?: st
 const writes = (code: string, name: string): boolean =>
   new RegExp(`<${name}(?![\\w$.])`).test(code);
 
-/** The first family of each font token, with the token's path. */
-function firstFamilies(tokens: readonly FlatToken[]): { token: string; family: string }[] {
+/**
+ * The families an operating system ships and the generic ones, in lower case: a stack lists those of
+ * several systems, and no machine has them all.
+ */
+const SYSTEM_FAMILIES = new Set([
+  ...['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'math', 'emoji', 'fangsong'],
+  ...['system-ui', 'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded'],
+  ...['-apple-system', 'blinkmacsystemfont', 'segoe ui', 'helvetica neue', 'helvetica', 'arial'],
+  ...['pingfang sc', 'hiragino sans gb', 'microsoft yahei', 'ubuntu', 'cantarell', 'oxygen'],
+  ...['sfmono-regular', 'sf mono', 'menlo', 'monaco', 'consolas', 'liberation mono'],
+  ...['courier new', 'courier', 'georgia', 'times new roman', 'times', 'tahoma', 'verdana'],
+  ...['apple color emoji', 'segoe ui emoji', 'segoe ui symbol', 'noto color emoji'],
+]);
+
+/**
+ * The first family of each font token, with the token's path. A stack that opens with a system's
+ * font is meant to look like the system it is on, so it is not judged.
+ */
+function judgedFamilies(tokens: readonly FlatToken[]): { token: string; family: string }[] {
   return tokens.flatMap((token) => {
     if (token.type !== 'fontFamily') return [];
     const [family] = [token.value].flat();
-    return family === undefined ? [] : [{ token: token.path.join('.'), family }];
+    if (family === undefined || SYSTEM_FAMILIES.has(family.toLowerCase())) return [];
+    return [{ token: token.path.join('.'), family }];
   });
 }
 
@@ -113,7 +132,7 @@ export async function renderStep(input: RenderInput): Promise<RenderResult> {
   // The base is the page's, so one example that lacks it speaks for the kit.
   const lacks = { margin: false, font: false };
   // The fonts are the page's too: the first example's page is asked about each family once.
-  const fonts = firstFamilies(input.tokens);
+  const fonts = judgedFamilies(input.tokens);
   const pages = await eachPage(build.shown, input, async (key, index) => ({
     key,
     report: await inspect({

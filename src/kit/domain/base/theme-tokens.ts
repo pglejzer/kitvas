@@ -7,7 +7,7 @@ import { type TypedValue, typedValue } from './value-types.ts';
 export type ThemeBase = {
   /** A DTCG token file: groups with their `$type`, the tokens under them. */
   tokens: Record<string, Record<string, unknown>>;
-  /** Token path with dots -> the custom property it follows. */
+  /** Token path with dots -> the custom property it follows; none for one of bare channels. */
   map: Record<string, string>;
   /** What every property of the sheet starts with, up to a dash: `--ui-sys-`. */
   prefix: string;
@@ -74,14 +74,15 @@ export function themeBase(properties: ThemeProperty[]): ThemeBase {
   const families = new Map<string, string[]>();
   const firsts = new Set<string>();
   const weights = new Set<number>();
-  for (const { name, value } of properties) {
+  for (const { name, value, channels } of properties) {
     const typed = typedValue(name, value);
     if (typed === undefined) continue;
     const group = groupOf(name, typed);
     const key = name.slice(prefix.length);
     tokens[group] ??= { $type: typed.type };
     tokens[group][key] = { $value: typed.value };
-    map[`${group}.${key}`] = name;
+    // A `var()` of bare channels is no colour, so such a token stands on its own value.
+    if (!channels) map[`${group}.${key}`] = name;
     if (typed.type === 'fontWeight') weights.add(typed.value);
     if (typed.type === 'fontFamily') {
       firsts.add(typed.value[0] ?? '');
@@ -95,7 +96,8 @@ export function themeBase(properties: ThemeProperty[]): ThemeBase {
     tokens,
     map,
     prefix,
-    count: Object.keys(map).length,
+    // Each group holds its `$type` beside its tokens.
+    count: Object.values(tokens).reduce((sum, group) => sum + Object.keys(group).length - 1, 0),
     page: pageSheet(commonest?.[0]),
     fonts: { families: [...firsts].filter(Boolean), weights: [...weights] },
   };

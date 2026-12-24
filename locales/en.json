@@ -75,6 +75,7 @@
   "kits.compile.trialSkipped": "The examples were not tried in a browser: none was found. Run \"kitvas browser install\", then compile again.",
   "kits.compile.trialProvider": "Every example is drawn inside {name}: without it they did not draw.",
   "kits.compile.trialDrawn": "{drawn} component(s) have an example that draws, tried in {rounds} round(s) after the first.",
+  "kits.compile.trialTokens": "{count} design token(s) read from the pages of the examples.",
   "kits.compile.trialOpen": "No example of these drew, so each keeps the one read from the types: {names}.",
   "kits.brief.ok": "Wrote {count} brief(s) for kit \"{id}\":",
   "kits.brief.line": "{path}: {names} ({members} member(s))",

@@ -21,7 +21,7 @@ import { drawnFonts } from './font-draws.ts';
 import type { KeptPages } from './kept-pages.ts';
 import { watchBase } from './playwright-base.ts';
 import { readPainted } from './playwright-painted.ts';
-import { readVars } from './playwright-vars.ts';
+import { readRootProperties, readVars } from './playwright-vars.ts';
 import { prepare } from './prepare.ts';
 import { settle } from './settle.ts';
 
@@ -261,6 +261,7 @@ type ReadAll = Pick<
   | 'text'
   | 'unresolved'
   | 'lightness'
+  | 'root'
 > & {
   react: ReactRead;
   vars: ReturnType<typeof readVars> | null;
@@ -330,6 +331,7 @@ export async function inspectPage(
     easings: Object.fromEntries(vars.map((name) => [name, null])),
     base: { margin: true, font: true },
     fonts: {},
+    root: [],
   };
   return kept.use(
     // Warm pages and fresh pages of one build never mix.
@@ -406,6 +408,7 @@ export async function inspectPage(
           classes: ${classes === undefined ? '[]' : `(${readClasses})(${JSON.stringify(classes)})`},
           matched: ${matches === undefined ? '[]' : `(${readMatched})(${JSON.stringify(matches)})`},
           vars: ${vars.length > 0 ? `(${readVars})(${JSON.stringify(vars)})` : 'null'},
+          root: ${input.root ? `(${readRootProperties})()` : '[]'},
         })`);
         report.example = read.example;
         report.tags = read.tags;
@@ -423,6 +426,7 @@ export async function inspectPage(
         report.text = read.text;
         report.unresolved = read.unresolved;
         report.lightness = read.lightness;
+        report.root = read.root;
         report.classes = read.classes;
         report.matched = read.matched;
         if (counts) report.counts = await readCounts(page, '#root');

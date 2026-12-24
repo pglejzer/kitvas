@@ -1,6 +1,67 @@
-// The custom properties `kit verify` reads on a catalog page (`BrowserSession.inspect`).
+// The custom properties `kit verify` and the trial of `kit compile` read on a catalog page
+// (`BrowserSession.inspect`).
 
 import type { InspectReport } from '../../ports/browser.ts';
+
+/**
+ * Runs in the page: the custom properties the page's root holds, whatever put them there (a static
+ * sheet, a layer, a sheet written at run time). A property counts when a rule declares it whose
+ * selector matches `html` or `body` and not the `head`, so a reset for every element does not. The
+ * value is the body's computed one, with each `var()` in it resolved. One that some rule reads as a
+ * colour's channels (`rgb(var(--x), 0.5)`) gives that colour. The kit's own `--kit-` names and
+ * names with an escaped character are left out.
+ */
+export function readRootProperties(): InspectReport['root'] {
+  const names = new Set<string>();
+  /** Each property read as channels to the colour function that reads it. */
+  const calls = new Map<string, string>();
+  const onRoot = (selector: string): boolean => {
+    try {
+      return (
+        (document.documentElement.matches(selector) || document.body.matches(selector)) &&
+        !document.head.matches(selector)
+      );
+    } catch {
+      // A selector the browser refuses matches nothing.
+      return false;
+    }
+  };
+  const read = (rules: CSSRuleList): void => {
+    for (const rule of Array.from(rules)) {
+      if ('selectorText' in rule && 'style' in rule) {
+        // The text holds the rules nested in this one too; those are never for the root alone.
+        const { selectorText, style, cssText } = rule as CSSStyleRule;
+        for (const [, call = '', name = ''] of cssText.matchAll(
+          /\b(rgb|hsl)a?\(\s*var\(\s*(--[\w-]+)\s*\)/g,
+        )) {
+          calls.set(name, call);
+        }
+        if (!onRoot(selectorText)) continue;
+        for (const name of Array.from(style)) {
+          if (/^--(?!kit-)[\w-]+$/.test(name)) names.add(name);
+        }
+      } else if ('cssRules' in rule) {
+        read(rule.cssRules as CSSRuleList);
+      }
+    }
+  };
+  for (const sheet of Array.from(document.styleSheets)) {
+    try {
+      read(sheet.cssRules);
+    } catch {
+      // A sheet of another origin cannot be read.
+    }
+  }
+  const style = getComputedStyle(document.body);
+  return [...names].flatMap((name): InspectReport['root'] => {
+    const value = style.getPropertyValue(name).trim();
+    if (value === '') return [];
+    const color = `${calls.get(name)}(${value})`;
+    return calls.has(name) && CSS.supports('color', color)
+      ? [{ name, value: color, channels: true }]
+      : [{ name, value }];
+  });
+}
 
 /**
  * Runs in the page: each variable's computed value inside the kit's providers (the first element

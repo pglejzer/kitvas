@@ -1,0 +1,113 @@
+// `inspectPage` asked for the custom properties the page's root holds (`Inspect.root`), on one page
+// for each way a package puts them there: a static sheet, layers with bare colour channels, a sheet
+// its code writes. The packages are invented. Skips without a browser.
+
+import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { keepPages } from '../../../../src/checks/adapters/browser/kept-pages.ts';
+import { CANDIDATES } from '../../../../src/checks/adapters/browser/playwright-browser.ts';
+import { inspectPage } from '../../../../src/checks/adapters/browser/playwright-inspect.ts';
+import type { Inspect, InspectReport } from '../../../../src/checks/ports/browser.ts';
+import { loadDep, PLUGIN_ROOT } from '../../../../src/shared/index.ts';
+import { tempDir } from '../../../helpers/tmp.ts';
+import { NO_BROWSER } from '../site.ts';
+
+const TEST_MS = 120_000;
+
+type Playwright = typeof import('playwright-core');
+type PlaywrightBrowser = import('playwright-core').Browser;
+
+let browser: PlaywrightBrowser | undefined;
+
+before(async () => {
+  const { chromium } = await loadDep<Playwright>('playwright-core', [PLUGIN_ROOT]);
+  for (const { channel } of CANDIDATES) {
+    try {
+      browser = await chromium.launch(channel ? { channel, headless: true } : { headless: true });
+      return;
+    } catch {
+      // Not on this machine: try the next one.
+    }
+  }
+});
+
+after(async () => {
+  await browser?.close();
+});
+
+/** What the root of a page with `head` holds, asked for unless `asked` says otherwise. */
+async function rootOf(head: string, asked = true): Promise<InspectReport['root']> {
+  const page = join(tempDir('kitvas-inspect-root-'), 'example.html');
+  writeFileSync(
+    page,
+    `<!doctype html><html data-example="shown"><head>${head}</head><body><div id="root"><p class="card">Card words</p></div></body></html>`,
+  );
+  const look: Inspect = {
+    page,
+    search: '?example=Card.1',
+    width: 1280,
+    height: 800,
+    vars: [],
+    fonts: [],
+    ...(asked ? { root: true } : {}),
+  };
+  const report = await inspectPage(browser as PlaywrightBrowser, keepPages(), look, '');
+  return report.root;
+}
+
+const STATIC = `<style>
+:root { --acme-blue: #0b57d0; --acme-primary: var(--acme-blue); --acme-lost: var(--acme-none); --kit-ink: #111111; }
+html, .panel { --acme-gap: 8px; }
+*, ::before { --acme-reset: 0px; }
+.card { --acme-card-pad: 4px; color: var(--acme-primary); }
+.card { & { --acme-nested: 1px; } }
+</style>`;
+
+test('a static sheet: what a rule for the root alone declares, each var() resolved', {
+  timeout: TEST_MS,
+}, async (t) => {
+  if (browser === undefined) return t.skip(NO_BROWSER);
+  // Left out: a property that computes to nothing, the kit's own names, a reset for every element,
+  // a component's rule and one nested in it.
+  assert.deepEqual(await rootOf(STATIC), [
+    { name: '--acme-blue', value: '#0b57d0' },
+    { name: '--acme-primary', value: '#0b57d0' },
+    { name: '--acme-gap', value: '8px' },
+  ]);
+  assert.deepEqual(await rootOf(STATIC, false), []);
+});
+
+test('layers: a property some rule reads as channels comes back as the colour it makes', {
+  timeout: TEST_MS,
+}, async (t) => {
+  if (browser === undefined) return t.skip(NO_BROWSER);
+  const root = await rootOf(`<style>
+@layer theme, parts;
+@layer theme { @media all { :root { --acme-tone: 24, 103, 192; --acme-surface: 0 0% 100%; --acme-count: 3; } } }
+@layer parts { .card { color: rgba(var(--acme-tone), 0.8); background: hsl(var(--acme-surface)); border-color: rgb(var(--acme-count)); } }
+</style>`);
+  assert.deepEqual(root, [
+    { name: '--acme-tone', value: 'rgb(24, 103, 192)', channels: true },
+    { name: '--acme-surface', value: 'hsl(0 0% 100%)', channels: true },
+    // Read as channels and no colour: its own value.
+    { name: '--acme-count', value: '3' },
+  ]);
+});
+
+test('a sheet written at run time, by its text or rule by rule', {
+  timeout: TEST_MS,
+}, async (t) => {
+  if (browser === undefined) return t.skip(NO_BROWSER);
+  const root = await rootOf(`<script>
+const sheet = document.createElement('style');
+sheet.textContent = 'body { --acme-ink: #111111; }';
+document.head.append(sheet);
+sheet.sheet.insertRule(':root { --acme-round: 6px; }', 1);
+</script>`);
+  assert.deepEqual(root, [
+    { name: '--acme-ink', value: '#111111' },
+    { name: '--acme-round', value: '6px' },
+  ]);
+});

@@ -190,6 +190,7 @@ export function drawing(answer: (page: Page) => Partial<DrawnExample> = () => ({
             unresolved: 0,
             lightness: 1,
             deprecations: [],
+            root: [],
             ...given,
           };
         });

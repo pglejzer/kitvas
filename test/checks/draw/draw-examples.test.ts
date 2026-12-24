@@ -132,6 +132,7 @@ test('each page is read as a drawing: errors, failed requests, shown, tags by na
       unresolved: 2,
       lightness: 1,
       deprecations: [],
+      root: [],
     },
     {
       key: 'Icon.1',
@@ -157,6 +158,7 @@ test('each page is read as a drawing: errors, failed requests, shown, tags by na
       unresolved: 0,
       lightness: 1,
       deprecations: [],
+      root: [],
     },
   ]);
   assert.deepEqual([browser.opened, browser.closed], [1, 1]);
@@ -315,6 +317,29 @@ test("every page is opened with the class probe on every kit name's mark of its 
   );
 });
 
+test('a draw of every example reads what the root of each fresh page holds; a draw of some keys does not ask', async () => {
+  const root = [{ name: '--acme-ink', value: '#111111' }];
+  const browser = fakeBrowser({ '?example=Button.1': { root } });
+  const project = tempDir('kitvas-draw-');
+  const drawn = await drawOnce(twoExamples(), browser, project, undefined);
+  assert.deepEqual(
+    drawn?.map((one) => one.root),
+    [root, []],
+  );
+  await drawOnce(twoExamples(), browser, project, ['Icon.1']);
+  assert.deepEqual(
+    browser.asked.map((asked) => [asked.search, asked.warm !== undefined, asked.root]),
+    [
+      ['?example=Button.1', true, undefined],
+      ['?example=Button.1', false, true],
+      ['?example=Icon.1', true, undefined],
+      ['?example=Icon.1', false, true],
+      ['?example=Icon.1', true, undefined],
+      ['?example=Icon.1', false, undefined],
+    ],
+  );
+});
+
 test("the page's visible text reaches the drawing as the report reads it", async () => {
   const browser = fakeBrowser({
     '?example=Button.1': { text: 'Fold words Open fold' },
@@ -362,6 +387,7 @@ test('a clean page is clean; only the keys asked for are opened', async () => {
       unresolved: 0,
       lightness: 1,
       deprecations: [],
+      root: [],
     },
   ]);
   // Shown on the page kept loaded, so drawn again on a fresh one.
@@ -478,6 +504,7 @@ test('an example the catalog left out because it does not parse is not shown, it
       unresolved: 0,
       lightness: 1,
       deprecations: [],
+      root: [],
     },
   ]);
   assert.deepEqual(browser.asked, []);

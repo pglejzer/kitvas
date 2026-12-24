@@ -3,10 +3,10 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { tokensStep } from '../../../src/checks/app/verify/tokens.ts';
-import type { Inspect, InspectReport } from '../../../src/checks/index.ts';
-import type { FlatToken, LoadedKit } from '../../../src/kit/index.ts';
-import { acmeLoaded, catalog, report } from './support.ts';
+import { tokensStep } from '../../../../src/checks/app/verify/tokens.ts';
+import type { Inspect, InspectReport } from '../../../../src/checks/index.ts';
+import type { FlatToken, LoadedKit } from '../../../../src/kit/index.ts';
+import { acmeLoaded, catalog, report } from '../support.ts';
 
 const PAGE = catalog().path;
 const BUILD = catalog({ shown: ['Button.1', 'Button.2'] });

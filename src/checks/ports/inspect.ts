@@ -1,7 +1,7 @@
 // A look at one example page of a kit's catalog (`BrowserSession.inspect`) and what it reports.
 
 import type { Act } from '../../compile/index.ts';
-import type { SwapRole } from '../../kit/index.ts';
+import type { SwapRole, ThemeProperty } from '../../kit/index.ts';
 import type { StyleCounts } from '../domain/scan/style-counts.ts';
 
 /** A colour the page should paint no more in its role; what stands in `except` (a selector) may. */
@@ -45,6 +45,8 @@ export type Inspect = {
   matches?: readonly string[];
   /** Given, an empty list too: `InspectReport.stays` for these colours, `images` and `lowContrast`. */
   painted?: readonly PaintedColor[];
+  /** Read the custom properties the page's root holds (`InspectReport.root`). */
+  root?: true;
 };
 
 export type InspectReport = {
@@ -166,8 +168,13 @@ export type InspectReport = {
    */
   base: { margin: boolean; font: boolean };
   /**
-   * Each asked family: whether the page draws it (a face it loaded or one installed on the machine,
-   * and a generic family always). One that could not be read counts as drawn.
+   * Each asked family: whether the page draws it (a face it loaded or one installed on the
+   * machine). One that could not be read counts as drawn.
    */
   fonts: Record<string, boolean>;
+  /**
+   * With `Inspect.root`, the custom properties a rule for the page's root alone declares, each with
+   * its computed value on the body, once each in the order of the sheets; else empty.
+   */
+  root: ThemeProperty[];
 };

@@ -130,7 +130,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0123](0123-a-copy-draws-what-the-package-s-code-changes-once-drawn.md) | A copy draws what the package's code changes once drawn: a moved element, and a mark on a part's inner element inside its parent | 2026-12-03 | accepted |
 | [0124](0124-a-compiled-copy-carries-its-package-s-own-class-code.md) | A compiled copy carries its package's own class code | 2026-12-03 | accepted, changed in part by ADR 0141 |
 | [0125](0125-carried-copies-find-their-parent-their-parts-and-their-element.md) | Carried copies find their parent, their parts and their element as the framework links them | 2026-12-03 | accepted, changed in part by ADR 0133 |
-| [0126](0126-a-compiled-kits-base-comes-from-the-packages-theme-sheet.md) | A compiled kit's base comes from the package's theme sheet | 2026-12-04 | accepted, changed in part by ADR 0142 |
+| [0126](0126-a-compiled-kits-base-comes-from-the-packages-theme-sheet.md) | A compiled kit's base comes from the package's theme sheet | 2026-12-04 | accepted, changed in part by ADR 0181 |
 | [0127](0127-kit-verify-measures-whether-a-component-takes-a-class.md) | `kit verify` measures whether a component takes a class | 2026-12-04 | accepted |
 | [0128](0128-a-tables-rows-are-compiled-from-its-definitions.md) | A table's rows are compiled from its definitions | 2026-12-04 | accepted |
 | [0129](0129-the-package-run-keeps-the-states-its-code-sets.md) | The package run keeps the states its code sets, and the judge reads an original in them | 2026-12-04 | accepted, changed in part by ADR 0140 |
@@ -146,7 +146,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0139](0139-one-compiler-for-each-framework-never-one-for-each-library.md) | One compiler for each framework, never one for each library | 2026-12-06 | accepted |
 | [0140](0140-the-runs-walk-has-time-for-each-example-in-each-window.md) | The run's walk has time for each example in each window | 2026-12-07 | accepted |
 | [0141](0141-an-events-handler-is-carried-though-it-reads-a-field-nothing-fills.md) | An event's handler is carried though it reads a field nothing fills | 2026-12-07 | accepted |
-| [0142](0142-a-compiled-kits-page-takes-the-systems-fonts-when-the-theme-names-none.md) | A compiled kit's page takes the system's fonts when the theme names none | 2026-12-07 | accepted |
+| [0142](0142-a-compiled-kits-page-takes-the-systems-fonts-when-the-theme-names-none.md) | A compiled kit's page takes the system's fonts when the theme names none | 2026-12-07 | accepted, changed in part by ADR 0181 |
 | [0143](0143-the-clis-entry-is-in-scripts-not-bin.md) | The CLI's entry is in scripts/, not bin/ | 2026-12-07 | accepted |
 | [0144](0144-init-chooses-no-kit.md) | init chooses no kit | 2026-12-07 | accepted |
 | [0145](0145-a-list-row-part-leaves-as-a-detached-copy.md) | A part of a list row leaves as a detached copy, and its row comes from the page | 2026-12-08 | accepted |
@@ -185,3 +185,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0178](0178-a-written-kit-of-a-tailwind-source-keeps-its-classes.md) | A written kit of a Tailwind source keeps its classes | 2026-12-24 | accepted |
 | [0179](0179-a-part-knows-the-group-it-stands-in.md) | A part knows the group it stands in | 2026-12-24 | accepted |
 | [0180](0180-a-vue-package-runs-its-own-code-on-react.md) | A Vue package runs its own code on React | 2026-12-24 | accepted |
+| [0181](0181-a-kits-tokens-are-read-from-its-drawn-pages.md) | A kit's tokens are read from its drawn pages | 2026-12-24 | accepted |

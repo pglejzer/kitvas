@@ -1,6 +1,6 @@
 # 0142. A compiled kit's page takes the system's fonts when the theme names none
 
-Date: 2026-12-07. Status: accepted. Changes ADR 0126 in part: the page sheet's font when the theme names no family of its own. Plan 45.
+Date: 2026-12-07. Status: accepted, changed in part by ADR 0181. Changes ADR 0126 in part: the page sheet's font when the theme names no family of its own. Plan 45.
 
 ## Context
 

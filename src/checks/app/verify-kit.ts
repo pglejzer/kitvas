@@ -342,8 +342,8 @@ export async function verifyKit(
     const removed = dropsClass !== undefined && setClassName(deps, kitId, dropsClass, 'remove');
     if (added || removed) loaded = loadKit(deps.kits, kitId);
     // A written kit has no variables of a design system to read: its `tokens` holds the names its
-    // components use, and needs no browser.
-    if (isWritten(loaded)) {
+    // components use, and needs no browser. One that runs its source's code has them on the page.
+    if (isWritten(loaded) && !runsItsSource(loaded.kit)) {
       page = {
         ...page,
         tokens: writtenTokensStep(loaded, tree),

@@ -2,10 +2,12 @@
 // package's theme sheet in the styles, its custom properties as tokens that follow it, the sheets
 // of the project's packages that load its fonts, and the page sheet. A package with no theme sheet
 // gets no base here: `kit compile` gives it the one its code wrote into the page of its own run
-// (`writtenBase`), and never touches a base the kit has.
+// (`writtenBase`), or, for a kit that runs its source's code, the one its examples' pages hold
+// (`drawnBase`), and never touches a base the kit has.
 
+import { drawnProperties } from '../domain/base/drawn-theme.ts';
 import { fontSheets, type StyleFile } from '../domain/base/font-sheets.ts';
-import { themeProperties } from '../domain/base/theme-sheet.ts';
+import { type ThemeProperty, themeProperties } from '../domain/base/theme-sheet.ts';
 import { type ThemeBase, themeBase } from '../domain/base/theme-tokens.ts';
 import type { Kit } from '../domain/contract.ts';
 import { isPackageSpecifier, packageOf } from '../domain/sources.ts';
@@ -58,6 +60,18 @@ export const baseFiles = (base: ThemeBase): BaseFiles => ({
 export function writtenBase(written: string[]): BaseFiles | undefined {
   const properties = written.flatMap((sheet) => themeProperties(sheet) ?? []);
   return properties.length === 0 ? undefined : baseFiles(themeBase(properties));
+}
+
+/**
+ * The base of the pages a kit's examples drew: the theme their roots hold (`drawnProperties`), with
+ * the count of its tokens. Undefined when it gives no token.
+ */
+export function drawnBase(
+  pages: ThemeProperty[][],
+  components: string[],
+): (BaseFiles & { count: number }) | undefined {
+  const base = themeBase(drawnProperties(pages, components));
+  return base.count === 0 ? undefined : { ...baseFiles(base), count: base.count };
 }
 
 /**

@@ -92,6 +92,7 @@ export async function drawExamples(
             unresolved: 0,
             lightness: 1,
             deprecations: [],
+            root: [],
           };
         }
         const act = acts?.get(key);
@@ -106,7 +107,11 @@ export async function drawExamples(
           ...(act === undefined ? {} : { act }),
         };
         const warm = await inspect({ ...look, warm: name });
-        const report = warm.example === 'failed' ? warm : await inspect(look);
+        // A draw of every example also reads what the page's root holds: the package's theme.
+        const report =
+          warm.example === 'failed'
+            ? warm
+            : await inspect(keys === undefined ? { ...look, root: true } : look);
         // The example's own marks, `<key>:<Name>`, by kit name.
         const prefix = exampleMarkOf(key, '');
         const byName = <T>(marks: Record<string, T>): Record<string, T> =>
@@ -143,6 +148,7 @@ export async function drawExamples(
           unresolved: report.unresolved,
           lightness: report.lightness,
           deprecations,
+          root: report.root,
         };
       });
     },

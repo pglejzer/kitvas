@@ -3,6 +3,7 @@
 // implements it (`drawExamples`); `src/main.ts` hands it in.
 
 import type { Act, Drawing } from '../../compile/index.ts';
+import type { ThemeProperty } from '../domain/base/theme-sheet.ts';
 
 export type DrawnExample = Drawing & {
   /** The example key, `<Name>.<n>`. */
@@ -15,6 +16,8 @@ export type DrawnExample = Drawing & {
   lightness: number;
   /** The console lines that say something is deprecated: notices, which leave `clean` alone. */
   deprecations: string[];
+  /** The custom properties the page's root holds, in a draw of every example: `InspectReport.root`. */
+  root: ThemeProperty[];
 };
 
 /** One browser kept for a whole trial, so the pages it keeps serve every round. */

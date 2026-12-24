@@ -1,5 +1,5 @@
-// The step `render` and the kit's fonts: the first family of each font token is asked on the page
-// of the first example (`Inspect.fonts`), and a family the page cannot draw is an issue of the
+// The step `render` and the kit's fonts: the first family of each font token that no operating
+// system ships is asked on the page of the first example (`Inspect.fonts`), and a family the page cannot draw is an issue of the
 // token that names it. And the class each component takes (`Inspect.classes`).
 
 import assert from 'node:assert/strict';
@@ -91,19 +91,21 @@ test('a font family the page cannot draw is a render issue', async () => {
   });
 });
 
-test('a generic family is never one', async () => {
-  // A stack that starts with a generic family is asked by that family alone; the families after
-  // the first are never asked, though the second here would not draw.
-  const { result, asked } = await render(
-    [
-      family('code', 'monospace'),
-      family('ui', ['system-ui', 'Invented Sans']),
-      family('body', ['Inter', 'sans-serif']),
-    ],
-    { monospace: true, 'system-ui': true, Inter: true },
+// Failed while every first family was asked for: a stack that opens with a font of another system
+// failed the kit on this one.
+test('a font stack that opens with a system’s font is not judged', async () => {
+  const stacks = [
+    family('body', ['Invented Sans', 'Helvetica Neue', 'sans-serif']),
+    family('code', ['SFMono-Regular', 'Menlo', 'monospace']),
+    family('ui', 'system-ui'),
+    family('brand', ['-apple-system', 'BlinkMacSystemFont', 'Roboto', 'sans-serif']),
+  ];
+  const missing = await render(stacks, { 'Invented Sans': false });
+  assert.deepEqual(missing.asked[0]?.fonts, ['Invented Sans']);
+  assert.deepEqual(
+    missing.result.issues.map((issue) => [issue.path, issue.params.family]),
+    [['tokens.font.body', 'Invented Sans']],
   );
-  assert.deepEqual(asked[0]?.fonts, ['monospace', 'system-ui', 'Inter']);
-  assert.deepEqual(result, { state: 'passed', issues: [] });
 });
 
 /** `render` over the four shown examples, measuring the class of `components`. */

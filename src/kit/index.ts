@@ -23,6 +23,7 @@ export * from './app/origins.ts';
 export * from './app/project-checks.ts';
 export * from './app/source-place.ts';
 export * from './domain/additions.ts';
+export type { ThemeProperty } from './domain/base/theme-sheet.ts';
 export * from './domain/breakpoints.ts';
 export { type CssColor, cssColors, type SwapRole } from './domain/colors/css-colors.ts';
 export { swapColors, swapOf } from './domain/colors/swap-css.ts';

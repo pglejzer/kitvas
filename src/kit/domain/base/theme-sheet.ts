@@ -1,7 +1,11 @@
 // A theme sheet: a stylesheet whose every rule is for the page's root and sets only custom
 // properties. Pure.
 
-export type ThemeProperty = { name: string; value: string };
+/**
+ * A custom property of the page's root. `channels`: the property holds only a colour's channels
+ * (`24, 103, 192`), which the sheets read as `rgb(var(--x))`, and `value` is that whole colour.
+ */
+export type ThemeProperty = { name: string; value: string; channels?: true };
 
 const COMMENT = /\/\*[\s\S]*?\*\//g;
 const RULE = /([^{}]*)\{([^{}]*)\}/g;
