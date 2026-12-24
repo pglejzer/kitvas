@@ -175,6 +175,12 @@ function send(inst: Living, event: string, args: unknown[]): void {
   }
 }
 
+/** What a `setup` gave back, at once or later: the component's render or its state. */
+export function answered(inst: Instance, got: unknown): void {
+  if (typeof got === 'function') (inst as Living).render = got as Render;
+  inst.setupState = typeof got === 'object' && got !== null ? (proxyRefs(got) as Values) : {};
+}
+
 /** Runs the setup and the options of a component; either may leave a render on the instance. */
 function setUp(inst: Living): void {
   const { type, props, setupContext } = inst;
@@ -184,9 +190,7 @@ function setUp(inst: Living): void {
     return;
   }
   const { setup } = type as unknown as { setup?: Render };
-  const got = setup && guarded(setup, inst, ErrorCodes.SETUP_FUNCTION, [props, setupContext]);
-  if (typeof got === 'function') inst.render = got as Render;
-  else if (typeof got === 'object' && got !== null) inst.setupState = proxyRefs(got) as Values;
+  answered(inst, setup && guarded(setup, inst, ErrorCodes.SETUP_FUNCTION, [props, setupContext]));
   applyOptions(inst);
   inst.render ??= optionsOf(type).merged.render as Render | undefined;
 }

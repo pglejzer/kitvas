@@ -55,6 +55,15 @@ const vTip = {
   mounted: (el, { value }) => Vue.render(Vue.h('em', null, value), el),
   unmounted: (el) => Vue.render(null, el),
 };
+const Late = Vue.defineComponent({
+  async setup() {
+    await Promise.resolve();
+    return () => Vue.h('b', null, 'come');
+  },
+});
+const Awaited = onReact(Vue.defineComponent({
+  render: () => Vue.h(Vue.Suspense, null, { default: () => Vue.h(Late), fallback: () => 'waits' }),
+}));
 const Broken = onReact(Vue.defineComponent({
   setup() { throw new Error('no parent'); },
   render: () => Vue.h('p', null, [Vue.h('img', { src: '', alt: 'None' })]),
@@ -87,6 +96,7 @@ const CASES: Record<string, string> = {
   'inheritAttrs false with useAttrs': `<TinyNote title="Aside" data-mark="x">Note</TinyNote>`,
   'template ref measured in onMounted': `{s.shown ? <TinyMeter onGone={() => log.push('gone')} /> : null}`,
   'what runs once a whole tree is in the page': `{s.shown ? <Outer /> : null}`,
+  'an async setup that answers a render function': '<Awaited />',
   'an error in setup, and an empty address': '<Broken />',
   'closed dialog': `<TinyDialog title="Hello" modelValue={s.open}>Inside</TinyDialog>`,
 };

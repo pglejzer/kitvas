@@ -17,7 +17,6 @@ import {
   type ComponentOptions,
   isVNode,
   KeepAlive,
-  proxyRefs,
   Static,
   Suspense,
   Teleport,
@@ -30,6 +29,7 @@ import {
 } from 'vue';
 import { heldElement } from '../bridge/nodes.ts';
 import {
+  answered,
   call,
   given,
   type Instance,
@@ -238,11 +238,11 @@ export function Drawn({ vnode, owner }: Drawing): ReactNode {
     const answer = pendingOf(inst);
     if (answer === null) return;
     wait?.(answer);
-    const answered = (got: unknown): void => {
-      inst.setupState = typeof got === 'object' && got !== null ? (proxyRefs(got) as Values) : {};
+    const come = (got: unknown): void => {
+      answered(inst, got);
       if (!inst.isUnmounted) inst.update();
     };
-    answer.then(answered, () => answered(null));
+    answer.then(come, () => come(null));
   }, [inst, wait]);
   useLayoutEffect(() => {
     const before = last.current;
