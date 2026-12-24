@@ -6,6 +6,7 @@ import {
   defineComponent,
   Fragment,
   h,
+  isVNode,
   KeepAlive,
   Suspense,
   Teleport,
@@ -14,7 +15,7 @@ import {
 import { toNode } from '../../../../client/vue/bridge/nodes.ts';
 import { draw } from '../../../../client/vue/draw/draw.ts';
 import { inject, provide } from '../../../../client/vue/instance/hooks.ts';
-import { drawing } from '../../../../client/vue/instance/instance.ts';
+import { current, drawing } from '../../../../client/vue/instance/instance.ts';
 import { loadDep } from '../../../../src/shared/deps/deps.ts';
 import { PLUGIN_ROOT } from '../../../../src/shared/env/paths.ts';
 
@@ -69,6 +70,26 @@ test('a component in a slot sees what the component around the slot provides', (
     setup: () => () => h(Box, null, { default: () => h('p', null, [h(Label)]) }),
   });
   assert.equal(html(h(Page)), '<section><p><b>dark</b></p></section>');
+});
+
+test('a component finds itself among the parts of the one around it while it sets up, as in Vue', () => {
+  const places: number[] = [];
+  const Row = defineComponent({
+    name: 'Row',
+    setup: () => {
+      const own = current();
+      const walk = (node: unknown): unknown[] => {
+        if (Array.isArray(node)) return node.flatMap(walk);
+        if (!isVNode(node)) return [];
+        if (node.type === Row) return [node.component];
+        return [...walk(node.children), ...walk(node.component?.subTree)];
+      };
+      places.push(walk(own?.parent?.vnode).indexOf(own));
+      return () => h('i');
+    },
+  });
+  html(h(Box, null, { default: () => [h(Row), h('p', null, [h(Row)])] }));
+  assert.deepEqual(places, [0, 1]);
 });
 
 test('a slot runs in the instance it is written in, and gets the scope', () => {

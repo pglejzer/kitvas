@@ -118,16 +118,19 @@ export function draw(node: unknown, owner: Instance | null): ReactNode {
   return createElement(viewOf(node.type), { ...key, vnode: node, owner: own });
 }
 
-/** A copy of a node with other parts. An element found for the copy is the node's own. */
+/** A copy of a node with other parts. What is found for the copy, its element and its instance, is the node's own. */
 export function copyOf(vnode: VNode, parts: { props?: Values; children?: Slots }): VNode {
   const copy = { ...vnode, ...parts } as unknown as VNode;
-  return Object.defineProperty(copy, 'el', {
-    enumerable: true,
-    get: () => vnode.el,
-    set: (el: VNode['el']) => {
-      vnode.el = el;
-    },
-  });
+  for (const name of ['el', 'component'] as const) {
+    Object.defineProperty(copy, name, {
+      enumerable: true,
+      get: () => vnode[name],
+      set: (found: unknown) => {
+        Object.assign(vnode, { [name]: found });
+      },
+    });
+  }
+  return copy;
 }
 
 /** The first element a tree drew. */

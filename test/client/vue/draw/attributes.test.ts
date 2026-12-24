@@ -49,6 +49,12 @@ const cases: Case[] = [
     { htmlFor: 'x', tabIndex: 0, maxLength: '3', contentEditable: '' },
   ],
   [
+    "an element's own names for what assistive technology reads",
+    'div',
+    { ariaLabel: 'Loading', ariaLive: 'polite', 'aria-busy': true },
+    { 'aria-label': 'Loading', 'aria-live': 'polite', 'aria-busy': 'true' },
+  ],
+  [
     'drawing names with a dash or a colon',
     'path',
     { 'stroke-width': 2, 'xlink:href': '#a', 'xml:space': 'preserve', 'my-name': 'x' },

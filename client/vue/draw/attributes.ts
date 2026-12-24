@@ -84,7 +84,9 @@ export function attributesOf(tag: string, props: Values | null): Values {
       out.defaultValue = Array.isArray(value) ? value.map(String) : String(value);
     else if (key === 'checked' && tag === 'input') out.defaultChecked = isOnValue(value);
     else {
-      const name = NAMES.get(key) ?? key;
+      // `ariaLabel`: an element's own name for `aria-label`, which Vue sets as a property.
+      const plain = key.replace(/^aria[A-Z]/, (start) => `aria-${start.slice(4)}`);
+      const name = NAMES.get(key) ?? (plain === key ? key : plain.toLowerCase());
       if (!BOOLEANS.has(name)) out[name] = typeof value === 'boolean' ? String(value) : value;
       else if (isOnValue(value)) out[name] = true;
     }

@@ -261,6 +261,8 @@ export function start(
       inst.exposed = exposed ?? {};
     },
   } as SetupContext;
+  // Before the setup, as in Vue: a part looks for itself among the parts of the one around it.
+  vnode.component = inst as unknown as VNode['component'];
   runIn(inst, 'setup', () => {
     setUp(inst);
     const cache: unknown[] = [];
@@ -293,6 +295,7 @@ function write(to: Values, from: Values): void {
 export function given(inst: Instance, vnode: VNode, slots: Slots): void {
   const living = inst as Living;
   living.vnode = vnode;
+  vnode.component = living as unknown as VNode['component'];
   const { props, attrs } = valuesOf(living);
   living.quiet = true;
   try {
