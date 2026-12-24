@@ -99,6 +99,19 @@ test('setup gives a render that reads a ref and a computed value; a change asks 
   assert.equal(rootOf(inst).children, '3 6');
 });
 
+test('a render that setup puts on its instance draws the component, as in Vue', () => {
+  const label = ref('Save');
+  const inst = life({
+    setup() {
+      const own = current() as unknown as { render: () => unknown };
+      own.render = () => h('button', label.value);
+      return { label };
+    },
+  });
+  assert.equal(rootOf(inst).type, 'button');
+  assert.equal(rootOf(inst).children, 'Save');
+});
+
 test('a computed value that comes out the same asks for no redraw', async () => {
   const count = ref(1);
   let redraws = 0;

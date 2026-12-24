@@ -84,8 +84,9 @@ export type Instance = {
   defaults: Values;
 };
 
-/** What only this file and Vue's own functions read. */
+/** What only this file, Vue's own functions and a component's setup read or write. */
 type Living = Instance & {
+  render: Render | undefined;
   effect: ReactiveEffect<unknown>;
   /** Its parent is giving it new values and draws it next. */
   quiet: boolean;
@@ -174,23 +175,20 @@ function send(inst: Living, event: string, args: unknown[]): void {
   }
 }
 
-/** Runs the setup and the options of a component; the answer is its render. */
-function renderOf(inst: Living): Render {
+/** Runs the setup and the options of a component; either may leave a render on the instance. */
+function setUp(inst: Living): void {
   const { type, props, setupContext } = inst;
   if (typeof (type as unknown) === 'function') {
     const draw = type as unknown as Render;
-    return () => draw(props, setupContext);
+    inst.render = () => draw(props, setupContext);
+    return;
   }
   const { setup } = type as unknown as { setup?: Render };
   const got = setup && guarded(setup, inst, ErrorCodes.SETUP_FUNCTION, [props, setupContext]);
-  if (typeof got === 'object' && got !== null) inst.setupState = proxyRefs(got) as Values;
+  if (typeof got === 'function') inst.render = got as Render;
+  else if (typeof got === 'object' && got !== null) inst.setupState = proxyRefs(got) as Values;
   applyOptions(inst);
-  const render = (typeof got === 'function' ? got : optionsOf(type).merged.render) as
-    | Render
-    | undefined;
-  const cache: unknown[] = [];
-  return () =>
-    render?.call(inst.proxy, inst.proxy, cache, props, inst.setupState, inst.data, inst.ctx);
+  inst.render ??= optionsOf(type).merged.render as Render | undefined;
 }
 
 export function start(
@@ -264,7 +262,13 @@ export function start(
     },
   } as SetupContext;
   runIn(inst, 'setup', () => {
-    const render = renderOf(inst);
+    setUp(inst);
+    const cache: unknown[] = [];
+    const render = (): unknown =>
+      inst.render?.call(
+        inst.proxy,
+        ...[inst.proxy, cache, inst.props, inst.setupState, inst.data, inst.ctx],
+      );
     const effect = new ReactiveEffect(() =>
       runIn(inst, 'render', () => guarded(render, inst, ErrorCodes.RENDER_FUNCTION)),
     );
