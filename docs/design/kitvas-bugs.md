@@ -1,10 +1,10 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-25):** 0 open · 14 fixed in code, to confirm in the lab · 0 fixed, not committed · 366 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-25):** 0 open · 16 fixed in code, to confirm in the lab · 0 fixed, not committed · 366 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
-Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-377); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
+Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-379); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
 
 ## Open
 
@@ -13,6 +13,22 @@ None is open.
 ## Fixed in code, to confirm in the lab
 
 Each entry is fixed in code with a named test and waits only for its case to be seen gone in the lab (or checked by hand). When it is seen, and the fix is committed, the entry is removed from this file.
+
+### KB-377 · A part carried out of a list row shows its whole row once the draft is opened again
+
+- **Seen:** 2026-12-25, on a copy of `email-client-fluent`: one row's avatar was dragged onto the board. With the draft opened again, the board drew a cut strip of the row (its ground, its unread bar, its checkbox) with the avatar beside the cut, and Put back would have taken the row for the avatar.
+- **Cause:** the page script reads the things the server wrote into the page (`boardData`, `client/studio/board/place.ts`) mark by mark, and it never read `held`, the element a thing stands in its ancestors. An edit's answer carries it, so it was right until the page was opened again.
+- Fixed in code (2026-12-25): the mark is read. Test: "a thing that stands its element in its ancestors keeps which element it holds; one that is no id is left off" (`test/client/studio/board/place.test.ts`).
+- Confirm: the same drag, the draft opened again: the board shows the avatar alone, and Put back gives the page's files back byte for byte.
+
+
+### KB-378 · A check says a picture could not be loaded when the page itself stopped asking for it
+
+- **Seen:** 2026-12-25, on a copy of `kitvas-showcase` while the studio built it again and again: 3 of 13 checks named one picture ("could not be loaded (net::ERR_ABORTED)"), and every file was there.
+- **Cause:** a request the page gives up (a picture whose source changed, a page that closed) ends as failed in the browser too, and the check and the trial of a kit's examples took it for a missing file.
+- Fixed in code (2026-12-25): such a request is no failed one (`onFailed`, `src/checks/adapters/browser/disk-pages.ts`). A file that is not there is answered 404 and still told. Test: "a request the page itself gave up is no failed request" (`test/checks/adapters/browser/disk-pages.test.ts`).
+- Confirm: the same checks beside the studio's builds name no picture.
+
 
 ### KB-330 · A code hand-off could not take away the files its result made unneeded
 

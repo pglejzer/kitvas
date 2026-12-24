@@ -201,6 +201,13 @@ test('a detached copy keeps the element it came from and its literals; one that 
   }
 });
 
+test('a thing that stands its element in its ancestors keeps which element it holds; one that is no id is left off', () => {
+  const thing = { name: 'Avatar1', x: 0, y: 0, box: 32, card: 390, channel: CHANNEL };
+  const held = 'board/Avatar1:div/ListItem/Avatar';
+  assert.equal(boardData(JSON.stringify([{ ...thing, held }]))[0]?.thing.held, held);
+  assert.equal(boardData(JSON.stringify([{ ...thing, held: 7 }]))[0]?.thing.held, undefined);
+});
+
 test("a home keeps the names its page's kit import held; names that do not read are left off", () => {
   const thing = { name: 'Select1', x: 0, y: 0, box: 96, card: 1280, channel: CHANNEL };
   const home = { anchor: 'sections/Tools:section/Text', place: 'after' };

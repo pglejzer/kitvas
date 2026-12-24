@@ -132,6 +132,28 @@ test('a page reads its linked sheet, loads the font it names and gets its query'
   );
 });
 
+test('a request the page itself gave up is no failed request', { timeout: TEST_MS }, async (t) => {
+  if (session?.inspect === undefined) return t.skip(NO_BROWSER);
+  // Too large to come in whole while nobody reads it, so it is still coming when the page stops it.
+  put('left/img/large.bin', 'x'.repeat(8_000_000));
+  put('left/css/index.css', '');
+  const page = putPage('left/', [
+    ...HELPERS,
+    'const stop = new AbortController();',
+    "fetch('../img/large.bin', { signal: stop.signal }).then(() => {",
+    '  stop.abort();',
+    "  mark('stopped');",
+    '});',
+  ]);
+  const size = { width: 800, height: 600 };
+  const report = await session.inspect({ page, search: '', ...size, vars: [], fonts: [] });
+  assert.deepEqual([...report.marks], ['stopped']);
+  assert.deepEqual(
+    report.failed.map((line) => /\/img\/(\S+) \(/.exec(line)?.[1]),
+    ['gone.png'],
+  );
+});
+
 // Failed while the package's run stood at a file address: its linked sheet's rules threw.
 test("the package's run, offline, reads a sheet it links from its folder", {
   timeout: TEST_MS,

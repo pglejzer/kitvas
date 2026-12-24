@@ -17,7 +17,7 @@ import type { Inspect, InspectReport } from '../../ports/browser.ts';
 import { readLackingFonts } from '../facts/playwright-facts-fonts.ts';
 import { readCounts } from '../scan/playwright-counts.ts';
 import { consoleLine } from './console-line.ts';
-import { answerFromDisk, buildOf, onMissing, openPage } from './disk-pages.ts';
+import { answerFromDisk, buildOf, onFailed, onMissing, openPage } from './disk-pages.ts';
 import { drawnFonts } from './font-draws.ts';
 import type { KeptPages } from './kept-pages.ts';
 import { watchBase } from './playwright-base.ts';
@@ -392,10 +392,10 @@ export async function inspectPage(
           }
         });
         page.on('pageerror', (error) => report.errors.push(error.message));
-        page.on('requestfailed', (request) => {
+        onFailed(page, (request, reason) => {
           // The web is not reached from here: what lies on it is no failure of the page.
           if (new URL(request.url()).origin !== PAGE_ORIGIN) return;
-          report.failed.push(`${request.url()} (${request.failure()?.errorText ?? ''})`);
+          report.failed.push(`${request.url()} (${reason})`);
         });
         onMissing(page, (url, reason) => report.failed.push(`${url} (${reason})`));
         // A warm report's base keeps its default.
