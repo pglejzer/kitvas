@@ -19,7 +19,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Hand-off, your own components:** When you hand a draft to another project that uses the same Vue or Angular package, the result now uses that package's own components. Before, kitvas could write such a component again from scratch.
 - **Checks, a label on its field:** The check said that a label stands beside its field when it lay on the field's border or inside the field. It no longer does.
 - **Checks, a list that just opened:** On a busy computer the check could call an open list covered while it was still coming in. It no longer does.
-- **Checks, sizes off the scale:** When a kit named only one or two sizes, the check reported every other size in your draft. It now needs a real scale first.
+- **Checks, sizes off the scale:** When a kit named only one or two sizes, the check reported every other size in your draft. It now needs a real scale first, and it no longer takes the heights of buttons and fields for spacing.
 - **Checks, a button that is switched off:** Some buttons switch off after a press, such as "Next" on the last page of a list. The check could call such a button dead. It no longer does.
 - **Learned kits, the font of the page:** When a component package sets the font of the whole page itself, the learned kit now keeps it. Before, the system font could stand in its place.
 - **Learned kits, icons and fonts:** When a component package leaves its icon font or its text font to your project, the learned kit now takes them from the packages your project has installed. Before, the icons were missing and the text had another font.

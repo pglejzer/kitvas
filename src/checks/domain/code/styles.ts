@@ -29,7 +29,7 @@ const LENGTH = /(-?\d*\.?\d+)(px|rem)\b/g;
 export const SIZE_KINDS = [
   {
     property: /^(?:margin|padding)(?:-[a-z-]+)?$|^(?:row-|column-)?gap$/,
-    token: /space|spacing|gap|gutter/,
+    token: /space|(?<!letter-)spacing|gap|gutter/,
     least: 4,
   },
   { property: /^border(?:-[a-z-]+)?-radius$/, token: /radius|round|corner/, least: 1 },

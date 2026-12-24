@@ -14,6 +14,10 @@ const SHEET = `
     --acme-font-size-small: 0.75rem;
     --acme-body-line-height: 1.5rem;
     --acme-gap: 8px;
+    --acme-height-small: 28px;
+    --acme-bar-width: 5px;
+    --acme-body-tracking: 0.5px;
+    --acme-label-letter-spacing: 0.1px;
     --acme-speed: 200ms;
     --acme-ease: cubic-bezier(0.2, 0, 0, 1);
     --acme-lift: 0 1px 3px rgba(0, 0, 0, 0.2);
@@ -39,6 +43,8 @@ test('each custom property that is one token value becomes a token of its group,
     'fontSize',
     'lineHeight',
     'space',
+    'size',
+    'letterSpacing',
     'duration',
     'easing',
     'shadow',
@@ -52,6 +58,8 @@ test('each custom property that is one token value becomes a token of its group,
   assert.deepEqual(named('fontSize'), ['body-size', 'font-size-small']);
   assert.deepEqual(named('lineHeight'), ['body-line-height']);
   assert.deepEqual(named('space'), ['gap']);
+  assert.deepEqual(named('size'), ['height-small', 'bar-width']);
+  assert.deepEqual(named('letterSpacing'), ['body-tracking', 'label-letter-spacing']);
   assert.deepEqual(named('font'), ['body-font', 'mono-font', 'heading-font']);
   assert.deepEqual(named('fontWeight'), ['bold-weight']);
   assert.deepEqual(base.tokens.color, {
@@ -73,8 +81,8 @@ test('a value that is a shorthand, a var(), a calc() or a plain number is left o
   for (const left of ['--acme-label', '--acme-ref', '--acme-span', '--acme-opacity']) {
     assert.ok(!mapped.includes(left), left);
   }
-  assert.equal(base.count, 15);
-  assert.equal(Object.keys(base.map).length, 15);
+  assert.equal(base.count, 19);
+  assert.equal(Object.keys(base.map).length, 19);
 });
 
 test('every token maps to its custom property by its path with dots', () => {

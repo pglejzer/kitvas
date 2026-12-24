@@ -45,7 +45,9 @@ function groupOf(name: string, typed: TypedValue): string {
     case 'dimension':
       if (name.includes('line-height')) return 'lineHeight';
       if (/font-size|size$/.test(name)) return 'fontSize';
-      return /radius|corner/.test(name) ? 'radius' : 'space';
+      if (/letter-spacing|tracking/.test(name)) return 'letterSpacing';
+      if (/radius|corner/.test(name)) return 'radius';
+      return /height|width/.test(name) ? 'size' : 'space';
   }
 }
 
@@ -68,7 +70,7 @@ export const pageSheet = (font: string | undefined): string =>
 /**
  * The base of a theme sheet's properties: each one whose value is one token value is a token, keyed
  * without the shared prefix, in the group its type and its name give (colour, font, fontWeight,
- * shadow, duration, easing, lineHeight, fontSize, radius, else space).
+ * shadow, duration, easing, lineHeight, fontSize, letterSpacing, radius, size, else space).
  */
 export function themeBase(properties: ThemeProperty[]): ThemeBase {
   const prefix = sharedPrefix(properties.map((property) => property.name));
