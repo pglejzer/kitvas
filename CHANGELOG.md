@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- **Vue design systems:** kitvas now learns a component package made for Vue 3, the one your project has installed, and reads its components with no AI. Your drafts run the package's own code, so a button or a dialog works as it does in your app. It needs Vue in the project and a browser on your computer.
+
 ## [1.8.0] - 2026-12-24
 
 ### Added

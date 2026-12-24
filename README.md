@@ -67,7 +67,7 @@ Point it at an npm package, a folder of components in any technology, a Figma fi
 
 Material UI is green here because that project has its own theme, and the kit takes it. [kitvas.com/compare](https://kitvas.com/compare) has more screens in nine design systems.
 
-The components of a React or Angular package, or of your own React folder, are read with no AI, so they take nothing from your Claude plan, however many there are. In the 18 React packages measured, 4,105 of 4,110 components have an example that draws in a browser. An Angular copy is compared with the running package: all 181 components of Angular Material and all 302 of PrimeNG match. An agent still writes a React kit's tokens, themes and icons. [How to learn a kit, and every number](docs/kits.md).
+The components of a React, Angular or Vue package, or of your own React folder, are read with no AI, so they take nothing from your Claude plan, however many there are. In the 18 React packages measured, 4,105 of 4,110 components have an example that draws in a browser. An Angular copy is compared with the running package: all 181 components of Angular Material and all 302 of PrimeNG match. An agent still writes a React kit's tokens, themes and icons. [How to learn a kit, and every number](docs/kits.md).
 
 No dark, high contrast or brand theme in your design system? Ask for one. kitvas designs it as your project's proposal and shows each old colour beside the new one.
 

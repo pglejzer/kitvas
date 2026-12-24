@@ -53,6 +53,7 @@ The detail of a folder is in the AGENTS.md of that folder.
 - The talk with the AI in the editor: the hooks module `hooks/` (its files in `hooks/tunnel/`), the agent's rules `reference/editor-agent.md` and, for several agents, `reference/editor-team.md`, the studio's side `src/studio/requests/` with `changes/`. ADR 0173.
 - Showpiece (a page whose stage moves by itself; `v<N>/src/json/scenes.json` is its one switch): the way in `skills/compose/showpiece.md`, the makers' rules in `reference/showpiece.md`, the file in `src/drafts/domain/scenes.ts`, its play in the check in `src/checks/app/scenes/`. ADR 0156.
 - Building a draft (bundle, styles, element ids): `src/render/`. Code bundled into prototypes lives in the top-level `client/` folder.
+- A Vue 3 package learned as a kit, its own code run on React: the runtime `client/vue/`. ADR 0180.
 - Checks of a draft (findings, rules, `checks.json`), controls in a check, the log of fixes and the lessons: `src/checks/`.
 - Doctor (`kitvas doctor`, the report with nothing private): `src/doctor/`, `src/cli/commands/project/doctor.ts`. ADR 0063.
 - Web research (`kitvas:scout`, `agents/scout.md`, rules in `reference/scout.md`): one agent with `WebSearch` and `WebFetch` that writes `<draft>/v<N>/md/research.md`; called by the compose and craft skills. ADR 0062.

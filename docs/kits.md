@@ -128,7 +128,8 @@ kitvas kit new acme --from code:npm:<package>
 kitvas kit compile acme
 ```
 
-- kitvas compiles the package's components with no agent. A full compile needs Angular 21 or 22; older versions mostly compile and agents fill the rest.
+- kitvas compiles the components of an Angular or Vue package with no agent. A full compile of an Angular package needs Angular 21 or 22; older versions mostly compile and agents fill the rest.
+- A Vue package needs Vue 3, installed in the project, and a browser. Its own code runs on React in your drafts, and `kitvas kit verify` compares the kit with what Vue itself draws.
 - Before it writes any file, `kit new` refuses a package in no technology kitvas compiles so far. The message names what works. A `code:` folder inside `node_modules` is refused too.
 - `kitvas kit compile <id>` writes the kit again from the installed package and keeps what agents filled in. It reports what is done, what still needs behaviour, what still needs its look, and what was not compiled, with the reasons. `--names A,B` compiles only those components.
 - `kitvas kit compile <id>` on an `npm` or `repo` kit of a React source reads the types of the package or folder and writes the kit's components, hooks as helpers and shared style props into kit.json. A package without types or a folder of `.js` and `.jsx` modules is read from its code: each prop's `propTypes` entry, its `defaultProps`, a destructured default or a JSDoc type. A prop nothing declares a type for is listed as open. A file under the project's `src/` that holds `declare module` for the package adds to its types, as in the project's build. A component the package's types declare and its code does not export is left out. It keeps the rest of the file, and removes a component the source no longer holds. It refuses a package without `react`, a folder without a module, and a source with no component (or whose modules did not resolve), and leaves kit.json as it was.
