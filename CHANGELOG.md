@@ -10,6 +10,10 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Learned kits, sizes of text:** Some design systems name no sizes of text. kitvas now proposes them from the sizes the components use, as it already did for spacing and rounded corners.
 - **Learned kits, functions:** A kit now says how to call each function of its package, such as the one that shows a message, and what it gives back.
 
+### Changed
+
+- **Drafts, less to read:** In many design systems the components share the same options. Claude now reads each shared option once for a section, not again for every component. With Vuetify that is about half as much to read, so a draft uses less of your plan.
+
 ### Fixed
 
 - **Hand-off, your own components:** When you hand a draft to another project that uses the same Vue or Angular package, the result now uses that package's own components. Before, kitvas could write such a component again from scratch.

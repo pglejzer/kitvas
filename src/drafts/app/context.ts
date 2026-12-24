@@ -67,6 +67,8 @@ export type SectionGiven = {
   previews?: ReadonlyMap<string, string>;
 };
 
+type ContextComponent = KitComponent & { preview?: string; sameProps?: Record<string, string[]> };
+
 export type SectionContext = {
   draft: { slug: string; title: string; version: number };
   section: {
@@ -92,9 +94,10 @@ export type SectionContext = {
     id: string;
     /**
      * Catalog entries of the components this section may use; one with no reference image has the
-     * absolute path of its `preview`, when a fresh one is on disk.
+     * absolute path of its `preview`, when a fresh one is on disk. A prop an earlier component has
+     * word for word is a name in `sameProps`, under that component's.
      */
-    components: (KitComponent & { preview?: string })[];
+    components: ContextComponent[];
     /** The custom properties styles may use, with the value each one has. */
     tokens: ContextToken[];
     /** Reference images of the section's components that exist in the kit, absolute paths. */
@@ -143,6 +146,22 @@ export function contextTokens(kit: LoadedKit): ContextToken[] {
     value: formatTokenValue(token),
     group: token.path[0] ?? '',
   }));
+}
+
+/** The components with each prop in full at the first that has it, by name at the others. */
+function listedOnce(components: KitComponent[]): ContextComponent[] {
+  const holders = new Map<string, string>();
+  return components.map((component) => {
+    const same: Record<string, string[]> = {};
+    const props = component.props.filter((prop) => {
+      const text = JSON.stringify(prop);
+      const holder = holders.get(text);
+      if (holder === undefined) holders.set(text, component.name);
+      else same[holder] = [...(same[holder] ?? []), prop.name];
+      return holder === undefined;
+    });
+    return Object.keys(same).length === 0 ? component : { ...component, props, sameProps: same };
+  });
 }
 
 /**
@@ -202,7 +221,7 @@ export function sectionContext(
     ),
   );
   const pictured = new Set(references.map(({ component }) => component));
-  const shown = components.map((component) => {
+  const shown = listedOnce(components).map((component) => {
     const preview = pictured.has(component.name) ? undefined : previews?.get(component.name);
     return preview === undefined ? component : { ...component, preview };
   });

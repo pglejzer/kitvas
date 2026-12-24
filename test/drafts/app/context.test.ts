@@ -204,6 +204,31 @@ test('the context lists helpers and style props once, never per component', () =
   }
 });
 
+test('a prop several components have word for word is listed once', () => {
+  const root = copyKit('tiny');
+  const kit = tinyKitJson() as { components: { name: string; props: unknown[] }[] };
+  const tone = { name: 'tone', type: 'string', description: 'The colour of the whole.' };
+  const [first = '', second = ''] = kit.components.map(({ name }) => name);
+  kit.components.forEach((component, at) => {
+    const own = { name: 'label', type: 'string', description: `Said by ${component.name}.` };
+    component.props = [own, tone, ...(at === 0 ? [] : [{ ...tone, name: 'size' }])];
+  });
+  writeFileSync(join(root, 'tiny', 'kit.json'), JSON.stringify(kit, null, 2));
+  const { store } = shopDraft();
+  const layout = GOOD_LAYOUT.replace(/^(Components|components):.*$/m, `$1: ${first}, ${second}`);
+  store.writeText('shop', 'v1/md/layout.md', layout);
+  const context = sectionContext(store, createFolderKitStore(root), 'shop', 'hero', NO_FILES);
+  const listed = context.kit.components.map(({ name, props, sameProps }) => [
+    name,
+    props.map((prop) => prop.name),
+    sameProps,
+  ]);
+  assert.deepEqual(listed, [
+    [first, ['label', 'tone'], undefined],
+    [second, ['label', 'size'], { [first]: ['tone'] }],
+  ]);
+});
+
 test('a kit with no helpers and no style props gives empty lists', () => {
   const { store } = shopDraft();
   store.writeText('shop', 'v1/md/layout.md', GOOD_LAYOUT);
