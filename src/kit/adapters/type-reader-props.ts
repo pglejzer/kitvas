@@ -272,7 +272,7 @@ function declaredBy(reading: Reading, symbol: TsSymbol): string[] {
 export function propFacts(reading: Reading, symbol: TsSymbol, type: TsType, level = 0): PropFacts {
   const known = reading.props.get(`${symbol.id}:${level}`);
   if (known !== undefined) return known;
-  const { ts } = reading;
+  const { checker, ts } = reading;
   const declarations = symbol.declarations;
   const first = declarations[0];
   const key = declarations.map((handle) => `${handle.path}:${handle.index}`).join(' ');
@@ -291,6 +291,11 @@ export function propFacts(reading: Reading, symbol: TsSymbol, type: TsType, leve
     declarations.every((handle) => handle.path.toLowerCase().startsWith(reading.reactDir));
   const own = withElements(reading, symbol.name, typeFacts(reading, type), type);
   const isNullable = (part: TsType): boolean => (part.flags & ts.TypeFlags.Null) !== 0;
+  // `NonNullable` makes `unknown` the empty object type.
+  const takes = (): string =>
+    checker.typeToString(
+      (type.flags & ts.TypeFlags.Unknown) !== 0 ? type : (checker.getNonNullableType(type) ?? type),
+    );
   const facts: PropFacts = {
     name: symbol.name,
     optional,
@@ -302,9 +307,7 @@ export function propFacts(reading: Reading, symbol: TsSymbol, type: TsType, leve
     doc: declared.doc,
     tags: declared.tags,
     ...(level > 0 && branches(type).some(isNullable) ? { nullable: true } : {}),
-    ...(level === 0 && !fromReact
-      ? { takes: reading.checker.typeToString(reading.checker.getNonNullableType(type) ?? type) }
-      : {}),
+    ...(level === 0 && !fromReact ? { takes: takes() } : {}),
   };
   reading.props.set(`${symbol.id}:${level}`, facts);
   return facts;

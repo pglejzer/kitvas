@@ -446,6 +446,7 @@ test("the project's own augmentation of the package joins the read", async () =>
 test('a prop of `unknown` and a prop of an enum are unknown', async () => {
   const chip = exported(await readShapes(), 'Chip');
   assert.equal(prop(chip, 'value').type.unknown, true);
+  assert.equal(prop(chip, 'value').takes, 'unknown');
   // JSX takes no string for an enum's member: the kit can say nothing of it.
   assert.equal(prop(chip, 'kind').type.unknown, true);
   assert.equal(prop(chip, 'variant').type.unknown, false);
