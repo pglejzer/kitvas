@@ -4,6 +4,7 @@
 // for no build. The editor's own writes are told from anyone else's by the ETags the edit API
 // registers right before it writes (`expect`, its `beforeWrite` hook), with the tab that asked;
 // once the watch reported each of those files, the draft is looked at without the quiet time.
+// A change the system did not name makes it look at the newest version of each opened draft itself.
 
 import { type FSWatcher, watch } from 'node:fs';
 import { isSlug } from '../../drafts/index.ts';
@@ -24,10 +25,11 @@ const RETRY_MS = 2_000;
 
 /**
  * Starts watching; `onChange` gets each changed path relative to the watched folder, with either
- * slash. The function it returns stops the watch.
+ * slash, or `undefined` for a change the system did not name. The function it returns stops the
+ * watch.
  */
 export type WatchPort = (
-  onChange: (path: string) => void,
+  onChange: (path: string | undefined) => void,
   onError: (error: unknown) => void,
 ) => { close(): void };
 
@@ -69,6 +71,11 @@ export type SourceWatcherDeps = {
   watch: WatchPort;
   /** A file of a draft by its path inside the draft; `undefined` when it is missing. */
   read(slug: string, relPath: string): string | undefined;
+  /**
+   * The newest version of a draft and the files in it, by their paths inside the version;
+   * `undefined` when the draft cannot be read.
+   */
+  latest(slug: string): { version: number; paths: string[] } | undefined;
   /** The ETag of a text, the same function the edit API uses. */
   etag(text: string): string;
   publish(event: SourceEvent): void;
@@ -84,6 +91,11 @@ export type SourceWatcher = {
    * request of `tab`, when it named one.
    */
   expect(slug: string, version: number, etags: Record<string, string>, tab?: string): void;
+  /**
+   * A page of this draft opened: what its newest version holds now is seen, and a change without a
+   * name looks at it.
+   */
+  opened(slug: string): void;
   close(): void;
 };
 
@@ -93,6 +105,8 @@ type Batch = {
   since: number;
   cancel: () => void;
   ready: boolean;
+  /** A change without a name came: the newest version is listed when the batch is flushed. */
+  unnamed: boolean;
 };
 type Expected = {
   slug: string;
@@ -121,6 +135,8 @@ export function createSourceWatcher(deps: SourceWatcherDeps): SourceWatcher {
   const newest = new Map<string, number>();
   /** Failed reads of a file, by `<slug>/v<n>/<path>`. */
   const tries = new Map<string, number>();
+  /** Drafts a page opened: looked at after a change without a name. */
+  const watched = new Set<string>();
   let expected: Expected[] = [];
   let closed = false;
 
@@ -151,24 +167,44 @@ export function createSourceWatcher(deps: SourceWatcherDeps): SourceWatcher {
     return all;
   }
 
-  function note(slug: string, version: number, path: string, now = false): void {
-    if (closed) return;
+  /** The draft's batch, made when there is none, its quiet time started again. */
+  function batchOf(slug: string, now = false): Batch {
     const at = clock.now();
     const batch: Batch = batches.get(slug) ?? {
       paths: new Map<number, Set<string>>(),
       since: at,
       cancel: () => undefined,
       ready: false,
+      unnamed: false,
     };
     batches.set(slug, batch);
-    const paths = batch.paths.get(version) ?? new Set<string>();
-    batch.paths.set(version, paths.add(path));
     batch.cancel();
     // The editor's write is all on disk: its rename is the last step of each file. Windows still
     // reports a replaced file once more and its folder: they are no reason to wait again.
     batch.ready ||= now;
     const wait = batch.ready ? 0 : Math.max(0, Math.min(QUIET_MS, batch.since + MAX_WAIT_MS - at));
     batch.cancel = clock.after(wait, () => flush(slug));
+    return batch;
+  }
+
+  function note(slug: string, version: number, path: string, now = false): void {
+    const { paths } = batchOf(slug, now);
+    paths.set(version, (paths.get(version) ?? new Set<string>()).add(path));
+  }
+
+  /** The newest version of a draft and those of its files that `changeOf` takes. */
+  function listed(slug: string): { version: number; paths: string[] } | undefined {
+    const found = deps.latest(slug);
+    if (!found) return undefined;
+    const { version, paths } = found;
+    return { version, paths: paths.filter((path) => changeOf(`${slug}/v${version}/${path}`)) };
+  }
+
+  /** The ETags seen in one version folder, by path. */
+  function knownIn(folder: string): Map<string, string> {
+    const known = seen.get(folder) ?? new Map<string, string>();
+    seen.set(folder, known);
+    return known;
   }
 
   function readEtag(slug: string, relPath: string): Read {
@@ -196,8 +232,7 @@ export function createSourceWatcher(deps: SourceWatcherDeps): SourceWatcher {
   /** Publishes what changed in one version; `true` when the draft needs a build. */
   function settle(slug: string, version: number, paths: Set<string>): boolean {
     const folder = `${slug}/v${version}`;
-    const known = seen.get(folder) ?? new Map<string, string>();
-    seen.set(folder, known);
+    const known = knownIn(folder);
     // The board file is read by no build: alone, it starts none, in a version not seen yet too.
     const built = [...paths].some((path) => path !== BOARD_FILE);
     const fresh = built && version > (newest.get(slug) ?? 0);
@@ -267,6 +302,16 @@ export function createSourceWatcher(deps: SourceWatcherDeps): SourceWatcher {
     if (!batch || closed) return;
     forget();
     try {
+      const found = batch.unnamed ? listed(slug) : undefined;
+      if (found) {
+        const { version, paths } = found;
+        // A file that is gone is in no list: what was seen is looked at too.
+        const known = seen.get(`${slug}/v${version}`)?.keys() ?? [];
+        batch.paths.set(
+          version,
+          new Set([...(batch.paths.get(version) ?? []), ...paths, ...known]),
+        );
+      }
       let build = 0;
       for (const version of [...batch.paths.keys()].sort((a, b) => a - b)) {
         if (settle(slug, version, batch.paths.get(version) ?? new Set<string>())) build = version;
@@ -279,6 +324,11 @@ export function createSourceWatcher(deps: SourceWatcherDeps): SourceWatcher {
 
   const handle = deps.watch(
     (reported) => {
+      if (closed) return;
+      if (reported === undefined) {
+        for (const slug of watched) batchOf(slug).unnamed = true;
+        return;
+      }
       const change = changeOf(reported);
       if (change) {
         const { slug, version, path } = change;
@@ -304,6 +354,20 @@ export function createSourceWatcher(deps: SourceWatcherDeps): SourceWatcher {
       });
       // Looked at even when the watch misses them, as it may in a folder that was just made.
       for (const path of read) note(slug, version, path);
+    },
+    opened(slug) {
+      watched.add(slug);
+      const found = listed(slug);
+      if (!found) return;
+      const { version, paths } = found;
+      // Not a new version: looking at it again builds nothing by itself.
+      newest.set(slug, Math.max(version, newest.get(slug) ?? 0));
+      const known = knownIn(`${slug}/v${version}`);
+      for (const path of paths) {
+        if (known.has(path)) continue;
+        const read = readEtag(slug, `v${version}/${path}`);
+        if (typeof read === 'object') known.set(path, read.etag);
+      }
     },
     close() {
       if (closed) return;
@@ -336,7 +400,8 @@ export function fsWatchPort(root: string, clock: IdleClock = SYSTEM_CLOCK): Watc
       try {
         // Not persistent: the servers keep the studio alive; the watch alone must not.
         watcher = watch(root, { recursive: true, persistent: false }, (_event, name) => {
-          if (name) onChange(name);
+          // No name: the system dropped changes (its buffer overflowed).
+          onChange(name ?? undefined);
         });
         watcher.on('error', (error: unknown) => {
           onError(error);

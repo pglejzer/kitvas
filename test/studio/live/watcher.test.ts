@@ -27,7 +27,7 @@ function setup() {
   const events: SourceEvent[] = [];
   const builds: string[] = [];
   const errors: unknown[] = [];
-  let report: (path: string) => void = () => undefined;
+  let report: (path: string | undefined) => void = () => undefined;
   let closed = 0;
   const watcher = createSourceWatcher({
     watch: (onChange) => {
@@ -43,6 +43,16 @@ function setup() {
       if (folders.has(key)) throw Object.assign(new Error('a folder'), { code: 'EISDIR' });
       if (busy.delete(key)) throw Object.assign(new Error('held open'), { code: 'EBUSY' });
       return files.get(key);
+    },
+    latest: (slug) => {
+      const all = [...files.keys()].flatMap((key) => {
+        const [, draft, version, path] = /^([^/]+)\/v(\d+)\/(.+)$/.exec(key) ?? [];
+        return draft === slug && path !== undefined ? [{ version: Number(version), path }] : [];
+      });
+      if (all.length === 0) return undefined;
+      const version = Math.max(...all.map((file) => file.version));
+      const paths = all.filter((file) => file.version === version).map((file) => file.path);
+      return { version, paths };
     },
     etag: etagOf,
     publish: (event) => {
@@ -62,6 +72,7 @@ function setup() {
     report(`${slug}\\${path.split('/').join('\\')}`);
   };
   const tell = (path: string): void => report(path);
+  const unnamed = (): void => report(undefined);
   return {
     clock,
     files,
@@ -73,6 +84,7 @@ function setup() {
     watcher,
     write,
     tell,
+    unnamed,
     closed: () => closed,
   };
 }
@@ -304,6 +316,55 @@ test('a file another program holds open is read again; a folder is not', () => {
   );
   assert.equal(clock.pending(), 0);
   assert.deepEqual(errors, []);
+});
+
+test('a change without a name finds what differs in a new version of an opened draft', () => {
+  const { clock, files, events, builds, watcher, unnamed } = setup();
+  files.set(`shop/v1/${HERO}`, 'hero');
+  files.set(`shop/v1/${HERO_SCSS}`, '.hero {}');
+  files.set('shop/v1/md/layout.md', '# Layout: Shop');
+  watcher.opened('shop');
+  files.set(`shop/v2/${HERO}`, 'hero');
+  files.set('shop/v2/md/layout.md', '# Layout: Shop');
+  unnamed();
+  // The copy goes on after the call: the files are listed once the draft is quiet.
+  files.set(`shop/v2/${HERO_SCSS}`, '.hero { gap: 0; }');
+  clock.advance(QUIET_MS - 1);
+  assert.equal(events.length, 0);
+  clock.advance(1);
+  const changed = { [HERO_SCSS]: etagOf('.hero { gap: 0; }') };
+  assert.deepEqual(events, [{ slug: 'shop', version: 2, files: changed, by: 'other' }]);
+  assert.deepEqual(builds, ['shop@2']);
+});
+
+test('a change without a name tells and builds nothing when an opened draft is as it was', () => {
+  const { clock, files, events, builds, watcher, unnamed } = setup();
+  files.set(`shop/v1/${HERO}`, 'hero');
+  watcher.opened('shop');
+  unnamed();
+  clock.advance(QUIET_MS);
+  assert.deepEqual(events, []);
+  assert.deepEqual(builds, []);
+});
+
+test('a change without a name looks at no draft that no page opened', () => {
+  const { clock, files, events, builds, unnamed } = setup();
+  files.set(`shop/v1/${HERO}`, 'hero');
+  unnamed();
+  assert.equal(clock.pending(), 0);
+  assert.deepEqual(events, []);
+  assert.deepEqual(builds, []);
+});
+
+test('a removed file found after a change without a name builds', () => {
+  const { clock, files, builds, watcher, unnamed } = setup();
+  files.set(`shop/v1/${HERO}`, 'hero');
+  files.set(`shop/v1/${HERO_SCSS}`, '.hero {}');
+  watcher.opened('shop');
+  files.delete(`shop/v1/${HERO_SCSS}`);
+  unnamed();
+  clock.advance(QUIET_MS);
+  assert.deepEqual(builds, ['shop@1']);
 });
 
 test('close stops the watch and drops what was waiting', () => {

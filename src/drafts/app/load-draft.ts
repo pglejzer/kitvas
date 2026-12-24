@@ -15,7 +15,7 @@ export type DraftListItem = {
   valid: boolean;
 };
 
-export function loadDraft(store: DraftStore, slug: string): Draft {
+export function loadDraft(store: Pick<DraftStore, 'readJson'>, slug: string): Draft {
   const raw = store.readJson(slug, 'draft.json');
   if (raw === undefined) throw new KitvasError('DRAFT_NOT_FOUND', { slug });
   return parseDraft(raw, slug);

@@ -9,6 +9,8 @@ import { fakeClock } from '../../helpers/studio/fake-clock.ts';
 import { t } from '../../helpers/translate.ts';
 
 const HERO = 'src/tsx/sections/Hero.tsx';
+/** A store with no draft in it. */
+const NO_DRAFTS = { readText: () => undefined, readJson: () => undefined, files: () => [] };
 
 /** Lets every promise that can settle now settle. */
 const settled = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
@@ -21,7 +23,7 @@ test("the editor's write becomes its own source event, then a build event", asyn
     watch: () => ({ close: () => undefined }),
     build: async () => ({ ok: true, version: 2 }),
     dispose: async () => undefined,
-    drafts: { readText: (slug, relPath) => files.get(`${slug}/${relPath}`) },
+    drafts: { ...NO_DRAFTS, readText: (slug, relPath) => files.get(`${slug}/${relPath}`) },
     etag: etagOf,
     t,
     publish: (type, data) => {
@@ -53,7 +55,7 @@ test('a draft page that opens builds its draft once a process, and a cached buil
       return { ok: true, version: 2, cached };
     },
     dispose: async () => undefined,
-    drafts: { readText: () => undefined },
+    drafts: NO_DRAFTS,
     etag: etagOf,
     t,
     publish: (_type, data) => {
@@ -87,7 +89,7 @@ test('a draft page that opens on a refused build is told why, and the loop keeps
       throw refusal;
     },
     dispose: async () => undefined,
-    drafts: { readText: () => undefined },
+    drafts: NO_DRAFTS,
     etag: etagOf,
     t,
     publish: (_type, data) => {
@@ -99,6 +101,64 @@ test('a draft page that opens on a refused build is told why, and the loop keeps
   await settled();
   assert.deepEqual(published, [{ slug: 'shop', version: 1, state: 'failed', ms: 0, reason }]);
   assert.equal(live.refused('shop'), reason);
+  await live.close();
+});
+
+test('a change without a name is looked for in the newest version of an opened draft', async () => {
+  const clock = fakeClock(0);
+  const createdAt = '2026-01-01T00:00:00.000Z';
+  const draft = {
+    schemaVersion: 1,
+    slug: 'shop',
+    title: 'Shop',
+    kind: 'screen',
+    kit: { id: 'acme', version: '1.0.0', hash: '0'.repeat(64) },
+    createdAt,
+    versions: [{ number: 1, createdAt }],
+  };
+  const files = new Map([[`shop/v1/${HERO}`, 'hero']]);
+  const published: { type: string; data: unknown }[] = [];
+  let report: (path: string | undefined) => void = () => undefined;
+  const live = startLiveLoop({
+    watch: (onChange) => {
+      report = onChange;
+      return { close: () => undefined };
+    },
+    build: async () => {
+      const version = draft.versions.length;
+      return { ok: true, version, cached: version === 1 };
+    },
+    dispose: async () => undefined,
+    drafts: {
+      readText: (slug, relPath) => files.get(`${slug}/${relPath}`),
+      readJson: () => draft,
+      files: (slug, relPath) => {
+        const folder = `${slug}/${relPath}/`;
+        const inside = [...files.keys()].filter((key) => key.startsWith(folder));
+        return inside.map((key) => key.slice(folder.length));
+      },
+    },
+    etag: etagOf,
+    t,
+    publish: (type, data) => {
+      published.push({ type, data });
+    },
+    clock,
+  });
+  live.opened('shop');
+  await settled();
+  draft.versions.push({ number: 2, createdAt });
+  files.set(`shop/v2/${HERO}`, 'hero 2');
+  report(undefined);
+  clock.advance(QUIET_MS);
+  await settled();
+  assert.deepEqual(published, [
+    {
+      type: 'source',
+      data: { slug: 'shop', version: 2, files: { [HERO]: etagOf('hero 2') }, by: 'other' },
+    },
+    { type: 'build', data: { slug: 'shop', version: 2, state: 'succeeded', ms: 0 } },
+  ]);
   await live.close();
 });
 
@@ -123,7 +183,7 @@ test('close stops the watch, waits for the build that runs, then stops the tools
     dispose: async () => {
       steps.push('tools stopped');
     },
-    drafts: { readText: () => 'hero' },
+    drafts: { ...NO_DRAFTS, readText: () => 'hero' },
     etag: etagOf,
     t,
     publish: () => undefined,
