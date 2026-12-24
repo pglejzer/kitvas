@@ -93,6 +93,15 @@ export const isWrittenKit = (kit: Kit): boolean =>
   kit.source.type === 'images' ||
   kit.source.type === 'code';
 
+/**
+ * A kit whose components are its source's own code, which kitvas runs and never writes: of an npm or
+ * repo source, or of a package kitvas put behind a file for each component (a Vue one).
+ */
+export const runsItsSource = ({ source, runtime }: Kit): boolean =>
+  source.type === 'npm' ||
+  source.type === 'repo' ||
+  (source.type === 'code' && runtime.packages.some((one) => one.name === source.package));
+
 /** The packages a kit names on purpose: its npm source and `runtime.packages`. */
 function declaredPackages(kit: Kit): Set<string> {
   const names = kit.runtime.packages.map((entry) => entry.name);

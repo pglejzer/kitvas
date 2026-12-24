@@ -11,6 +11,7 @@ import {
   type ProjectFiles,
   parseReference,
   REFERENCE_FILE,
+  runsItsSource,
 } from '../../kit/index.ts';
 import {
   type BuildFs,
@@ -160,8 +161,8 @@ async function pageSteps(deps: VerifyDeps, input: PageInput): Promise<PageSteps>
       heldWhole,
       inspect,
       bundler,
-      forwards: isWritten(loaded) ? components : [],
-      compiled: ['npm', 'repo'].includes(loaded.kit.source.type),
+      forwards: isWritten(loaded) && !runsItsSource(loaded.kit) ? components : [],
+      compiled: runsItsSource(loaded.kit),
       components,
       tokens: loaded.tokens,
       ...pages('render'),

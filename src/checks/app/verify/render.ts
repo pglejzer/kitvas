@@ -46,8 +46,8 @@ export type RenderInput = Pages & {
    */
   forwards: { name: string; path: string }[];
   /**
-   * A kit compiled from the types of an npm or repo source: its `styling` is read from those types,
-   * so a listed `className` the package drops is a wrong claim to take back, not an issue.
+   * A kit that runs its source's own code: its `styling` is read from types, so a listed
+   * `className` the source drops is a wrong claim to take back, not an issue.
    */
   compiled: boolean;
   /**
