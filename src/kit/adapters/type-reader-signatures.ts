@@ -156,12 +156,15 @@ export function isOptionalParam(symbol: TsSymbol): boolean {
   );
 }
 
+const ANY = /\bany\b/g;
+
 /** The names of an object listed before `…` stands for the rest. */
 const NAMES_MAX = 12;
 
 /**
  * A function `name` as a page calls it: each parameter with its type (a destructured one is its type
- * alone), and what it gives: the names an object holds, or the type as TypeScript writes it.
+ * alone, a rest that is a tuple its members), and what it gives: the names an object holds, or the
+ * type as TypeScript writes it, `any` as `unknown`.
  */
 export function calledAs(reading: Reading, name: string, signature: TsSignature): string {
   const { checker, ts } = reading;
@@ -172,9 +175,10 @@ export function calledAs(reading: Reading, name: string, signature: TsSignature)
       optional ? (checker.getNonNullableType(type) ?? type) : type,
     );
     if (symbol.name.startsWith('__')) return written;
+    if (rest && checker.isTupleType(type)) return written.slice(1, -1);
     return `${rest ? '...' : ''}${symbol.name}${optional ? '?' : ''}: ${written}`;
   });
-  const call = `${name}(${takes.join(', ')})`;
+  const call = `${name}(${takes.join(', ')})`.replaceAll(ANY, 'unknown');
   const given = checker.getReturnTypeOfSignature(signature);
   if (given === undefined) return call;
   const named =
@@ -182,7 +186,8 @@ export function calledAs(reading: Reading, name: string, signature: TsSignature)
     !given.isTypeReference() &&
     checker.getSignaturesOfType(given, ts.SignatureKind.Call).length === 0;
   const names = named ? checker.getPropertiesOfType(given).map((property) => property.name) : [];
-  if (names.length === 0) return `${call}: ${checker.typeToString(given)}`;
+  if (names.length === 0)
+    return `${call}: ${checker.typeToString(given).replaceAll(ANY, 'unknown')}`;
   const more = names.length > NAMES_MAX ? ', …' : '';
   return `${call}: { ${names.slice(0, NAMES_MAX).join(', ')}${more} }`;
 }
