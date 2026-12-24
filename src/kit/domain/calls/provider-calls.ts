@@ -100,7 +100,7 @@ export function constsOf(text: string): Const[] {
 }
 
 /** `relative` from the folder `dir`, both with forward slashes; `dir` may itself lead up. */
-function pathFrom(dir: string, relative: string): string {
+export function pathFrom(dir: string, relative: string): string {
   const parts = dir.split('/');
   for (const part of relative.split('/')) {
     if (part === '..' && parts.at(-1) !== '..') parts.pop();

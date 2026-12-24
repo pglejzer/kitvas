@@ -10,6 +10,7 @@ import {
   importsOf,
   isOf,
   namesIn,
+  pathFrom,
   scan,
   statementEnd,
 } from './provider-calls.ts';
@@ -19,6 +20,8 @@ type SourceFile = { path: string; text: string };
 /** A call of `use`, chained or not, up to its bracket. */
 const USE = /\.use\s*\(/g;
 const CREATE_APP = /\bcreateApp\s*\(/g;
+/** The name of the component an application starts from. */
+const ROOT_NAME = /\bcreateApp\s*\(\s*([A-Za-z_$][\w$]*)\s*[,)]/;
 /** The name a file gives its application. */
 const APP_NAME = /([A-Za-z_$][\w$]*)(?:\s*:\s*[\w$.]+)?\s*=\s*createApp\s*\(/;
 /** A name a member is read of. */
@@ -218,13 +221,39 @@ function givenBy(path: string, text: string, blanked: string): AppUse[] {
     });
 }
 
-/** All the application of the first of `files` that calls `createApp` is given. */
-export function applicationUses(files: SourceFile[]): AppUse[] {
+/** The `.vue` files the component an application starts from may stand in. */
+function rootsOf(
+  path: string,
+  text: string,
+  blanked: string,
+  aliased: (specifier: string) => string[],
+): string[] {
+  const name = ROOT_NAME.exec(blanked)?.[1] ?? '';
+  const from = importsOf(text).find((one) => one.locals.includes(name))?.from ?? '';
+  if (!from.endsWith('.vue')) return [];
+  return from.startsWith('.')
+    ? [pathFrom(path.slice(0, path.lastIndexOf('/')), from)]
+    : aliased(from);
+}
+
+/**
+ * All the application of the first of `files` that calls `createApp` is given, and the `.vue` files
+ * its root component may stand in. `aliased`: where an import without `./` may lead, each path as
+ * those of `files`.
+ */
+export function applicationOf(
+  files: SourceFile[],
+  aliased: (specifier: string) => string[],
+): { uses: AppUse[]; roots: string[] } {
   for (const file of files) {
     const text = withoutComments(file.text);
     // Place for place the same text, its strings blanked: a call inside one is no call.
     const blanked = text.replace(STRING_OR_COMMENT, (one) => ' '.repeat(one.length));
-    if (blanked.search(CREATE_APP) >= 0) return givenBy(file.path, text, blanked);
+    if (blanked.search(CREATE_APP) < 0) continue;
+    return {
+      uses: givenBy(file.path, text, blanked),
+      roots: rootsOf(file.path, text, blanked, aliased),
+    };
   }
-  return [];
+  return { uses: [], roots: [] };
 }

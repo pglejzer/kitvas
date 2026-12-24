@@ -9,8 +9,20 @@ import type { VueWords } from './words.ts';
 export type AppUse = { imports: string[]; consts: string[]; given: string };
 
 /** A component of a folder of the project; `from` imports its file from the kit's `components/`. */
-export type FolderFile = Pick<VueFolder['components'][number], 'name' | 'path' | 'asks'> & {
+type FolderFile = Pick<VueFolder['components'][number], 'name' | 'path' | 'asks'> & {
   from: string;
+};
+
+/** An export of a module, as a file of the kit's `components/` imports it. */
+type Export = { from: string; exported: string };
+
+export type VueFolderFiles = {
+  /** The files of the components. */
+  files: FolderFile[];
+  /** What the project's build gives its templates without an import, by the name they draw. */
+  given: Map<string, Export>;
+  /** The `.vue` file whose sheets dress every page of the application. */
+  sheets: string | undefined;
 };
 
 type Source = { name: string; version: string };
@@ -21,7 +33,7 @@ const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 const REGISTERED = /\.component\(\s*['"`]([^'"`]+)/g;
 
 /** The import of one export of a module, under the name `local`. */
-function importOf({ exported, from }: { exported: string; from: string }, local: string): string {
+function importOf({ exported, from }: Export, local: string): string {
   if (exported === 'default') return `import ${local} from '${from}';`;
   const taken = IDENTIFIER.test(exported) ? exported : JSON.stringify(exported);
   return `import { ${exported === local ? local : `${taken} as ${local}`} } from '${from}';`;
@@ -36,15 +48,38 @@ export const kitName = (name: string): string =>
 
 const specifierOf = (line: string): string => /(['"])([^'"]*)\1;$/.exec(line)?.[2] ?? '';
 
-/** `asked`: the components of a folder that its templates draw and nothing imports or registers. */
+/**
+ * The components the templates of a folder draw and nothing imports or registers: what the project's
+ * build gives for the name, else the component of the folder that has it, when it runs.
+ */
+function askedOf(
+  { files, given }: VueFolderFiles,
+  facts: VueFacts,
+  uses: AppUse[],
+): ({ name: string } & Export)[] {
+  const registered = new Set(
+    uses.flatMap((use) =>
+      Array.from(use.given.matchAll(REGISTERED), ([, one = '']) => kitName(one)),
+    ),
+  );
+  return [...new Set(files.flatMap((one) => one.asks))].flatMap((name) => {
+    if (registered.has(name)) return [];
+    const known = given.get(name);
+    const file = files.find((one) => (known ? one.from === known.from : one.name === name));
+    if (file === undefined) return known ? [{ name, ...known }] : [];
+    const runs = facts.components.some((one) => one.name === file.name);
+    return runs ? [{ name, exported: 'default', from: file.from }] : [];
+  });
+}
+
 function appFile(
   source: Source,
   facts: VueFacts,
   uses: AppUse[],
-  asked: FolderFile[] | undefined,
+  folder: VueFolderFiles | undefined,
 ): string {
-  const of = asked === undefined ? `${source.name} ${source.version}` : source.name;
-  const to = asked === undefined ? 'package' : 'folder';
+  const of = folder === undefined ? `${source.name} ${source.version}` : source.name;
+  const to = folder === undefined ? 'package' : 'folder';
   const header = `// Compiled from ${of}: what an application gives the ${to}.`;
   // A default export has no name of its own: two of them must not clash.
   const plugins = facts.plugins.map((plugin, at) => ({
@@ -57,18 +92,24 @@ function appFile(
       ? uses.map((use) => use.given)
       : plugins.map((plugin) => (plugin.make ? `${plugin.local}()` : plugin.local));
   // The names of the project's own imports are not known here: a number clashes with none.
-  const registered = (asked ?? []).map((one, at) => ({ ...one, local: `component${at + 1}` }));
-  if (given.length === 0 && registered.length === 0) return `${header}\nexport {};\n`;
+  const registered = (folder ? askedOf(folder, facts, uses) : []).map((one, at) => ({
+    ...one,
+    local: `component${at + 1}`,
+  }));
+  const sheets = folder?.sheets === undefined ? [] : [`import '${folder.sheets}?style';`];
+  if (given.length === 0 && registered.length === 0) {
+    return `${header}\n${sheets[0] ?? 'export {};'}\n`;
+  }
   const imports = new Set([
     "import { app } from 'kitvas-vue';",
     ...(uses.length > 0
       ? uses.flatMap((use) => use.imports)
       : plugins.map((plugin) => importOf(plugin, plugin.local))),
-    ...registered.map(({ from, local }) => importOf({ exported: 'default', from }, local)),
+    ...registered.map((one) => importOf(one, one.local)),
   ]);
   const consts = new Set(uses.flatMap((use) => use.consts));
   const blocks = [
-    [...imports].sort((a, b) => specifierOf(a).localeCompare(specifierOf(b))),
+    [...sheets, ...[...imports].sort((a, b) => specifierOf(a).localeCompare(specifierOf(b)))],
     [...consts],
     [
       ...given.map((one) => `app.use(${one});`),
@@ -99,15 +140,15 @@ function callFile(source: Source, { exported, from, kind }: VueFacts['calls'][nu
 
 /**
  * `components/<Name>.tsx` for each component, of two with one name the first, `components/<name>.ts`
- * for each call whose name none of them has, and `components/app.ts`. `folder`: the files of the
- * components, when they are a folder's and no package's.
+ * for each call whose name none of them has, and `components/app.ts`. `folder`: of components that are
+ * a folder's and no package's.
  */
 export function vueFiles(
   source: Source,
   facts: VueFacts,
   uses: AppUse[],
   words: VueWords,
-  folder?: FolderFile[],
+  folder?: VueFolderFiles,
 ): { path: string; text: string }[] {
   const files = new Map<string, string>();
   for (const component of facts.components) {
@@ -120,7 +161,7 @@ export function vueFiles(
     const [slots, events] = [new Set([...component.slots, ...content]), component.events].map(
       (names) => Array.from(names, (one) => `'${one}'`).join(' | ') || 'never',
     );
-    const file = folder?.find((one) => one.name === name);
+    const file = folder?.files.find((one) => one.name === name);
     // TypeScript reads no `.vue` file: its types stand in a file of the kit.
     const [of, imports, types, own] = file
       ? [
@@ -152,16 +193,6 @@ export function vueFiles(
     taken.add(name);
     files.set(`components/${call.exported}.ts`, callFile(source, call));
   }
-  const asks = new Set(folder?.flatMap((one) => one.asks));
-  const registered = new Set(
-    uses.flatMap((use) =>
-      Array.from(use.given.matchAll(REGISTERED), ([, one = '']) => kitName(one)),
-    ),
-  );
-  const asked = folder?.filter(
-    ({ name }) =>
-      asks.has(name) && !registered.has(name) && facts.components.some((one) => one.name === name),
-  );
-  files.set('components/app.ts', appFile(source, facts, uses, asked));
+  files.set('components/app.ts', appFile(source, facts, uses, folder));
   return Array.from(files, ([path, text]) => ({ path, text }));
 }

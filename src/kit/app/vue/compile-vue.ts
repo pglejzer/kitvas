@@ -13,7 +13,7 @@ import {
   type VueWords,
   vueFiles,
 } from '../../../compile/index.ts';
-import { KitvasError } from '../../../shared/index.ts';
+import { KitvasError, pathTargets, readProjectResolve } from '../../../shared/index.ts';
 import { fileOwner } from '../../domain/compiled-entry.ts';
 import {
   exampleKey,
@@ -49,7 +49,7 @@ import {
   referenceReport,
 } from '../compile-kit.ts';
 import { type TrialReport, trialKit } from '../compile-trial.ts';
-import { folderAppUses, projectAppUses } from '../project-calls.ts';
+import { folderApplication, projectAppUses } from '../project-calls.ts';
 import { NO_COMPONENT, readVueSource, refuse, type VueSource, wayToProject } from './vue-source.ts';
 
 export type CompileVueDeps = CompileKitDeps & {
@@ -376,8 +376,14 @@ export async function compileVueKit(
   const { folder } = pkg;
   const disk = deps.projectFiles(project);
   const up = wayToProject(files.dir, project);
-  const uses = folder ? folderAppUses(disk, up) : projectAppUses(disk, up, pkg.source.name);
-  const own = vueFiles(pkg.source, pkg.facts, uses, pkg.words, folder?.files);
+  const aliased = (specifier: string): string[] =>
+    pathTargets(readProjectResolve(project, parseKitResolve(files.kitJson)).paths, specifier).map(
+      (target) => wayToProject(files.dir, target),
+    );
+  const { uses, sheets } = folder
+    ? folderApplication(disk, up, aliased)
+    : { uses: projectAppUses(disk, up, pkg.source.name), sheets: undefined };
+  const own = vueFiles(pkg.source, pkg.facts, uses, pkg.words, folder && { ...folder, sheets });
   const offered = offeredBy(own, pkg.facts);
   const all = [...offered.keys()].map((one) => ({ name: one }));
   if (names !== undefined) assertNames(all, id, names);

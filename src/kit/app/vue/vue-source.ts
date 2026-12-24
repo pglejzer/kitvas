@@ -1,9 +1,9 @@
 // What a Vue kit is compiled from, as its modules run: an installed package, or a folder of the
 // project with `.vue` files.
 
-import { join, relative } from 'node:path';
-import type { FolderFile, VueFacts, VueFolder, VueWords } from '../../../compile/index.ts';
-import { KitvasError } from '../../../shared/index.ts';
+import { isAbsolute, join, relative } from 'node:path';
+import type { VueFacts, VueFolder, VueFolderFiles, VueWords } from '../../../compile/index.ts';
+import { KitvasError, readGlobalNames } from '../../../shared/index.ts';
 import { type KitSource, PROJECT_PATH } from '../../domain/contract.ts';
 import type { KitCompiler } from '../../ports/kit-compiler.ts';
 import type { PackageFacts } from '../../ports/package-facts.ts';
@@ -20,8 +20,8 @@ export type VueSource = {
   styles: string[];
   words: VueWords;
   facts: VueFacts;
-  /** Only of a folder: the file of each component, and the kit files that hold their types. */
-  folder?: { files: FolderFile[]; types: VueFolder['types'] };
+  /** Only of a folder: what its kit's files are made of, and the kit files that hold their types. */
+  folder?: Pick<VueFolderFiles, 'files' | 'given'> & { types: VueFolder['types'] };
 };
 
 type ReadDeps = { compiler: KitCompiler; packageFacts: PackageFacts };
@@ -33,9 +33,9 @@ export const NO_COMPONENT = 'no module of the package exports a component.';
 
 const slashed = (path: string): string => path.replaceAll('\\', '/');
 
-/** The way from the component files of the kit in `dir` to the project's root. */
-export const wayToProject = (dir: string, project: string): string =>
-  slashed(relative(join(dir, 'components'), project));
+/** The way from the component files of the kit in `dir` to `target`, the project's root or a file. */
+export const wayToProject = (dir: string, target: string): string =>
+  slashed(relative(join(dir, 'components'), target));
 
 /** What the modules offer. KIT_SOURCE_INVALID when they could not be run. */
 async function factsOf(
@@ -98,6 +98,13 @@ async function readFolder(
     throw refuse(`no .vue file of "${path}" gives a component${why}`);
   }
   const up = wayToProject(dir, project);
+  const given = [...readGlobalNames(project).components]
+    // A file of the folder that is left out of the kit would break the kit's every page.
+    .filter(([, { from }]) => !from.startsWith(`${at}${path}/`) || names[from] !== undefined)
+    .map(([name, { from, exported }]) => {
+      const way = isAbsolute(from) ? wayToProject(dir, from) : from;
+      return [name, { from: way, exported }] as const;
+    });
   return {
     source: { name: path, version: '0.0.0' },
     from: { type: 'repo', ...(root === undefined ? {} : { root }), path },
@@ -111,6 +118,7 @@ async function readFolder(
         asks,
         from: `${up}/${file}`,
       })),
+      given: new Map(given),
       types: found.types,
     },
   };

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createProjectFiles } from '../../../src/kit/adapters/project-files.ts';
 import {
-  folderAppUses,
+  folderApplication,
   projectAppUses,
   projectProviderCalls,
 } from '../../../src/kit/app/project-calls.ts';
@@ -174,7 +174,10 @@ test('of two files that give the same of the package the first by path gives the
 const given = (files: Record<string, string>) => {
   const project = tempProject(files);
   const src = `${project.replaceAll('\\', '/')}/src`;
-  return { src, found: folderAppUses(createProjectFiles(project), project) };
+  const { uses: found, sheets } = folderApplication(createProjectFiles(project), project, (name) =>
+    name.startsWith('@/') ? [`${src}/none/${name.slice(2)}`, `${src}/${name.slice(2)}`] : [],
+  );
+  return { src, found, sheets };
 };
 
 test('an import leads from the way to the project, above the project too', () => {
@@ -183,17 +186,49 @@ test('an import leads from the way to the project, above the project too', () =>
       "import { createApp } from 'vue';",
       "import { near } from './near';",
       "import { far } from '../../far/far';",
-      'createApp({}).use(near).use(far);',
+      "import App from './App.vue';",
+      'createApp(App).use(near).use(far);',
       '',
     ].join('\n'),
+    'src/App.vue': '<style>body { margin: 0 }</style>\n',
   });
+  const { uses: found, sheets } = folderApplication(
+    createProjectFiles(project),
+    '../../../..',
+    () => [],
+  );
   assert.deepEqual(
-    folderAppUses(createProjectFiles(project), '../../../..').flatMap((one) => one.imports),
+    found.flatMap((one) => one.imports),
     [
       'import { near } from "../../../../src/near";',
       'import { far } from "../../../../../far/far";',
     ],
   );
+  assert.equal(sheets, '../../../../src/App.vue');
+});
+
+test("the root component's file is named when one of its sheets dresses every page", () => {
+  const main = "import Root from '../Root.vue';\nconst app = createApp(Root, { wide: true });\n";
+  const sheetsOf = (root: string, text = main): string | undefined =>
+    given({ 'src/main.ts': text, 'Root.vue': root }).sheets;
+  const scoped = '<template><p /></template>\n<style lang="scss" scoped>p { top: 0 }</style>\n';
+  const { src, sheets } = given({
+    'src/main.ts': main,
+    'Root.vue': `${scoped}<style lang="scss">p { left: 0 }</style>\n`,
+  });
+  assert.equal(
+    sheets,
+    src.replace(/src$/, () => 'Root.vue'),
+  );
+  assert.equal(sheetsOf(`${scoped}<style module="own">.p { left: 0 }</style>\n`), undefined);
+  const aliased = given({
+    'src/main.ts': "import App from '@/App.vue';\ncreateApp(App).mount('#app');\n",
+    'src/App.vue': '<style>p { left: 0 }</style>\n',
+  });
+  assert.equal(aliased.sheets, `${aliased.src}/App.vue`);
+  // A root the file makes itself has no file of sheets.
+  const made = "import Root from '../Root.vue';\ncreateApp({ render: () => h(Root) });\n";
+  assert.equal(sheetsOf('<style>p { left: 0 }</style>\n', made), undefined);
 });
 
 test('all the application is given comes in the order of the file, each as what `use` takes', () => {

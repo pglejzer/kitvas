@@ -3,7 +3,7 @@
 // for a package's kit, and of all its application is given for a kit of its own components.
 
 import type { AppUse } from '../../compile/index.ts';
-import { applicationUses, appUses } from '../domain/calls/app-calls.ts';
+import { applicationOf, appUses } from '../domain/calls/app-calls.ts';
 import { providerCalls } from '../domain/calls/provider-calls.ts';
 import type { ProviderCall } from '../ports/package-reference.ts';
 import type { ProjectSetup } from '../ports/project-files.ts';
@@ -16,6 +16,8 @@ const FOLDER = 'src';
 const SOURCE = /\.m?[jt]s$/;
 const NOT_SOURCE = /\.d\.m?ts$|\.(?:spec|test)\.[^.]+$/;
 const FILES_MAX = 20_000;
+/** A `<style>` tag of a `.vue` file that holds for the whole page. */
+const GLOBAL_STYLE = /<style\b(?![^>]*\s(?:scoped|module)\b)[^>]*>/;
 
 /** The project's source files, each by its path from where the way `project` to the project starts. */
 function sourcesOf(files: SourceFiles, project: string): { path: string; text: string }[] {
@@ -52,8 +54,20 @@ export function projectAppUses(disk: SourceFiles, project: string, pkg: string):
 
 /**
  * All the project's application is given, in the first source file by path that calls `createApp`,
- * each as something `use` takes. `project` as `projectAppUses` takes it.
+ * each as something `use` takes, and in `sheets` the file of its root component when that file has
+ * a sheet that dresses every page. `project` as `projectAppUses` takes it, `aliased` as
+ * `applicationOf` does.
  */
-export function folderAppUses(files: SourceFiles, project: string): AppUse[] {
-  return applicationUses(sourcesOf(files, project));
+export function folderApplication(
+  files: SourceFiles,
+  project: string,
+  aliased: (specifier: string) => string[],
+): { uses: AppUse[]; sheets: string | undefined } {
+  const { uses, roots } = applicationOf(sourcesOf(files, project), aliased);
+  const sheets = roots.find((root) => {
+    // A root outside the project has no bytes here.
+    const bytes = files.readBytes(root.slice(project.replaceAll('\\', '/').length + 1));
+    return bytes !== undefined && GLOBAL_STYLE.test(new TextDecoder().decode(bytes));
+  });
+  return { uses, sheets };
 }

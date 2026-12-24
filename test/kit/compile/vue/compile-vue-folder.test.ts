@@ -96,7 +96,7 @@ const makeKit = (project: string, folder: VueFolder | undefined, given: Given = 
     FROM,
   );
 
-const shop = (): string =>
+const shop = (more: Record<string, string> = {}): string =>
   tempProject(
     {
       'src/ui/Button.vue': '<template><button><slot /></button></template>\n',
@@ -108,6 +108,7 @@ const shop = (): string =>
         "createApp(App).use(createNotes()).mount('#app');",
         '',
       ].join('\n'),
+      ...more,
     },
     REACT,
   );
@@ -180,6 +181,37 @@ test('the application file has what the project gives its application, and each 
   assert.match(text, /^app\.use\(\(app\) => app\.component\('Button', component1 as never\)\);$/m);
   // The card is asked for by nobody, and nobody gives the other name.
   assert.equal(text.match(/app\.component\(/g)?.length, 1);
+});
+
+test("the application file has the components the project's build names and the sheets of its root", async () => {
+  const appOf = async (absent: string): Promise<string> => {
+    const project = shop({
+      'components.d.ts': ['export interface GlobalComponents {', `  Absent: ${absent}`, '}'].join(
+        '\n',
+      ),
+      'src/main.ts': "import App from '@/App.vue';\ncreateApp(App).mount('#app');\n",
+      'tsconfig.json': '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }\n',
+      'src/App.vue': '<template><p /></template>\n<style>body { margin: 0 }</style>\n',
+    });
+    await makeKit(project, folderOf(['Button', 'Card']));
+    // Nothing of it stands in kit.json.
+    assert.doesNotMatch(kitText(project, 'kit.json'), /App\.vue/);
+    return kitText(project, 'components/app.ts');
+  };
+  const inFolder = await appOf("typeof import('./src/ui/Button.vue')['default']");
+  assert.match(inFolder, /^\/\/ .*\nimport '\.\.\/\.\.\/\.\.\/\.\.\/src\/App\.vue\?style';\n/);
+  assert.match(
+    inFolder,
+    /^import component2 from '\.\.\/\.\.\/\.\.\/\.\.\/src\/ui\/Button\.vue';$/m,
+  );
+  assert.match(inFolder, /app\.component\('Absent', component2 as never\)/);
+
+  const ofPackage = await appOf("typeof import('@acme/parts')['Mark']");
+  assert.match(ofPackage, /^import { Mark as component2 } from '@acme\/parts';$/m);
+
+  // A file of the folder the kit leaves out is not asked for: it would break every page.
+  const leftOut = await appOf("typeof import('./src/ui/Broken.vue')['default']");
+  assert.doesNotMatch(leftOut, /Absent/);
 });
 
 test('a file that left takes its component, its types and its entry, and a person’s file stays', async () => {

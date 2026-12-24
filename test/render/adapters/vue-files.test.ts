@@ -160,6 +160,127 @@ test('the sheets of a component are scoped, named, compiled and after those of i
   assert.match(js, /"extra": /);
 });
 
+/** A project whose build gives names without an import, two of them of modules that do not bundle. */
+const GIVEN = {
+  'given.d.ts': lines(
+    'declare global {',
+    "  const computed: typeof import('vue')['computed']",
+    "  const ref: typeof import('vue')['ref']",
+    "  const useNotes: typeof import('./src/notes')['useNotes']",
+    "  const noteOf: typeof import('./src/note-of')['default']",
+    "  const unread: typeof import('./src/unread')['unread']",
+    "  const left: typeof import('./src/left')['left']",
+    '}',
+  ),
+  'src/notes.ts': "export const useNotes = (): unknown => ref<string[]>(['milk']);\n",
+  'src/note-of.js':
+    "const made = ref('a note of ');\nexport default (text) => made.value + text;\n",
+  'src/unread.ts': "import { x } from 'virtual:x';\nexport const unread = x;\n",
+};
+
+test('a name the build gives without an import is the export it stands for, in a template too', async () => {
+  const template = "<template><p>{{ noteOf('x') }} {{ $t('y') }}</p></template>";
+  const { js } = await built(
+    {
+      ...GIVEN,
+      'src/Notes.vue': lines(
+        '<script setup>',
+        "import Plain from './Plain.vue';",
+        'const notes = useNotes();',
+        'const count = computed(() => notes.value.length);',
+        '</script>',
+        template.replace('<p>', () => '<Plain /><p>{{ count }}'),
+      ),
+      'src/Plain.vue': lines("<script>export default { name: 'Plain' };</script>", template),
+    },
+    'Notes.vue',
+  );
+  assert.match(js, /"milk"/);
+  assert.match(js, /"a note of "/);
+  assert.doesNotMatch(js, /_ctx\.noteOf/);
+  assert.equal(js.match(/_ctx\.\$t\(/g)?.length, 2);
+});
+
+test("a project's own script, JavaScript or TypeScript, gets the names it reads", async () => {
+  // Nothing else in these pages asks for Vue.
+  for (const [file, names] of [
+    ['note-of.js', 'Own'],
+    ['notes.ts', '{ useNotes }'],
+  ] as const) {
+    assert.match((await built(GIVEN, file, names)).js, /client\/vue\/vue\.ts$/m);
+  }
+});
+
+test('a file that reads a name whose module does not bundle fails alone, as with an import of its own', async () => {
+  const project = tempProject(['vue'], {
+    ...GIVEN,
+    'src/Reads.vue': '<script setup>console.log(unread);</script>\n',
+  });
+  const { errors } = await bundler.bundle(page(project, 'Reads.vue'));
+  assert.match(errors[0]?.message ?? '', /Could not resolve "virtual:x"/);
+});
+
+test('a local variable, a parameter and an import with the name of a given one keep theirs', async () => {
+  const { js } = await built(
+    {
+      ...GIVEN,
+      'src/own.ts': "export const computed = 'computed here';\n",
+      'src/kept.ts': lines(
+        "import { computed } from './own';",
+        'const local = () => {',
+        "  const ref = (text: string) => ['local', text];",
+        "  return ref('x');",
+        '};',
+        'const handed = (useNotes: () => string) => useNotes();',
+        'export default { computed, local, handed, left: 1 };',
+      ),
+    },
+    'kept.ts',
+  );
+  assert.match(js, /computed here/);
+  assert.match(js, /\["local", text\]/);
+  assert.doesNotMatch(js, /milk|client\/vue\/vue\.ts/);
+});
+
+test("a draft's own files get no name without an import", async () => {
+  const project = tempProject(['vue'], {
+    ...GIVEN,
+    'work/src/view.ts': 'export const own = typeof useNotes;\n',
+  });
+  const part = await bundler.draftPart({
+    ...page(project, 'notes.ts'),
+    entry: {
+      name: 'entry.tsx',
+      source: "import { own } from './src/view.ts';\nconsole.log(own);\n",
+    },
+    own: join(project, 'work', 'src'),
+    icons: null,
+  });
+  assert.deepEqual(part.errors, []);
+  assert.match(part.js, /typeof useNotes/);
+  assert.deepEqual(part.outside, []);
+});
+
+test('`?style` of a file gives the sheets it has for every page, and its component does not run', async () => {
+  const project = tempProject(['vue'], {
+    'src/App.vue': lines(
+      "<script setup>console.log('the application ran');</script>",
+      '<template><main class="inner" /></template>',
+      '<style lang="scss">$ink: red; body { color: $ink; }</style>',
+      '<style scoped>.inner { top: 1px }</style>',
+      '<style module>.named { left: 2px }</style>',
+    ),
+  });
+  const { js, css, errors } = await bundler.bundle({
+    ...page(project, 'App.vue'),
+    entry: { name: 'entry.tsx', source: "import '../src/App.vue?style';\n" },
+  });
+  assert.deepEqual(errors, []);
+  assert.match(css, /color: red/);
+  assert.doesNotMatch(css, /inner|named/);
+  assert.doesNotMatch(js, /the application ran/);
+});
+
 test('parts that stand in files of their own are read from there', async () => {
   const { js, css } = await built(
     {

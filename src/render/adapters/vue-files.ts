@@ -1,14 +1,22 @@
 // esbuild plugin: a project's own `.vue` files, compiled by the compiler of the project's own Vue. A
 // file becomes one module: its script with the render of its template, then an import of each of its
 // sheets, so that a child's sheets come first, as in Vue's own build. A sheet is a module of a
-// namespace of its own.
+// namespace of its own. `<file>.vue?style` is a module of the sheets that dress every page, alone.
+// The `.vue` files and the project's scripts get the names its build gives them without an import.
 
 import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, extname, join, resolve } from 'node:path';
-import type { OnLoadResult, Plugin } from 'esbuild';
-import { loadVueCompiler, pathTargets, type VueCompiler } from '../../shared/index.ts';
+import type { Loader, OnLoadResult, Plugin } from 'esbuild';
+import {
+  type GlobalNames,
+  loadVueCompiler,
+  pathTargets,
+  type VueCompiler,
+} from '../../shared/index.ts';
+import { ownScripts, withImports } from './given-names.ts';
+import { inPackage } from './missing-package.ts';
 import { realPath, relativeFile } from './real-path.ts';
 import type { ScssFailure, ScssLookup, ScssTextCompile } from './sass-pipeline.ts';
 import { failureMessage } from './scss-plugin.ts';
@@ -21,7 +29,12 @@ export type VueFilesOptions = {
   /** Where an import of a type and a load of a sheet lead. */
   lookup: ScssLookup;
   sass: ScssTextCompile | undefined;
+  /** The names the project's build gives its files without an import. */
+  values: GlobalNames['values'];
 };
+
+/** A module of code. */
+type Script = { contents: string; loader: Loader; resolveDir: string };
 
 type Descriptor = ReturnType<VueCompiler['parse']>['descriptor'];
 
@@ -30,6 +43,12 @@ type Read = (file: string) => string | undefined;
 
 /** The namespace of the sheets, and what the import of one starts with. */
 const SHEET = 'kitvas-vue-sheet';
+
+/** The end of an import that takes only the sheets a file has for every page. */
+const GLOBAL_SHEETS = '?style';
+
+/** A name a compiled template reads of its component, as its script does not have it. */
+const OF_CONTEXT = /\b_ctx\.([\w$]+)/g;
 
 const SCRIPT_BLOCK = /<script\b[\s\S]*?<\/script>/g;
 
@@ -124,7 +143,13 @@ function keeper(workingDir: string) {
   };
 }
 
-export function vueFilesPlugin({ project, workingDir, lookup, sass }: VueFilesOptions): Plugin {
+export function vueFilesPlugin({
+  project,
+  workingDir,
+  lookup,
+  sass,
+  values,
+}: VueFilesOptions): Plugin {
   const { paths } = lookup;
   const need = createRequire(join(project, 'package.json'));
 
@@ -190,7 +215,11 @@ export function vueFilesPlugin({ project, workingDir, lookup, sass }: VueFilesOp
     }
   };
 
-  const moduleOf = async (file: string, read: Read): Promise<OnLoadResult> => {
+  /** `code` with each name the build gives written as a free one, which its module then imports. */
+  const withValues = (code: string): string =>
+    code.replace(OF_CONTEXT, (whole, name: string) => (values.has(name) ? name : whole));
+
+  const moduleOf = async (file: string, read: Read): Promise<Script> => {
     const compiler = await vue();
     const descriptor = describe(compiler, file, read);
     const { script, scriptSetup, styles } = descriptor;
@@ -249,7 +278,7 @@ export function vueFilesPlugin({ project, workingDir, lookup, sass }: VueFilesOp
         templateOptions,
       };
       const compiled = compileScript(compiler, { ...descriptor, template }, options, read);
-      code.push(compiled.content);
+      code.push(withValues(compiled.content));
       bindings = compiled.bindings;
     }
     if (template !== null && scriptSetup === null) {
@@ -268,7 +297,10 @@ export function vueFilesPlugin({ project, workingDir, lookup, sass }: VueFilesOp
       if (render.errors.length > 0) throw placed(render.errors[0], from);
       code.push(
         // The script may have a `render` of its own.
-        render.code.replace(/^export function render\(/m, () => 'function __sfc_render__('),
+        withValues(render.code).replace(
+          /^export function render\(/m,
+          () => 'function __sfc_render__(',
+        ),
         '__sfc__.render = __sfc_render__;',
       );
     }
@@ -291,6 +323,17 @@ export function vueFilesPlugin({ project, workingDir, lookup, sass }: VueFilesOp
       loader: lang === 'ts' ? 'ts' : 'js',
       resolveDir: dirname(file),
     };
+  };
+
+  /** Only the sheets the file has for every page: its component does not run. */
+  const globalSheets = async (file: string, read: Read): Promise<Script> => {
+    const { styles } = describe(await vue(), file, read);
+    const code = styles.flatMap(({ scoped, module }, index) =>
+      scoped === true || module !== undefined
+        ? []
+        : [`import ${JSON.stringify(`${SHEET}:${index}`)};`],
+    );
+    return { contents: code.join('\n'), loader: 'js', resolveDir: dirname(file) };
   };
 
   const sheetOf = async (file: string, index: number, read: Read): Promise<OnLoadResult> => {
@@ -333,10 +376,24 @@ export function vueFilesPlugin({ project, workingDir, lookup, sass }: VueFilesOp
   return {
     name: 'kitvas-vue-files',
     setup(build) {
-      build.onLoad({ filter: /\.vue$/, namespace: 'file' }, ({ path }) => {
-        const file = path.split('\\').join('/');
-        return keep(file, file, (read) => moduleOf(file, read));
+      const complete = async (script: Script): Promise<Script> => ({
+        ...script,
+        contents: await withImports(build.esbuild, script.contents, script.loader, values),
       });
+      build.onLoad({ filter: /\.vue$/, namespace: 'file' }, ({ path, suffix }) => {
+        const file = path.split('\\').join('/');
+        const make = suffix === GLOBAL_SHEETS ? globalSheets : moduleOf;
+        return keep(file + suffix, file, async (read) => complete(await make(file, read)));
+      });
+      if (values.size > 0) {
+        build.onLoad({ filter: ownScripts(project), namespace: 'file' }, ({ path }) => {
+          if (inPackage(path)) return undefined;
+          const loader = extname(path).replace(/^\.m?/, () => '') as Loader;
+          return keep(path, path, (read) =>
+            complete({ contents: read(path) ?? '', loader, resolveDir: dirname(path) }),
+          );
+        });
+      }
       build.onResolve({ filter: new RegExp(`^${SHEET}:`) }, ({ path, importer }) => {
         const index = Number(path.slice(SHEET.length + 1));
         return {

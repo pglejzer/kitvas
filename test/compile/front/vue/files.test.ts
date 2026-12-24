@@ -206,7 +206,12 @@ test('a component of a folder runs its own file, its types from the kit, one ask
     asks,
     from: `../../src/ui/${name}.vue`,
   });
-  const folder = [file('Tile', []), file('Shelf', ['Tile', 'Gone', 'Other']), file('Gone', [])];
+  const shelf = file('Shelf', ['Tile', 'Gone', 'Other']);
+  const folder = {
+    files: [file('Tile', []), shelf, file('Gone', [])],
+    given: new Map<string, never>(),
+    sheets: undefined,
+  };
   // `Gone` did not run, and no file gives `Other`.
   const components = ['Tile', 'Shelf'].map((name) =>
     component(name, `C:/shop/src/ui/${name}.vue`, 'default'),
@@ -243,6 +248,55 @@ test('a component of a folder runs its own file, its types from the kit, one ask
   const use = { imports: [], consts: [], given: "(app) => app.component('tile', Own)" };
   const own = vueFiles(source, facts({ components }), [use], {}, folder);
   assert.doesNotMatch(textOf(own, 'components/app.ts') ?? '', /component1/);
+});
+
+test("a name the project's build gives wins over the folder's own, after the sheets of the application", () => {
+  const asks = ['BaseTile', 'Shelf', 'AcmeMark', 'BaseGone'];
+  const folder = {
+    files: ['Tile', 'Shelf', 'Gone'].map((name) => ({
+      name,
+      path: `src/ui/${name}.vue`,
+      asks: name === 'Tile' ? asks : [],
+      from: `../../src/ui/${name}.vue`,
+    })),
+    given: new Map([
+      ['BaseTile', { from: '../../src/ui/Tile.vue', exported: 'default' }],
+      ['Shelf', { from: '../../src/other/Shelf.vue', exported: 'default' }],
+      ['AcmeMark', { from: 'acme-widgets', exported: 'AcmeMark' }],
+      // Its file did not run.
+      ['BaseGone', { from: '../../src/ui/Gone.vue', exported: 'default' }],
+      ['Unasked', { from: 'acme-widgets', exported: 'Unasked' }],
+    ]),
+    sheets: '../../src/App.vue',
+  };
+  const components = ['Tile', 'Shelf'].map((name) =>
+    component(name, `C:/shop/src/ui/${name}.vue`, 'default'),
+  );
+  const source = { name: 'src/ui', version: '0.0.0' };
+
+  assert.equal(
+    textOf(vueFiles(source, facts({ components }), [], {}, folder), 'components/app.ts'),
+    [
+      '// Compiled from src/ui: what an application gives the folder.',
+      "import '../../src/App.vue?style';",
+      "import component2 from '../../src/other/Shelf.vue';",
+      "import component1 from '../../src/ui/Tile.vue';",
+      "import { AcmeMark as component3 } from 'acme-widgets';",
+      "import { app } from 'kitvas-vue';",
+      '',
+      "app.use((app) => app.component('BaseTile', component1 as never));",
+      "app.use((app) => app.component('Shelf', component2 as never));",
+      "app.use((app) => app.component('AcmeMark', component3 as never));",
+      '',
+    ].join('\n'),
+  );
+
+  // With nothing to register the sheets come in alone.
+  const alone = { ...folder, files: [] };
+  assert.equal(
+    textOf(vueFiles(source, facts({}), [], {}, alone), 'components/app.ts'),
+    "// Compiled from src/ui: what an application gives the folder.\nimport '../../src/App.vue?style';\n",
+  );
 });
 
 test("the project's own uses replace every plugin, each import once", () => {
