@@ -1,14 +1,17 @@
 // The reference run of a compiled kit: the installed package bundled with a starter and started in
-// one offline page of the check's browser, and what it drew for each example. Never throws: a run
-// that cannot happen, and an example the package refuses, are answers.
+// an offline page of the check's browser (a Vue package in several, each given a part of the
+// examples), and what it drew for each example. Never throws: a run that cannot happen, and an
+// example the package refuses, are answers.
 
 import { sep } from 'node:path';
-import type {
-  AngularRequest,
-  ReferenceRequest,
-  ReferenceRun,
-  StartOutput,
-  VueRequest,
+import {
+  type AngularRequest,
+  type ReferenceDrawn,
+  type ReferenceRequest,
+  type ReferenceRun,
+  RUN_LINE,
+  type StartOutput,
+  type VueRequest,
 } from '../../kit/index.ts';
 import {
   type BundleInput,
@@ -20,12 +23,15 @@ import {
 } from '../../render/index.ts';
 import { packageDirFrom, referenceDir, z } from '../../shared/index.ts';
 import { pinnedFrame } from '../domain/kit/original-page.ts';
-import type { Browser } from '../ports/browser.ts';
+import type { Browser, PageRun, PageRunReport } from '../ports/browser.ts';
 import { firstLine, RUN_MS, WHY, whyThrown } from './reference/why.ts';
 import { CONTROLS_MAX, DESKTOP, HEIGHT, PHONE } from './verify/original.ts';
+import { eachPage } from './verify/step.ts';
 
 export type ReferenceRunDeps = {
   browser?: Browser | undefined;
+  /** The most pages open at once. */
+  pages: number;
   bundler: Bundler;
   projectStyles: ProjectStyles;
   /** Absolute file of the starter of a technology. */
@@ -57,6 +63,12 @@ const GIVEN: Record<ReferenceRequest['technology'], string[]> = {
  * examples one after another waits for each to settle.
  */
 const START_SHARE_MS: Record<ReferenceRequest['technology'], number> = { angular: 0, vue: 1000 };
+
+/**
+ * How many examples of a Vue package one page draws. The same on every machine, however many pages
+ * it opens at once: what a package counts over the page (its ids) comes out the same on each.
+ */
+const VUE_PART = 10;
 
 /**
  * The walk's time for each example in each window (ADR 0129), each walked as the judge walks an
@@ -99,12 +111,15 @@ const AnswerSchema = z.strictObject({
   written: z.array(z.string()),
 });
 
+/** The examples one page is given. */
+type Part = ReferenceRequest['examples'];
+
 /**
- * The page's answer when it is the contract's: each example of the request under its key, in the
- * request's order, and nothing else. It comes from the package's code, so one part that does not
- * hold refuses it whole.
+ * The page's answer when it is the contract's: each of `examples` under its key, in their order,
+ * and nothing else. It comes from the package's code, so one part that does not hold refuses it
+ * whole.
  */
-function answerOf(value: unknown, request: ReferenceRequest): StartOutput | undefined {
+function answerOf(value: unknown, examples: Part): StartOutput | undefined {
   let answer: StartOutput;
   try {
     const parsed = AnswerSchema.safeParse(value);
@@ -114,7 +129,6 @@ function answerOf(value: unknown, request: ReferenceRequest): StartOutput | unde
     // A value that holds itself has no end to read.
     return undefined;
   }
-  const { examples } = request;
   const asked =
     answer.examples.length === examples.length &&
     answer.examples.every((example, at) => example.key === examples[at]?.key);
@@ -159,9 +173,9 @@ function angularSource(
 
 /**
  * The script the page runs for a Vue package: the project's Vue, the kit's entry, each example as a
- * function that gives its nodes, and one global function that hands the starter the examples by key
- * with what the kit gives an application. The function of an example that does not parse throws
- * that, so the starter refuses it and draws the others.
+ * function that gives its nodes, and one global function that hands the starter those of the page's
+ * input by key with what the kit gives an application. The function of an example that does not
+ * parse throws that, so the starter refuses it and draws the others.
  */
 async function vueSource(
   bundler: Bundler,
@@ -178,7 +192,7 @@ async function vueSource(
     );
   }
   const names = new Set(examples.flatMap((one) => one.imports));
-  const keyed = examples.map(({ key }, at) => `[${JSON.stringify(key)}, KitvasExample${at}]`);
+  const keyed = examples.map(({ key }, at) => `${JSON.stringify(key)}: KitvasExample${at}`);
   return [
     "import * as kitvasFramework from 'vue';",
     "import { usesOf } from 'kitvas-vue';",
@@ -187,7 +201,9 @@ async function vueSource(
     // A name the kit does not export is no bundle error: only its example draws nothing.
     `const { ${[...names].join(', ')} } = KitvasKit;`,
     ...functions,
-    `globalThis.${CALL} = () => start(kitvasFramework, usesOf(), [${keyed.join(', ')}]);`,
+    `const kitvasExamples = { ${keyed.join(', ')} };`,
+    `globalThis.${CALL} = ({ examples }) =>`,
+    '  start(kitvasFramework, usesOf(), examples.map(({ key }) => [key, kitvasExamples[key]]));',
     '',
   ].join('\n');
 }
@@ -224,6 +240,81 @@ async function sheetOf(
   }
 }
 
+/** The examples of the request by page, in its order: an Angular package's all in one. */
+function partsOf(request: ReferenceRequest): Part[] {
+  if (request.technology === 'angular') return [request.examples];
+  const { examples } = request;
+  return Array.from({ length: Math.ceil(examples.length / VUE_PART) }, (_, at) =>
+    examples.slice(at * VUE_PART, (at + 1) * VUE_PART),
+  );
+}
+
+/** What one page drew of `examples`, in the time of that many. */
+async function drawnOn(
+  page: (input: PageRun) => Promise<PageRunReport>,
+  setup: Pick<PageRun, 'dir' | 'css' | 'script'>,
+  shareMs: number,
+  examples: Part,
+): Promise<ReferenceRun> {
+  const timeoutMs = RUN_MS + shareMs * examples.length;
+  const report = await page({
+    ...setup,
+    call: CALL,
+    input: { examples },
+    timeoutMs,
+    // In each window the judge reads an original in: a state the code sizes by it differs there.
+    walk: {
+      controls: CONTROLS_MAX,
+      ms: WALK_SHARE_MS * examples.length * WINDOWS.length,
+      windows: WINDOWS,
+    },
+  });
+  if (report.state === 'late') return notRun(`the package did not settle in ${timeoutMs / 1000} s`);
+  if (report.state === 'failed') return notRun(WHY.start(firstLine(report.error)));
+  const answer = answerOf(report.value, examples);
+  return answer === undefined ? notRun(WHY.noAnswer) : { state: 'ran', ...answer };
+}
+
+/**
+ * The sheets of every page as one page would hold them, each text once, where the first page with
+ * it wrote it last: one that only a later page wrote stands right before the sheet it stood before
+ * there, or last.
+ */
+function joinedSheets(pages: string[][]): string[] {
+  const joined: string[] = [];
+  for (const sheets of pages) {
+    let at = joined.length;
+    for (const text of sheets.toReversed()) {
+      const found = joined.indexOf(text);
+      if (found === -1) joined.splice(at, 0, text);
+      else at = Math.min(at, found);
+    }
+  }
+  return joined;
+}
+
+/**
+ * The pages' answers as one, in the parts' order. The examples of a page that gave no answer are
+ * refused with its reason; when no page gave one, the run did not happen.
+ */
+function joinedRun(pages: { examples: Part; run: ReferenceRun }[]): ReferenceRun {
+  const [first] = pages;
+  if (first && (pages.length === 1 || pages.every(({ run }) => run.state === 'not-run')))
+    return first.run;
+  const written = joinedSheets(pages.map(({ run }) => (run.state === 'ran' ? run.written : [])));
+  return {
+    state: 'ran',
+    examples: pages.flatMap(({ examples, run }): ReferenceDrawn[] =>
+      run.state === 'ran'
+        ? run.examples
+        : examples.map(({ key }) => ({ key, state: 'refused', why: run.why })),
+    ),
+    // Vue adds no sheet of its own: all the text of a page is what the package's code wrote.
+    css: written.join('\n'),
+    written,
+  };
+}
+
 async function run(deps: ReferenceRunDeps, request: ReferenceRequest): Promise<ReferenceRun> {
   const { project } = request;
   if (!deps.browser) return notRun(WHY.noBrowser);
@@ -240,9 +331,6 @@ async function run(deps: ReferenceRunDeps, request: ReferenceRequest): Promise<R
     // An empty sheet adds nothing, and the page refuses a style of no text.
     if (sheet.css.trim() !== '') css.push(sheet.css);
   }
-  // The frame the judge's pages have, last as there, held as firmly: what the walk keeps is drawn
-  // where it is read, whatever the package's code puts on the page.
-  css.push(CATALOG_BODY_RULE, pinnedFrame('html, body', 'body'));
 
   const workingDir = referenceDir(project);
   // The bundler finds the project's packages from this folder, and a person may have deleted it.
@@ -251,30 +339,25 @@ async function run(deps: ReferenceRunDeps, request: ReferenceRequest): Promise<R
   const bundle = await deps.bundler.bundle({ workingDir, ...own, project });
   const [error] = bundle.errors;
   if (error !== undefined) return notRun(WHY.bundle(firstLine(error.message)));
+  // What the modules import follows the kit's sheets, as in the kit's own page; its files are in it.
+  if (bundle.css !== '') css.push(bundle.css);
+  // The frame the judge's pages have, last as there, held as firmly: what the walk keeps is drawn
+  // where it is read, whatever the package's code puts on the page.
+  css.push(CATALOG_BODY_RULE, pinnedFrame('html, body', 'body'));
 
   const session = await deps.browser.open();
   try {
     if (!session.run) return notRun(WHY.noBrowser);
-    const timeoutMs = RUN_MS + START_SHARE_MS[request.technology] * request.examples.length;
-    const report = await session.run({
-      dir: workingDir,
-      css,
-      script: bundle.js,
-      call: CALL,
-      input: { examples: request.examples },
-      timeoutMs,
-      // In each window the judge reads an original in: a state the code sizes by it differs there.
-      walk: {
-        controls: CONTROLS_MAX,
-        ms: WALK_SHARE_MS * request.examples.length * WINDOWS.length,
-        windows: WINDOWS,
-      },
-    });
-    if (report.state === 'late')
-      return notRun(`the package did not settle in ${timeoutMs / 1000} s`);
-    if (report.state === 'failed') return notRun(WHY.start(firstLine(report.error)));
-    const answer = answerOf(report.value, request);
-    return answer === undefined ? notRun(WHY.noAnswer) : { state: 'ran', ...answer };
+    const page = session.run.bind(session);
+    const setup = { dir: workingDir, css, script: bundle.js };
+    const shareMs = START_SHARE_MS[request.technology];
+    const pages = await eachPage(partsOf(request), { limit: deps.pages }, async (examples) => ({
+      examples,
+      run: await drawnOn(page, setup, shareMs, examples),
+    }));
+    const ran = joinedRun(pages);
+    if (ran.state === 'not-run' || bundle.css === '') return ran;
+    return { ...ran, css: `${bundle.css}${RUN_LINE}\n${ran.css}` };
   } finally {
     await session.close();
   }

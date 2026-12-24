@@ -11,8 +11,25 @@ import { originalIssue } from './original-issue.ts';
 
 /** The record, beside `origins.json`. */
 export const REFERENCE_FILE = 'reference.json';
-/** The style text the framework put in the page, as it stood there. */
+/**
+ * The style text the package brought to its page, as it stood there: the css its modules import and
+ * `RUN_LINE`, when they import any, then every sheet put in as it ran.
+ */
 export const PACKAGE_SHEET = 'originals/package.css';
+export const RUN_LINE = '/* put in the page as the package ran */';
+
+/**
+ * The package's sheet after a run of some components: `now` with what `before` holds of the sheets
+ * put in as the others ran. The css the modules import is taken from `now` alone: the kit's entry
+ * imports every component's module, whichever are drawn.
+ */
+export function joinedSheet(before: string, now: string): string {
+  const ran = (sheet: string): string => sheet.split(RUN_LINE).at(-1) ?? '';
+  const [kept, own] = [ran(before), ran(now)];
+  const imported = now.slice(0, now.length - own.length);
+  return `${imported}${kept.includes(own) ? kept : `${kept}${own}`}`;
+}
+
 /**
  * The sheets the package's own code wrote into the page, joined in page order: a sheet of the kit,
  * listed in its styles, so its copies draw with the look the package gives only as it runs.

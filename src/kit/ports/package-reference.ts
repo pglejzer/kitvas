@@ -84,7 +84,10 @@ export type ReferenceDrawn =
     }
   | { key: string; state: 'refused'; why: string };
 
-/** The answer of a run, or why the run did not happen. */
+/**
+ * The answer of a run, or why the run did not happen. Its `css` begins with what the package's
+ * modules import, when they import any, and `RUN_LINE`.
+ */
 export type ReferenceRun = ({ state: 'ran' } & StartOutput) | { state: 'not-run'; why: string };
 
 export interface PackageReference {

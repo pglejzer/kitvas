@@ -46,6 +46,7 @@ function runOnce(): Promise<ReferenceRun> {
         browser,
         bundler: tools.bundler,
         projectStyles: projectStylesOf(tools),
+        pages: 1,
         starter: () => STARTER,
         makeDir: (path) => {
           mkdirSync(path, { recursive: true });

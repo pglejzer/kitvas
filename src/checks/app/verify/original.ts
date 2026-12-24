@@ -45,6 +45,7 @@ import {
   type OriginalStyle,
   originalMarks,
   originalPage,
+  type StyleScan,
   scanStyles,
   sheetCss,
 } from '../../domain/kit/original-page.ts';
@@ -137,6 +138,9 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
   const owners: Owner[] = kit.components.flatMap(({ project: from }) =>
     from?.name === undefined ? [] : [{ name: from.name, files: from.files ?? [] }],
   );
+
+  // The examples a package drew share their styles: one text is scanned once.
+  const scans = new Map<string, StyleScan>();
 
   /** One component's examples, one after another: a style it cannot draw ends its run. */
   const oneComponent = async (component: KitComponent, index: number): Promise<Part> => {
@@ -247,7 +251,8 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
         styles.push({ css: packageSheet, scope: undefined });
       }
       const sheets = styles.map(sheetCss).join('\n');
-      const scan = scanStyles(sheets);
+      const scan = scans.get(sheets) ?? scanStyles(sheets);
+      scans.set(sheets, scan);
       const page = join(dir, 'originals', `${key}.html`);
       input.fs.writeText(
         page,

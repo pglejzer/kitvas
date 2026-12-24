@@ -65,9 +65,13 @@ export const vueCompiler = (components: DescribedComponent[]): KitCompiler => ({
   sheetFile: (_project, specifier) => `node_modules/${specifier}`,
 });
 
-/** Vue draws every example it is asked, but those `refused` names by key with why. */
+/**
+ * Vue draws every example it is asked, but those `refused` names by key with why; `css` is the style
+ * text of its page.
+ */
 export function vueReference(
   refused: Record<string, string> = {},
+  css = PACKAGE_CSS,
 ): PackageReference & { requests: VueRequest[] } {
   const requests: VueRequest[] = [];
   return {
@@ -77,7 +81,7 @@ export function vueReference(
       requests.push(request);
       return Promise.resolve({
         state: 'ran',
-        css: PACKAGE_CSS,
+        css,
         written: [],
         examples: request.examples.map(({ key }) => {
           const why = refused[key];

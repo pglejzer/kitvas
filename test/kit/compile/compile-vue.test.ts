@@ -9,7 +9,7 @@ import type { DescribedComponent, VueFacts } from '../../../src/compile/index.ts
 import { createFolderKitWriter } from '../../../src/kit/adapters/folder-writer.ts';
 import { createProjectFiles } from '../../../src/kit/adapters/project-files.ts';
 import { type CompileVueDeps, compileVueKit } from '../../../src/kit/app/compile-vue.ts';
-import { loadKit, newVueKit, type PackageReference } from '../../../src/kit/index.ts';
+import { loadKit, newVueKit, type PackageReference, RUN_LINE } from '../../../src/kit/index.ts';
 import { KitvasError, projectKitsDir } from '../../../src/shared/index.ts';
 import { type Json, layeredStore, tempProject } from '../helpers/project-kit.ts';
 import {
@@ -295,6 +295,27 @@ test('with names only those are drawn, the others keep their originals, and an u
     compileVueKit(vueDeps(project, BOTH), KIT_ID, ['Missing']),
     fails('KIT_COMPONENT_NOT_FOUND'),
   );
+});
+
+test("a run of some components takes the css the modules import from that run, once, and keeps what the others' code wrote", async () => {
+  const project = packageProject();
+  const sheetAfter = async (css: string, names: string[] | undefined): Promise<string> => {
+    const reference = vueReference({}, css);
+    await compileVueKit(vueDeps(project, BOTH, { reference }), KIT_ID, names);
+    return kitText(project, 'originals/package.css');
+  };
+  const old = '.button { border: 0; }\n';
+  const imported = `${old}.chip { border: 0; }\n`;
+  const ran = '.ran-button {}\n.ran-chip {}';
+  await sheetAfter(`${old}${RUN_LINE}\n${ran}`, undefined);
+
+  // Failed while the whole text was added to the one before it: the imported css stood twice.
+  const next = await sheetAfter(`${imported}${RUN_LINE}\n.ran-button {}`, ['Button']);
+  assert.equal(next, `${imported}${RUN_LINE}\n${ran}`);
+  // A sheet no earlier run wrote is added, and the same run again changes nothing.
+  const more = `${imported}${RUN_LINE}\n.ran-menu {}`;
+  assert.equal(await sheetAfter(more, ['Button']), `${next}\n.ran-menu {}`);
+  assert.equal(await sheetAfter(more, ['Button']), `${next}\n.ran-menu {}`);
 });
 
 test("the sheets the project's root imports stand for the package's own, a font's package with them", async () => {

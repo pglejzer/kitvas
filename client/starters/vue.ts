@@ -1,5 +1,5 @@
-// The starter of a Vue package, bundled with the kit's entry and its examples and run in one offline
-// page: each example is an application of its own, drawn by Vue's own renderer. They are mounted one
+// The starter of a Vue package, bundled with the kit's entry and its examples and run in offline
+// pages, each given a part of the examples: each example is an application of its own, drawn by Vue's own renderer. They are mounted one
 // after another, each alone in the page, so what a component moves out of its place (a dialog, a
 // menu) is that example's, also when the package keeps one element of the page for all it moves.
 // Vue is the project's own, handed in: this file takes only types from it.

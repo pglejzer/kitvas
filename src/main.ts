@@ -259,10 +259,10 @@ export function main(argv: string[]): Promise<number> {
   // `kit colors`: the colours of a kit's own styles, and a theme judged on its examples.
   const colors = (project: string, id: string, theme: string | undefined, t: Translate) =>
     withTools((tools) => kitColors({ ...drawDeps(tools), t }, id, project, theme));
-  // A kit's package, run in one offline page of the check's browser (ADR 0119).
+  // A kit's package, run in offline pages of the check's browser (ADR 0119).
   const packagePage = (tools: ReturnType<typeof render>) => ({
     ...tools,
-    browser: browser(),
+    ...drawDeps(tools),
     projectStyles: projectStyles(tools),
     starter: (name: string) => join(PLUGIN_ROOT, 'client', 'starters', `${name}.ts`),
     makeDir: (path: string) => mkdirSync(ownPath(path), { recursive: true }),

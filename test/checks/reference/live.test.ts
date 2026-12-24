@@ -136,6 +136,7 @@ function runTwice(): Promise<Live> {
         browser,
         bundler: tools.bundler,
         projectStyles: projectStylesOf(tools),
+        pages: 1,
         starter: () => STARTER,
         // The project starts with no folder of kitvas: the run asks for the one it bundles in.
         makeDir: (path) => {

@@ -16,6 +16,7 @@ import { fileOwner } from '../domain/compiled-entry.ts';
 import { exampleKey, parseKit, parseKitResolve, parseKitSource } from '../domain/contract.ts';
 import { GENERATED_ENTRY } from '../domain/generated-entry.ts';
 import {
+  joinedSheet,
   originalPath,
   originalsOf,
   PACKAGE_SHEET,
@@ -285,10 +286,8 @@ async function writeOriginals(
     leaving.add(REFERENCE_FILE).add(PACKAGE_SHEET);
   } else {
     files.set(REFERENCE_FILE, `${JSON.stringify(record, null, 2)}\n`);
-    // The run of some components puts only their sheets in the page: the others' stay.
     const before = whole ? '' : (read(PACKAGE_SHEET) ?? '');
-    const sheet = found.sheet ?? '';
-    files.set(PACKAGE_SHEET, before.includes(sheet) ? before : `${before}${sheet}`);
+    files.set(PACKAGE_SHEET, joinedSheet(before, found.sheet ?? ''));
   }
   const entries = new Set(components.map((one) => one.name));
   for (const path of Object.keys(deps.kits.readTree?.(id, 'originals') ?? {})) {

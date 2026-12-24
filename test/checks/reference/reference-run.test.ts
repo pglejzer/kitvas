@@ -6,26 +6,20 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, type TestContext, test } from 'node:test';
-import { type ReferenceRunDeps, referenceRun } from '../../../src/checks/app/reference-run.ts';
+import { referenceRun } from '../../../src/checks/app/reference-run.ts';
 import { pinnedFrame } from '../../../src/checks/domain/kit/original-page.ts';
-import type { Browser, BrowserSession, PageRun, PageRunReport } from '../../../src/checks/index.ts';
-import type {
-  AngularRequest,
-  ReferenceDrawn,
-  ReferenceExample,
-  ReferenceRun,
-  StartOutput,
-  VueRequest,
+import type { PageRun, PageRunReport } from '../../../src/checks/index.ts';
+import {
+  type AngularRequest,
+  type ReferenceDrawn,
+  type ReferenceExample,
+  type ReferenceRun,
+  RUN_LINE,
+  type VueRequest,
 } from '../../../src/kit/index.ts';
-import type {
-  BuildError,
-  BundleInput,
-  Bundler,
-  ProjectStyleInput,
-  ProjectStyleResult,
-} from '../../../src/render/index.ts';
 import { CATALOG_BODY_RULE } from '../../../src/render/index.ts';
-import { KitvasError, referenceDir } from '../../../src/shared/index.ts';
+import { referenceDir } from '../../../src/shared/index.ts';
+import { answer, BUNDLE_JS, type ShopOptions, shop } from './helpers/run-shop.ts';
 import {
   namedProject,
   removeProject,
@@ -37,8 +31,6 @@ import {
 /** A project that names every package a starter loads; the fakes read nothing else of it. */
 const PROJECT = namedProject();
 after(() => removeProject(PROJECT));
-
-const BUNDLE_JS = '/* the starter and the package, as one script */';
 
 const button = { name: 'TinyButton', from: `${TINY}/button` };
 const EXAMPLES: ReferenceExample[] = [
@@ -75,27 +67,6 @@ const request = (project = PROJECT): AngularRequest => ({
   examples: EXAMPLES,
 });
 
-/** What a page answers for `EXAMPLES`: two drawn, one the package refused. */
-const answer = (): StartOutput => ({
-  examples: [
-    {
-      key: 'TinyButton.1',
-      state: 'drawn',
-      html: '<button wd-button="" data-kv-scope="TinyButton" class="wd-button">Save</button>',
-      values: { tone: 'plain' },
-    },
-    {
-      key: 'TinyButton.2',
-      state: 'drawn',
-      html: '<button wd-button="" data-kv-scope="TinyButton" class="wd-button wd-button--quiet">Save</button>',
-      values: { tone: 'quiet', sizes: [1, 2], open: null, state: { open: false } },
-    },
-    { key: 'TinyListItem.1', state: 'refused', why: 'wd-list-item must stand in a wd-list.' },
-  ],
-  css: '.wd-button { display: inline-flex; }',
-  written: [],
-});
-
 /** The answer with its example at `index` swapped for `other`. */
 function withExample(index: number, other: unknown): unknown {
   const good = answer();
@@ -109,101 +80,6 @@ const NO_ANSWER: ReferenceRun = {
   state: 'not-run',
   why: 'the page gave no answer kitvas can read',
 };
-
-type Shop = {
-  deps: ReferenceRunDeps;
-  runs: PageRun[];
-  bundles: BundleInput[];
-  sheets: ProjectStyleInput[];
-  /** Each folder made and each bundle's working folder, in the order they came. */
-  steps: string[];
-  opened: () => number;
-  closed: () => number;
-};
-
-type ShopOptions = {
-  /** What the page answers; the good answer when left out. */
-  page?: (input: PageRun) => PageRunReport;
-  /** Why the bundle failed. */
-  errors?: BuildError[];
-  /** What compiling a sheet answers; its file in a comment when left out. */
-  sheet?: (input: ProjectStyleInput) => ProjectStyleResult | undefined;
-  /** `none`: no browser dep. `missing`: none can start. `no-run`: its pages run no script. */
-  browser?: 'none' | 'missing' | 'no-run';
-};
-
-function shop(options: ShopOptions = {}): Shop {
-  const runs: PageRun[] = [];
-  const bundles: BundleInput[] = [];
-  const sheets: ProjectStyleInput[] = [];
-  const steps: string[] = [];
-  let opened = 0;
-  let closed = 0;
-  const page = options.page ?? ((): PageRunReport => ({ state: 'returned', value: answer() }));
-  const bare: BrowserSession = {
-    name: 'fake',
-    visit: () => Promise.reject(new Error('a reference run visits no page')),
-    async close() {
-      closed += 1;
-    },
-  };
-  const session: BrowserSession = {
-    ...bare,
-    async run(input) {
-      runs.push(input);
-      return page(input);
-    },
-  };
-  const browser: Browser = {
-    async open() {
-      if (options.browser === 'missing') throw new KitvasError('BROWSER_MISSING', { dir: 'x' });
-      opened += 1;
-      return options.browser === 'no-run' ? bare : session;
-    },
-  };
-  const errors = options.errors ?? [];
-  const bundler: Bundler = {
-    // A tag left open is all this one refuses.
-    async transform(source) {
-      return source.includes('<TinyOpen>') ? undefined : source;
-    },
-    async bundle(input) {
-      bundles.push(input);
-      steps.push(`bundle ${input.workingDir}`);
-      return { js: errors.length > 0 ? '' : BUNDLE_JS, css: '', errors };
-    },
-    async draftPart() {
-      return { js: '', css: '', errors: [], outside: [], setup: '', read: [] };
-    },
-    async vendorPart() {
-      return { js: '', css: '', errors: [] };
-    },
-    async exportNames() {
-      return { names: [], errors: [] };
-    },
-    async dispose() {},
-  };
-  return {
-    deps: {
-      browser: options.browser === 'none' ? undefined : browser,
-      bundler,
-      async projectStyles(input) {
-        sheets.push(input);
-        return options.sheet?.(input) ?? { ok: true, css: `/* ${input.file} */` };
-      },
-      starter: () => join(PROJECT, 'tiny-starter.ts'),
-      makeDir(path) {
-        steps.push(`folder ${path}`);
-      },
-    },
-    runs,
-    bundles,
-    sheets,
-    steps,
-    opened: () => opened,
-    closed: () => closed,
-  };
-}
 
 test("a page that does not answer in its time is the run's reason: the package did not settle in 60 s", async () => {
   const { deps, runs } = shop({ page: () => ({ state: 'late' }) });
@@ -630,13 +506,144 @@ test("a Vue package's examples are bundled as JSX over the kit's entry, with Vue
   // Each name once, however many examples use it.
   assert.ok(source.includes('const { TinyButton, TinyOpen, TinyListItem } = KitvasKit;'), source);
   assert.match(source, /function KitvasExample0\(\) \{\n\s*return \(<>\n<TinyButton>Save</);
-  // The starter is handed Vue, what the kit gives an application, and each example by its key.
+  // The starter is handed Vue, what the kit gives an application, and each example the page is
+  // asked for, by its key.
   assert.ok(
     source.includes(
-      `globalThis.${runs[0]?.call} = () => start(kitvasFramework, usesOf(), [["TinyButton.1", KitvasExample0], ["TinyButton.2", KitvasExample1], ["TinyListItem.1", KitvasExample2]]);`,
+      '{ "TinyButton.1": KitvasExample0, "TinyButton.2": KitvasExample1, "TinyListItem.1": KitvasExample2 }',
     ),
     source,
   );
+  assert.ok(source.includes(`globalThis.${runs[0]?.call} = ({ examples }) =>`), source);
+  assert.deepEqual(runs[0]?.input, { examples: asked.examples });
+});
+
+/** A Vue request of `count` examples, `Tiny.1` and on. */
+const manyVue = (project: string, count: number): VueRequest => ({
+  ...vueRequest(project),
+  examples: Array.from({ length: count }, (_, at) => ({
+    key: `Tiny.${at + 1}`,
+    code: '<Tiny />',
+    imports: ['Tiny'],
+  })),
+});
+
+/** The keys of the examples a page was asked for. */
+const askedKeys = ({ input }: PageRun): string[] =>
+  (input as { examples: { key: string }[] }).examples.map(({ key }) => key);
+
+/** What a page that drew each example it was asked for answers, with the sheets it wrote. */
+const drewAll = (input: PageRun, written: string[] = []): PageRunReport => ({
+  state: 'returned',
+  value: {
+    examples: askedKeys(input).map((key) => ({ key, state: 'drawn', html: key, values: {} })),
+    css: written.join('\n'),
+    written,
+  },
+});
+
+test('the examples of a Vue package are drawn ten to a page, a few pages at once, and come back in order whichever page ends first', async (t) => {
+  let open = 0;
+  let most = 0;
+  const { deps, runs, bundles, opened, closed } = shop({
+    async page(input) {
+      open += 1;
+      most = Math.max(most, open);
+      // The first page is the last to answer.
+      await new Promise((resolve) =>
+        setTimeout(resolve, askedKeys(input)[0] === 'Tiny.1' ? 40 : 1),
+      );
+      open -= 1;
+      return drewAll(input);
+    },
+  });
+  const asked = manyVue(vueProject(t), 25);
+  const keys = asked.examples.map(({ key }) => key);
+
+  const run = await referenceRun(deps, asked);
+
+  // Failed while one page drew every example.
+  assert.deepEqual(runs.map(askedKeys), [keys.slice(0, 10), keys.slice(10, 20), keys.slice(20)]);
+  assert.equal(most, deps.pages);
+  assert.ok(run.state === 'ran');
+  assert.deepEqual(
+    run.examples.map(({ key }) => key),
+    keys,
+  );
+  // One bundle and one browser for them all; each page has the time of its own examples.
+  assert.deepEqual([bundles.length, opened(), closed()], [1, 1, 1]);
+  assert.deepEqual(
+    runs.map(({ timeoutMs, walk }) => `${timeoutMs} ${walk?.ms}`),
+    ['70000 100000', '70000 100000', '65000 50000'],
+  );
+});
+
+test('a style written on several pages stands once, in the order the pages wrote it, whichever ends first', async (t) => {
+  // The second page puts a sheet between two the first page wrote too, and one ahead of all.
+  const sheets = [
+    ['.base{}', '.button{}', '.last{}'],
+    ['.reset{}', '.base{}', '.menu{}', '.last{}'],
+  ];
+  const project = vueProject(t);
+  for (const slow of [0, 1]) {
+    const { deps } = shop({
+      async page(input) {
+        const at = askedKeys(input).includes('Tiny.1') ? 0 : 1;
+        await new Promise((resolve) => setTimeout(resolve, at === slow ? 20 : 1));
+        return drewAll(input, sheets[at]);
+      },
+    });
+
+    const run = await referenceRun(deps, manyVue(project, 11));
+
+    assert.ok(run.state === 'ran');
+    const joined = ['.reset{}', '.base{}', '.button{}', '.menu{}', '.last{}'];
+    assert.deepEqual(run.written, joined, `page ${slow} ends last`);
+    assert.equal(run.css, joined.join('\n'));
+  }
+});
+
+test('a style one page wrote twice stands once, where it stood last, and moves no other', async (t) => {
+  const { deps } = shop({
+    page: (input) =>
+      drewAll(input, askedKeys(input).includes('Tiny.1') ? ['.a{}', '.b{}', '.c{}', '.b{}'] : []),
+  });
+
+  const run = await referenceRun(deps, manyVue(vueProject(t), 11));
+
+  // Failed while a sheet met again moved the place of the ones before it.
+  assert.ok(run.state === 'ran');
+  assert.deepEqual(run.written, ['.a{}', '.c{}', '.b{}']);
+});
+
+test("the css the package's modules import is on the page after the kit's sheets, and comes back ahead of what its code wrote", async (t) => {
+  const css = '.wd-button { border: 0; }\n';
+  const asked = { ...vueRequest(vueProject(t)), styles: ['src/theme.scss'] };
+  const { deps, runs } = shop({ css });
+
+  const run = await referenceRun(deps, asked);
+
+  // Failed while the run dropped it: the package drew, and its original stood, without its look.
+  assert.deepEqual(runs[0]?.css, ['/* src/theme.scss */', css, ...FRAME]);
+  assert.ok(run.state === 'ran');
+  assert.equal(run.css, `${css}${RUN_LINE}\n${answer().css}`);
+  // Of it, the code wrote none as it ran.
+  assert.deepEqual(run.written, []);
+});
+
+test('the examples of a page that did not answer are refused with its reason, and the other pages keep theirs', async (t) => {
+  const { deps } = shop({
+    page: (input) => (askedKeys(input).includes('Tiny.1') ? { state: 'late' } : drewAll(input)),
+  });
+
+  const run = await referenceRun(deps, manyVue(vueProject(t), 12));
+
+  assert.ok(run.state === 'ran');
+  const why = 'the package did not settle in 70 s';
+  assert.deepEqual(run.examples[0], { key: 'Tiny.1', state: 'refused', why });
+  const drawn = run.examples.filter(({ state }) => state === 'drawn');
+  assert.equal(run.examples.length, 12);
+  assert.deepEqual(drawn, [run.examples[10], run.examples[11]]);
 });
 
 test('an example that does not parse is a function that says so, and the others are bundled', async (t) => {
