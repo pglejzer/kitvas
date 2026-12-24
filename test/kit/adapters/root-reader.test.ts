@@ -68,6 +68,28 @@ test('a project with no root file has none; a root under node_modules or a dot f
   assert.equal(await read(project), undefined);
 });
 
+test("a Sass sheet is a style import too, and one by the project's own pattern is its file", async () => {
+  const project = tempDir('kitvas-root-');
+  const lines = [
+    "import { createRoot } from 'react-dom/client';",
+    "import '@/look/base.css';",
+    "import './app.scss';",
+    "import 'made-up.css';",
+    'createRoot(document.body).render(<main />);',
+    '',
+  ];
+  writeText(join(project, 'src', 'main.tsx'), lines.join('\n'));
+  writeText(join(project, 'src', 'look', 'base.css'), 'p { margin: 0; }\n');
+  writeText(join(project, 'src', 'app.scss'), 'p { margin: 0; }\n');
+  const paths = { '@/*': ['./other/*', './src/*'] };
+  writeText(join(project, 'tsconfig.json'), JSON.stringify({ compilerOptions: { paths } }));
+  assert.deepEqual((await read(project))?.styles, [
+    'src/look/base.css',
+    'src/app.scss',
+    'made-up.css',
+  ]);
+});
+
 test("a Vue application's root is the file that calls createApp of vue, with its sheets", async () => {
   const project = app();
   const main = (from: string): string =>

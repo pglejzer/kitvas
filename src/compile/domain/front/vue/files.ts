@@ -72,7 +72,9 @@ function appFile(
     [...consts],
     [
       ...given.map((one) => `app.use(${one});`),
-      ...registered.map(({ name, local }) => `app.component('${name}', ${local} as never);`),
+      ...registered.map(
+        ({ name, local }) => `app.use((app) => app.component('${name}', ${local} as never));`,
+      ),
     ],
   ];
   const body = blocks.filter((block) => block.length > 0).map((block) => block.join('\n'));

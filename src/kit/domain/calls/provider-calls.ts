@@ -99,11 +99,11 @@ export function constsOf(text: string): Const[] {
   });
 }
 
-/** `relative` from the folder `dir`, both with forward slashes. */
+/** `relative` from the folder `dir`, both with forward slashes; `dir` may itself lead up. */
 function pathFrom(dir: string, relative: string): string {
   const parts = dir.split('/');
   for (const part of relative.split('/')) {
-    if (part === '..') parts.pop();
+    if (part === '..' && parts.at(-1) !== '..') parts.pop();
     else if (part !== '.') parts.push(part);
   }
   return parts.join('/');
@@ -127,7 +127,7 @@ export function constsUsed(
   return consts.filter((one) => used.has(one));
 }
 
-/** The imports that bind one of `names`, a file of the project by its absolute path. */
+/** The imports that bind one of `names`, a relative one from where `path`, the file's own, starts. */
 export function importLines(imports: Import[], names: Set<string>, path: string): string[] {
   const dir = path.slice(0, path.lastIndexOf('/'));
   return imports

@@ -234,7 +234,7 @@ test('a component of a folder runs its own file, its types from the kit, one ask
       "import component1 from '../../src/ui/Tile.vue';",
       "import { app } from 'kitvas-vue';",
       '',
-      "app.component('Tile', component1 as never);",
+      "app.use((app) => app.component('Tile', component1 as never));",
       '',
     ].join('\n'),
   );

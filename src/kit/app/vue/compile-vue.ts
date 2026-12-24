@@ -50,7 +50,7 @@ import {
 } from '../compile-kit.ts';
 import { type TrialReport, trialKit } from '../compile-trial.ts';
 import { folderAppUses, projectAppUses } from '../project-calls.ts';
-import { NO_COMPONENT, readVueSource, refuse, type VueSource } from './vue-source.ts';
+import { NO_COMPONENT, readVueSource, refuse, type VueSource, wayToProject } from './vue-source.ts';
 
 export type CompileVueDeps = CompileKitDeps & {
   packageFacts: PackageFacts;
@@ -375,9 +375,8 @@ export async function compileVueKit(
 
   const { folder } = pkg;
   const disk = deps.projectFiles(project);
-  const uses = folder
-    ? folderAppUses(disk, project)
-    : projectAppUses(disk, project, pkg.source.name);
+  const up = wayToProject(files.dir, project);
+  const uses = folder ? folderAppUses(disk, up) : projectAppUses(disk, up, pkg.source.name);
   const own = vueFiles(pkg.source, pkg.facts, uses, pkg.words, folder?.files);
   const offered = offeredBy(own, pkg.facts);
   const all = [...offered.keys()].map((one) => ({ name: one }));

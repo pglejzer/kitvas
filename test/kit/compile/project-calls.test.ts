@@ -177,6 +177,25 @@ const given = (files: Record<string, string>) => {
   return { src, found: folderAppUses(createProjectFiles(project), project) };
 };
 
+test('an import leads from the way to the project, above the project too', () => {
+  const project = tempProject({
+    'src/main.ts': [
+      "import { createApp } from 'vue';",
+      "import { near } from './near';",
+      "import { far } from '../../far/far';",
+      'createApp({}).use(near).use(far);',
+      '',
+    ].join('\n'),
+  });
+  assert.deepEqual(
+    folderAppUses(createProjectFiles(project), '../../../..').flatMap((one) => one.imports),
+    [
+      'import { near } from "../../../../src/near";',
+      'import { far } from "../../../../../far/far";',
+    ],
+  );
+});
+
 test('all the application is given comes in the order of the file, each as what `use` takes', () => {
   const { src, found } = given({
     'src/main.ts': [

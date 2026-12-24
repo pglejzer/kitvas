@@ -298,6 +298,11 @@ export async function writeDescribed(
     },
     source,
     packages: [...packages, ...declaredPackages(disk)],
+    // On every page of the project's own components; a package knows nothing of them.
+    own:
+      source.type === 'repo'
+        ? (facts?.styles ?? []).filter((path) => disk.readBytes(path) !== undefined)
+        : [],
     tailwind: tailwindStyled
       ? tailwindSheets(disk, facts, source.type === 'npm' ? source.package : undefined)
       : undefined,

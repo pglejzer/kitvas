@@ -6,7 +6,15 @@
 
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, posix, sep } from 'node:path';
-import { KitvasError, loadDep, ownPath, typesDir } from '../../shared/index.ts';
+import {
+  KitvasError,
+  loadDep,
+  ownPath,
+  pathInside,
+  pathTargets,
+  readProjectResolve,
+  typesDir,
+} from '../../shared/index.ts';
 import type { ReadProjectRoot, RootElement, RootFacts, RootValue } from '../ports/project-root.ts';
 import { createProjectFiles } from './project-files.ts';
 
@@ -71,6 +79,7 @@ const MAYBE_ROOT = {
   vue: /\bcreateApp\s*\(/,
 };
 const PROVIDER = /Provider$/;
+const STYLE = /\.(?:css|s[ac]ss)$/;
 const FILES_MAX = 20_000;
 
 const slashes = (path: string): string => path.split(sep).join('/');
@@ -79,6 +88,8 @@ const slashes = (path: string): string => path.split(sep).join('/');
 type Imported = { from: string; name: string; relative: boolean };
 
 type Reading = { k: Kinds; imports: Map<string, Imported> };
+
+type Syntax = { k: Kinds; ownFile: (specifier: string) => string | undefined };
 
 function eachUnder(node: Node, visit: (node: Node) => void): void {
   node.forEachChild((child) => {
@@ -108,11 +119,14 @@ const isJsx = (node: Node | undefined, k: Kinds): node is Node =>
 const tagOf = (node: Node, k: Kinds): Node | undefined =>
   node.kind === k.JsxElement ? node.openingElement?.tagName : node.tagName;
 
-/** The side-effect `.css` imports and the named imports of a file, in order. */
+/**
+ * The side-effect imports of style files and the named imports of a file, in order. `ownFile`: the
+ * file of the project a specifier leads to by the project's own patterns.
+ */
 function importsOf(
   file: Node,
   path: string,
-  k: Kinds,
+  { k, ownFile }: Syntax,
 ): { imports: Map<string, Imported>; styles: string[] } {
   const imports = new Map<string, Imported>();
   const styles: string[] = [];
@@ -124,7 +138,7 @@ function importsOf(
     const from = relative ? posix.join(dir, specifier) : specifier;
     const clause = statement.importClause;
     if (clause === undefined) {
-      if (specifier.endsWith('.css')) styles.push(from);
+      if (STYLE.test(specifier)) styles.push(relative ? from : (ownFile(specifier) ?? from));
       continue;
     }
     const named = clause.namedBindings;
@@ -222,16 +236,18 @@ function providersFrom(root: Node, reading: Reading): RootElement[] {
   return found;
 }
 
-function rootOf(source: Node, path: string, k: Kinds): RootFacts | undefined {
+function rootOf(source: Node, path: string, syntax: Syntax): RootFacts | undefined {
+  const { k } = syntax;
   const root = renderedJsx(source, k) ?? layoutHtml(source, k);
   if (root === undefined) return undefined;
-  const { imports, styles } = importsOf(source, path, k);
+  const { imports, styles } = importsOf(source, path, syntax);
   return { file: path, elements: providersFrom(root, { k, imports }), styles };
 }
 
 /** A file that calls the `createApp` it imports from `vue`. */
-function vueRootOf(source: Node, path: string, k: Kinds): RootFacts | undefined {
-  const { imports, styles } = importsOf(source, path, k);
+function vueRootOf(source: Node, path: string, syntax: Syntax): RootFacts | undefined {
+  const { k } = syntax;
+  const { imports, styles } = importsOf(source, path, syntax);
   let creates = false;
   eachUnder(source, (node) => {
     if (node.kind !== k.CallExpression || node.expression?.kind !== k.Identifier) return;
@@ -263,6 +279,11 @@ export function createRootReader({ roots }: { roots: string[] }): ReadProjectRoo
     const configFile = ownPath(join(dir, 'tsconfig.json'));
     mkdirSync(dir, { recursive: true });
     const absolute = (path: string): string => slashes(join(home, path));
+    const { paths } = readProjectResolve(home, undefined);
+    const ownFile = (specifier: string): string | undefined =>
+      pathTargets(paths, specifier)
+        .flatMap((target) => pathInside(home, target) ?? [])
+        .find((path) => disk.readBytes(path) !== undefined);
     const config = {
       // Syntax only: no library, no module followed.
       compilerOptions: {
@@ -289,7 +310,9 @@ export function createRootReader({ roots }: { roots: string[] }): ReadProjectRoo
       for (const path of candidates) {
         const source = program?.getSourceFile(absolute(path));
         const facts =
-          source === undefined ? undefined : ROOT_OF[framework](source, path, SyntaxKind);
+          source === undefined
+            ? undefined
+            : ROOT_OF[framework](source, path, { k: SyntaxKind, ownFile });
         if (facts !== undefined) return facts;
       }
       return undefined;

@@ -17,7 +17,7 @@ const SOURCE = /\.m?[jt]s$/;
 const NOT_SOURCE = /\.d\.m?ts$|\.(?:spec|test)\.[^.]+$/;
 const FILES_MAX = 20_000;
 
-/** The project's source files by path, each with its absolute path. */
+/** The project's source files, each by its path from where the way `project` to the project starts. */
 function sourcesOf(files: SourceFiles, project: string): { path: string; text: string }[] {
   const root = `${project.replaceAll('\\', '/')}/${FOLDER}`;
   const decoder = new TextDecoder();
@@ -42,14 +42,17 @@ export function projectProviderCalls(
   return providerCalls(sourcesOf(files, project), pkg);
 }
 
-/** What the project's own code gives its application from `pkg` with `use`. */
+/**
+ * What the project's own code gives its application from `pkg` with `use`. `project` is the way to
+ * the project's folder from the file that makes the calls again.
+ */
 export function projectAppUses(disk: SourceFiles, project: string, pkg: string): AppUse[] {
   return appUses(sourcesOf(disk, project), pkg);
 }
 
 /**
  * All the project's application is given, in the first source file by path that calls `createApp`,
- * each as something `use` takes.
+ * each as something `use` takes. `project` as `projectAppUses` takes it.
  */
 export function folderAppUses(files: SourceFiles, project: string): AppUse[] {
   return applicationUses(sourcesOf(files, project));

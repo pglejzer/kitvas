@@ -103,7 +103,7 @@ const shop = (): string =>
       'src/ui/Card.vue': '<template><Button /><Absent /></template>\n',
       'src/main.ts': [
         "import { createApp } from 'vue';",
-        "import { createNotes } from 'acme-notes';",
+        "import { createNotes } from './notes';",
         "import App from './App.vue';",
         "createApp(App).use(createNotes()).mount('#app');",
         '',
@@ -174,8 +174,10 @@ test('the application file has what the project gives its application, and each 
   await makeKit(project, folderOf(['Button', 'Card']));
   const text = kitText(project, 'components/app.ts');
   assert.match(text, /^app\.use\(createNotes\(\)\);$/m);
+  // From where the file stands: a kit holds no path of this computer.
+  assert.match(text, /^import { createNotes } from "\.\.\/\.\.\/\.\.\/\.\.\/src\/notes";$/m);
   assert.match(text, /^import component1 from '\.\.\/\.\.\/\.\.\/\.\.\/src\/ui\/Button\.vue';$/m);
-  assert.match(text, /^app\.component\('Button', component1 as never\);$/m);
+  assert.match(text, /^app\.use\(\(app\) => app\.component\('Button', component1 as never\)\);$/m);
   // The card is asked for by nobody, and nobody gives the other name.
   assert.equal(text.match(/app\.component\(/g)?.length, 1);
 });

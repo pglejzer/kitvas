@@ -33,6 +33,10 @@ export const NO_COMPONENT = 'no module of the package exports a component.';
 
 const slashed = (path: string): string => path.replaceAll('\\', '/');
 
+/** The way from the component files of the kit in `dir` to the project's root. */
+export const wayToProject = (dir: string, project: string): string =>
+  slashed(relative(join(dir, 'components'), project));
+
 /** What the modules offer. KIT_SOURCE_INVALID when they could not be run. */
 async function factsOf(
   { packageFacts }: ReadDeps,
@@ -93,7 +97,7 @@ async function readFolder(
     const why = first === undefined ? '.' : `. ${first.name}: ${first.why}`;
     throw refuse(`no .vue file of "${path}" gives a component${why}`);
   }
-  const up = slashed(relative(join(dir, 'components'), project));
+  const up = wayToProject(dir, project);
   return {
     source: { name: path, version: '0.0.0' },
     from: { type: 'repo', ...(root === undefined ? {} : { root }), path },
