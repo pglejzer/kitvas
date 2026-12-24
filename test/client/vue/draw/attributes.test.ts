@@ -61,6 +61,18 @@ const cases: Case[] = [
     { strokeWidth: 2, xlinkHref: '#a', xmlSpace: 'preserve', 'my-name': 'x' },
   ],
   [
+    'a name with capitals that React does not know, in lower case as the browser writes it',
+    'div',
+    { maxDays: 7, ownIcon: 'a', tabindex: 0, readOnly: true, className: 'b' },
+    { maxdays: 7, ownicon: 'a', tabIndex: 0, readOnly: true, className: 'b' },
+  ],
+  [
+    'a drawing element keeps the case of a name',
+    'path',
+    { pathLength: 2, ownName: 'a' },
+    { pathLength: 2, ownName: 'a' },
+  ],
+  [
     'Boolean attributes',
     'button',
     { disabled: '', hidden: true, autofocus: false, readonly: 0 },
@@ -126,7 +138,7 @@ test('React draws what attributesOf gives without a warning', (t) => {
   const html = [
     draw('input', { type: 'checkbox', checked: true, value: 'a', readonly: '', tabindex: '1' }),
     draw('div', { class: 'a', style: 'color: red', contenteditable: true, extra: true }),
-    draw('textarea', { value: 'text', maxlength: 4 }),
+    draw('textarea', { value: 'text', maxlength: 4, ownName: 'a' }),
   ];
   assert.equal(warned.mock.callCount(), 0);
   assert.match(html[0] ?? '', /checked=""/);

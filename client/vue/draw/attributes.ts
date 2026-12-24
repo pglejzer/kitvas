@@ -49,6 +49,22 @@ const BOOLEANS = new Set(
     'multiple muted noModule noValidate open playsInline readOnly required reversed'
   ).split(' '),
 );
+// The names with capitals React takes; any other it wants as the browser writes it, in lower case.
+const KNOWN = new Set([
+  ...NAMES.values(),
+  ...BOOLEANS,
+  'className',
+  'defaultChecked',
+  'defaultValue',
+]);
+// SVG keeps the case of a name. `a`, `style`, `script` and `title` are read as HTML's.
+const DRAWING = new Set(
+  (
+    'svg animate animateMotion animateTransform circle clipPath defs desc ellipse filter ' +
+    'foreignObject g image line linearGradient marker mask path pattern polygon polyline ' +
+    'radialGradient rect stop switch symbol text textPath tspan use view'
+  ).split(' '),
+);
 const FIELDS = new Set(['input', 'textarea', 'select']);
 const SKIPPED = new Set(['key', 'ref', 'ref_for', 'ref_key', 'selected']);
 
@@ -70,6 +86,8 @@ function styleOf(value: unknown): Record<string, string> {
 
 export function attributesOf(tag: string, props: Values | null): Values {
   const out: Values = {};
+  // A drawing element (SVG's filter parts too) keeps a name; a custom one takes it as a property.
+  const asWritten = DRAWING.has(tag) || /^fe[A-Z]/.test(tag) || tag.includes('-');
   for (const [given, value] of Object.entries(props ?? {})) {
     if (value === null || value === undefined) continue;
     if (SKIPPED.has(given) || PROPERTY_ONLY.has(given) || isNoAddress(given, value)) continue;
@@ -86,7 +104,9 @@ export function attributesOf(tag: string, props: Values | null): Values {
     else {
       // `ariaLabel`: an element's own name for `aria-label`, which Vue sets as a property.
       const plain = key.replace(/^aria[A-Z]/, (start) => `aria-${start.slice(4)}`);
-      const name = NAMES.get(key) ?? (plain === key ? key : plain.toLowerCase());
+      const name =
+        NAMES.get(key) ??
+        (plain === key && (asWritten || KNOWN.has(key)) ? key : plain.toLowerCase());
       if (!BOOLEANS.has(name)) out[name] = typeof value === 'boolean' ? String(value) : value;
       else if (isOnValue(value)) out[name] = true;
     }
