@@ -9,6 +9,7 @@ import {
   OPENED_MARK,
   SCOPE_MARK,
 } from '../../src/checks/domain/kit/original-page.ts';
+import { keepDrawn } from './canvas.ts';
 
 /** The attributes the framework writes only for a person who debugs. */
 const DEBUG = 'ng-reflect-';
@@ -19,7 +20,7 @@ const RUN_MARKS = new Set([OPEN_MARK, EVENT_MARK, FEED_MARK, OPENED_MARK]);
  * The root's markup without the attributes written only for debugging and without the run's marks
  * (`RUN_MARKS`). Each input and option holds its live state as its attribute (`checked`,
  * `selected`): a property binding sets only the property, and the markup is written from the
- * attributes. `unwrapped`, an element inside the root, stands as what it holds.
+ * attributes; each canvas holds what it shows. `unwrapped`, an element inside the root, stands as what it holds.
  */
 export function markupOf(root: Element, unwrapped?: Element): string {
   const copy = root.cloneNode(true) as Element;
@@ -33,6 +34,7 @@ export function markupOf(root: Element, unwrapped?: Element): string {
     const own = live[at];
     if (own instanceof HTMLInputElement) element.toggleAttribute('checked', own.checked);
     else if (own instanceof HTMLOptionElement) element.toggleAttribute('selected', own.selected);
+    else if (own instanceof HTMLCanvasElement) keepDrawn(own, element);
   }
   const inner = unwrapped === undefined ? undefined : copied[live.indexOf(unwrapped)];
   if (inner !== undefined && inner !== copy) inner.replaceWith(...inner.childNodes);

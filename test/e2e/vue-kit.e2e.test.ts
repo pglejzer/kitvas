@@ -33,6 +33,7 @@ const COMPONENTS = [
   'TinyMenu',
   'TinyMeter',
   'TinyNote',
+  'TinySpectrum',
   'TinyTab',
   'TinyTabs',
 ];
@@ -100,6 +101,10 @@ test('a Vue package becomes a kit whose examples look as the package draws them'
 
     const flyout = readFileSync(join(kitDir, 'originals', 'TinyFlyout.1.html'), 'utf8');
     assert.match(flyout, /tw-flyout__more/, 'its own method opened the flyout for the original');
+
+    // Failed while the original's canvas stood empty.
+    const spectrum = readFileSync(join(kitDir, 'originals', 'TinySpectrum.1.html'), 'utf8');
+    assert.match(spectrum, /<canvas [^>]*data-kv-canvas="data:image/);
 
     const first = filesOf(kitDir);
     await kitvas(box, ['kit', 'compile', KIT], COMPILE_MS);

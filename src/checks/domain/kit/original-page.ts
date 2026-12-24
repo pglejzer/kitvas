@@ -38,6 +38,11 @@ export const SLOT_MARK = 'data-kv-slot';
  */
 export const FOCUS_MARK = 'data-kv-focus';
 /**
+ * On a canvas a package drew on, the picture it held as a data URL: no markup holds it, and the
+ * page of the original draws it.
+ */
+export const CANVAS_MARK = 'data-kv-canvas';
+/**
  * On the host of each example of a run of the package, its key: how the walk finds the example's
  * elements in the page, and stands it alone there (ADR 0129).
  */
@@ -162,7 +167,8 @@ export const sheetCss = ({ css, scope }: OriginalStyle): string =>
 /**
  * The loader of the page, once it has loaded. First each `<template data-kv-in-place>` (an element
  * HTML moves out of the table part its source draws it in) has what it holds put before it, as the
- * copy's runtime makes that element beside its own template. Then `data-kv-prop-<name>="<JSON
+ * copy's runtime makes that element beside its own template, and each canvas is drawn with the
+ * picture it held (`CANVAS_MARK`). Then `data-kv-prop-<name>="<JSON
  * primitive>"` (a property the app sets from script, such as `indeterminate`) sets
  * `element[<camelCase name>]` and the attribute goes. A value that is no JSON string, number or
  * boolean is skipped. `data-kv-focus-class="<class> …"` (a class the app's script adds while focus
@@ -176,6 +182,7 @@ const PROPERTY_LOADER = `<script>
   function apply() {
     var places = document.querySelectorAll('template[data-kv-in-place]');
     for (var k = 0; k < places.length; k += 1) places[k].before(places[k].content.cloneNode(true));
+    document.querySelectorAll('canvas[${CANVAS_MARK}]').forEach(paint);
     var all = document.querySelectorAll('*');
     for (var i = 0; i < all.length; i += 1) {
       var element = all[i];
@@ -198,6 +205,12 @@ const PROPERTY_LOADER = `<script>
       element.removeAttribute('data-kv-focus-class');
       watchFocus(element, focusClasses.split(/\\s+/).filter(Boolean));
     }
+  }
+  function paint(canvas) {
+    var image = new Image();
+    image.onload = function () { canvas.getContext('2d').drawImage(image, 0, 0); };
+    image.src = canvas.getAttribute('${CANVAS_MARK}');
+    canvas.removeAttribute('${CANVAS_MARK}');
   }
   function watchFocus(element, classes) {
     function sync() {

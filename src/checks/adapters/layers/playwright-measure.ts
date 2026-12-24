@@ -68,8 +68,13 @@ const VISIT_CAP = LAYERS_NODE_CAP * 20;
 const STYLE_ID = 'kitvas-measure-style';
 const AWAY: [number, number] = [-10, -10];
 
-/** Both pages stand in one frame: every element around the root, and the root. */
-const FRAME = pinnedFrame(':has(#root), #root', 'body:has(#root)');
+/**
+ * Both pages stand in one frame: every element around the root, and the root. What an example's code
+ * moved out beside the root, and `standMoved` left there, is in no original: it is cut away, so it
+ * covers nothing and the pointer passes through it, and its code still finds it where it put it.
+ */
+const FRAME = `${pinnedFrame(':has(#root), #root', 'body:has(#root)')}
+body > :not(:has(#root), #root) { clip-path: inset(100%) !important; }`;
 
 const SAY = {
   empty: 'the page rendered nothing',
@@ -234,6 +239,8 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
   let atRest = '';
   const read = async (state: MeasureState, control: number, set = false): Promise<void> => {
     await page.evaluate(settle, true);
+    // Its script may have started again what the pointer held.
+    await page.evaluate(cancelEndless);
     // What the example's code moved out to the page since (an overlay's mask on its animation's
     // start, on a timer or on focus) is read where the example stands, as at rest.
     await page.evaluate(standMoved);

@@ -1,10 +1,14 @@
 // The picture the measure takes, on pages a test writes: the room it makes for a shadow at the
-// page's end, what it passes over, and a page whose script reads its width. Needs Chrome, Edge or
-// Chromium; the tests skip when none starts.
+// page's end, what it passes over, a page whose script reads its width, a panel the code moved out
+// over the example, and what a canvas held. Needs Chrome, Edge or Chromium; the tests skip when none
+// starts.
 
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { pathToFileURL } from 'node:url';
+import { CANVAS_MARK, originalPage } from '../../../src/checks/domain/kit/original-page.ts';
 import { inSession, measureOf, writePage } from '../../helpers/checks/live-measure.ts';
 import { tempDir } from '../../helpers/tmp.ts';
 
@@ -84,5 +88,41 @@ test('a page whose script changes the example when it gets wider keeps its look 
     assert.deepEqual([width, height], [1600, 40]);
     assert.deepEqual([...data.subarray(0, 3)], [0, 0, 255]);
     assert.deepEqual(report.frames[0]?.outlines, []);
+  });
+});
+
+// Failed while the panel lay over the bar: an original holds what stands in the root alone.
+test('a panel the code moved out of the root covers neither the picture nor the control under it', async (t) => {
+  await inSession(t, async (session) => {
+    const css = [
+      '.bar { width: 200px; height: 40px; border: 0; padding: 0; background: #0000ff; }',
+      '.bar:hover { background: #00ff00; }',
+      '.panel { position: fixed; inset: 0; background: #ff0000; }',
+    ].join('\n');
+    const body =
+      '<div id="root"><button class="bar"></button></div><div><div class="panel"></div></div>';
+    const page = writePage(join(tempDir('kitvas-measure-'), 'over.html'), css, body);
+    const { pixels, frames } = await measureOf(session, page);
+    assert.deepEqual([...pixels.data.subarray(0, 3)], [0, 0, 255]);
+    assert.ok(
+      frames.some(({ state }) => state === 'hover'),
+      'the pointer reaches the bar',
+    );
+  });
+});
+
+test('what a canvas held when its original was read is drawn on the original page', async (t) => {
+  await inSession(t, async (session) => {
+    const dir = tempDir('kitvas-measure-');
+    // One blue pixel, and a canvas of one pixel shown larger.
+    const blue =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNgYPj/HwADAgH/p7o7VwAAAABJRU5ErkJggg==';
+    const markup = `<canvas width="1" height="1" ${CANVAS_MARK}="${blue}" style="display: block; width: 60px; height: 20px;"></canvas>`;
+    const page = join(dir, 'canvas.html');
+    const base = `${pathToFileURL(dir).href}/`;
+    writeFileSync(page, originalPage({ markup, styles: [], base, frame: '', shell: undefined }));
+    const { pixels } = await measureOf(session, page);
+    assert.deepEqual([pixels.width, pixels.height], [60, 20]);
+    assert.deepEqual([...pixels.data.subarray(0, 3)], [0, 0, 255]);
   });
 });

@@ -11,4 +11,5 @@ export { TinyList } from './list.js';
 export { TinyMenu } from './menu.js';
 export { TinyMeter } from './meter.js';
 export { TinyNote } from './note.js';
+export { TinySpectrum } from './spectrum.js';
 export { TinyTab, TinyTabs } from './tabs.js';

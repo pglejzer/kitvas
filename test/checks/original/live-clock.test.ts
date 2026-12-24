@@ -61,19 +61,26 @@ test('what a script moves without an end is read where it stands with no motion'
   await inSession(t, async (session) => {
     const dir = tempDir('kitvas-endless-');
     const css = '.track { width: 200px; font: 14px/20px Arial, sans-serif; background: #dde; }';
-    const root = '<div id="root"><div class="track">Slides</div></div>';
+    const root = '<div id="root"><button class="track">Slides</button></div>';
     const script = [
       '<script>',
-      "document.querySelector('.track').animate(",
+      "const track = document.querySelector('.track');",
+      'const motion = track.animate(',
       "  [{ transform: 'translateX(0)' }, { transform: 'translateX(100px)' }],",
       '  { duration: 1000, iterations: Infinity },',
       ');',
+      // The pointer holds the track, which goes on once the pointer left.
+      "track.addEventListener('mouseenter', () => motion.pause());",
+      "track.addEventListener('mouseleave', () => motion.play());",
       '</script>',
     ].join('\n');
     const moved = await measureOf(session, writePage(join(dir, 'm.html'), css, root + script));
     const still = await measureOf(session, writePage(join(dir, 's.html'), css, root));
     // Failed while only the animations of CSS were off: the track was read part of its way.
-    assert.deepEqual(moved.frames[0]?.facts, still.frames[0]?.facts);
+    assert.deepEqual(
+      moved.frames.map(({ state, facts }) => [state, facts]),
+      still.frames.map(({ state, facts }) => [state, facts]),
+    );
   });
 });
 
