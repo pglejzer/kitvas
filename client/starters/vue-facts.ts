@@ -102,6 +102,8 @@ const DRAWS_NOTHING = /^[^{]*\{\s*return null;?\s*\}$/;
 /** A function `(props, context)` that hands its context, the slots in it, on whole. */
 const HANDS_CONTEXT =
   /^[^(]*\([^,(){}]+,\s*(?<context>[\w$]+)\s*\)[\s\S]*(?<![\w.$]|\}\s*=\s*)\k<context>(?![\w$]|\s*[.:=[])/;
+/** A render that hands its whole instance, the slots in it, to a function. */
+const HANDS_INSTANCE = /(?<!\.(?:call|apply|bind))\(\s*this\s*[,)]/;
 
 /** The text of each function that draws a component, its bases' first. */
 function codeOf(value: unknown): string[] {
@@ -129,7 +131,8 @@ function slotsOf(value: object): string[] {
     code = code.replaceAll(form, '');
   }
   const handsOn = /(?<!\w)slots\b/.test(code.replaceAll(DECLARED_SLOTS, ''));
-  if (handsOn || functions.some((one) => HANDS_CONTEXT.test(one))) names.add('*');
+  const handsWhole = (one: string): boolean => HANDS_CONTEXT.test(one) || HANDS_INSTANCE.test(one);
+  if (handsOn || functions.some(handsWhole)) names.add('*');
   if (functions.every((one) => DRAWS_NOTHING.test(one))) names.add('default');
   return [...names];
 }

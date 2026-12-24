@@ -195,7 +195,7 @@ test('props are every declared one, and defaults the plain values', () => {
 const coded = (text: string) => Object.assign(() => null, { toString: () => text });
 
 test('slots are those the code draws by a name written out, each once, in its bases too, and `*` where it hands them on', () => {
-  const [card, row, tag, wrap, field, list, held, item] = read({
+  const [card, row, tag, wrap, field, list, held, group, item] = read({
     TinyCard: {
       extends: { render: coded('h("p", this.$slots.base())') },
       mixins: [{ setup: coded('() => slots?.mixed?.()') }],
@@ -220,6 +220,11 @@ test('slots are those the code draws by a name written out, each once, in its ba
     // What it holds is for the parent that reads it.
     TinyList: { render: coded('function render() { return null; }') },
     TinyHeld: { setup: coded('function setup(p, ctx) { return own._setup(p, ctx); }') },
+    // Its render hands the whole instance on; a function called on the instance is given no slots.
+    TinyGroup: {
+      setup: coded('function setup(p) { return { drawn: make.call(this, p) }; }'),
+      render: coded('render() { return h("div", flatten(getSlot(this)), 2); }'),
+    },
     TinyItem: { name: 'TinyItem', props: { label: String } },
   }).components;
 
@@ -236,7 +241,7 @@ test('slots are those the code draws by a name written out, each once, in its ba
   assert.deepEqual(row?.slots, ['*']);
   assert.deepEqual(tag?.slots, ['mark']);
   assert.deepEqual([wrap?.slots, field?.slots, list?.slots], [['*'], [], ['default']]);
-  assert.deepEqual([held?.slots, item?.slots], [['*'], ['default']]);
+  assert.deepEqual([held?.slots, group?.slots, item?.slots], [['*'], ['*'], ['default']]);
 });
 
 test('events are every declared one, a list or an object of them, in its bases too', () => {
