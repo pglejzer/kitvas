@@ -29,7 +29,12 @@ export type ProjectStyles = (input: ProjectStyleInput) => Promise<ProjectStyleRe
 export type StyleSyntax = 'css' | 'scss' | 'indented';
 
 /** Where a load that is not beside its file is looked up (the project's own way, ADR 0092). */
-export type StyleLookup = { paths: Record<string, string[]>; loadPaths: string[] };
+export type StyleLookup = {
+  paths: Record<string, string[]>;
+  loadPaths: string[];
+  /** The text the project's build puts before each Sass sheet of its own. */
+  before?: string;
+};
 
 /**
  * Compiles `text` as if it were the file `file` (absolute), so relative loads start from its

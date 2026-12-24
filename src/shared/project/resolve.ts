@@ -1,14 +1,15 @@
 // How a project's own code finds its files and types (ADR 0092): one record, made from the
-// project's tsconfig.json and from what its kit declares, that the bundler, Sass and the types
-// check all follow. Every path in it is absolute with forward slashes.
+// project's tsconfig.json, the text of its build configuration and what its kit declares, that the
+// bundler, Sass and the types check all follow. Every path in it is absolute with forward slashes.
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
+import { type BuildConfig, readBuildConfig } from './build-config.ts';
 import { type ReadText, readTsconfig, tsconfigReferences } from './tsconfig.ts';
 
 /**
- * `resolve` of kit.json: what the project's build configuration says and its tsconfig.json does
- * not. Every path is a project path.
+ * `resolve` of kit.json: what the project's build says that kitvas cannot read itself. Every path is
+ * a project path.
  */
 export type DeclaredResolve = {
   /** Folders an import without `./` starts from, in scripts and in Sass. */
@@ -32,6 +33,8 @@ export type ProjectResolve = {
    * in without an import, as `files`, `include` and `exclude` of a tsconfig.
    */
   types: { files: string[]; include: string[]; exclude: string[] };
+  /** The text the project's build puts before each of its Sass sheets; empty when none. */
+  sassBefore: string;
 };
 
 /** The configs a project may have; the first one found is read. */
@@ -87,14 +90,16 @@ function declaringIn(folder: string): string[] {
  * The record of the project at `project` (absolute, forward slashes). Its tsconfig gives `paths`,
  * `baseUrl` (a folder imports start from) and the type files of `include` and `files`; the configs
  * it `references` (a project made by Vite keeps them there) give theirs after it. `declared` adds
- * what only the project's build configuration says, and comes first where both name a pattern. A
- * project without a config and without `declared` has an empty record.
+ * what only the project's build says, and comes first where both name a pattern; the names of
+ * `build`, read from the build configuration, come last. A project with none of the three has an
+ * empty record.
  */
 export function projectResolve(
   project: string,
   declared: DeclaredResolve | undefined,
   read: ReadText,
   declaring: (folder: string) => string[] = () => [],
+  build: BuildConfig = { alias: [], sassBefore: '' },
 ): ProjectResolve {
   const config = CONFIGS.map((name) => `${project}/${name}`).find(
     (file) => read(file) !== undefined,
@@ -108,16 +113,18 @@ export function projectResolve(
   const add = (pattern: string, targets: string[]): void => {
     paths[pattern] = [...new Set([...(paths[pattern] ?? []), ...targets])];
   };
-  for (const root of declared?.roots ?? []) add('*', [`${inProject(root)}/*`]);
-  for (const [name, target] of Object.entries(declared?.alias ?? {})) {
+  const addAlias = ([name, target]: [string, string]): void => {
     // The name alone is the target itself; anything under the name is under the target folder.
     add(name, [inProject(target)]);
     add(`${name}/*`, [`${inProject(target)}/*`]);
-  }
+  };
+  for (const root of declared?.roots ?? []) add('*', [`${inProject(root)}/*`]);
+  Object.entries(declared?.alias ?? {}).forEach(addAlias);
   for (const found of configs) {
     for (const [pattern, targets] of Object.entries(found.paths)) add(pattern, targets);
     if (found.baseUrl !== undefined) add('*', [`${found.baseUrl}/*`]);
   }
+  build.alias.forEach(addAlias);
 
   const declaredTypes = (declared?.types ?? []).map(inProject);
   const isFile = (path: string): boolean => SCRIPT.test(path);
@@ -150,6 +157,7 @@ export function projectResolve(
       // folders the project's build writes.
       exclude: [...new Set(configs.flatMap((found) => found.exclude ?? found.outputs))],
     },
+    sassBefore: build.sassBefore,
   };
 }
 
@@ -162,10 +170,13 @@ const readText: ReadText = (file) => {
 };
 
 /** `projectResolve` of the project folder `project` on disk (absolute, either kind of slash). */
-export const readProjectResolve = (
+export function readProjectResolve(
   project: string,
   declared: DeclaredResolve | undefined,
-): ProjectResolve => projectResolve(project.split('\\').join('/'), declared, readText, declaringIn);
+): ProjectResolve {
+  const home = project.split('\\').join('/');
+  return projectResolve(home, declared, readText, declaringIn, readBuildConfig(home, readText));
+}
 
 /**
  * Where `specifier` leads by `patterns` (the form of tsconfig `paths`), as tsc picks: every target

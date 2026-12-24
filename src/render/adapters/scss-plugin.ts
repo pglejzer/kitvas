@@ -20,10 +20,11 @@ export type ScssPluginOptions = {
 
 /**
  * Where the Sass of a project looks a load up: its import patterns (the record `found`), then its
- * `node_modules`. The bundler and the project's style files both use it.
+ * `node_modules`; and the text its build puts before a sheet. The bundler and the project's style
+ * files both use it.
  */
 export function scssLookup(project: string, found: ProjectResolve): ScssLookup {
-  return { paths: found.paths, loadPaths: nodeModulesFrom(project) };
+  return { paths: found.paths, loadPaths: nodeModulesFrom(project), before: found.sassBefore };
 }
 
 /** A `ScssFailure`, or anything else thrown over `path`, as esbuild's message. */
