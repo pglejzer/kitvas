@@ -132,7 +132,8 @@ kitvas kit compile acme
 - It needs Vue 3 installed in that project and a browser. Nothing is installed for you.
 - It reads `<script setup>` and options components, TypeScript and JavaScript, and `<style>` blocks in CSS or SCSS (Less and Stylus when the project has their package). Descriptions come from your comments.
 - Your Sass variables become the kit's tokens, and slots and events say what they hand over.
-- What your application gives its components comes too: what `createApp` registers, the page-wide styles of the root component, and the names your build gives without an import.
+- What your application gives its components comes too: the router, the store, the translations and whatever else `createApp` registers, the page-wide styles of the root component, and the names your build gives without an import.
+- In a draft the router starts at `/` and keeps its address in memory, so a link marks its page as the current one and never leaves the draft.
 - Your build configuration is read as text, never run, for its aliases and the Sass put before each sheet.
 - Not read: `lang="tsx"` and `lang="jsx"` scripts, and a path with a space. A change to a file outside the folder does not start a new compile by itself.
 - A folder with no `.vue` file is written by an agent, as above.

@@ -7,7 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 
 - **Vue design systems:** kitvas now learns a component package made for Vue 3, the one your project has installed, and reads its components with no AI. Your drafts run the package's own code, so a button or a dialog works as it does in your app. The package's own messages and confirm dialogs work too: a draft can say "Saved" or ask before it deletes. It needs Vue in the project and a browser on your computer.
-- **Your own Vue components:** kitvas now learns the components in your project's folder with no AI, plain JavaScript too. Your drafts run your own code, with your styles and the names your project gives without an import. It needs Vue 3 in the project and a browser.
+- **Your own Vue components:** kitvas now learns the components in your project's folder with no AI, plain JavaScript too. Your drafts run your own code, with your styles, your app's router, store and translations, and the names your project gives without an import. It needs Vue 3 in the project and a browser.
 - **Learned kits, sizes of text:** Some design systems name no sizes of text. kitvas now proposes them from the sizes the components use, as it already did for spacing and rounded corners.
 - **Learned kits, functions:** A kit now says how to call each function of its package, such as the one that shows a message, and what it gives back.
 - **Learned kits, colours and sizes:** Many design systems keep their theme in their code and ship no file for it. kitvas now finds it there or on the pages it draws, so your kit gets the system's own colours, spacing, corners and shadows with no AI.
