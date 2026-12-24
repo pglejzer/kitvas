@@ -3,8 +3,8 @@
 // compiled view and carried script parsed once more, so a view that does not parse, or whose
 // carried class leads to a script that does not, is left out with all that draw it.
 
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, posix, resolve, sep } from 'node:path';
+import { readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { join, posix, relative, resolve, sep } from 'node:path';
 import {
   type AngularParser,
   type Compiled,
@@ -12,6 +12,9 @@ import {
   describeSource,
   type PackageSource,
   type Parsers,
+  readsVue,
+  vueModules,
+  vueStyles,
 } from '../../compile/index.ts';
 import {
   defaultDepRoots,
@@ -19,8 +22,10 @@ import {
   KitvasError,
   loadDep,
   packageDirFrom,
+  resolveDep,
 } from '../../shared/index.ts';
 import { dropFailed } from '../domain/compiled-entry.ts';
+import { packageOf } from '../domain/sources.ts';
 import type { KitCompiler } from '../ports/kit-compiler.ts';
 import type { ProjectSetup } from '../ports/project-files.ts';
 import { createProjectFiles } from './project-files.ts';
@@ -176,6 +181,24 @@ export function createKitCompiler(): KitCompiler {
         throw new KitvasError('KIT_PACKAGE_MISSING', { name: source.package });
       const beside = neighbours.flatMap((name) => installed(project, files, name)?.source ?? []);
       return describeSource({ source: main.source, kind: 'npm', read, neighbours: beside });
+    },
+    vue(project, pkg) {
+      const source = installed(project, createProjectFiles(project), pkg)?.source;
+      if (source === undefined || !readsVue(source)) return undefined;
+      const { name, version } = source;
+      return { source: { name, version }, modules: vueModules(source), styles: vueStyles(source) };
+    },
+    sheetFile(project, specifier) {
+      const name = packageOf(specifier);
+      const dir = packageDirFrom(project, name);
+      if (dir === undefined) return specifier;
+      try {
+        // The resolver follows links, so the package's folder is held to the same place.
+        const inside = relative(realpathSync(dir), resolveDep(specifier, [project]));
+        return `node_modules/${name}/${inside.replaceAll('\\', '/')}`;
+      } catch {
+        return `node_modules/${specifier}`;
+      }
     },
   };
 }

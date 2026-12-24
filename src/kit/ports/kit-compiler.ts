@@ -31,4 +31,19 @@ export interface KitCompiler {
     neighbours: string[],
     workspace: string,
   ): Promise<Described | undefined>;
+
+  /**
+   * An installed Vue package: the modules to run for what it offers, main first, and the specifiers
+   * of its own sheets; undefined when it is not installed or no Vue package.
+   */
+  vue(
+    project: string,
+    pkg: string,
+  ): { source: { name: string; version: string }; modules: string[]; styles: string[] } | undefined;
+
+  /**
+   * The file a style import reaches, as `source.styles` names it (`node_modules/<package>/<path>`);
+   * an import of no installed package as it is.
+   */
+  sheetFile(project: string, specifier: string): string;
 }

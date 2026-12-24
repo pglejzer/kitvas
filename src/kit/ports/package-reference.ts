@@ -21,19 +21,35 @@ export type ReferenceExample = { key: string } & Pick<
  */
 export type ProviderCall = { name: string; imports: string[]; consts: string[]; call: string };
 
-export type ReferenceRequest = {
+/** An example as kit.json holds it, under its key: its JSX and the names it takes from `@kit`. */
+export type JsxExample = { key: string; code: string; imports: string[] };
+
+type RequestBase = {
   /** Absolute. */
   project: string;
   package: string;
-  technology: 'angular';
-  entries: string[];
   /** `source.styles` of the kit, as kit.json has them: the page loads them before the package starts. */
   styles: string[];
+};
+
+export type AngularRequest = RequestBase & {
+  technology: 'angular';
+  entries: string[];
   /** The project's own calls of the package's provider functions: the run makes each as it stands. */
   providers: ProviderCall[];
   /** Every example of the kit, in the kit's order. */
   examples: ReferenceExample[];
 };
+
+export type VueRequest = RequestBase & {
+  technology: 'vue';
+  /** Absolute file `@kit` stands for: the kit's entry, whose components are the package's own here. */
+  kit: string;
+  /** Every example of the kit, in the kit's order. */
+  examples: JsxExample[];
+};
+
+export type ReferenceRequest = AngularRequest | VueRequest;
 
 /**
  * A state the judge of a kit visits (a control of the example under the pointer, pressed or given
@@ -76,7 +92,7 @@ export interface PackageReference {
   run(request: ReferenceRequest): Promise<ReferenceRun>;
 }
 
-/** What the starter is asked and answers, inside the page. */
+/** What the starter of an Angular package is asked, and what every starter answers, inside the page. */
 export type StartInput = { examples: ReferenceExample[] };
 /**
  * `css`: the text of every style element added to the page during the run, as it stood there.

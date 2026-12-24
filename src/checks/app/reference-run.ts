@@ -3,16 +3,25 @@
 // that cannot happen, and an example the package refuses, are answers.
 
 import { sep } from 'node:path';
-import type { ReferenceRequest, ReferenceRun, StartInput, StartOutput } from '../../kit/index.ts';
+import type {
+  AngularRequest,
+  ReferenceRequest,
+  ReferenceRun,
+  StartOutput,
+  VueRequest,
+} from '../../kit/index.ts';
 import {
+  type BundleInput,
   type Bundler,
   CATALOG_BODY_RULE,
+  exampleFunction,
   type ProjectStyleResult,
   type ProjectStyles,
 } from '../../render/index.ts';
-import { KitvasError, packageDirFrom, referenceDir, z } from '../../shared/index.ts';
+import { packageDirFrom, referenceDir, z } from '../../shared/index.ts';
 import { pinnedFrame } from '../domain/kit/original-page.ts';
 import type { Browser } from '../ports/browser.ts';
+import { firstLine, RUN_MS, WHY, whyThrown } from './reference/why.ts';
 import { CONTROLS_MAX, DESKTOP, HEIGHT, PHONE } from './verify/original.ts';
 
 export type ReferenceRunDeps = {
@@ -31,6 +40,7 @@ export type ReferenceRunDeps = {
  */
 const FRAMEWORK: Record<ReferenceRequest['technology'], string[]> = {
   angular: ['@angular/compiler', '@angular/core', '@angular/common', '@angular/platform-browser'],
+  vue: ['vue'],
 };
 
 /**
@@ -39,10 +49,15 @@ const FRAMEWORK: Record<ReferenceRequest['technology'], string[]> = {
  */
 const GIVEN: Record<ReferenceRequest['technology'], string[]> = {
   angular: ['@angular/router', '@angular/forms'],
+  vue: [],
 };
 
-/** The page run without its walk: from the blank page to every example at rest, and the openings. */
-const RUN_MS = 60_000;
+/**
+ * What the start has beside `RUN_MS` for each example, by technology: one whose starter mounts the
+ * examples one after another waits for each to settle.
+ */
+const START_SHARE_MS: Record<ReferenceRequest['technology'], number> = { angular: 0, vue: 1000 };
+
 /**
  * The walk's time for each example in each window (ADR 0129), each walked as the judge walks an
  * original: the walk of a kit has its examples' shares, so a larger kit has more time. An example
@@ -51,28 +66,11 @@ const RUN_MS = 60_000;
 const WALK_SHARE_MS = 5000;
 /** The windows the judge reads an original in. */
 const WINDOWS = [DESKTOP, PHONE].map((width) => ({ width, height: HEIGHT }));
-const ENTRY = 'reference.ts';
 /** The global function the bundle leaves in the page. */
 const CALL = 'kitvasReference';
-
-/** Why a run did not happen: data, kept in the kit's record and shown as it is. */
-const WHY = {
-  noBrowser: 'no browser',
-  notInstalled: (name: string) => `${name} is not installed in the project (npm install ${name})`,
-  sheet: (detail: string) => `a sheet of the kit did not compile: ${detail}`,
-  bundle: (line: string) => `the package did not bundle: ${line}`,
-  start: (line: string) => `the package did not start: ${line}`,
-  late: `the package did not settle in ${RUN_MS / 1000} s`,
-  noAnswer: 'the page gave no answer kitvas can read',
-};
+const NO_PARSE = 'the code of the example does not parse';
 
 const notRun = (why: string): ReferenceRun => ({ state: 'not-run', why });
-
-/** The first line of an error's words: a stack or a call log follows it. */
-const firstLine = (error: unknown): string => {
-  const text = error instanceof Error ? error.message : String(error);
-  return text.split('\n')[0]?.trim() ?? '';
-};
 
 const DrawnSchema = z.union([
   z.strictObject({
@@ -123,16 +121,19 @@ function answerOf(value: unknown, request: ReferenceRequest): StartOutput | unde
   return asked ? answer : undefined;
 }
 
+const startImport = (starter: string): string =>
+  `import { start } from ${JSON.stringify(starter.split(sep).join('/'))};`;
+
 /**
- * The script the page runs: every framework package and entry point as a namespace, resolved from
- * the project, then the starter, each call the project makes of a provider function of the package
- * as a function that makes it again (what it imports beside the others, the constants it uses
- * inside it), and one global function that hands them all to the starter.
+ * The script the page runs for an Angular package: every framework package and entry point as a
+ * namespace, resolved from the project, then the starter, each call the project makes of a provider
+ * function of the package as a function that makes it again (what it imports beside the others, the
+ * constants it uses inside it), and one global function that hands them all to the starter.
  */
-function entrySource(
+function angularSource(
   starter: string,
   framework: string[],
-  { entries, providers }: ReferenceRequest,
+  { entries, providers }: AngularRequest,
 ): string {
   const named = (names: string[], from: number): string =>
     names.map((name, at) => `${JSON.stringify(name)}: m${from + at}`).join(', ');
@@ -141,7 +142,7 @@ function entrySource(
       (name, at) => `import * as m${at} from ${JSON.stringify(name)};`,
     ),
     ...new Set(providers.flatMap((one) => one.imports)),
-    `import { start } from ${JSON.stringify(starter.split(sep).join('/'))};`,
+    startImport(starter),
     'const kitvasCalls = {',
     ...providers.flatMap((one) => [
       `  ${JSON.stringify(one.name)}: () => {`,
@@ -154,6 +155,60 @@ function entrySource(
     `  start({ ${named(framework, 0)} }, { ${named(entries, framework.length)} }, input, kitvasCalls);`,
     '',
   ].join('\n');
+}
+
+/**
+ * The script the page runs for a Vue package: the project's Vue, the kit's entry, each example as a
+ * function that gives its nodes, and one global function that hands the starter the examples by key
+ * with what the kit gives an application. The function of an example that does not parse throws
+ * that, so the starter refuses it and draws the others.
+ */
+async function vueSource(
+  bundler: Bundler,
+  starter: string,
+  { examples }: VueRequest,
+): Promise<string> {
+  const functions: string[] = [];
+  for (const [at, { key, code }] of examples.entries()) {
+    const name = `KitvasExample${at}`;
+    const text = exampleFunction(name, code);
+    const parses = (await bundler.transform(text, `${key}.tsx`)) !== undefined;
+    functions.push(
+      parses ? text : `function ${name}() {\n  throw new Error(${JSON.stringify(NO_PARSE)});\n}`,
+    );
+  }
+  const names = new Set(examples.flatMap((one) => one.imports));
+  const keyed = examples.map(({ key }, at) => `[${JSON.stringify(key)}, KitvasExample${at}]`);
+  return [
+    "import * as kitvasFramework from 'vue';",
+    "import { usesOf } from 'kitvas-vue';",
+    "import * as KitvasKit from '@kit';",
+    startImport(starter),
+    // A name the kit does not export is no bundle error: only its example draws nothing.
+    `const { ${[...names].join(', ')} } = KitvasKit;`,
+    ...functions,
+    `globalThis.${CALL} = () => start(kitvasFramework, usesOf(), [${keyed.join(', ')}]);`,
+    '',
+  ].join('\n');
+}
+
+/** What of the bundle is the technology's own. */
+async function bundled(
+  { bundler, starter }: ReferenceRunDeps,
+  framework: string[],
+  request: ReferenceRequest,
+): Promise<Pick<BundleInput, 'entry' | 'alias' | 'vue'>> {
+  const file = starter(request.technology);
+  if (request.technology === 'angular') {
+    const source = angularSource(file, framework, request);
+    return { entry: { name: 'reference.ts', source }, alias: {} };
+  }
+  const source = await vueSource(bundler, file, request);
+  return {
+    entry: { name: 'reference.tsx', source },
+    alias: { '@kit': request.kit },
+    vue: 'own',
+  };
 }
 
 /** One sheet of the kit, compiled as an original's sheets are. */
@@ -192,27 +247,22 @@ async function run(deps: ReferenceRunDeps, request: ReferenceRequest): Promise<R
   const workingDir = referenceDir(project);
   // The bundler finds the project's packages from this folder, and a person may have deleted it.
   deps.makeDir(workingDir);
-  const source = entrySource(deps.starter(request.technology), framework, request);
-  const bundle = await deps.bundler.bundle({
-    workingDir,
-    entry: { name: ENTRY, source },
-    alias: {},
-    project,
-  });
+  const own = await bundled(deps, framework, request);
+  const bundle = await deps.bundler.bundle({ workingDir, ...own, project });
   const [error] = bundle.errors;
   if (error !== undefined) return notRun(WHY.bundle(firstLine(error.message)));
 
   const session = await deps.browser.open();
   try {
     if (!session.run) return notRun(WHY.noBrowser);
-    const input: StartInput = { examples: request.examples };
+    const timeoutMs = RUN_MS + START_SHARE_MS[request.technology] * request.examples.length;
     const report = await session.run({
       dir: workingDir,
       css,
       script: bundle.js,
       call: CALL,
-      input,
-      timeoutMs: RUN_MS,
+      input: { examples: request.examples },
+      timeoutMs,
       // In each window the judge reads an original in: a state the code sizes by it differs there.
       walk: {
         controls: CONTROLS_MAX,
@@ -220,7 +270,8 @@ async function run(deps: ReferenceRunDeps, request: ReferenceRequest): Promise<R
         windows: WINDOWS,
       },
     });
-    if (report.state === 'late') return notRun(WHY.late);
+    if (report.state === 'late')
+      return notRun(`the package did not settle in ${timeoutMs / 1000} s`);
     if (report.state === 'failed') return notRun(WHY.start(firstLine(report.error)));
     const answer = answerOf(report.value, request);
     return answer === undefined ? notRun(WHY.noAnswer) : { state: 'ran', ...answer };
@@ -237,7 +288,6 @@ export async function referenceRun(
   try {
     return await run(deps, request);
   } catch (error) {
-    const missing = error instanceof KitvasError && error.code === 'BROWSER_MISSING';
-    return notRun(missing ? WHY.noBrowser : WHY.start(firstLine(error)));
+    return notRun(whyThrown(error));
   }
 }

@@ -53,6 +53,38 @@ test('a package installed above the project is found and its folder carried out'
   assert.equal(compiled.dir, tiny);
 });
 
+test('a Vue package answers its modules and sheets, each sheet as the file its import reaches', () => {
+  const project = tempDir('kitvas-compiler-');
+  const install = (name: string, manifest: Record<string, unknown>): void => {
+    const dir = join(project, 'node_modules', name);
+    mkdirSync(join(dir, 'dist'), { recursive: true });
+    writeFileSync(
+      join(dir, 'package.json'),
+      JSON.stringify({ name, version: '2.1.0', ...manifest }),
+    );
+    writeFileSync(join(dir, 'dist', 'index.css'), '.v { color: red; }\n');
+    writeFileSync(join(dir, 'dist', 'index.mjs'), "import { h } from 'vue';\nexport { h };\n");
+  };
+  install('vue-tiles', {
+    peerDependencies: { vue: '^3.4.0' },
+    exports: { '.': './dist/index.mjs', './styles': './dist/index.css' },
+  });
+  install('react-tiles', { peerDependencies: { react: '^19.0.0' }, main: 'dist/index.mjs' });
+  const compiler = createKitCompiler();
+
+  assert.deepEqual(compiler.vue(project, 'vue-tiles'), {
+    source: { name: 'vue-tiles', version: '2.1.0' },
+    modules: ['vue-tiles'],
+    styles: ['vue-tiles/styles'],
+  });
+  assert.equal(compiler.vue(project, 'react-tiles'), undefined);
+  assert.equal(compiler.vue(project, 'not-installed'), undefined);
+  const css = 'node_modules/vue-tiles/dist/index.css';
+  assert.equal(compiler.sheetFile(project, 'vue-tiles/styles'), css);
+  assert.equal(compiler.sheetFile(project, css), css);
+  assert.equal(compiler.sheetFile(project, 'src/app.css'), 'src/app.css');
+});
+
 test("the package's drawing reaches the back end through the compiler", async () => {
   const project = tempDir('kitvas-compiler-');
   installFixtures(join(project, 'node_modules'));

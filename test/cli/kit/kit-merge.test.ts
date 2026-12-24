@@ -59,7 +59,10 @@ function harness(parts: Record<string, unknown> = {}) {
     compiler: {
       compile: () => Promise.reject(new Error('compile is not used here')),
       describe: () => Promise.resolve(undefined),
+      vue: () => undefined,
+      sheetFile: (_project, specifier) => specifier,
     },
+    packageFacts: { read: () => Promise.reject(new Error('the facts are not used here')) },
     root: () => Promise.resolve(undefined),
     draw: () => Promise.resolve(undefined),
   });

@@ -23,11 +23,12 @@ import { createProjectFiles } from '../../../src/kit/adapters/project-files.ts';
 import type { CompileWriteDeps } from '../../../src/kit/app/compile-kit.ts';
 import type { KitCompiled } from '../../../src/kit/domain/compiled-entry.ts';
 import {
+  type AngularRequest,
   exampleKey,
   type KitWriter,
+  type PackageFacts,
   type PackageReference,
   type ReferenceDrawn,
-  type ReferenceRequest,
   type ReferenceRun,
 } from '../../../src/kit/index.ts';
 import type { DrawExamples } from '../../../src/kit/ports/draw.ts';
@@ -415,6 +416,8 @@ export function fakeCompiler(
       return Promise.resolve(answer === undefined ? undefined : { failed: [], dir, ...answer });
     },
     describe: () => Promise.resolve(undefined),
+    vue: () => undefined,
+    sheetFile: (_project, specifier) => specifier,
   };
 }
 
@@ -526,14 +529,18 @@ export function drawAll(compiled: Compiled, refused: Record<string, string> = {}
   return { state: 'ran', examples, css: PACKAGE_CSS, written: [] };
 }
 
-/** A package reference that hands out `runs` one call each, the last one again for every later call. */
+/**
+ * The reference of an Angular package that hands out `runs` one call each, the last one again for
+ * every later call.
+ */
 export function fakeReference(
   ...runs: ReferenceRun[]
-): PackageReference & { requests: ReferenceRequest[] } {
-  const requests: ReferenceRequest[] = [];
+): PackageReference & { requests: AngularRequest[] } {
+  const requests: AngularRequest[] = [];
   return {
     requests,
     run(request) {
+      if (request.technology !== 'angular') throw new Error('not a request of this package');
       requests.push(request);
       const run = runs[Math.min(requests.length, runs.length) - 1];
       return Promise.resolve(run ?? { state: 'not-run', why: 'no browser' });
@@ -568,13 +575,15 @@ export function recording(writer: KitWriter): {
 
 /**
  * The `kitvas kit` command over the project `cwd`, with this compiler and package reference, and a
- * browser that draws the examples of `kit compile` as `draw` says (none by default).
+ * browser that draws the examples of `kit compile` as `draw` says (none by default); `packageFacts`
+ * only for a Vue package.
  */
 export function kitCli(
   cwd: string,
   compiler: KitCompiler,
   reference?: PackageReference,
   draw: DrawExamples = () => Promise.resolve(undefined),
+  packageFacts: PackageFacts = { read: () => Promise.reject(new Error('no Vue package here')) },
 ) {
   const out: string[] = [];
   const err: string[] = [];
@@ -598,6 +607,7 @@ export function kitCli(
     colors: () => Promise.reject(new Error('colors is not used here')),
     compiler,
     reference,
+    packageFacts,
     root: () => Promise.resolve(undefined),
     draw,
   });

@@ -1,0 +1,279 @@
+// What the facts page reads of a package's modules, over invented modules. The real Vue comes in as
+// the last module, as the page gives it.
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { App } from 'vue';
+import * as vue from 'vue';
+import { factsOf } from '../../../client/starters/vue-facts.ts';
+
+type Exports = Record<string, unknown>;
+
+const facts = (...modules: { from: string; exports: Exports }[]) =>
+  factsOf([...modules, { from: 'vue', exports: vue }]);
+const read = (exports: Exports) => facts({ from: 'tiny', exports });
+const names = (exports: Exports): string[] => read(exports).components.map((one) => one.name);
+
+const setup = (): null => null;
+
+const plugin = (install: (app: App) => void) => ({ install });
+
+test('a component is an object with what Vue renders from, or a marked function', () => {
+  assert.deepEqual(
+    names({
+      BySetup: { setup },
+      ByRender: { render: setup },
+      ByTemplate: { template: '<b/>' },
+      ByName: { __name: 'ByName' },
+      ByProps: { name: 'ByProps', props: ['tone'] },
+      ByExtends: { extends: { setup } },
+      ByMixins: { mixins: [{ render: setup }] },
+      ByFunction: Object.assign(() => null, { props: ['tone'] }),
+      ByDisplayName: Object.assign(() => null, { displayName: 'ByDisplayName' }),
+    }),
+    [
+      'BySetup',
+      'ByRender',
+      'ByTemplate',
+      'ByName',
+      'ByProps',
+      'ByExtends',
+      'ByMixins',
+      'ByFunction',
+      'ByDisplayName',
+    ],
+  );
+});
+
+test('a list, a vnode, data and a plain function are no component', () => {
+  const found = read({
+    List: [{ setup }],
+    Node: vue.h('div'),
+    Data: { tone: 'quiet' },
+    Helper: () => null,
+    useThing: Object.assign(() => null, { props: [] }),
+    OnlyPlugin: plugin(() => {}),
+  });
+
+  assert.deepEqual(found, { components: [], plugins: [], skipped: [] });
+});
+
+test('a plain object of prop rules is no component, whatever its keys', () => {
+  const found = read({
+    tinyProps: {
+      name: { type: String },
+      template: String,
+      render: [Boolean, String],
+      props: { default: null },
+      setup: null,
+      label: {},
+    },
+  });
+
+  assert.deepEqual(found, { components: [], plugins: [], skipped: [] });
+});
+
+test('a name is the capital export name, else the component own name in capital form', () => {
+  assert.deepEqual(
+    names({
+      Named: { name: 'other-name', setup },
+      lower: { name: 'tiny-card', setup },
+      compiled: { __name: 'tinyRow', setup },
+      default: { name: 'tiny-list', setup },
+    }),
+    ['Named', 'TinyCard', 'TinyRow', 'TinyList'],
+  );
+});
+
+test('a component keeps the name its module exports it under, default and lower case too', () => {
+  const found = facts(
+    { from: 'tiny/card', exports: { default: { name: 'tiny-card', setup } } },
+    { from: 'tiny/row', exports: { row: { name: 'tiny-row', setup } } },
+  );
+
+  assert.deepEqual(
+    found.components.map(({ name, from, exported }) => [name, from, exported]),
+    [
+      ['TinyCard', 'tiny/card', 'default'],
+      ['TinyRow', 'tiny/row', 'row'],
+    ],
+  );
+});
+
+test('a component with no name is left out with why', () => {
+  assert.deepEqual(read({ default: { setup } }).skipped, [
+    { name: 'default', why: 'it has no name' },
+  ]);
+});
+
+test('a component counts once, under the first module, and a named export names a default one', () => {
+  const card = { name: 'tiny-card', setup };
+  const found = facts(
+    { from: 'tiny', exports: { default: card, TinyTile: card } },
+    { from: 'tiny/card', exports: { TinyCard: card } },
+  );
+
+  assert.deepEqual(
+    found.components.map(({ name, from }) => [name, from]),
+    [['TinyTile', 'tiny']],
+  );
+});
+
+test('a second component of a name is left out with why', () => {
+  const found = facts(
+    { from: 'tiny', exports: { TinyCard: { setup } } },
+    { from: 'tiny/other', exports: { TinyCard: { setup } } },
+  );
+
+  assert.equal(found.components.length, 1);
+  assert.deepEqual(found.skipped, [
+    { name: 'TinyCard', why: 'another component of this name comes before tiny/other' },
+  ]);
+});
+
+test('a name with a leading underscore and what Vue itself exports are left out', () => {
+  assert.deepEqual(
+    names({
+      _Inner: { setup },
+      Transition: vue.Transition,
+      TinyFade: { name: 'TinyFade', setup },
+    }),
+    ['TinyFade'],
+  );
+});
+
+test('props are every declared one, and defaults the plain values', () => {
+  let called = 0;
+  const [card] = read({
+    TinyCard: {
+      extends: { props: { tone: { type: String, default: 'base' } } },
+      mixins: [{ props: ['extra'] }],
+      props: {
+        tone: { type: String, default: 'quiet' },
+        size: { type: Number, default: 2 },
+        endless: { type: Number, default: Number.POSITIVE_INFINITY },
+        open: Boolean,
+        flat: { type: [Boolean, String] },
+        loud: { type: Boolean, default: true },
+        items: {
+          type: Array,
+          default: () => {
+            called += 1;
+            return [];
+          },
+        },
+        label: String,
+        any: null,
+      },
+      setup,
+    },
+  }).components;
+
+  assert.deepEqual(card?.props, [
+    'tone',
+    'extra',
+    'size',
+    'endless',
+    'open',
+    'flat',
+    'loud',
+    'items',
+    'label',
+    'any',
+  ]);
+  assert.deepEqual(card?.defaults, {
+    tone: 'quiet',
+    size: 2,
+    open: false,
+    flat: false,
+    loud: true,
+  });
+  assert.equal(called, 0);
+});
+
+test('a plugin an application must install provides, sets a global property or adds a mixin', () => {
+  const found = read({
+    provides: plugin((app) => app.provide('key', 1)),
+    providesSymbol: plugin((app) => app.provide(Symbol('key'), 1)),
+    // Read straight off the application, as an install that guards against a second one does.
+    looks: plugin((app) => {
+      const { provides } = (app as unknown as { _context: { provides: object } })._context;
+      if (!('key' in provides)) app.provide('key', 1);
+    }),
+    sets: plugin((app) => {
+      app.config.globalProperties.$tiny = {};
+    }),
+    mixes: plugin((app) => app.mixin({})),
+    registers: plugin((app) => {
+      app.component('TinyCard', { setup });
+      app.directive('tiny', {});
+    }),
+  });
+
+  assert.deepEqual(
+    found.plugins.map((one) => one.exported),
+    ['provides', 'providesSymbol', 'looks', 'sets', 'mixes'],
+  );
+  assert.deepEqual(found.skipped, []);
+});
+
+test('a create or make function that gives a plugin is one; another function is not called', () => {
+  let called = 0;
+  const found = read({
+    createTiny: () => plugin((app) => app.provide('key', 1)),
+    makeTiny: () => plugin((app) => app.provide('key', 2)),
+    createText: () => 'text',
+    other: () => {
+      called += 1;
+      return plugin((app) => app.provide('key', 3));
+    },
+  });
+
+  assert.deepEqual(found.plugins, [
+    { from: 'tiny', exported: 'createTiny', make: true },
+    { from: 'tiny', exported: 'makeTiny', make: true },
+  ]);
+  assert.equal(called, 0);
+});
+
+test('a call that throws leaves the plugin out, with the first line of why', () => {
+  const found = read({
+    createTiny: () => {
+      throw new Error('a theme is required\n    at createTiny');
+    },
+    broken: plugin(() => {
+      throw new Error('no options');
+    }),
+  });
+
+  assert.deepEqual(found.plugins, []);
+  assert.deepEqual(found.skipped, [
+    { name: 'createTiny', why: 'a theme is required' },
+    { name: 'broken', why: 'no options' },
+  ]);
+});
+
+test('one plugin counts once, and only the outer of two that install each other stays', () => {
+  const inner = plugin((app) => app.provide('key', 1));
+  const outer = plugin((app) => app.use(inner));
+  const found = facts(
+    { from: 'tiny', exports: { inner, outer } },
+    { from: 'tiny/again', exports: { outer } },
+  );
+
+  assert.deepEqual(found.plugins, [{ from: 'tiny', exported: 'outer', make: false }]);
+});
+
+test('a component that only registers itself is a component and no plugin', () => {
+  const card = {
+    name: 'TinyCard',
+    setup,
+    install(app: App): void {
+      app.component('TinyCard', card);
+    },
+  };
+  const found = read({ TinyCard: card });
+
+  assert.equal(found.components.length, 1);
+  assert.deepEqual(found.plugins, []);
+});

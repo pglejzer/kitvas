@@ -19,6 +19,7 @@ import {
   LAYER_SVG_MAX,
   makePreviews,
   measureLayers,
+  packageFacts,
   readPreviews,
   referenceRun,
   refuseFailedKit,
@@ -77,7 +78,7 @@ import { createKitCompiler } from './kit/adapters/kit-compiler.ts';
 import { createLayeredKitStore } from './kit/adapters/layered-store.ts';
 import { createProjectFiles } from './kit/adapters/project-files.ts';
 import { createRootReader } from './kit/adapters/root-reader.ts';
-import { type KitStore, outdatedComponents, type PackageReference } from './kit/index.ts';
+import { type KitStore, outdatedComponents } from './kit/index.ts';
 import { createEsbuildBundler } from './render/adapters/esbuild-bundler.ts';
 import { createNodeBuildFs } from './render/adapters/node-build-fs.ts';
 import { createSassPipeline, type SassPipeline } from './render/adapters/sass-pipeline.ts';
@@ -258,18 +259,14 @@ export function main(argv: string[]): Promise<number> {
   // `kit colors`: the colours of a kit's own styles, and a theme judged on its examples.
   const colors = (project: string, id: string, theme: string | undefined, t: Translate) =>
     withTools((tools) => kitColors({ ...drawDeps(tools), t }, id, project, theme));
-  // The package of a compiled kit, started in one offline page of the check's browser (ADR 0119).
-  const starter = (name: string) => join(PLUGIN_ROOT, 'client', 'starters', `${name}.ts`);
-  const makeDir = (path: string) => mkdirSync(ownPath(path), { recursive: true });
-  const reference: PackageReference = {
-    run: (request) =>
-      withTools((tools) =>
-        referenceRun(
-          { ...tools, browser: browser(), projectStyles: projectStyles(tools), starter, makeDir },
-          request,
-        ),
-      ),
-  };
+  // A kit's package, run in one offline page of the check's browser (ADR 0119).
+  const packagePage = (tools: ReturnType<typeof render>) => ({
+    ...tools,
+    browser: browser(),
+    projectStyles: projectStyles(tools),
+    starter: (name: string) => join(PLUGIN_ROOT, 'client', 'starters', `${name}.ts`),
+    makeDir: (path: string) => mkdirSync(ownPath(path), { recursive: true }),
+  });
   // For `craft new` and `rework new`: a page read as `kit scan` reads one, images into the draft.
   const startDeps = (project: string, t: Translate) => ({
     drafts: drafts.draftsAt(project),
@@ -405,7 +402,12 @@ export function main(argv: string[]): Promise<number> {
       scale,
       colors,
       compiler: createKitCompiler(),
-      reference,
+      reference: {
+        run: (request) => withTools((tools) => referenceRun(packagePage(tools), request)),
+      },
+      packageFacts: {
+        read: (request) => withTools((tools) => packageFacts(packagePage(tools), request)),
+      },
       root: createRootReader({ roots: defaultDepRoots() }),
       draw,
     }),

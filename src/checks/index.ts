@@ -13,6 +13,7 @@ export * from './app/match-page.ts';
 export * from './app/measure-layers.ts';
 export * from './app/propose-protected.ts';
 export * from './app/read-checks.ts';
+export * from './app/reference/package-facts.ts';
 export * from './app/reference/reference-shots.ts';
 export * from './app/reference-run.ts';
 export * from './app/rework/original.ts';

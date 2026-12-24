@@ -7,14 +7,16 @@ import {
   type NewBase,
   newCompiledKit,
   newKit,
+  newVueKit,
   parseSourceFlag,
   sourceFolder,
   sourcePlace,
+  type VueReport,
 } from '../../../kit/index.ts';
 import { KitvasError, projectKitsDir, type Translate } from '../../../shared/index.ts';
 import { type CommandContext, requireWorkspace } from '../../registry.ts';
 import type { KitDeps } from './kit.ts';
-import { renderCompile } from './kit-compile.ts';
+import { renderCompile, renderDescribed } from './kit-compile.ts';
 
 export type KitNewView = {
   view: 'new';
@@ -27,6 +29,8 @@ export type KitNewView = {
   compiled?: CompileReport;
   /** `code:npm:<package>`: the theme sheet the base took (null: the package has none) and its tokens. */
   base?: NewBase;
+  /** `code:npm:<package>` of a Vue package, in place of the two above: its compile from the types. */
+  described?: VueReport;
 };
 
 export async function newView(deps: KitDeps, ctx: CommandContext, id: string): Promise<KitNewView> {
@@ -38,6 +42,13 @@ export async function newView(deps: KitDeps, ctx: CommandContext, id: string): P
   const newDeps = { kits, kitWriter, files, kitsDir: projectKitsDir(ctx.cwd) };
   if (from.package) {
     const project = ctx.cwd;
+    const { packageFacts, root, draw } = deps;
+    const vue = await newVueKit(
+      { ...newDeps, compiler, reference, packageFacts, root, draw, project },
+      id,
+      from,
+    );
+    if (vue !== undefined) return { view: 'new', ...vue };
     const made = await newCompiledKit({ ...newDeps, compiler, reference, project }, id, from);
     return { view: 'new', ...made };
   }
@@ -98,5 +109,6 @@ export function renderNew(data: KitNewView, t: Translate): string {
     ),
     ...(data.base === undefined ? [] : [renderBase(data.base, t)]),
     ...(data.compiled === undefined ? [] : [renderCompile(data.id, data.compiled, t)]),
+    ...(data.described === undefined ? [] : [renderDescribed(data.id, data.described, t)]),
   ].join('\n');
 }

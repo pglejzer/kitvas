@@ -1,0 +1,203 @@
+// What a Vue package's modules offer: its components with their props and plain defaults, and the
+// plugins an application must install. It runs in the check's offline page; nothing of `vue` is
+// imported here, the real one comes in as the last module of the list.
+
+import type { createApp } from 'vue';
+import type { VueFacts } from '../../src/compile/index.ts';
+import { isRecord } from '../../src/shared/values/guards.ts';
+
+type Module = { from: string; exports: Record<string, unknown> };
+type Fields = Record<string, unknown>;
+type Plugin = VueFacts['plugins'][number];
+
+/** An object or a function, to read its fields; else nothing. */
+const fieldsOf = (value: unknown): Fields | undefined =>
+  isRecord(value) || typeof value === 'function' ? (value as unknown as Fields) : undefined;
+
+const isCapital = (name: unknown): name is string =>
+  typeof name === 'string' && /^[A-Z]/.test(name);
+
+/** `my-card` and `myCard` as `MyCard`. */
+const pascal = (name: string): string =>
+  name
+    .split(/[^A-Za-z0-9]+/)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join('');
+
+const mixinsOf = (component: Fields): unknown[] =>
+  Array.isArray(component.mixins) ? component.mixins : [];
+
+/** A constructor, as a prop's type is one. */
+const isType = (value: unknown): boolean => typeof value === 'function' && isCapital(value.name);
+
+/** What Vue takes as the declaration of one prop. */
+function isPropRule(value: unknown): boolean {
+  if (value === null || isType(value)) return true;
+  if (Array.isArray(value)) return value.every(isType);
+  if (!isRecord(value)) return false;
+  const keys = Object.keys(value);
+  return (
+    keys.length === 0 ||
+    keys.some((key) => ['type', 'default', 'required', 'validator'].includes(key))
+  );
+}
+
+function isComponent(exportName: string, value: unknown): value is object {
+  if (typeof value === 'function') {
+    const fields = value as unknown as Fields;
+    const marked = fields.props !== undefined || typeof fields.displayName === 'string';
+    return marked && (isCapital(exportName) || isCapital(fields.displayName ?? value.name));
+  }
+  if (!isRecord(value) || value.__v_isVNode === true) return false;
+  // Prop declarations kept for components to share may be named as a component's own fields are.
+  if (Object.values(value).every(isPropRule)) return false;
+  return (
+    ['setup', 'render', 'template', '__name'].some((key) => value[key] !== undefined) ||
+    (value.props !== undefined && value.name !== undefined) ||
+    [value.extends, ...mixinsOf(value)].some((base) => isComponent('', base))
+  );
+}
+
+/** The export's name when it begins with a capital, else the component's own in capital form. */
+function nameOf(exportName: string, value: object): string {
+  if (isCapital(exportName)) return exportName;
+  const fields = value as Fields;
+  const own =
+    typeof value === 'function'
+      ? (fields.displayName ?? value.name)
+      : (fields.name ?? fields.__name);
+  return typeof own === 'string' ? pascal(own) : '';
+}
+
+/** Every declared prop with its declaration; a later one replaces an earlier one, as in Vue. */
+function declaredOf(value: unknown): Map<string, unknown> {
+  const component = fieldsOf(value);
+  const declared = new Map<string, unknown>();
+  if (component === undefined) return declared;
+  for (const base of [component.extends, ...mixinsOf(component)]) {
+    for (const [name, rule] of declaredOf(base)) declared.set(name, rule);
+  }
+  const { props } = component;
+  if (Array.isArray(props)) {
+    for (const name of props) if (typeof name === 'string') declared.set(name, null);
+  } else if (isRecord(props)) {
+    for (const [name, rule] of Object.entries(props)) declared.set(name, rule);
+  }
+  return declared;
+}
+
+const isBoolean = (type: unknown): boolean =>
+  type === Boolean || (Array.isArray(type) && type.includes(Boolean));
+
+function componentOf(
+  name: string,
+  from: string,
+  exported: string,
+  value: object,
+): VueFacts['components'][number] {
+  const declared = declaredOf(value);
+  const defaults: VueFacts['components'][number]['defaults'] = {};
+  for (const [prop, rule] of declared) {
+    if (isRecord(rule) && 'default' in rule) {
+      const given = rule.default;
+      if (typeof given === 'string' || typeof given === 'boolean' || Number.isFinite(given)) {
+        defaults[prop] = given as string | number | boolean;
+      }
+    } else if (isBoolean(isRecord(rule) ? rule.type : rule)) {
+      defaults[prop] = false;
+    }
+  }
+  return { name, from, exported, props: [...declared.keys()], defaults };
+}
+
+/**
+ * One install into a new application of the page's Vue: whether it gave the application more than
+ * components and directives, and the other plugins it installed.
+ */
+function installOf(
+  plugin: unknown,
+  create: typeof createApp,
+): { needed: boolean; used: Set<unknown> } {
+  const app = create({});
+  const use = app.use.bind(app);
+  const used = new Set<unknown>();
+  app.use = (other: Parameters<typeof use>[0], ...options: unknown[]) => {
+    used.add(other);
+    return use(other, ...options);
+  };
+  use(plugin as Parameters<typeof use>[0]);
+  const { provides, mixins, config } = app._context as unknown as {
+    provides: object;
+    mixins: unknown[];
+    config: { globalProperties: object };
+  };
+  const needed =
+    Reflect.ownKeys(provides).length > 0 ||
+    mixins.length > 0 ||
+    Reflect.ownKeys(config.globalProperties).length > 0;
+  return { needed, used };
+}
+
+/** The plugin an export is, or makes when called with nothing; undefined when it is neither. */
+function pluginOf(name: string, value: unknown): { plugin: unknown; make: boolean } | undefined {
+  if (typeof fieldsOf(value)?.install === 'function') return { plugin: value, make: false };
+  if (typeof value !== 'function' || !/^(create|make)/.test(name)) return undefined;
+  const made: unknown = value();
+  return typeof fieldsOf(made)?.install === 'function' ? { plugin: made, make: true } : undefined;
+}
+
+export function factsOf(modules: Module[]): VueFacts {
+  const vue = modules.find((one) => one.from === 'vue')?.exports ?? {};
+  const ofVue = new Set(Object.values(vue));
+  const components: VueFacts['components'] = [];
+  const skipped: VueFacts['skipped'] = [];
+  const plugins: (Plugin & { plugin: unknown; used: Set<unknown> })[] = [];
+  const names = new Set<string>();
+  const counted = new Set<unknown>();
+  const tried = new Set<unknown>();
+
+  for (const { from, exports } of modules) {
+    if (from === 'vue') continue;
+    // A default export comes last: a named export of the same thing names it.
+    const entries = Object.entries(exports).sort(
+      ([a], [b]) => Number(a === 'default') - Number(b === 'default'),
+    );
+    for (const [exportName, value] of entries) {
+      if (exportName.startsWith('_') || ofVue.has(value)) continue;
+      if (isComponent(exportName, value) && !counted.has(value)) {
+        const name = nameOf(exportName, value);
+        if (name === '') {
+          skipped.push({ name: exportName, why: 'it has no name' });
+        } else if (!name.startsWith('_')) {
+          counted.add(value);
+          if (names.has(name)) {
+            skipped.push({ name, why: `another component of this name comes before ${from}` });
+          } else {
+            names.add(name);
+            components.push(componentOf(name, from, exportName, value));
+          }
+        }
+      }
+      if (tried.has(value)) continue;
+      tried.add(value);
+      const own = exportName === 'default' ? (fieldsOf(value)?.name ?? '') : exportName;
+      try {
+        const found = pluginOf(String(own), value);
+        if (found === undefined) continue;
+        const { needed, used } = installOf(found.plugin, vue.createApp as typeof createApp);
+        if (needed) plugins.push({ from, exported: exportName, ...found, used });
+      } catch (error) {
+        const text = error instanceof Error ? error.message : String(error);
+        skipped.push({ name: exportName, why: text.split('\n')[0]?.trim() ?? '' });
+      }
+    }
+  }
+
+  return {
+    components,
+    plugins: plugins
+      .filter((one) => !plugins.some((outer) => outer !== one && outer.used.has(one.plugin)))
+      .map(({ from, exported, make }) => ({ from, exported, make })),
+    skipped,
+  };
+}

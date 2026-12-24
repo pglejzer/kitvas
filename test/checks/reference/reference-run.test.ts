@@ -5,16 +5,17 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { after, test } from 'node:test';
+import { after, type TestContext, test } from 'node:test';
 import { type ReferenceRunDeps, referenceRun } from '../../../src/checks/app/reference-run.ts';
 import { pinnedFrame } from '../../../src/checks/domain/kit/original-page.ts';
 import type { Browser, BrowserSession, PageRun, PageRunReport } from '../../../src/checks/index.ts';
 import type {
+  AngularRequest,
   ReferenceDrawn,
   ReferenceExample,
-  ReferenceRequest,
   ReferenceRun,
   StartOutput,
+  VueRequest,
 } from '../../../src/kit/index.ts';
 import type {
   BuildError,
@@ -64,7 +65,7 @@ const EXAMPLES: ReferenceExample[] = [
 /** The frame the judge's pages have, last on the page: what a package's code puts there moves none of it. */
 const FRAME = [CATALOG_BODY_RULE, pinnedFrame('html, body', 'body')];
 
-const request = (project = PROJECT): ReferenceRequest => ({
+const request = (project = PROJECT): AngularRequest => ({
   project,
   package: TINY,
   technology: 'angular',
@@ -162,8 +163,9 @@ function shop(options: ShopOptions = {}): Shop {
   };
   const errors = options.errors ?? [];
   const bundler: Bundler = {
-    async transform() {
-      return undefined;
+    // A tag left open is all this one refuses.
+    async transform(source) {
+      return source.includes('<TinyOpen>') ? undefined : source;
     },
     async bundle(input) {
       bundles.push(input);
@@ -554,7 +556,7 @@ test('the session is closed after a run and after a failure', async () => {
 test("the page's script makes each call the project makes of a provider function, with what the call imports and the constants it uses", async () => {
   const { deps, bundles } = shop();
   const preset = `import { Ink } from "${PROJECT.replaceAll('\\', '/')}/src/ink";`;
-  const asked: ReferenceRequest = {
+  const asked: AngularRequest = {
     ...request(),
     providers: [
       {
@@ -584,6 +586,92 @@ test("the page's script makes each call the project makes of a provider function
   assert.match(source, /start\(\{[^\n]*\}, \{[^\n]*\}, input, (\w+)\);/);
   const handed = /input, (\w+)\);/.exec(source)?.[1] ?? '';
   assert.ok(source.includes(`const ${handed} = {`), source);
+});
+
+/** A project with a framework's folder in it, for the test alone. */
+function vueProject(t: TestContext): string {
+  const project = namedProject();
+  t.after(() => removeProject(project));
+  const folder = join(project, 'node_modules', 'vue');
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, 'package.json'), '{"name":"vue","version":"3.0.0"}\n');
+  return project;
+}
+
+const vueRequest = (project: string): VueRequest => ({
+  project,
+  package: TINY,
+  technology: 'vue',
+  kit: join(project, 'kit.ts'),
+  styles: [],
+  examples: [
+    { key: 'TinyButton.1', code: '<TinyButton>Save</TinyButton>', imports: ['TinyButton'] },
+    { key: 'TinyButton.2', code: '<TinyOpen>', imports: ['TinyOpen', 'TinyButton'] },
+    { key: 'TinyListItem.1', code: '<TinyListItem />', imports: ['TinyListItem'] },
+  ],
+});
+
+test("a Vue package's examples are bundled as JSX over the kit's entry, with Vue's own names", async (t) => {
+  const { deps, bundles, runs } = shop();
+  const asked = vueRequest(vueProject(t));
+
+  const run = await referenceRun(deps, asked);
+
+  assert.equal(run.state, 'ran');
+  assert.equal(bundles.length, 1);
+  const [bundle] = bundles;
+  assert.ok(bundle);
+  // Read as TSX, `@kit` the kit's entry and `vue` the project's own.
+  assert.match(bundle.entry.name, /\.tsx$/);
+  assert.deepEqual(bundle.alias, { '@kit': asked.kit });
+  assert.equal(bundle.vue, 'own');
+  assert.equal(bundle.project, asked.project);
+  const { source } = bundle.entry;
+  // Each name once, however many examples use it.
+  assert.ok(source.includes('const { TinyButton, TinyOpen, TinyListItem } = KitvasKit;'), source);
+  assert.match(source, /function KitvasExample0\(\) \{\n\s*return \(<>\n<TinyButton>Save</);
+  // The starter is handed Vue, what the kit gives an application, and each example by its key.
+  assert.ok(
+    source.includes(
+      `globalThis.${runs[0]?.call} = () => start(kitvasFramework, usesOf(), [["TinyButton.1", KitvasExample0], ["TinyButton.2", KitvasExample1], ["TinyListItem.1", KitvasExample2]]);`,
+    ),
+    source,
+  );
+});
+
+test('an example that does not parse is a function that says so, and the others are bundled', async (t) => {
+  const { deps, bundles } = shop();
+
+  await referenceRun(deps, vueRequest(vueProject(t)));
+
+  const source = bundles[0]?.entry.source ?? '';
+  // Its text in the bundle would refuse the whole script.
+  assert.ok(!source.includes('<TinyOpen>'), source);
+  assert.match(
+    source,
+    /function KitvasExample1\(\) \{\n\s*throw new Error\("[^"]*not parse"\);\n\}/,
+  );
+  assert.ok(source.includes('<TinyListItem />'), source);
+});
+
+test('a start that mounts the examples one after another has a second more for each', async (t) => {
+  const { deps, runs } = shop({ page: () => ({ state: 'late' }) });
+
+  assert.deepEqual(await referenceRun(deps, vueRequest(vueProject(t))), {
+    state: 'not-run',
+    why: 'the package did not settle in 63 s',
+  });
+  assert.equal(runs[0]?.timeoutMs, 63_000);
+});
+
+test('a project without Vue is told to install it', async () => {
+  const { deps, opened } = shop();
+
+  assert.deepEqual(await referenceRun(deps, vueRequest(PROJECT)), {
+    state: 'not-run',
+    why: 'vue is not installed in the project (npm install vue)',
+  });
+  assert.equal(opened(), 0);
 });
 
 test("the sheets the package's own code wrote come back in page order, and an answer without them is refused", async () => {

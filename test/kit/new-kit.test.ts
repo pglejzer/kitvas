@@ -297,7 +297,7 @@ test('code:npm: naming a package no front end reads is refused before any file i
     async () => newCompiledKit(compiledDeps(project, fakeCompiler(undefined)), 'ng', NG),
     fails('KIT_SOURCE_INVALID', {
       detail:
-        'kitvas compiles Angular packages so far. A folder of your project still works: code:<folder>.',
+        'kitvas compiles Angular and Vue packages so far. A folder of your project still works: code:<folder>.',
     }),
   );
   assert.equal(existsSync(join(projectKitsDir(project), 'ng')), false);

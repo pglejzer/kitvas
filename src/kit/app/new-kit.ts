@@ -22,6 +22,12 @@ import {
   compileInstalled,
   compileKit,
 } from './compile-kit.ts';
+import {
+  type CompileVueDeps,
+  compileVueKit,
+  readVuePackage,
+  type VueReport,
+} from './compile-vue.ts';
 import { EMPTY_TOKENS, type NewBase, packageBase, withBase } from './new-base.ts';
 import {
   checkFolder,
@@ -200,6 +206,31 @@ export function newKit(deps: NewKitDeps, id: string, from: SourceFlag, root?: st
   return { id, path: join(deps.kitsDir, id), source, skipped: images?.skipped ?? [] };
 }
 
+/**
+ * `kit new --from code:npm:<package>` of a Vue package: its kit, compiled at once; undefined for a
+ * package that is not Vue's. Refuses as `newCompiledKit` does, a package whose modules could not be
+ * read too (KIT_SOURCE_INVALID), before any file is written.
+ */
+export async function newVueKit(
+  deps: NewKitDeps & Omit<CompileVueDeps, 'projectFiles'> & { project: string },
+  id: string,
+  from: SourceFlag,
+): Promise<(NewKit & { described: VueReport }) | undefined> {
+  refuseId(deps, id);
+  const { name, version } = installedPackage(deps.files, from.value);
+  const read = await readVuePackage(deps, deps.project, name);
+  if (read === undefined) return undefined;
+  const source: ProjectSource = { type: 'code', package: name, version, styles: [], urls: [] };
+  writeSkeleton(deps, skeleton(id, source, deps.files), undefined);
+  const described = await compileVueKit(
+    { ...deps, projectFiles: () => deps.files },
+    id,
+    undefined,
+    read,
+  );
+  return described && { id, path: join(deps.kitsDir, id), source, skipped: [], described };
+}
+
 export type NewCompiledKitDeps = NewKitDeps &
   Pick<CompileKitDeps, 'compiler' | 'reference'> & { project: string };
 
@@ -236,6 +267,8 @@ export async function newCompiledKit(
         ? Promise.resolve(compiled)
         : deps.compiler.compile(project, pkg, values, drawn),
     describe: (...asked) => deps.compiler.describe(...asked),
+    vue: (...asked) => deps.compiler.vue(...asked),
+    sheetFile: (...asked) => deps.compiler.sheetFile(...asked),
   };
   const { kits, kitWriter, reference, files } = deps;
   const report = await compileKit(

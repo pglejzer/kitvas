@@ -138,7 +138,7 @@ test('`kit compile` of a package no front end reads is KIT_SOURCE_INVALID', asyn
   assert.deepEqual(h.failure(), {
     code: 'KIT_SOURCE_INVALID',
     message:
-      'The kit source is not usable: kitvas compiles Angular packages so far. A folder of your project still works: code:<folder>.',
+      'The kit source is not usable: kitvas compiles Angular and Vue packages so far. A folder of your project still works: code:<folder>.',
   });
 });
 

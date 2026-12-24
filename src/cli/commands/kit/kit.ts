@@ -27,6 +27,7 @@ import {
   listKits,
   loadKit,
   outdatedComponents,
+  type PackageFacts,
   type PackageReference,
   type ProjectSetup,
   projectIssues,
@@ -266,6 +267,8 @@ export type KitDeps = {
   colors(project: string, id: string, theme: string | undefined, t: Translate): Promise<KitColors>;
   /** `kit compile` and `kit new --from code:npm:`: the package's own render in the check's browser. */
   reference?: PackageReference | undefined;
+  /** `kit compile` and `kit new --from code:npm:` of a Vue package: what its modules offer when they run. */
+  packageFacts: PackageFacts;
   /** `kit compile` of an `npm` or `repo` kit: the project's root file, for its providers and styles. */
   root: ReadProjectRoot;
   /** `kit compile` of an `npm` or `repo` kit: the checks module's drawExamples, with its browser. */
