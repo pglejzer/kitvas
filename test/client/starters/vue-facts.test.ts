@@ -110,6 +110,27 @@ test('a default export takes the name its module was given, before its own', () 
   );
 });
 
+test('a base that draws nothing and that another component extends is left out with why', () => {
+  const root = { name: 'Root', props: ['size'] };
+  const base = { name: 'BaseCard', extends: root, props: ['tone'] };
+  const drawn = { name: 'BaseRow', render: setup };
+  // What nothing extends may be for a parent that reads it.
+  const item = { name: 'Item', props: ['label'] };
+  const found = facts(
+    { from: 'tiny/base', exports: { Root: root, BaseCard: base, BaseRow: drawn, Item: item } },
+    { from: 'tiny', exports: { Card: { extends: base, render: setup }, Row: { mixins: [drawn] } } },
+  );
+  assert.deepEqual(
+    found.components.map((one) => one.name),
+    ['BaseRow', 'Item', 'Card', 'Row'],
+  );
+  const why = 'it draws nothing itself: other components extend it';
+  assert.deepEqual(found.skipped, [
+    { name: 'Root', why },
+    { name: 'BaseCard', why },
+  ]);
+});
+
 test('a component with no name is left out with why', () => {
   assert.deepEqual(read({ default: { setup } }).skipped, [
     { name: 'default', why: 'it has no name' },

@@ -27,6 +27,22 @@ const pascal = (name: string): string =>
 const mixinsOf = (component: Fields): unknown[] =>
   Array.isArray(component.mixins) ? component.mixins : [];
 
+/** What a component takes on, and what that takes on. */
+function basesOf(component: unknown): Fields[] {
+  const fields = fieldsOf(component);
+  if (fields === undefined) return [];
+  return [fields.extends, ...mixinsOf(fields)]
+    .filter(isRecord)
+    .flatMap((base) => [base, ...basesOf(base)]);
+}
+
+/** Whether Vue has a function or a template to draw it from. */
+const draws = (component: Fields): boolean =>
+  typeof component === 'function' ||
+  [component, ...basesOf(component)].some((one) =>
+    ['setup', 'render', 'template'].some((key) => one[key] !== undefined),
+  );
+
 /** A constructor, as a prop's type is one. */
 const isType = (value: unknown): boolean => typeof value === 'function' && isCapital(value.name);
 
@@ -231,6 +247,9 @@ export function factsOf(modules: Module[], names: Record<string, string> = {}): 
   const tried = new Set<unknown>();
   const functions: { from: string; exported: string; value: unknown }[] = [];
   const globals = new Set<unknown>();
+  const bases = new Set<unknown>(
+    modules.flatMap(({ exports }) => Object.values(exports)).flatMap(basesOf),
+  );
 
   for (const { from, exports } of modules) {
     if (from === 'vue') continue;
@@ -254,6 +273,8 @@ export function factsOf(modules: Module[], names: Record<string, string> = {}): 
           counted.add(value);
           if (taken.has(name)) {
             skipped.push({ name, why: `another component of this name comes before ${from}` });
+          } else if (bases.has(value) && !draws(value as Fields)) {
+            skipped.push({ name, why: 'it draws nothing itself: other components extend it' });
           } else {
             taken.add(name);
             components.push(componentOf(name, from, exportName, value));
