@@ -38,7 +38,7 @@ import {
 } from '../../compile/index.ts';
 import { KitvasError } from '../../shared/index.ts';
 import { pageSheet } from '../domain/base/theme-tokens.ts';
-import { drawnCategory } from '../domain/compiled-entry.ts';
+import { drawnFields } from '../domain/compiled-entry.ts';
 import { exampleKey, parseKit } from '../domain/contract.ts';
 import type { DrawExamples, DrawnExample } from '../ports/draw.ts';
 import type { KitStore } from '../ports/kit-store.ts';
@@ -163,8 +163,8 @@ export async function trialKit(
 
   /** The components the trial found to fail only while carrying the mark; every write flags them. */
   const unmarked = new Set<string>();
-  /** The categories the drawings named, set once the rounds end; the last write puts them in. */
-  const categories = new Map<string, string>();
+  /** What the drawings add to the entries, set once the rounds end; the last write puts it in. */
+  const drawnAs = new Map<string, ReturnType<typeof drawnFields>>();
   /** The entries a write puts back as kit.json held them, by name. */
   const restored = new Map<string, unknown>();
   /** The map of the tokens read from the pages, for the last write. */
@@ -195,9 +195,8 @@ export async function trialKit(
         const set = examples.get(name);
         const next = set === undefined ? one : { ...recordOf(one), examples: set.map(lifted) };
         const noted = marked.has(name) ? { ...recordOf(next), deprecated: true } : next;
-        const category = categories.get(name);
-        const typed = category === undefined ? noted : { ...recordOf(noted), category };
-        return unmarked.has(name) ? { ...recordOf(typed), unmarked: true } : typed;
+        const typed = { ...recordOf(noted), ...drawnAs.get(name) };
+        return unmarked.has(name) ? { ...typed, unmarked: true } : typed;
       }),
     };
     parseKit(next, id);
@@ -439,15 +438,10 @@ export async function trialKit(
       examples.set(name, [example]);
     }
     const open = undrawn.filter((name) => zero.has(name));
-    // A component whose category stayed open as `display` takes what its drawing names.
-    for (const { name, open: places } of components) {
-      if (!taking.has(name)) continue;
-      const look = looks.get(name);
-      const entry = recordOf(entries.find((each) => recordOf(each).name === name));
-      const category = look && drawnCategory(look.tag, look.role, look.hosts);
-      if (category && places.includes('category') && entry.category === 'display') {
-        categories.set(name, category);
-      }
+    for (const one of components) {
+      if (!taking.has(one.name)) continue;
+      const entry = recordOf(entries.find((each) => recordOf(each).name === one.name));
+      drawnAs.set(one.name, drawnFields(one, entry, looks.get(one.name)));
     }
     const based = recordOf(raw.tokens).cssVars !== undefined || sheets.includes(PAGE);
     // As verify draws it: the examples kit.json ends with, a component's written one, else its
@@ -489,7 +483,7 @@ export async function trialKit(
       rounds,
       drawn: zero.size - open.length,
       open,
-      categorised: [...categories.keys()],
+      categorised: [...drawnAs].filter(([, one]) => one.category).map(([name]) => name),
       base: system ? 'system' : 'kept',
       tokens: theme?.count ?? 0,
     };

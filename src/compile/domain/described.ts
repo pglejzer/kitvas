@@ -72,6 +72,8 @@ export type DescribedComponent = {
   called?: DescribedExample;
   /** The props but `children` that take an element, in the order declared. Omitted when none. */
   slots?: string[];
+  /** What a button takes that React's types give this component and its own do not name: kit props where its drawing is a button. Omitted when none. */
+  asButton?: DescribedProp[];
   /** The first prop one of whose string values is `click`: how a person opens it. Omitted when none. */
   clicked?: string;
   /** The calls that show it or add an item to what it holds. Omitted when none. */

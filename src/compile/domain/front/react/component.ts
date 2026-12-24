@@ -164,6 +164,9 @@ export function describeComponent(entry: Entry, styleProps: string[]): Described
     .filter(({ type }) => type.node || (type.takesElement && !type.takesEmpty))
     .map((p) => p.name)
     .filter((name) => name !== 'children');
+  const asButton = props.filter(
+    (p) => p.fromReact && BUTTON_KEEP.includes(p.name) && !shown.includes(p),
+  );
   const clicked = typed.find((p) => p.type.literals.includes('click'))?.name;
   const description = summaryOf(facts);
   const polymorphic = polymorphicOf(facts, props);
@@ -194,6 +197,7 @@ export function describeComponent(entry: Entry, styleProps: string[]): Described
     fullOpening: null,
     last: [],
     ...(slots.length === 0 ? {} : { slots }),
+    ...(asButton.length === 0 ? {} : { asButton: asButton.map(describeProp) }),
     ...(clicked === undefined ? {} : { clicked }),
     ...(facts.pushes.length === 0 ? {} : { pushes: facts.pushes }),
     ...(facts.base ? { base: true as const } : {}),
