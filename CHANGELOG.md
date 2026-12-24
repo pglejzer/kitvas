@@ -23,9 +23,10 @@ All notable changes to this project are documented here. The format follows [Kee
 - **The studio, nothing you write is lost:** In Preview the page could load again after a change while you had a window open or a note half written. It now waits until you are done.
 - **The studio on Windows:** When many files changed at once, for example when Claude made a new version, the open page could stay on the old one. It now shows the new one.
 - **Checks, Show on canvas:** In a narrow window the panel stayed open and covered the part of the page it should show. Now it closes.
-- **Checks, text out of sight:** A check could say that two texts lay over each other after a press, when one of them was only scrolled away or folded in a closed section. It no longer does.
+- **Checks, text out of sight:** A check could say that two texts lay over each other after a press, when one of them was only scrolled away, folded in a closed section or behind a panel that covers the page. It no longer does.
 - **Checks, a faint logo:** A pale logo with a dark mark or dot in it passed the contrast check. The check now reports it.
 - **Angular kits, groups:** A radio button, a toggle or a tab now knows the group it stands in. A group in a draft shows its selection as the original does.
+- **Kits, the list of missing components:** A component added when a design system was read again could stay on the list of missing ones. It now leaves the list.
 
 ## [1.7.0] - 2026-12-23
 
