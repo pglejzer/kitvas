@@ -340,6 +340,10 @@ export async function walkStates(
       if (atRest && at > 0) {
         await page.evaluate(nextFrame);
         for (const { key } of some) await page.evaluate(againIn, key).catch(() => undefined);
+        // What they do as they enter, such as take focus, is over before the first is walked.
+        await page.evaluate(finishEntrances);
+        await page.evaluate(timersOver);
+        await page.evaluate(settle);
       }
       // The tools `prepareStates` keeps a control by, over every element the page holds now; what
       // the walk itself answers is not needed here.

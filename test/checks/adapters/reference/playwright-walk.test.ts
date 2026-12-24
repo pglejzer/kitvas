@@ -65,3 +65,16 @@ test('a window hears of its new size before an example is mounted anew in it: a 
   const turned = steps.indexOf('390');
   assert.deepEqual(steps.slice(turned, turned + 4), ['390', 'nextFrame', 'againIn', 'againIn']);
 });
+
+// Failed while the first example was walked at once: a dialog that takes focus at the end of its
+// entrance took it under the pointer, and the original held that as its hover.
+test('what the examples mounted anew do as they enter is over before the first of them is walked', async () => {
+  const { page, steps } = fakePage(0);
+  await walkStates(page, EXAMPLES, WALK);
+  const mounted = steps.lastIndexOf('againIn');
+  assert.deepEqual(steps.slice(mounted + 1, mounted + 4), [
+    'finishEntrances',
+    'timersOver',
+    'settle',
+  ]);
+});
