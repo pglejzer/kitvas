@@ -66,6 +66,12 @@ writeFileSync(
     '  props: { value: number; label: string } | { value: string; label: string },',
     '): React.ReactElement;',
     '',
+    '/** Each prop takes a tuple, `range` nothing else. */',
+    'export declare function Drawn(props: {',
+    '  icon: string | [path: string, opacity: number];',
+    '  range: [from: number, to: number];',
+    '}): React.ReactElement;',
+    '',
   ].join('\n'),
 );
 mkdirSync(join(project, 'src'), { recursive: true });
@@ -135,4 +141,10 @@ test("a union whose branches each require one prop keeps the first branch's requ
   assert.equal(prop(pair, 'one').optional, false);
   assert.equal(prop(pair, 'other').optional, true);
   assert.equal(prop(pair, 'extra').optional, true);
+});
+
+test('a tuple that takes no empty array is no kind beside another branch', async () => {
+  const drawn = exported(await readUnions(), 'Drawn');
+  assert.deepEqual(prop(drawn, 'icon').type.kinds, ['string']);
+  assert.deepEqual(prop(drawn, 'range').type.kinds, ['array']);
 });

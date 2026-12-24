@@ -27,6 +27,7 @@ const COMPONENTS = [
   'TinyDialog',
   'TinyDivider',
   'TinyField',
+  'TinyFlyout',
   'TinyGroup',
   'TinyList',
   'TinyMenu',
@@ -96,6 +97,9 @@ test('a Vue package becomes a kit whose examples look as the package draws them'
     assert.deepEqual(examples['TinyTabs.1']?.sheets, []);
     const sheet = readFileSync(join(kitDir, 'originals', 'package.css'), 'utf8');
     assert.equal(sheet.split('.tw-note{').length, 2, "the note's sheet stands once");
+
+    const flyout = readFileSync(join(kitDir, 'originals', 'TinyFlyout.1.html'), 'utf8');
+    assert.match(flyout, /tw-flyout__more/, 'its own method opened the flyout for the original');
 
     const first = filesOf(kitDir);
     await kitvas(box, ['kit', 'compile', KIT], COMPILE_MS);

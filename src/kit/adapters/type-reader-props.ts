@@ -187,9 +187,16 @@ export function typeFacts(reading: Reading, raw: TsType): TypeFacts {
     literals.length > 0 && !parts.some((part) => part.value === true)
       ? (part: TsType): boolean => part.value === false
       : (): boolean => false;
+  // A list is written empty where its item is not read: a tuple with members takes none.
+  const noList = (part: TsType): boolean =>
+    parts.length > 1 &&
+    checker.isTupleType(part) &&
+    !checker.isTypeAssignableTo(reading.none, part);
   const kinds = new Set(
     parts
-      .filter((part) => !isLiteral(part) && !offState(part) && !holdsNone(reading, part))
+      .filter(
+        (part) => !isLiteral(part) && !offState(part) && !noList(part) && !holdsNone(reading, part),
+      )
       .flatMap((part): TypeKind[] => {
         const kind = kindOf(reading, part);
         return kind === 'object' && takesArray(reading, part) ? ['array', kind] : [kind];

@@ -123,12 +123,18 @@ export function swapOut(): void {
   scope.__KITVAS_REST__ = undefined;
 }
 
-/** Runs in the page: focus is on the element under the root that carries `mark`, or nowhere. */
+/**
+ * Runs in the page: focus is on the element under the root that carries `mark`, with a ring where
+ * the mark says so, or nowhere.
+ */
 export function focusMarked(mark: string): void {
   const marked = document.querySelector(`#root [${mark}]`);
   const active = document.activeElement;
   if (marked instanceof HTMLElement || marked instanceof SVGElement) {
-    marked.focus({ preventScroll: true });
+    const ring = marked.getAttribute(mark) === 'ring';
+    // Focus the press gave it already is given again: what has focus takes no ring.
+    if (ring) marked.blur();
+    marked.focus({ preventScroll: true, ...(ring && { focusVisible: true }) });
   } else if (active instanceof HTMLElement || active instanceof SVGElement) active.blur();
 }
 

@@ -12,7 +12,7 @@
 import { isRecord } from '../../../shared/index.ts';
 import { EXAMPLE_MARK, FOCUS_MARK, OPENED_MARK } from '../../domain/kit/original-page.ts';
 import type { PageRun, PageStarted, ScriptedState } from '../../ports/browser.ts';
-import { finishEntrances, settle } from '../browser/settle.ts';
+import { finishEntrances, settle, timersOver } from '../browser/settle.ts';
 import { walkNodes } from '../facts/playwright-facts-walk.ts';
 import {
   aim,
@@ -92,7 +92,8 @@ function reached({ within, point }: { within: string; point: [number, number] })
  * Runs in the page: the example's markup now, with `mark` on the element of it that has focus, kept
  * as the state of `control` unless a page with no script would show the same: the markup of rest,
  * and focus where the browser alone leaves it (nowhere under a pointer, on what a press reaches, on
- * a control it is given to). Focus on another example's element is focus nowhere. An example that
+ * a control it is given to). The mark says `ring` where a pressed element shows a ring only focus
+ * that came by script before the press gives it: a press alone shows one in a text field only. Focus on another example's element is focus nowhere. An example that
  * draws nothing now (the input closed what it opened) throws: its walk failed.
  */
 function keepState({
@@ -129,11 +130,14 @@ function keepState({
   }
   const active = document.activeElement;
   const held = active !== null && active.closest(within) !== null ? active : null;
-  held?.setAttribute(mark, '');
+  const ring =
+    state === 'active' &&
+    held?.matches(':focus-visible:not(input, textarea, [contenteditable="true"])') === true;
+  held?.setAttribute(mark, ring ? 'ring' : '');
   const html = walk.run.read(key);
   held?.removeAttribute(mark);
   if (html === '') throw new Error('the example draws nothing now');
-  if (held === alone && html.replace(` ${mark}=""`, () => '') === walk.rest) return;
+  if (held === alone && !ring && html.replace(` ${mark}=""`, () => '') === walk.rest) return;
   kept.push({ state, control, html, width: window.innerWidth });
 }
 
@@ -142,9 +146,14 @@ function dropExample(key: string): void {
   (window as unknown as WalkWindow).__KITVAS_WALK__?.states.delete(key);
 }
 
+/** Runs in the page: its next frame, by which its listeners heard of a new window size. */
+function nextFrame(): Promise<number> {
+  return new Promise((done) => requestAnimationFrame(done));
+}
+
 /** Runs in the page: the started run mounts the example anew, as it stood at rest. */
-function againIn(key: string): void {
-  (window as unknown as WalkWindow).__KITVAS_WALK__?.run.again(key);
+function againIn(key: string): void | Promise<void> {
+  return (window as unknown as WalkWindow).__KITVAS_WALK__?.run.again(key);
 }
 
 /**
@@ -191,13 +200,15 @@ async function walkControl(page: Page, { key, within }: Example, at: number): Pr
     await page.mouse.up();
     await page.evaluate(holdClicks, false);
     await page.evaluate(blurAll);
-    // What the blur closes finishes a frame later: focus is given on what it ended in.
+    // What the blur closes finishes later: focus is given on what it ended in.
+    await page.evaluate(timersOver);
     await page.evaluate(settle);
   }
   await page.keyboard.press('Shift');
   await page.evaluate(focusControl, at);
   await keep('focus');
   await page.evaluate(blurAll);
+  await page.evaluate(timersOver);
   return true;
 }
 
@@ -322,8 +333,10 @@ export async function walkStates(
       await page.setViewportSize(size);
       // Each window after the first walks the examples as they stood at rest, mounted anew in it, as
       // the judge's page of each window begins anew: what a press left in the one before is gone.
-      if (atRest && at > 0)
+      if (atRest && at > 0) {
+        await page.evaluate(nextFrame);
         for (const { key } of some) await page.evaluate(againIn, key).catch(() => undefined);
+      }
       // The tools `prepareStates` keeps a control by, over every element the page holds now; what
       // the walk itself answers is not needed here.
       const walked = await page.evaluateHandle(walkNodes, {

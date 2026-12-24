@@ -58,6 +58,9 @@ export declare const TinyDialog: Widget<
   { 'update:modelValue': (value: boolean) => boolean },
   Default
 >;
+export declare const TinyFlyout: DefineComponent<None> & {
+  new (): { $slots: Default; show: (event: Event) => void };
+};
 export declare const TinyMenu: Widget<{ label: Text }, None, Default>;
 export declare const TinyCounter: Widget<
   { step: { type: NumberConstructor; default: number }; label: Text },

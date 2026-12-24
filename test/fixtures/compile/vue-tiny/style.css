@@ -47,6 +47,15 @@
 .tw-fade-leave-to {
   opacity: 0;
 }
+.tw-flyout {
+  position: absolute;
+  left: 0;
+  border: 1px solid #334;
+  padding: 8px;
+}
+.tw-flyout__more:hover {
+  background: #dde;
+}
 .tw-meter {
   width: 200px;
 }

@@ -5,6 +5,7 @@ export { TinyCounter } from './counter.js';
 export { TinyDialog } from './dialog.js';
 export { TinyDivider } from './divider.js';
 export { TinyField } from './field.js';
+export { TinyFlyout } from './flyout.js';
 export { TinyBadge, TinyGroup } from './group.js';
 export { TinyList } from './list.js';
 export { TinyMenu } from './menu.js';

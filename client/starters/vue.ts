@@ -77,15 +77,14 @@ export async function start(
     // The host and each part outside it carry the mark.
     walk: refused === undefined ? [{ key, within: `[${EXAMPLE_MARK}="${key}"]` }] : [],
     open: () => Promise.resolve(null),
-    again() {
+    async again() {
       sheets.keep();
       stand.app.unmount();
       for (const one of parts) one.remove();
       stand = mount(vue, uses, host, render);
-      // Vue's own queue only, so the parts are known before the run's next step.
-      void vue.nextTick().then(() => {
-        parts = partsOf(host, key);
-      });
+      // Past Vue's own queue and the timer an example opens with, so the parts are the run's to walk.
+      await new Promise((resolve) => setTimeout(resolve));
+      parts = partsOf(host, key);
     },
     read: () => htmlOf(host, parts),
     original: () => rest,

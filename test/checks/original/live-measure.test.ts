@@ -291,6 +291,46 @@ test('the pointer and a press reach the markup a kept state holds', async (t) =>
   });
 });
 
+test('a pressed element whose mark says ring shows one, as focus a script gave it before the press left it', async (t) => {
+  await inSession(t, async (session) => {
+    const dir = tempDir('kitvas-measure-');
+    const css = '.knob { font: 14px/20px Arial, sans-serif; padding: 8px 16px; }';
+    const knob = (more: string) => `<button type="button" class="knob${more}>Mark</button>`;
+    const page = writePage(join(dir, 'ring.html'), css, `<div id="root">${knob('"')}</div>`);
+    const rings = async (mark: string) => {
+      const report = await measureOf(session, page, [
+        {
+          state: 'active',
+          control: 0,
+          html: knob(` knob-down" data-kv-focus="${mark}"`),
+          width: 1280,
+        },
+      ]);
+      return report.frames.find((frame) => frame.state === 'active')?.outlines.length;
+    };
+    assert.deepEqual([await rings('ring'), await rings('')], [1, 0]);
+  });
+});
+
+test('a control that learns it was left by a timer is given focus after that, as it was left', async (t) => {
+  await inSession(t, async (session) => {
+    const dir = tempDir('kitvas-measure-');
+    const css = '.knob { font: 14px/20px Arial, sans-serif; } .knob-lit { opacity: 0.5; }';
+    const root = '<div id="root"><button type="button" class="knob">Mark</button></div>';
+    const script = [
+      '<script>',
+      "const knob = document.querySelector('.knob');",
+      "knob.addEventListener('focus', () => knob.classList.add('knob-lit'));",
+      "knob.addEventListener('blur', () => setTimeout(() => knob.classList.remove('knob-lit'), 150));",
+      '</script>',
+    ].join('\n');
+    const page = writePage(join(dir, 'left.html'), css, `${root}\n${script}`);
+    const { frames } = await measureOf(session, page);
+    const focused = frames.find((frame) => frame.state === 'focus');
+    assert.equal(focused?.facts.nodes.find((node) => node.tag === 'button')?.opacity, 0.5);
+  });
+});
+
 test("focus a page's script moves off the control is read where it lands, as set by script; a kept state that marks that element reads the same", async (t) => {
   await inSession(t, async (session) => {
     const dir = tempDir('kitvas-measure-');

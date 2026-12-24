@@ -8,6 +8,7 @@ import { join, parse, sep } from 'node:path';
 import { pageAddress } from '../../../shared/index.ts';
 import type { PageRun, PageRunReport, PageStarted } from '../../ports/browser.ts';
 import { routeFromDisk } from '../browser/disk-pages.ts';
+import { prepare } from '../browser/prepare.ts';
 import { firstLine } from '../images/playwright-images.ts';
 import { type Called, endIn, type WalkWindow, walkStates } from './playwright-walk.ts';
 
@@ -56,10 +57,16 @@ export async function runScript(
 ): Promise<PageRunReport> {
   // Nothing of a package may reach the network. Motion is asked to be reduced, as on the judge's
   // page: a package whose code reads that draws there as it draws in the copy the judge holds it to.
-  const context = await browser.newContext({ offline: true, reducedMotion: 'reduce' });
+  // A walked page opens in the first window of its walk, so an example that closes on a resize
+  // still stands there.
+  const { walk } = input;
+  const context = await browser.newContext({
+    offline: true,
+    reducedMotion: 'reduce',
+    ...(walk && { viewport: walk.windows[0] }),
+  });
   // What the page threw by itself: a script that failed while it loaded leaves no function.
   const thrown: string[] = [];
-  const { walk } = input;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let within: (ms: number) => void = () => undefined;
   const late = new Promise<PageRunReport>((resolve) => {
@@ -72,6 +79,7 @@ export async function runScript(
   // Never rejects: a page that is late fails when its context closes, after the answer has left.
   const answered = (async (): Promise<PageRunReport> => {
     // Offline, so the page may be answered from the whole disk, as the judge's pages are.
+    await prepare(context);
     await routeFromDisk(context, parse(input.dir).root);
     const page = await context.newPage();
     page.on('pageerror', (error) => thrown.push(error.message));

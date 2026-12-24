@@ -33,7 +33,8 @@ export const FEED_MARK = 'data-kv-feed';
 export const SLOT_MARK = 'data-kv-slot';
 /**
  * The attribute on the element that has focus, in the markup of a state a run of the package kept
- * (ADR 0129): the page that draws the state puts focus there.
+ * (ADR 0129): the page that draws the state puts focus there. `ring` where it shows a ring a press
+ * alone does not give.
  */
 export const FOCUS_MARK = 'data-kv-focus';
 /**
@@ -427,6 +428,9 @@ const ENGINE_NAME = /(?:^|[\s:(,@])-(?:webkit|moz|ms|o|khtml)-|:\s*(?:alpha\(opa
 /** A mark of a build step in a value: a function, a Sass or Less variable, an interpolation. */
 const BUILD_MARK = /[($@~]|#\{/;
 
+/** A colour written out in numbers: plain CSS, though a function. */
+const COLOR_IN_NUMBERS = /\b(?:rgb|hsl)a?\([\d\s.,%/]*\)/gi;
+
 /** A pseudo-class after a pseudo-element (`::after:not(:empty)`): a selector browsers drop. */
 const AFTER_PSEUDO_ELEMENT = /::[\w-]+(?:\([^)]*\))?:(?!:)/;
 
@@ -446,7 +450,7 @@ export function needsBuild(scan: StyleScan, unread: string[]): string[] {
   const droppedEverywhere = (item: string): boolean => {
     const pair = declared.get(item);
     if (pair === undefined) return AFTER_PSEUDO_ELEMENT.test(item);
-    return pair[0] !== 'composes' && !BUILD_MARK.test(pair[1]);
+    return pair[0] !== 'composes' && !BUILD_MARK.test(pair[1].replace(COLOR_IN_NUMBERS, ''));
   };
   return [...found, ...unread].filter(
     (item) => !ENGINE_NAME.test(item) && !droppedEverywhere(item),

@@ -28,9 +28,23 @@ export async function loadLazy(): Promise<void> {
 }
 
 /**
+ * Runs in the page once focus is taken back: until no timer the page set is due within 300 ms, at
+ * most 1 s. What a press or focus started ends by timers (a ripple that goes out, a field that
+ * learns it was left), and the state read next begins after it.
+ */
+export async function timersOver(): Promise<void> {
+  const waits = (window as unknown as { __KITVAS_WAITS__?: { due(ms: number): boolean } })
+    .__KITVAS_WAITS__;
+  const until = performance.now() + 1000;
+  while (waits?.due(300) === true && performance.now() < until)
+    await new Promise((done) => window.requestAnimationFrame(done));
+}
+
+/**
  * Runs in the page: two frames, so the page has laid out and painted what changed, then until the
- * body has had no change for 50 ms, at most 500 ms: a framework applies what an event sets over
- * several turns (its checks, its hooks, the timers they start). With `early` true, on a page `prepare`
+ * body has had no change for 50 ms and no animation that ends still runs, at most 500 ms: a
+ * framework applies what an event sets over several turns (its checks, its hooks, the timers they
+ * start, the end of an entrance). With `early` true, on a page `prepare`
  * watched, it ends after the two frames when nothing changed since the call, no timer is due within
  * 50 ms and nothing moves: only the look changes there, and what an event starts is not waited for.
  */
@@ -54,11 +68,19 @@ export function settle(early?: unknown): Promise<null> {
           window.clearTimeout(cap);
           done(null);
         };
+        const rest = (): void => {
+          const coming = document.getAnimations().some(({ playState, effect }) => {
+            const last = effect?.getComputedTiming().endTime;
+            return playState === 'running' && typeof last === 'number' && Number.isFinite(last);
+          });
+          if (coming) idle = window.setTimeout(rest, 50);
+          else end();
+        };
         const watch = new MutationObserver(() => {
           window.clearTimeout(idle);
-          idle = window.setTimeout(end, 50);
+          idle = window.setTimeout(rest, 50);
         });
-        let idle = window.setTimeout(end, 50);
+        let idle = window.setTimeout(rest, 50);
         const cap = window.setTimeout(end, 500);
         watch.observe(document.body, {
           attributes: true,

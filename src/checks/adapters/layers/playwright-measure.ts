@@ -18,7 +18,7 @@ import type { Measure, MeasuredFrame, MeasureReport, MeasureState } from '../../
 import { openPage, routeFromDisk } from '../browser/disk-pages.ts';
 import type { KeptPages } from '../browser/kept-pages.ts';
 import { prepare } from '../browser/prepare.ts';
-import { settle } from '../browser/settle.ts';
+import { settle, timersOver } from '../browser/settle.ts';
 import { STILL } from '../browser/still.ts';
 import { walkNodes } from '../facts/playwright-facts-walk.ts';
 import {
@@ -292,7 +292,8 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
       await page.mouse.move(...AWAY);
       await page.mouse.up();
       await page.evaluate(blurAll);
-      // What the blur closes finishes a frame later: focus is given on what it ended in.
+      // What the blur closes finishes later: focus is given on what it ended in.
+      await page.evaluate(timersOver);
       await page.evaluate(settle, true);
       if (pressed) await page.evaluate(swapOut);
     }
@@ -305,6 +306,7 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
     await page.evaluate(unscroll, before);
     if (own || (await page.evaluate(focusShown))) await read('focus', at, !own);
     await page.evaluate(blurAll);
+    await page.evaluate(timersOver);
     if (given) await page.evaluate(swapOut);
   }
   await page.evaluate(endStates).catch(() => undefined);
