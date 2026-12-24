@@ -3,6 +3,8 @@
 // package's code set while drawing have run (a cell it focuses once drawn), and a class a package
 // holds while a panel moves in goes only once the move ends.
 
+import { timersOver } from '../../src/checks/adapters/browser/settle.ts';
+
 /** How long the stable signal and the settling are waited for, in all. */
 const STABLE_MS = 5000;
 /** How long the page must stay unchanged, once stable, to count as settled. */
@@ -16,10 +18,14 @@ const moving = (): boolean =>
       (one) => one.playState === 'running' && one.effect?.getComputedTiming().endTime !== Infinity,
     );
 
-/** Waits for `stable`, then until the page has settled, at most STABLE_MS in all, then a frame. */
+/**
+ * Waits for `stable`, then for the data the page may have asked for as it opened, as the judge's
+ * page does, then until the page has settled, at most STABLE_MS in all, then a frame.
+ */
 export async function settle(stable: Promise<unknown>): Promise<void> {
   const until = Date.now() + STABLE_MS;
   await Promise.race([stable, new Promise((resolve) => setTimeout(resolve, STABLE_MS))]);
+  await timersOver(1000);
   let changes = 0;
   const watch = new MutationObserver(() => {
     changes += 1;
