@@ -59,6 +59,17 @@ test('a host element takes its attributes and its children', () => {
   assert.equal(html(h('br')), '<br/>');
 });
 
+test("an HTML element's tag is in lower case, a drawing element keeps its own", (t) => {
+  const warned = t.mock.method(console, 'error', () => {});
+  assert.equal(html(h('BUTTON', 'Go')), '<button>Go</button>');
+  assert.equal(html(h('INPUT', { value: 3 })), '<input value="3"/>');
+  assert.equal(
+    html(h('svg', [h('linearGradient')])),
+    '<svg><linearGradient></linearGradient></svg>',
+  );
+  assert.equal(warned.mock.callCount(), 0);
+});
+
 test('markup and text among the props win over the children', () => {
   assert.equal(html(h('p', { innerHTML: '<i>a</i>' }, 'b')), '<p><i>a</i></p>');
   assert.equal(html(h('p', { textContent: 'a' }, 'b')), '<p>a</p>');

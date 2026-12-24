@@ -65,6 +65,8 @@ const DRAWING = new Set(
     'radialGradient rect stop switch symbol text textPath tspan use view'
   ).split(' '),
 );
+/** An element of SVG, its filter parts too: its tag and the names on it keep their case. */
+export const isDrawing = (tag: string): boolean => DRAWING.has(tag) || /^fe[A-Z]/.test(tag);
 const FIELDS = new Set(['input', 'textarea', 'select']);
 const SKIPPED = new Set(['key', 'ref', 'ref_for', 'ref_key', 'selected']);
 
@@ -86,8 +88,8 @@ function styleOf(value: unknown): Record<string, string> {
 
 export function attributesOf(tag: string, props: Values | null): Values {
   const out: Values = {};
-  // A drawing element (SVG's filter parts too) keeps a name; a custom one takes it as a property.
-  const asWritten = DRAWING.has(tag) || /^fe[A-Z]/.test(tag) || tag.includes('-');
+  // A drawing element keeps a name; a custom one takes it as a property.
+  const asWritten = isDrawing(tag) || tag.includes('-');
   for (const [given, value] of Object.entries(props ?? {})) {
     if (value === null || value === undefined) continue;
     if (SKIPPED.has(given) || PROPERTY_ONLY.has(given) || isNoAddress(given, value)) continue;

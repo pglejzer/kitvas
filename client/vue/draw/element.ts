@@ -11,7 +11,7 @@ import {
 import { type DirectiveHook, isRef, type ObjectDirective, type VNode } from 'vue';
 import type { Instance, Values } from '../instance/instance.ts';
 import { afterDraw } from '../instance/schedule.ts';
-import { attributesOf } from './attributes.ts';
+import { attributesOf, isDrawing } from './attributes.ts';
 import { useGone } from './builtins.ts';
 import { type Drawing, drawAll } from './draw.ts';
 import { patchListeners } from './events.ts';
@@ -147,8 +147,10 @@ export function Host({ vnode, owner }: Drawing): ReactNode {
       direct('unmounted', gone);
     });
   });
-  const attributes = attributesOf(vnode.type as string, vnode.props as Values | null);
-  const tag = vnode.type as string;
+  // As the browser makes it: React takes a tag of HTML in lower case only.
+  const written = vnode.type as string;
+  const tag = isDrawing(written) ? written : written.toLowerCase();
+  const attributes = attributesOf(tag, vnode.props as Values | null);
   const props = { ...attributes, ref: box } as DOMAttributes<Element> & ClassAttributes<Element>;
   // Markup or text among the props wins over the children.
   if (attributes.dangerouslySetInnerHTML || 'children' in attributes) {
