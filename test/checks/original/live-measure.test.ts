@@ -196,14 +196,20 @@ test('a state a run kept stands scrolled as the page stood when it is swapped in
       '.reel { height: 60px; overflow: auto; }',
       '.reel button { display: block; height: 40px; font: 14px/20px Arial, sans-serif; }',
     ].join('\n');
-    const reel = (down: number) =>
-      `<div class="reel">${[0, 1, 2, 3]
+    const reel = (down: number, scrolled = '') =>
+      `<div class="reel"${scrolled}>${[0, 1, 2, 3]
         .map((at) => `<button type="button"${at === down ? ' class="down"' : ''}>${at}</button>`)
         .join('')}</div>`;
     const page = writePage(join(dir, 'reel.html'), css, `<div id="root">${reel(-1)}</div>`);
     const report = await measureOf(session, page, [
       { state: 'hover', control: 2, html: reel(-1), width: 1280 },
       { state: 'active', control: 2, html: reel(2), width: 1280 },
+      {
+        state: 'focus',
+        control: 2,
+        html: reel(2, ' data-kv-prop-scroll-top="100" data-kv-focus="ring"'),
+        width: 1280,
+      },
     ]);
     const top = (state: MeasureState, control = 2) =>
       report.frames
@@ -214,6 +220,9 @@ test('a state a run kept stands scrolled as the page stood when it is swapped in
     // Failed while the page's own nodes came back unscrolled after a swap: the kept press, swapped
     // in after the kept hover, stood at the list's top.
     assert.equal(top('active'), top('hover'));
+    // Failed while a scroll the run kept with the state was not read: the package's code had moved
+    // the list with focus, and the kept focus stood where the pointer had left it.
+    assert.equal(top('focus'), (top('rest', -1) ?? 0) - 100);
   });
 });
 

@@ -85,7 +85,7 @@ type SwapWindow = { __KITVAS_REST__?: { nodes: Node[]; scrolled: Scrolled[] } | 
 export function swapIn(html: string): void {
   const root = document.getElementById('root');
   if (root === null) return;
-  // Markup holds no scroll: an element swapped in at the place of one scrolled now (its path of
+  // Markup may hold no scroll: an element swapped in at the place of one scrolled now (its path of
   // child indices from the root) stands scrolled as far, as the page's own would.
   const pathOf = (one: Element): number[] => {
     const path: number[] = [];
@@ -108,6 +108,12 @@ export function swapIn(html: string): void {
   for (const { path, top, left } of scrolled) {
     const one = path.reduce<Element | undefined>((at, index) => at?.children[index], root);
     one?.scrollTo(left, top);
+  }
+  // Where the run kept how far the package had scrolled it, it stands there.
+  for (const side of ['top', 'left'] as const) {
+    const mark = `data-kv-prop-scroll-${side}`;
+    for (const one of root.querySelectorAll(`[${mark}]`))
+      one.scrollTo({ [side]: Number(one.getAttribute(mark)) });
   }
 }
 
