@@ -12,7 +12,7 @@ const ADDRESS_ATTRIBUTES = 'src|href|srcset|action|formaction|poster|data|ping|b
 export function originalIssue(markup: string): string | undefined {
   if (markup.length > ORIGINAL_MAX) return `it is over ${ORIGINAL_MAX} characters`;
   if (/<!doctype/i.test(markup)) return 'it holds a doctype';
-  if (!/^\s*<[A-Za-z]/.test(markup)) return 'it does not start with an element';
+  if (!/<[A-Za-z]/.test(markup)) return 'it holds no element';
   const tag = new RegExp(`<\\s*(${REFUSED_TAGS})(?![\\w-])`, 'i').exec(markup)?.[1];
   if (tag !== undefined) return `it holds a <${tag.toLowerCase()}> tag`;
   const handler = /<[^>]*?[\s"'/](on[a-z]+)\s*=/i.exec(markup)?.[1];

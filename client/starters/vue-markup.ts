@@ -22,7 +22,8 @@ export const movedIn = (host: Element, parts: Element[]): Element[] =>
 
 /**
  * A copy of `root` for its markup: each field holds its live state as its attribute or its text (a
- * property sets only the property), each canvas what it shows, and Vue's comments and the run's mark are left out.
+ * property sets only the property), each canvas what it shows, and Vue's comments and the run's mark
+ * are left out.
  */
 function copyOf(root: Element): Element {
   const copy = root.cloneNode(true) as Element;

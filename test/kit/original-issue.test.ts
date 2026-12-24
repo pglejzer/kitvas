@@ -14,6 +14,8 @@ test('a plain fragment is accepted, with a relative address and a data address',
     undefined,
   );
   assert.equal(originalIssue('<base-button><meta-data></meta-data></base-button>'), undefined);
+  // A component may draw what it holds, then an element of its own.
+  assert.equal(originalIssue('Delete it? <button type="button">Delete</button>'), undefined);
 });
 
 test('each thing an original may not hold is refused by name', () => {
@@ -31,7 +33,7 @@ test('each thing an original may not hold is refused by name', () => {
     ['<img src="https://acme.test/a.png" alt="">', 'it holds an outside address'],
     ['<img src=//acme.test/a.png alt="">', 'it holds an outside address'],
     ['<div style="background: url(http://acme.test/a.png)">x</div>', 'it holds an outside address'],
-    ['Save', 'it does not start with an element'],
+    ['Save', 'it holds no element'],
     [`<p>${'x'.repeat(ORIGINAL_MAX)}</p>`, `it is over ${ORIGINAL_MAX} characters`],
   ];
   for (const [markup, reason] of refused) assert.equal(originalIssue(markup), reason, markup);
