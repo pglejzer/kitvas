@@ -438,6 +438,24 @@ test('watchers of a setup and of a hook end with the instance', async () => {
   assert.equal(seen.length, 2);
 });
 
+test('an error of a watcher goes to the application and the component still draws', (t) => {
+  const said = t.mock.method(console, 'error', () => {});
+  const inst = life({
+    setup() {
+      const fails = (): never => {
+        throw new Error('no options');
+      };
+      watch(() => 0, fails, { immediate: true });
+      watch(() => 0, fails, { immediate: true, flush: 'post' });
+      watchEffect(fails);
+      return () => h('p');
+    },
+  });
+  assert.equal(rootOf(inst).type, 'p');
+  assert.equal(said.mock.callCount(), 3);
+  stop(inst);
+});
+
 test('an event reaches its listeners: any spelling, a list, once, a model with modifiers', () => {
   const heard: unknown[] = [];
   const inst = life(

@@ -50,7 +50,16 @@ function ownRule(rule: WatchOptions | undefined): WatchOptions | undefined {
   return { ...rule, flush: 'sync', scheduler } as WatchOptions;
 }
 
-export const watch = ((source: () => unknown, run: Job, rule?: WatchOptions) =>
-  vueWatch(source, run, ownRule(rule))) as typeof vueWatch;
+/** An error of `run` goes the way of the component that made the watcher, which Vue does not know. */
+function heard<Run extends (...args: never[]) => unknown>(run: Run): Run {
+  const inst = current();
+  if (inst === null) return run;
+  return ((...args: unknown[]) =>
+    guarded(run as () => unknown, inst, ErrorCodes.SCHEDULER, args)) as unknown as Run;
+}
 
-export const watchEffect: typeof vueWatchEffect = (run, rule) => vueWatchEffect(run, ownRule(rule));
+export const watch = ((source: () => unknown, run: Job, rule?: WatchOptions) =>
+  vueWatch(source, heard(run), ownRule(rule))) as typeof vueWatch;
+
+export const watchEffect: typeof vueWatchEffect = (run, rule) =>
+  vueWatchEffect(heard(run), ownRule(rule));
