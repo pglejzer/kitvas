@@ -1,9 +1,10 @@
 <script lang="ts">
 import BarAction from './Action.vue';
+import BarMark from './BarMark.vue';
 
 export default {
   name: 'AcmeBar',
-  components: { BarAction },
+  components: { BarAction, BarMark },
   props: {
     title: { type: String, required: true },
     action: { type: String, required: true },
@@ -13,6 +14,7 @@ export default {
 
 <template>
   <div class="bar">
+    <BarMark />
     <span class="title">{{ title }}</span>
     <BarAction>{{ action }}</BarAction>
   </div>

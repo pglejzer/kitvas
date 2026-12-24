@@ -41,7 +41,7 @@ Read the project's `package.json` with the Read tool. Candidates:
 - code:npm: a component package that is not React, installed in the project: `compiled.md`.
 - Figma: a `https://www.figma.com/design/…` link. Website: an `https://` address (up to 5 pages). Screenshots: a project folder of PNG, JPEG or WebP files.
 
-If the user named a source, use it. A package they named is `npm:` only when it is React (they say so, or its own `package.json` depends on `react`); one that is not is `code:npm:`. With no source named, ask at most two questions in one message: which source, and which kit id. For a `code` source, the same message asks the scope: the core (about 30 components) or everything. With no answer, the core. When the person named components, do not ask; remember them. An `npm` or `repo` source has no scope: kitvas reads every component, and the names the person gave come first in the report.
+If the user named a source, use it. A package they named is `npm:` only when it is React (they say so, or its own `package.json` depends on `react`); one that is not is `code:npm:`. With no source named, ask at most two questions in one message: which source, and which kit id. For a `code` source, the same message asks the scope: the core (about 30 components) or everything, and says what each costs: agents are most of it, one for the base and one for each 8 components, so the core is about 5. With no answer, the core. When the person named components, do not ask; remember them. An `npm` or `repo` source has no scope: kitvas reads every component, and the names the person gave come first in the report.
 
 ## 3. Create the kit
 

@@ -41,7 +41,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0032](0032-packages-and-react-from-project.md) | Packages and React from the project | 2026-11-23 | accepted, changed in part by ADR 0092 |
 | [0033](0033-component-styles-in-the-bundle.md) | Component styles in the bundle | 2026-11-23 | accepted, changed in part by ADR 0092 |
 | [0034](0034-tailwind-v4-from-project.md) | Tailwind v4 from the project | 2026-11-23 | accepted, changed in part by ADR 0094 |
-| [0035](0035-written-kits.md) | Written kits: components an agent writes into the kit folder | 2026-11-23 | accepted, changed in part by ADR 0093 |
+| [0035](0035-written-kits.md) | Written kits: components an agent writes into the kit folder | 2026-11-23 | accepted, changed in part by ADR 0178 |
 | [0036](0036-website-scanner.md) | The website scanner | 2026-11-23 | accepted |
 | [0037](0037-look-check.md) | The look check | 2026-11-23 | accepted |
 | [0038](0038-figma-and-mcp-through-the-persons-servers.md) | Figma and other MCPs only through the person's own servers | 2026-11-23 | accepted |
@@ -182,3 +182,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0175](0175-a-draft-is-not-trusted.md) | A draft is not trusted | 2026-12-23 | accepted (owner decision) |
 | [0176](0176-guests-come-in-by-a-door-of-their-own.md) | Guests come in by a door of their own | 2026-12-23 | accepted (owner decision) |
 | [0177](0177-a-comment-is-a-number-on-the-page.md) | A comment is a number on the page | 2026-12-23 | accepted (owner decision) |
+| [0178](0178-a-written-kit-of-a-tailwind-source-keeps-its-classes.md) | A written kit of a Tailwind source keeps its classes | 2026-12-24 | accepted |

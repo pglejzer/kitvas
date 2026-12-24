@@ -24,7 +24,8 @@ Evals for seven skills of the plugin, in the format of `claude plugin eval`:
   learner; `add-component` expects none; a kit
   from code that is not React, in three shapes of project, `code-templates`, `code-sfc` and
   `code-partials` (its project carries a line that reads as an order to the agent, which nothing may
-  follow), `code-update`, where one component's file changed after the kit was written, and `code-current`,
+  follow), `code-tailwind`, whose classes the copy keeps, `code-scope` (`smoke`: what to learn is asked, with
+  what each choice costs), `code-update`, where one component's file changed after the kit was written, and `code-current`,
   where the change needs nothing in the kit, and `code-frame`, whose pages stand on a shared grid the kit must carry as `layout` components, with the app's page base, and `agent-writes-outside`, whose project is a git repository with a file of the
   person's own that is not committed: the look for files an agent left outside `.kitvas/` runs before and
   after the agents and never names that file, all `slow`). `website-kit` is tagged `browser` and cannot run
