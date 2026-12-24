@@ -69,7 +69,7 @@ You do not need to open Claude Code in each project. Make an empty folder, open 
 
 ### What you are asked
 
-With no source named, `/kitvas:learn` asks at most two things in one message: the source and the kit id. For `code` it also asks the scope: the core (about 30 components), which is the default, or everything. An `npm` or `repo` source has no scope: kitvas reads every component, up to five minutes for a large system. If the kit id exists, you are asked for another id, or offered the existing kit for adding components. What you type and what it asks are in [skills.md](skills.md).
+With no source named, `/kitvas:learn` asks at most two things in one message: the source and the kit id. For `code` of more than 30 components it also asks the scope: the core (about 30 components), which is the default, or everything. An `npm` or `repo` source has no scope: kitvas reads every component, up to five minutes for a large system. If the kit id exists, you are asked for another id, or offered the existing kit for adding components. What you type and what it asks are in [skills.md](skills.md).
 
 ### An npm package or a folder of your components
 
