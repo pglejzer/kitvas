@@ -204,17 +204,17 @@ export function typeFacts(reading: Reading, raw: TsType): TypeFacts {
   const template = parts.find((part) => (part.flags & ts.TypeFlags.TemplateLiteral) !== 0);
   // Every type is assignable to `any` and `unknown`: what they take is not declared. JSX takes no
   // string for an enum's member.
+  const anything = ((raw.flags | type.flags) & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0;
   const enumeration = parts.some((part) => (part.flags & ts.TypeFlags.EnumLiteral) !== 0);
-  const unknown =
-    ((raw.flags | type.flags) & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0 || enumeration;
-  const drawn = checker.isTypeAssignableTo(held, react.elementType);
+  const unknown = anything || enumeration;
+  const drawn = !anything && checker.isTypeAssignableTo(held, react.elementType);
   const elementType = drawn && checker.isTypeAssignableTo(react.plainComponent, held);
   const facts: TypeFacts = {
     literals,
     kinds: [...kinds].sort(),
     returns: kinds.has('callable') ? returnsOf(reading, parts) : [],
-    node: isNode(reading, type),
-    element: isElement(reading, type),
+    node: !anything && isNode(reading, type),
+    element: !anything && isElement(reading, type),
     elementType,
     takesTag: elementType
       ? checker.isTypeAssignableTo(react.tag, held)

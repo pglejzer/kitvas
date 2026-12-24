@@ -358,6 +358,14 @@ test("of several arrays, the item is the first one's that says what it holds", a
   assert.equal((await givenProp('SlotList', 'loose')).type.item?.unknown, true);
 });
 
+test('a type that takes everything is unknown, and no node, element or component', async () => {
+  const { item } = (await givenProp('SlotList', 'loose')).type;
+  assert.deepEqual(
+    [item?.unknown, item?.node, item?.element, item?.elementType],
+    [true, false, false, false],
+  );
+});
+
 test('a prop that takes only a component React made says so; its kind stays', async () => {
   const slot = (await givenProp('Badge', 'slot')).type;
   assert.equal(slot.takesExotic, true);
