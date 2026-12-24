@@ -40,8 +40,9 @@ export interface ProjectSetup extends ProjectFiles {
   readBytes(relPath: string): Uint8Array | undefined;
   /**
    * The `.css` files of an installed package (found as `packageVersion` finds it) with their text,
-   * each path from the package's folder with forward slashes, sorted by path; a `node_modules`
-   * folder inside the package is not entered. [] when the name is no installed package.
+   * each path from the package's folder with forward slashes, sorted by path; a file an import
+   * cannot name is left out, and a `node_modules` folder inside the package is not entered. [] when
+   * the name is no installed package.
    */
   packageStyles(name: string): { path: string; text: string }[];
 }
