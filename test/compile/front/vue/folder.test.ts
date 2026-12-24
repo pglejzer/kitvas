@@ -64,6 +64,7 @@ const long = computed(() => useField(SIZES, props.label));
       name: 'Field',
       asks: [],
       words: { description: 'A field with its label.', props: { modelValue: 'The text in it.' } },
+      slots: [],
     },
   ]);
   assert.equal(

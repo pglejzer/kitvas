@@ -30,8 +30,14 @@ export type Shape = {
   code?: () => Written | undefined;
   /** An object written out: the members it has are all there are. */
   isWrittenOut?: boolean;
-  /** Of what draws a slot and of what sends an event: each call of it. */
+  /** Of what sends an event: each call of it. */
   calls?: Written<Call>[];
+  /** Of a slot: the data it is given in each place that draws it. */
+  draws?: Shape[];
+  /** Of slots by their names: others may be drawn too, whose names nothing says. */
+  isAny?: boolean;
+  /** Of the name of a slot that is handed on under that name: the slots it is one of. */
+  nameOf?: Shape;
 };
 
 /** What the names in reach stand for; one that hides another and says nothing of a value has none. */
@@ -74,6 +80,8 @@ export function join(shape: Shape, other: Shape): void {
   shape.isCalled ||= other.isCalled;
   shape.isOptional ||= other.isOptional;
   shape.isHanded ||= other.isHanded === true;
+  shape.isAny ||= other.isAny === true;
+  if (other.draws !== undefined) shape.draws = [...(shape.draws ?? []), ...other.draws];
   for (const [name, member] of other.members) join(memberIn(shape, name), member);
   if (other.item !== undefined) {
     shape.item ??= emptyShape();

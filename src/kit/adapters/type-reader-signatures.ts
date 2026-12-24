@@ -7,6 +7,7 @@ import { typesOf } from './type-reader-checker.ts';
 import {
   branches,
   byParameter,
+  formFacts,
   kindOf,
   propFacts,
   type Reading,
@@ -80,7 +81,7 @@ export function propsOf(
     typed(checker, symbols)
       .filter(([, type]) => keep(type))
       .map(([symbol, type]) => typedBy(reading, owner, symbol, type));
-  const all = read(props, propertiesOf(reading, props));
+  const all = [...read(props, propertiesOf(reading, props)), ...formFacts(reading, props)];
   if (!props.isUnionType()) return all;
   const needed = (branch: TsType): PropFacts[] =>
     typed(checker, propertiesOf(reading, branch))
@@ -162,29 +163,35 @@ export function isOptionalParam(symbol: TsSymbol): boolean {
   );
 }
 
-const ANY = /\bany\b/g;
+/** The type in a type's text; the word in quotes is a value. */
+export const ANY = /\bany\b(?!")/g;
 
 /** The names of an object listed before `…` stands for the rest. */
-const NAMES_MAX = 12;
+export const NAMES_MAX = 12;
 
 /**
- * A function `name` as a page calls it: each parameter with its type (a destructured one is its type
- * alone, a rest that is a tuple its members), and what it gives: the names an object holds, or the
- * type as TypeScript writes it, `any` as `unknown`.
+ * The parameters of a signature, each with its type: a destructured one is its type alone, a rest
+ * that is a tuple its members.
+ */
+export function parametersAs({ checker }: Reading, signature: TsSignature): string {
+  const written = typed(checker, signature.getParameters()).map(([symbol, type]) => {
+    const rest = symbol.declarations[0]?.resolve()?.dotDotDotToken !== undefined;
+    const optional = !rest && isOptionalParam(symbol);
+    const text = checker.typeToString(optional ? (checker.getNonNullableType(type) ?? type) : type);
+    if (symbol.name.startsWith('__')) return text;
+    if (rest && checker.isTupleType(type)) return text.slice(1, -1);
+    return `${rest ? '...' : ''}${symbol.name}${optional ? '?' : ''}: ${text}`;
+  });
+  return written.join(', ');
+}
+
+/**
+ * A function `name` as a page calls it: its parameters, and what it gives: the names an object holds,
+ * or the type as TypeScript writes it, `any` as `unknown`.
  */
 export function calledAs(reading: Reading, name: string, signature: TsSignature): string {
   const { checker, ts } = reading;
-  const takes = typed(checker, signature.getParameters()).map(([symbol, type]) => {
-    const rest = symbol.declarations[0]?.resolve()?.dotDotDotToken !== undefined;
-    const optional = !rest && isOptionalParam(symbol);
-    const written = checker.typeToString(
-      optional ? (checker.getNonNullableType(type) ?? type) : type,
-    );
-    if (symbol.name.startsWith('__')) return written;
-    if (rest && checker.isTupleType(type)) return written.slice(1, -1);
-    return `${rest ? '...' : ''}${symbol.name}${optional ? '?' : ''}: ${written}`;
-  });
-  const call = `${name}(${takes.join(', ')})`.replaceAll(ANY, 'unknown');
+  const call = `${name}(${parametersAs(reading, signature)})`.replaceAll(ANY, 'unknown');
   const given = checker.getReturnTypeOfSignature(signature);
   if (given === undefined) return call;
   const named =

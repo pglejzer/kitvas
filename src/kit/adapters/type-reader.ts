@@ -440,6 +440,7 @@ export function createTypeReader({
         values: new Map(),
         props: new Map(),
         declared: new Map(),
+        spelled: new Map(),
         js: { kinds: SyntaxKind, load: (file) => opened.program.getSourceFile(file) },
       };
       return { reading, namespaces: symbols.slice(held), opened };

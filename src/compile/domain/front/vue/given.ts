@@ -104,6 +104,9 @@ function givenByCall({ callee, arguments: args }: Call, scope: Scope): Shape | u
       return scope.get('$props');
     case 'defineEmits':
       return scope.get('$emit');
+    case 'defineSlots':
+    case 'useSlots':
+      return scope.get('$slots');
     case '_resolveComponent':
       return node?.type === 'StringLiteral'
         ? scope.get('_resolveComponent')?.members.get(node.value)
@@ -177,6 +180,18 @@ export function shapeAt(node: Node, scope: Scope): Shape | undefined {
   if (whole === undefined || name === undefined || name === 'length') return undefined;
   if (node.optional) whole.isOptional = true;
   return memberIn(whole, name);
+}
+
+/** What `node` may stand for: of a choice each side that is known. */
+export function shapesAt(node: Node, scope: Scope): Shape[] {
+  if (node.type === 'ConditionalExpression') {
+    return [node.consequent, node.alternate].flatMap((side) => shapesAt(side, scope));
+  }
+  if (node.type === 'LogicalExpression' && node.operator !== '&&') {
+    return [node.left, node.right].flatMap((side) => shapesAt(side, scope));
+  }
+  const shape = shapeAt(node, scope);
+  return shape === undefined ? [] : [shape];
 }
 
 /** Gives each name `target` declares what it stands for in a value of `shape`. */

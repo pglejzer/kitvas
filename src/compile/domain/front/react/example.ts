@@ -5,7 +5,7 @@
 import type { DescribedComponent, DescribedExample } from '../../described.ts';
 import type { ExportFacts, PropFacts, TypeFacts } from '../../type-facts.ts';
 import { holdsElement, nests } from './children.ts';
-import { isSlot, propType } from './props.ts';
+import { isForm, isSlot, propType } from './props.ts';
 import {
   draws,
   firstValue,
@@ -40,7 +40,7 @@ function extraOf(
   means: { makers: ExportFacts[]; full: boolean },
 ): Written | undefined {
   const { name, type } = prop;
-  if (prop.fromReact) return undefined;
+  if (prop.fromReact || isForm(name)) return undefined;
   if (draws(type.returns)) return functionOf(prop, owner, takers, means);
   if (isSlot(type)) return plain(keyedSpan(name));
   // An optional object holds its required members alone.

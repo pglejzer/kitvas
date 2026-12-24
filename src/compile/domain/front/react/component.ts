@@ -3,7 +3,7 @@
 
 import type { DescribedComponent, DescribedProp } from '../../described.ts';
 import type { DocTag, ExportFacts, PropFacts } from '../../type-facts.ts';
-import { describeProp, isSlot, propType } from './props.ts';
+import { describeProp, isForm, isSlot, propType } from './props.ts';
 import { inWords, summaryOf } from './words.ts';
 
 export type Entry = {
@@ -165,7 +165,7 @@ export function describeComponent(entry: Entry, styleProps: string[]): Described
   const slots = typed
     .filter(({ type }) => isSlot(type))
     .map((p) => p.name)
-    .filter((name) => name !== 'children');
+    .filter((name) => name !== 'children' && !isForm(name));
   const asButton = props.filter(
     (p) => p.fromReact && BUTTON_KEEP.includes(p.name) && !shown.includes(p),
   );

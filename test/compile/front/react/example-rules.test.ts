@@ -1,4 +1,4 @@
-// Plan 55: the writer's rules for enum props, a maker's later parameters, a `color` string and the
+// The writer's rules for enum props, a maker's later parameters, a `color` string, a form of names and the
 // described component's `full` example. Every name is invented.
 
 import assert from 'node:assert/strict';
@@ -356,4 +356,13 @@ test('full: a prop of no family and a component with nothing to add give null', 
     'Tag',
   );
   assert.equal(plain.full, null);
+});
+
+test('full: a prop that stands for every name of a form is never written', () => {
+  const node = typeFacts({ node: true, element: true, kinds: ['boolean', 'number', 'string'] });
+  const props = ['cell-*', 'foot'].map((name) => prop(name, { type: node }));
+  const grid = byName([widget('Grid', props)], 'Grid');
+  assert.match(grid.full?.code ?? '', /foot=/);
+  assert.doesNotMatch(grid.full?.code ?? '', /cell/);
+  assert.deepEqual(grid.slots, ['foot']);
 });

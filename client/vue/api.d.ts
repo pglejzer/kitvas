@@ -120,13 +120,19 @@ type Filled<S> = S extends (...args: infer A) => unknown
     : ReactElement
   : ReactElement;
 
-/** The prop of a slot: none for a `.` or a `:` in its name, which is for a value of the page's own data. */
+/**
+ * The prop of a slot: none for a `.` or a `:` in its name, which is for a value of the page's own data.
+ * Names of a form (`cell-${string}`), of which an object may hold none, stay as they are spelled: the
+ * page writes the slot's own name.
+ */
 type SlotName<K> = K extends 'default' | '*' | `${string}${'.' | ':'}${string}`
   ? never
   : string extends K
     ? never
     : K extends string
-      ? Name<K>
+      ? Record<never, 1> extends Record<K, 1>
+        ? K
+        : Name<K>
       : never;
 type Named<S> = { [K in keyof S as SlotName<K>]?: Filled<NonNullable<S[K]>> };
 /** The slots the types name, and those of `Drawn`, which only the component's code names. */
@@ -200,9 +206,15 @@ type Events<P, Emitted extends string, Emit> = {
 type Props<C, Inherited, Slotted> = Given<PropsOf<C>, Slotted> &
   Omit<Given<Inherited, Slotted>, keyof Given<PropsOf<C>, never>>;
 
+/**
+ * The slots `S` whose names no prop of `P` has. TypeScript holds a prop to every form its name has too
+ * (`steps` to `step${string}`), so a form takes the values of those props beside its slot.
+ */
+type Beside<S, P> = { [K in keyof S as Exclude<K, keyof P>]: S[K] | P[K & keyof P] };
+
 type Own<C, Drawn, Emitted extends string, Inherited> = Props<C, Inherited, keyof Slots<C, Drawn>> &
   Events<Props<C, Inherited, never>, Emitted, EmitOf<C>> &
-  Omit<Slots<C, Drawn>, keyof Props<C, Inherited, never>> &
+  Beside<Slots<C, Drawn>, Props<C, Inherited, never>> &
   Children<SlotsOf<C>, Drawn> &
   RefAttributes<Instance<C>> & { className?: string; style?: CSSProperties };
 

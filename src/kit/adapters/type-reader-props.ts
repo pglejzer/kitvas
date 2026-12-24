@@ -3,6 +3,7 @@
 
 import type { DocTag, PropFacts, TypeFacts } from '../../compile/index.ts';
 import type { JsReading } from './js-props.ts';
+import { type Spelling, takesOf } from './type-reader/takes.ts';
 import type { SyncModule, TsChecker, TsSymbol, TsType } from './type-reader-api.ts';
 import { typesOf } from './type-reader-checker.ts';
 import { familyKey, withElements } from './type-reader-elements.ts';
@@ -48,6 +49,8 @@ export type Reading = {
   props: Map<string, PropFacts>;
   /** What a prop's declarations say, by `path:index` of each: one prop reaches us as many symbols. */
   declared: Map<string, Declared>;
+  /** What a named type is spelled out as, by its id (`takesOf`). */
+  spelled: Map<number, Spelling>;
   js: JsReading;
 };
 
@@ -272,7 +275,7 @@ function declaredBy(reading: Reading, symbol: TsSymbol): string[] {
 export function propFacts(reading: Reading, symbol: TsSymbol, type: TsType, level = 0): PropFacts {
   const known = reading.props.get(`${symbol.id}:${level}`);
   if (known !== undefined) return known;
-  const { checker, ts } = reading;
+  const { ts } = reading;
   const declarations = symbol.declarations;
   const first = declarations[0];
   const key = declarations.map((handle) => `${handle.path}:${handle.index}`).join(' ');
@@ -291,11 +294,12 @@ export function propFacts(reading: Reading, symbol: TsSymbol, type: TsType, leve
     declarations.every((handle) => handle.path.toLowerCase().startsWith(reading.reactDir));
   const own = withElements(reading, symbol.name, typeFacts(reading, type), type);
   const isNullable = (part: TsType): boolean => (part.flags & ts.TypeFlags.Null) !== 0;
-  // `NonNullable` makes `unknown` the empty object type.
-  const takes = (): string =>
-    checker.typeToString(
-      (type.flags & ts.TypeFlags.Unknown) !== 0 ? type : (checker.getNonNullableType(type) ?? type),
-    );
+  // A node, an element, a component and a list of values are said by their kind.
+  const told =
+    own.node ||
+    own.element ||
+    own.elementType ||
+    (own.literals.length > 0 && own.kinds.length === 0);
   const facts: PropFacts = {
     name: symbol.name,
     optional,
@@ -307,10 +311,36 @@ export function propFacts(reading: Reading, symbol: TsSymbol, type: TsType, leve
     doc: declared.doc,
     tags: declared.tags,
     ...(level > 0 && branches(type).some(isNullable) ? { nullable: true } : {}),
-    ...(level === 0 && !fromReact ? { takes: takes() } : {}),
+    ...(level === 0 && !fromReact && !told ? { takes: takesOf(reading, type) } : {}),
   };
   reading.props.set(`${symbol.id}:${level}`, facts);
   return facts;
+}
+
+/**
+ * The props a type takes by the form of their names, each form as one prop: `cell-*` for every name
+ * that starts with `cell-`. Only a form that takes an element: any other is of plain attributes.
+ */
+export function formFacts(reading: Reading, props: TsType): PropFacts[] {
+  const { checker, ts } = reading;
+  return checker.getIndexInfosOfType(props).flatMap(({ keyType, valueType }): PropFacts[] => {
+    if ((keyType.flags & ts.TypeFlags.TemplateLiteral) === 0) return [];
+    const own = typeFacts(reading, valueType);
+    if (!own.takesElement) return [];
+    const facts: PropFacts = {
+      name: (keyType.texts ?? []).join('*'),
+      optional: true,
+      type: withValues(reading, own, valueType, 0),
+      fromReact: false,
+      declaredBy: [],
+      declaration: '',
+      doc: '',
+      tags: [],
+      // A node is said by its kind.
+      ...(own.node ? {} : { takes: takesOf(reading, valueType) }),
+    };
+    return [facts];
+  });
 }
 
 /** Each symbol with its type, in order; one the checker gives no type is left out. */

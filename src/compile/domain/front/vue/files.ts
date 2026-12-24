@@ -3,13 +3,14 @@
 
 import type { VueFacts } from './facts.ts';
 import type { VueFolder } from './folder.ts';
+import { formText } from './handed.ts';
 import type { VueWords } from './words.ts';
 
 /** A call `app.use(...)` of the project's own code: its imports and constants as `ProviderCall` has them, and the text between the brackets. */
 export type AppUse = { imports: string[]; consts: string[]; given: string };
 
 /** A component of a folder of the project; `from` imports its file from the kit's `components/`. */
-type FolderFile = Pick<VueFolder['components'][number], 'name' | 'path' | 'asks'> & {
+type FolderFile = Pick<VueFolder['components'][number], 'name' | 'path' | 'asks' | 'slots'> & {
   from: string;
 };
 
@@ -138,6 +139,10 @@ function callFile(source: Source, { exported, from, kind }: VueFacts['calls'][nu
   return lines.join('\n');
 }
 
+/** The name of a slot or an event as a type; `*` alone stands for any slot. */
+const nameText = (name: string): string =>
+  name !== '*' && name.includes('*') ? formText(name) : `'${name}'`;
+
 /** What a prop declared with a constructor takes. */
 const TYPE_OF = new Map([
   ['Boolean', 'boolean'],
@@ -175,13 +180,14 @@ export function vueFiles(
     const name = kitName(component.name);
     const path = `components/${name}.tsx`;
     if (files.has(path)) continue;
-    // The types of a package may name fewer slots than its code draws or its documentation tells
-    // of, and fewer events.
-    const content = words[name]?.props.children === undefined ? [] : ['default'];
-    const [slots, events] = [new Set([...component.slots, ...content]), component.events].map(
-      (names) => Array.from(names, (one) => `'${one}'`).join(' | ') || 'never',
-    );
     const file = folder?.files.find((one) => one.name === name);
+    // The types of a package may name fewer slots than its code draws or its documentation tells
+    // of, and fewer events. A template says more of its slots than its code when it runs.
+    const drawn = file?.slots ?? component.slots;
+    const content = words[name]?.props.children === undefined ? [] : ['default'];
+    const [slots, events] = [new Set([...drawn, ...content]), component.events].map(
+      (names) => Array.from(names, nameText).join(' | ') || 'never',
+    );
     // TypeScript reads no `.vue` file: its types stand in a file of the kit.
     const [of, imports, types, own] = file
       ? [

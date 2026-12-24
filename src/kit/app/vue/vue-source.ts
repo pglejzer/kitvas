@@ -112,10 +112,11 @@ async function readFolder(
     words: Object.fromEntries(components.map((one) => [one.name, one.words])),
     facts,
     folder: {
-      files: components.map(({ name, path: file, asks }) => ({
+      files: components.map(({ name, path: file, asks, slots }) => ({
         name,
         path: file,
         asks,
+        slots,
         from: `${up}/${file}`,
       })),
       given: new Map(given),

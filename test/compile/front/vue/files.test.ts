@@ -285,6 +285,23 @@ test("a folder's component hands the props its bases declare at run time to its 
   assert.equal(lineOf(), 'export const Field = onReact<typeof Own, never, never>(Own);');
 });
 
+test('the slots a template draws replace those of the code that runs, a form as every name it has', () => {
+  const path = 'src/ui/Grid.vue';
+  const grid = component('Grid', `C:/shop/${path}`, 'default', ['foot', '*']);
+  const slotsOf = (slots?: string[]) => {
+    const files = [{ name: 'Grid', path, asks: [], from: `../../${path}`, slots }];
+    const folder = { files, given: new Map<string, never>(), sheets: undefined };
+    const text = textOf(
+      vueFiles(SOURCE, facts({ components: [grid] }), [], {}, folder),
+      'components/Grid.tsx',
+    );
+    return /onReact<typeof Types, (.*), never>/.exec(text ?? '')?.at(1);
+  };
+  assert.equal(slotsOf(['foot', 'cell-*']), "'foot' | `cell-${string}`");
+  assert.equal(slotsOf([]), 'never');
+  assert.equal(slotsOf(), "'foot' | '*'");
+});
+
 test("a name the project's build gives wins over the folder's own, after the sheets of the application", () => {
   const asks = ['BaseTile', 'Shelf', 'AcmeMark', 'BaseGone'];
   const folder = {

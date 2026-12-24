@@ -158,6 +158,16 @@ test('a slot the option `slots` names is a function of its data, and the childre
   assert.equal(listed.children, 'Text');
 });
 
+test('slots whose names have a form are props of that form, and alone they leave no children', () => {
+  const Cells = defineComponent({
+    slots: Object as SlotsType<{ [name: `cell-${string}`]: (scope: { row: string }) => unknown }>,
+  });
+  type Props = ComponentProps<OnReact<typeof Cells, `cell-${string}`>>;
+  const cells: Props = { 'cell-route': ({ row }) => row.trim() };
+  const hasChildren: 'children' extends keyof Props ? true : false = false;
+  assert.deepEqual([Object.keys(cells), hasChildren], [['cell-route'], false]);
+});
+
 test('a listener may type more narrowly what the option `emits` names, and a model has the type of its prop', () => {
   const Picker = defineComponent({
     props: { modelValue: String },

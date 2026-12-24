@@ -29,6 +29,11 @@ export type VueFolder = {
     asks: string[];
     /** What its own comment says of it and of its props. */
     words: { description: string; props: Record<string, string> };
+    /**
+     * The slots its template draws, a part of a name that is worked out as `*` (`cell-*`), and `*`
+     * alone where any may be drawn; none when it has no template that is read.
+     */
+    slots?: string[] | undefined;
   }[];
   /** Kit files that hold the types of the `.vue` files, `generated/vue/<path of the file>.ts`. */
   types: { path: string; text: string }[];
@@ -183,7 +188,8 @@ export function readVueFolder(request: VueFolderRequest): VueFolder {
       continue;
     }
     write(path);
-    folder.components.push({ path, name, asks: asksOf(path, sfc), words: wordsOf(sfc) });
+    const slots = reads(path)?.slotNames;
+    folder.components.push({ path, name, asks: asksOf(path, sfc), words: wordsOf(sfc), slots });
   }
   folder.types = Array.from(types, ([path, text]) => ({ path: `generated/vue/${path}.ts`, text }));
   return folder;

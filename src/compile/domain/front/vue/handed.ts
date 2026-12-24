@@ -8,6 +8,7 @@ import {
   type Call,
   emptyShape,
   join,
+  memberIn,
   type Scope,
   type Shape,
   typeOf,
@@ -43,29 +44,78 @@ function combined(shapes: Shape[]): Shape {
   return all;
 }
 
-/** The data a slot is given in one place. */
-function dataOf({ node, scope }: Written<Call>): Shape {
-  const data = node.arguments[2];
-  // Data that is spread is not known.
-  if (data?.type !== 'ObjectExpression') return { ...emptyShape(), isWrittenOut: true };
-  const shape = handedAt(data, scope);
-  // Vue's own, which tells the items of a list and the branches of a test apart.
-  shape.members.delete('key');
-  return shape;
+/**
+ * The names a slot may have by the code `node`: of a choice those of both sides, and a part that is
+ * worked out as `*` (`cell-*`; `*` alone may be any).
+ */
+function namesOf(node: Node): string[] {
+  const joined = (starts: string[], ends: string[]): string[] =>
+    starts.flatMap((start) => ends.map((end) => `${start}${end}`.replace(/\*+/g, () => '*')));
+  switch (node.type) {
+    case 'StringLiteral':
+      return [node.value];
+    case 'ConditionalExpression':
+      return [...namesOf(node.consequent), ...namesOf(node.alternate)];
+    case 'LogicalExpression':
+      return [...namesOf(node.left), ...namesOf(node.right)];
+    case 'BinaryExpression':
+      return node.operator === '+' ? joined(namesOf(node.left), namesOf(node.right)) : ['*'];
+    case 'TemplateLiteral':
+      return node.quasis.reduce(
+        (names, { value }, at) => {
+          const part = node.expressions[at];
+          const begun = joined(names, [value.cooked ?? '*']);
+          return part === undefined ? begun : joined(begun, namesOf(part));
+        },
+        [''],
+      );
+  }
+  return ['*'];
 }
 
-/** The type of the slots that `draws` draw with data; none when no slot is. */
-export function slotsType(draws: Written<Call>[]): string | undefined {
-  const names = new Set(draws.map((draw) => wordAt(draw, 1)));
-  const members = [...names].flatMap((name) => {
-    if (name === undefined) return [];
-    const places = draws.filter((draw) => wordAt(draw, 1) === name);
-    const type = typeOf(combined(places.map(dataOf)));
-    return type === undefined ? [] : [`${keyText(name)}(scope: ${type}): unknown`];
+/** Notes on `slots`, by its name, a slot that is drawn by the name `node` with `data`. */
+export function drawSlot(slots: Shape, node: Node, data: Node | undefined, scope: Scope): void {
+  // Who takes a slot that is handed on says what it is.
+  if (shapeAt(node, scope)?.nameOf === slots) return;
+  for (const name of new Set(namesOf(node))) {
+    if (name === '*') slots.isAny = true;
+    else drawWith(memberIn(slots, name), data, scope);
+  }
+}
+
+/** Notes on `slot` the data it is given in one place. */
+export function drawWith(slot: Shape, data: Node | undefined, scope: Scope): void {
+  // Data that is spread is not known.
+  const given =
+    data?.type === 'ObjectExpression'
+      ? handedAt(data, scope)
+      : { ...emptyShape(), isWrittenOut: true };
+  // Vue's own, which tells the items of a list and the branches of a test apart.
+  given.members.delete('key');
+  slot.draws = [...(slot.draws ?? []), given];
+}
+
+/** The names of `slots`, a part that is worked out as `*`, and `*` where others may be drawn too. */
+export const slotNames = ({ members, isAny }: Shape): string[] => [
+  ...members.keys(),
+  ...(isAny ? ['*'] : []),
+];
+
+/** The type of the names of the form `form`, in which `*` stands for any text. */
+export const formText = (form: string): string => `\`${form.replaceAll('*', () => '${string}')}\``;
+
+/** The type of the slots that are drawn with data; none when no slot is. */
+export function slotsType(slots: Shape): string | undefined {
+  const members = Array.from(slots.members).flatMap(([name, { draws = [] }]) => {
+    const type = typeOf(combined(draws));
+    if (type === undefined) return [];
+    return name.includes('*')
+      ? [`[name: ${formText(name)}]: (scope: ${type}) => unknown`]
+      : [`${keyText(name)}(scope: ${type}): unknown`];
   });
   if (members.length === 0) return undefined;
-  // A name that is worked out may be the default's, which a type that names slots must then say.
-  if (names.has(undefined) && !members.some((one) => one.startsWith('default('))) {
+  // A slot nothing names may be the default, which a type that names slots must then say.
+  if (slots.isAny && !members.some((one) => one.startsWith('default('))) {
     members.push('default(): unknown');
   }
   return `{ ${members.join('; ')} }`;

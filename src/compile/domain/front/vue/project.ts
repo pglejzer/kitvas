@@ -9,14 +9,17 @@ import { type Reads, readsOf } from './reads.ts';
 import {
   type Block,
   declaredAs,
+  defaultExport,
   exportName,
   importOf,
+  memberOf,
   type Node,
+  objectOf,
   parseScript,
   parseSfc,
   type Sfc,
 } from './sfc.ts';
-import { codeShape, type Scope, type Shape, type Written } from './shape.ts';
+import { codeShape, emptyShape, type Scope, type Shape, type Written } from './shape.ts';
 
 /** What an import may leave out of the name of a script file, in the order it is tried. */
 const SCRIPT_ENDS = ['', '.ts', '.js', '.mjs', '/index.ts', '/index.js'];
@@ -148,9 +151,14 @@ export function projectFiles(request: VueFolderRequest, kitNames: Map<string, st
     ]),
   );
 
-  /** The file of the component the file `path` draws as `name`: by its import, else by its name. */
+  /**
+   * The file of the component the file `path` draws as `name`, or registers under it: by its import,
+   * else by its name.
+   */
   const componentFile = (path: string, sfc: Sfc, name: string): string | undefined => {
-    const asked = kitName(name);
+    const options = objectOf(defaultExport(sfc)?.declaration);
+    const registered = memberOf(objectOf(memberOf(options, 'components')), name);
+    const asked = kitName(registered?.type === 'Identifier' ? registered.name : name);
     const imported = sfc.blocks.flatMap(({ body }) =>
       body.flatMap((statement) =>
         statement.type === 'ImportDeclaration' &&
@@ -178,7 +186,8 @@ export function projectFiles(request: VueFolderRequest, kitNames: Map<string, st
       codeOf: codesOf({ path, blocks: sfc.blocks }),
       drawn: (name) => {
         const file = componentFile(path, sfc, name);
-        return file === undefined ? undefined : reads(file)?.props;
+        if (file === undefined || 'why' in load(file)) return undefined;
+        return reads(file)?.taken ?? emptyShape();
       },
     });
     known.set(path, found);

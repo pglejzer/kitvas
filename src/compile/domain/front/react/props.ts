@@ -28,6 +28,9 @@ export function propType(type: TypeFacts): Pick<DescribedProp, 'type' | 'values'
 export const isSlot = ({ node, takesElement, takesEmpty }: TypeFacts): boolean =>
   node || (takesElement && !takesEmpty);
 
+/** It stands for every prop whose name has a form (`cell-*`), so nothing is written under it. */
+export const isForm = (name: string): boolean => name.includes('*');
+
 /** The kinds that do not say what a prop takes: which types, items, members or arguments. */
 const UNTOLD: DescribedProp['type'][] = ['array', 'callback', 'object', 'union'];
 

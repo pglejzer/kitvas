@@ -148,6 +148,29 @@ const project = tempProject(['vue'], {
     'export const Grid = onReact(Own);',
     '',
   ].join('\n'),
+  'kit/Cells.tsx': [
+    "import { onReact } from 'kitvas-vue';",
+    "import type { DefineComponent } from 'vue';",
+    '',
+    'declare const Own: DefineComponent<{ at?: number }> & {',
+    '  new (): { $slots: { [name: `cell-${string}`]: (scope: { row: string }) => unknown } };',
+    '};',
+    'export const Cells = onReact<typeof Own, `cell-${string}`>(Own);',
+    '// A form that a prop of its own has too.',
+    'declare const Line: DefineComponent<{ steps?: number }> & {',
+    '  new (): { $slots: { [name: `step${string}`]: (scope: { at: number }) => unknown } };',
+    '};',
+    'export const Track = onReact<typeof Line, `step${string}`>(Line);',
+    '',
+  ].join('\n'),
+  'cells/src/tsx/index.tsx': [
+    "import { Cells, Track } from '@kit';",
+    '',
+    'export const right = <Cells at={1} cell-route={({ row }) => row.trim()} />;',
+    'export const both = <Track steps={2} stepOne={({ at }) => at.toFixed()} />;',
+    'export const wrong = <Cells cell-route={({ row }) => row.toFixed()} />;',
+    '',
+  ].join('\n'),
   'rows/src/tsx/index.tsx': [
     "import { Grid } from '@kit';",
     '',
@@ -321,6 +344,31 @@ test('a component takes children where its types or its code draw them, or neith
       .map((entry) => entry.name)
       .sort(),
     ['CodeBar', 'CodeBare', 'HandsOn', 'NamedBox', 'Unread'],
+  );
+});
+
+test('slots whose names have a form are one prop of that form, which a page fills under any such name', async () => {
+  const read = createTypeReader({ roots: [PLUGIN_ROOT] })(project, undefined, project);
+  const { exports } = await read({ kind: 'repo', modules: ['kit/Cells.tsx'] });
+  const props = exports.find((entry) => entry.name === 'Cells')?.signatures.at(-1) ?? [];
+  const cell = props.find((prop) => prop.name === 'cell-*');
+  assert.deepEqual([cell?.optional, cell?.fromReact, cell?.type.returns], [true, false, 'node']);
+  assert.match(cell?.takes ?? '', /\(scope: \{ row: string;? \}\) => ReactNode/);
+  assert.equal(
+    props.some((prop) => prop.name === 'children'),
+    false,
+  );
+
+  const workingDir = join(project, 'cells');
+  const messages = await createTscChecker({ roots: [PLUGIN_ROOT] }).check({
+    workingDir,
+    entry: join(workingDir, 'src', 'tsx', 'index.tsx'),
+    kitEntry: join(project, 'kit', 'Cells.tsx'),
+    project,
+  });
+  assert.deepEqual(
+    messages.map((message) => [message.file, message.line]),
+    [['src/tsx/index.tsx', 5]],
   );
 });
 

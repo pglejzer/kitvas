@@ -17,9 +17,19 @@ import {
   scopeInside,
   scopeOfCall,
   shapeAt,
+  shapesAt,
 } from './given.ts';
-import { emitsOption, slotsType } from './handed.ts';
-import { defaultExport, keyOf, macrosOf, memberOf, type Node, objectOf, type Sfc } from './sfc.ts';
+import { drawSlot, drawWith, emitsOption, slotNames, slotsType } from './handed.ts';
+import {
+  defaultExport,
+  keyOf,
+  macrosOf,
+  memberOf,
+  type Node,
+  type ObjectNode,
+  objectOf,
+  type Sfc,
+} from './sfc.ts';
 import {
   type Call,
   emptyShape,
@@ -69,8 +79,9 @@ function readCall(node: Call, scope: Scope): void {
     read(list, scope);
     const item = loopedIn(shapeAt(list, scope));
     if (run === undefined) return;
-    // Only a sort hands over two items at once: a second parameter is else the index.
-    const items = name === 'sort' || name === 'toSorted' ? [item, item] : [item];
+    // Only a sort hands over two items at once: a second parameter is else the index, or the name.
+    const isSort = name === 'sort' || name === 'toSorted';
+    const items = [item, isSort ? item : handedOn(node, scope)?.name];
     if (isRun(run)) enter({ node: run, scope }, items);
     else {
       const named = runOf(shapeAt(run, scope));
@@ -96,17 +107,63 @@ function readCall(node: Call, scope: Scope): void {
   }
   for (const argument of node.arguments) read(argument, scope);
   if (isName(callee, '_createVNode') || isName(callee, '_createBlock')) readDrawn(node, scope);
+  if (isName(callee, '_renderSlot')) {
+    const [whole, slot, data] = node.arguments;
+    const slots = whole && shapeAt(whole, scope);
+    if (slots !== undefined && slot !== undefined) drawSlot(slots, slot, data, scope);
+  }
 }
 
-/** What a component of the project is given is read as the component reads its props. */
-function readDrawn({ arguments: [drawn, attributes] }: Call, scope: Scope): void {
-  const props = drawn && shapeAt(drawn, scope)?.members;
-  for (const attribute of objectOf(attributes)?.properties ?? []) {
+/** The slots a loop fills a component with, each under its own name, and what its name stands for. */
+function handedOn(
+  { callee, arguments: [list, run] }: Call,
+  scope: Scope,
+): { slots: Shape; name: Shape } | undefined {
+  if (!isName(callee, '_renderList') || list === undefined || run === undefined) return undefined;
+  const slots = shapeAt(list, scope);
+  if (slots === undefined) return undefined;
+  const name: Shape = { ...emptyShape(), nameOf: slots };
+  const filled = resultOf(shapeAt(run, scope), [undefined, name]);
+  return filled?.members.get('name') === name ? { slots, name } : undefined;
+}
+
+/** What the component `child` is given as `name` is read as the component reads it. */
+function handOver(given: Shape, child: Shape | undefined, name: string): void {
+  const taken = child?.members.get(name);
+  if (taken !== undefined) join(given, taken);
+  // One in a circle adds nothing; of any other nobody knows what it reads.
+  else if (child?.members.size !== 0) given.isAny = true;
+}
+
+/** The attributes written out for what a template draws, beside the ones it spreads. */
+const attributesOf = (node: Node | undefined): ObjectNode['properties'] =>
+  node?.type === 'CallExpression' && isName(node.callee, '_mergeProps')
+    ? node.arguments.flatMap(attributesOf)
+    : (objectOf(node)?.properties ?? []);
+
+/** What a template draws is given: a component of the project, or a slot it holds as a value. */
+function readDrawn({ arguments: [drawn, attributes, held] }: Call, scope: Scope): void {
+  if (drawn === undefined) return;
+  const child = shapeAt(drawn, scope);
+  for (const attribute of attributesOf(attributes)) {
     if (attribute.type !== 'ObjectProperty') continue;
-    const prop = props?.get(camel(keyOf(attribute) ?? ''));
-    const given = shapeAt(attribute.value, scope);
-    if (prop !== undefined && given !== undefined) join(given, prop);
+    for (const given of shapesAt(attribute.value, scope)) {
+      handOver(given, child, camel(keyOf(attribute) ?? ''));
+    }
   }
+  if (held?.type === 'CallExpression' && isName(held.callee, '_createSlots')) {
+    const [, filled] = held.arguments;
+    for (const loop of filled?.type === 'ArrayExpression' ? filled.elements : []) {
+      const slots = loop && isCall(loop) ? handedOn(loop, scope)?.slots : undefined;
+      if (slots !== undefined) handOver(slots, child, '$slots');
+    }
+  }
+  if (drawn.type !== 'CallExpression' || !isName(drawn.callee, '_resolveDynamicComponent')) return;
+  const [value] = drawn.arguments;
+  if (value === undefined) return;
+  for (const slot of shapesAt(value, scope)) drawWith(slot, attributes, scope);
+  const whole = isMember(value) && nameOf(value) === undefined && shapeAt(value.object, scope);
+  if (whole) whole.isAny = true;
 }
 
 function countIn(node: Node, scope: Scope): void {
@@ -178,14 +235,17 @@ export type Given = {
   /** The names its build gives every file without an import. */
   names: Scope;
   codeOf: CodeOf;
-  /** The props of the component a template draws by a name, as that component reads them. */
+  /** `Reads.taken` of the component a template draws by a name; one with no member in a circle. */
   drawn: (name: string) => Shape | undefined;
 };
 
 export type Reads = {
-  props: Shape;
+  /** What a use of the component gives it, as it is read: its props and, as `$slots`, its slots. */
+  taken: Shape;
   /** Of each prop declared as `Object` or `Array` alone, by the node that declares it so. */
   types: Map<Node, string>;
+  /** The names of the slots it draws (`slotNames`); none without a template that is read. */
+  slotNames: string[] | undefined;
   /** Of the slots the template draws with data, where the scripts do not declare the slots. */
   slots: string | undefined;
   /** What the types file says in place of `node`, the events declared by their names alone. */
@@ -218,8 +278,14 @@ export function readsOf(sfc: Sfc, given: Given): Reads {
 
   const sent: Written<Call>[] = [];
   const emit: Shape = { ...emptyShape(), calls: sent };
+  // A function that draws by hand may draw any slot.
+  const drawnSlots: Shape = { ...emptyShape(), isAny: sfc.drawn.length === 0 };
+  const context = new Map([
+    ['emit', emit],
+    ['slots', drawnSlots],
+  ]);
   /** What the option `setup` is called with. */
-  const handed: Shape[] = [props, { ...emptyShape(), members: new Map([['emit', emit]]) }];
+  const handed: Shape[] = [props, { ...emptyShape(), members: context }];
   /** The component as its template and its options see it: its props, and `names` before them. */
   const instance = (names: Scope): Shape => ({
     ...emptyShape(),
@@ -228,13 +294,17 @@ export function readsOf(sfc: Sfc, given: Given): Reads {
       ...props.members,
       ['$props', props],
       ['$emit', emit],
+      ['$slots', drawnSlots],
       ...Array.from(names, ([name, shape]): [string, Shape] => [name, shape ?? emptyShape()]),
     ]),
   });
   // A prop goes before what the build gives by its name.
   const global: Scope = new Map([...given.names].filter(([name]) => !props.members.has(name)));
   const self = instance(global);
-  const scope: Scope = new Map(global).set('$props', props).set('$emit', emit);
+  const scope: Scope = new Map(global)
+    .set('$props', props)
+    .set('$emit', emit)
+    .set('$slots', drawnSlots);
   declareScripts(sfc.blocks, scope, given.codeOf);
 
   const parts: Written[] = [];
@@ -271,15 +341,13 @@ export function readsOf(sfc: Sfc, given: Given): Reads {
     const component = given.drawn(name);
     return component === undefined ? [] : [[name, component]];
   });
-  const draws: Written<Call>[] = [];
   const found: Scope = new Map([
     ['_resolveComponent', { ...emptyShape(), members: new Map(drawn) }],
-    ['_renderSlot', { ...emptyShape(), calls: draws }],
   ]);
-  const context = sfc.setup === undefined ? self : instance(scope);
+  const seen = sfc.setup === undefined ? self : instance(scope);
   for (const statement of sfc.drawn) {
     const made = statement.type === 'ExportNamedDeclaration' ? statement.declaration : undefined;
-    if (made?.type === 'FunctionDeclaration') enter({ node: made, scope: found }, [context]);
+    if (made?.type === 'FunctionDeclaration') enter({ node: made, scope: found }, [seen]);
   }
 
   const types = own.flatMap(({ type, shape }): [Node, string][] => {
@@ -289,7 +357,6 @@ export function readsOf(sfc: Sfc, given: Given): Reads {
   const saysSlots =
     macros.some((macro) => macro.name === 'defineSlots') ||
     memberOf(options, 'slots') !== undefined;
-  const slots = saysSlots ? undefined : slotsType(draws);
 
   const listed =
     macros.find((macro) => macro.name === 'defineEmits')?.args[0] ??
@@ -303,5 +370,11 @@ export function readsOf(sfc: Sfc, given: Given): Reads {
     listed && text !== undefined
       ? { node: listed, text: isOption ? `emits: ${text}` : text }
       : undefined;
-  return { props, types: new Map(types), slots, events };
+  return {
+    taken: { ...props, members: new Map(props.members).set('$slots', drawnSlots) },
+    types: new Map(types),
+    slotNames: sfc.drawn.length === 0 ? undefined : slotNames(drawnSlots),
+    slots: saysSlots ? undefined : slotsType(drawnSlots),
+    events,
+  };
 }
