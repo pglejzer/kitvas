@@ -93,6 +93,22 @@ const Outer = onReact(Vue.defineComponent({
   },
 }));`;
 
+/** A React component that calls a composable, whose life is written down. */
+const HOOKED = `
+const hooked = (window.tinyHooked = []);
+const useList = onHook((first) => {
+  const list = Vue.ref([first]);
+  Vue.onMounted(() => hooked.push('mounted'));
+  Vue.onUnmounted(() => hooked.push('unmounted'));
+  Vue.watchEffect(() => hooked.push(list.value.length));
+  window.tinyAdd = () => list.value.push(first);
+  return { list, add: window.tinyAdd };
+});
+function Listed() {
+  const { list, add } = useList('a');
+  return <button id="listed" type="button" onClick={add}>{list.join('')}</button>;
+}`;
+
 /** One case for each kind of thing, the same text in both worlds. */
 const CASES: Record<string, string> = {
   'default slot and variants': `<TinyButton variant="outline" size="large">Save</TinyButton>`,
@@ -148,17 +164,18 @@ function entryOf(world: World): string {
   ];
   if (world === 'kitvas') {
     return [
-      `import { app, onReact } from 'kitvas-vue';`,
+      `import { app, onHook, onReact } from 'kitvas-vue';`,
       `import { useState } from 'react';`,
       `import { createRoot } from 'react-dom/client';`,
       `import { nextTick } from 'vue';`,
       ...shared,
       'window.tinyNextTick = nextTick;',
       'app.use(createWidgets());',
+      HOOKED,
       'function Page() {',
       '  const [open, setOpen] = useState(false);',
       '  const [shown, setShown] = useState(true);',
-      '  return <div>{cases({ open, setOpen, shown, setShown })}</div>;',
+      '  return <div>{cases({ open, setOpen, shown, setShown })}{shown ? <Listed /> : null}</div>;',
       '}',
       "createRoot(document.getElementById('root')).render(<Page />);",
     ].join('\n');
@@ -381,6 +398,24 @@ test('nextTick after a change sees the changed page', { timeout: TEST_MS }, asyn
   assert.deepEqual(seen, ['Count: 2', '1']);
 });
 
+const hooked = (page: Page): Promise<unknown[]> =>
+  page.evaluate(() => (window as unknown as { tinyHooked: unknown[] }).tinyHooked);
+
+test('a change of a ref a composable gave draws the React component again', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const page = used(t);
+  if (page === undefined) return;
+  assert.equal(await page.textContent('#listed'), 'a');
+  const seen = await page.evaluate(async () => {
+    document.querySelector<HTMLButtonElement>('#listed')?.click();
+    await (window as unknown as { tinyNextTick(): Promise<void> }).tinyNextTick();
+    return document.querySelector('#listed')?.textContent;
+  });
+  assert.equal(seen, 'aa');
+  assert.deepEqual(await hooked(page), [1, 'mounted', 2]);
+});
+
 test('a component that is taken away runs onUnmounted', { timeout: TEST_MS }, async (t) => {
   const page = used(t);
   if (page === undefined) return;
@@ -388,6 +423,16 @@ test('a component that is taken away runs onUnmounted', { timeout: TEST_MS }, as
   await page.waitForSelector('.tw-meter', { state: 'detached', timeout: 10_000 });
   const log = await page.evaluate(() => (window as unknown as { tinyLog: string[] }).tinyLog);
   assert.equal(log.filter((entry) => entry === 'gone').length, 1);
+  // A composable ends with the component that called it, its watchers too.
+  await page.evaluate(async () => {
+    const { tinyAdd, tinyNextTick } = window as unknown as {
+      tinyAdd(): void;
+      tinyNextTick(): Promise<void>;
+    };
+    tinyAdd();
+    await tinyNextTick();
+  });
+  assert.deepEqual(await hooked(page), [1, 'mounted', 2, 'unmounted']);
   // The page's own redraw must not take back what a model holds.
   assert.equal(await page.inputValue(`${caseSelector('v-model text field')} input`), 'Ada');
   assert.deepEqual(errors.kitvas, []);

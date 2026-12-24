@@ -51,11 +51,11 @@ test('a list, a vnode, data and a plain function are no component', () => {
     Node: vue.h('div'),
     Data: { tone: 'quiet' },
     Helper: () => null,
-    useThing: Object.assign(() => null, { props: [] }),
+    thing: Object.assign(() => null, { props: [] }),
     OnlyPlugin: plugin(() => {}),
   });
 
-  assert.deepEqual(found, { components: [], plugins: [], skipped: [] });
+  assert.deepEqual(found, { components: [], plugins: [], calls: [], skipped: [] });
 });
 
 test('a plain object of prop rules is no component, whatever its keys', () => {
@@ -70,7 +70,7 @@ test('a plain object of prop rules is no component, whatever its keys', () => {
     },
   });
 
-  assert.deepEqual(found, { components: [], plugins: [], skipped: [] });
+  assert.deepEqual(found, { components: [], plugins: [], calls: [], skipped: [] });
 });
 
 test('a name is the capital export name, else the component own name in capital form', () => {
@@ -327,6 +327,45 @@ test('one plugin counts once, and only the outer of two that install each other 
   );
 
   assert.deepEqual(found.plugins, [{ from: 'tiny', exported: 'outer', make: false }]);
+});
+
+test('a person calls each composable, and a function a plugin puts on the application, each once', () => {
+  const useTiny = Object.assign(() => null, { props: [] });
+  const tell = (): null => null;
+  const ask = Object.assign(() => null, {
+    install(app: App): void {
+      app.config.globalProperties.$ask = ask;
+    },
+  });
+  const TinyTag = Object.assign(() => null, { props: ['tone'] });
+  const useOther = (): null => null;
+  const found = facts(
+    {
+      from: 'tiny',
+      exports: {
+        useTiny,
+        useId: vue.useId,
+        useful: () => null,
+        tell,
+        ask,
+        TinyTag,
+        createTiny: () =>
+          plugin((app) => {
+            Object.assign(app.config.globalProperties, { $tell: tell, $tag: TinyTag, $own: setup });
+          }),
+        // Beside the others in the package, and on no application.
+        format: () => 'text',
+      },
+    },
+    { from: 'tiny/more', exports: { useTiny: () => null, again: tell, useOther, default: ask } },
+  );
+
+  assert.deepEqual(found.calls, [
+    { from: 'tiny', exported: 'useTiny', kind: 'hook' },
+    { from: 'tiny', exported: 'tell', kind: 'function' },
+    { from: 'tiny', exported: 'ask', kind: 'function' },
+    { from: 'tiny/more', exported: 'useOther', kind: 'hook' },
+  ]);
 });
 
 test('a component that only registers itself is a component and no plugin', () => {

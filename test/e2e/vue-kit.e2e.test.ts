@@ -73,7 +73,16 @@ test('a Vue package becomes a kit whose examples look as the package draws them'
 
     const kit = JSON.parse(readFileSync(join(kitDir, 'kit.json'), 'utf8')) as {
       components: { name: string; examples?: unknown[] }[];
+      helpers: { name: string; kind: string; import: { from: string } }[];
     };
+    assert.deepEqual(
+      kit.helpers.map((helper) => [helper.name, helper.kind, helper.import.from]),
+      [
+        ['useTinyNotices', 'hook', 'components/useTinyNotices'],
+        ['tinyNotify', 'function', 'components/tinyNotify'],
+      ],
+      'the kit offers what a person calls',
+    );
     assert.deepEqual(
       kit.components.map((component) => component.name).sort(),
       COMPONENTS,

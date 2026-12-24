@@ -19,6 +19,7 @@ const component = (name: string, from: string, exported = name, slots: string[] 
 const facts = (part: Partial<VueFacts>): VueFacts => ({
   components: [],
   plugins: [],
+  calls: [],
   skipped: [],
   ...part,
 });
@@ -115,6 +116,56 @@ test('a component that declares events hands their names to its type after its s
     textOf(files, 'components/AcmeBadge.tsx') ?? '',
     /^export const AcmeBadge = onReact<typeof Own, never, 'update:open' \| 'hide'>\(Own\);$/m,
   );
+});
+
+test('a composable has a file that makes a hook of it, a function one that passes it on, and a taken name none', () => {
+  const files = vueFiles(
+    SOURCE,
+    facts({
+      components: [component('AcmeTile', 'acme-widgets')],
+      calls: [
+        { exported: 'useAcme', from: 'acme-widgets/acme', kind: 'hook' },
+        { exported: 'AcmeNote', from: 'acme-widgets', kind: 'function' },
+        { exported: 'acmeTile', from: 'acme-widgets', kind: 'function' },
+        { exported: 'app', from: 'acme-widgets', kind: 'function' },
+      ],
+    }),
+    [],
+    {},
+  );
+
+  assert.deepEqual(
+    files.map((file) => file.path),
+    [
+      'components/AcmeTile.tsx',
+      'components/useAcme.ts',
+      'components/AcmeNote.ts',
+      'components/app.ts',
+    ],
+  );
+  assert.equal(
+    textOf(files, 'components/useAcme.ts'),
+    [
+      '// Compiled from `useAcme` of acme-widgets 2.1.0.',
+      "import { useAcme as Own } from 'acme-widgets/acme';",
+      "import { onHook } from 'kitvas-vue';",
+      "import './app';",
+      '',
+      'export const useAcme = onHook(Own);',
+      '',
+    ].join('\n'),
+  );
+  assert.equal(
+    textOf(files, 'components/AcmeNote.ts'),
+    [
+      '// Compiled from `AcmeNote` of acme-widgets 2.1.0.',
+      "import './app';",
+      '',
+      "export { AcmeNote } from 'acme-widgets';",
+      '',
+    ].join('\n'),
+  );
+  assert.match(textOf(files, 'components/app.ts') ?? '', /what an application gives the package/);
 });
 
 test('with no plugin the application file holds only its first line', () => {

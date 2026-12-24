@@ -1,4 +1,5 @@
-// What a run of a Vue package's modules tells of it: its components and what an application gives it.
+// What a run of a Vue package's modules tells of it: its components, what an
+// application gives it and what a person calls.
 
 export type VueFacts = {
   /** Each component an entry exports, once, under the first module that exports it, in export order. */
@@ -18,6 +19,8 @@ export type VueFacts = {
   }[];
   /** What an application must install: an export with `install`, or a function that makes such (`make`), whose install does more than register components and directives. */
   plugins: { from: string; exported: string; make: boolean }[];
+  /** What a person calls, each once: a composable (`hook`), or a function a plugin of the package puts on the application's global properties. */
+  calls: { from: string; exported: string; kind: 'hook' | 'function' }[];
   /** Exports that look like a component and are left out, with why. */
   skipped: { name: string; why: string }[];
 };

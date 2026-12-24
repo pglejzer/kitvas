@@ -1,4 +1,5 @@
-// The files of a Vue kit: one for each component, and the plugins an application gives the package.
+// The files of a Vue kit: one for each component and for each thing a person calls, and the plugins
+// an application gives the package.
 
 import type { VueFacts } from './facts.ts';
 import type { VueWords } from './words.ts';
@@ -55,7 +56,26 @@ function appFile(source: Source, facts: VueFacts, uses: AppUse[]): string {
   return `${header}\n${body.join('\n\n')}\n`;
 }
 
-/** `components/<Name>.tsx` for each component, of two with one name the first, and `components/app.ts`. */
+/** The file of one call: a composable as a React hook, any other function passed on. */
+function callFile(source: Source, { exported, from, kind }: VueFacts['calls'][number]): string {
+  const isHook = kind === 'hook';
+  const lines = [
+    `// Compiled from \`${exported}\` of ${source.name} ${source.version}.`,
+    ...(isHook
+      ? [importOf({ exported, from }, 'Own'), "import { onHook } from 'kitvas-vue';"]
+      : []),
+    "import './app';",
+    '',
+    isHook ? `export const ${exported} = onHook(Own);` : `export { ${exported} } from '${from}';`,
+    '',
+  ];
+  return lines.join('\n');
+}
+
+/**
+ * `components/<Name>.tsx` for each component, of two with one name the first, `components/<name>.ts`
+ * for each call whose name none of them has, and `components/app.ts`.
+ */
 export function vueFiles(
   source: Source,
   facts: VueFacts,
@@ -83,6 +103,14 @@ export function vueFiles(
       '',
     ];
     files.set(path, lines.join('\n'));
+  }
+  // An import has no file ending, and some systems read `Tip` and `tip` as one name.
+  const taken = new Set(['app', ...facts.components.map((one) => kitName(one.name).toLowerCase())]);
+  for (const call of facts.calls) {
+    const name = call.exported.toLowerCase();
+    if (taken.has(name)) continue;
+    taken.add(name);
+    files.set(`components/${call.exported}.ts`, callFile(source, call));
   }
   files.set('components/app.ts', appFile(source, facts, uses));
   return Array.from(files, ([path, text]) => ({ path, text }));

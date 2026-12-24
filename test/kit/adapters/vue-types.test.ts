@@ -160,6 +160,29 @@ const project = tempProject(['vue'], {
     'export const wrong = <Drawer onUpdateVisible={(value: string) => value} />;',
     '',
   ].join('\n'),
+  'kit/calls.ts': [
+    "import { onHook } from 'kitvas-vue';",
+    "import { ref } from 'vue';",
+    '',
+    'const own = (first: string) => ({ last: ref(first), add: (text: string) => text.length });',
+    'const pick = <T,>(items: T[]) => ({ picked: ref(items[0]), all: () => items });',
+    'export const useCalls = onHook(own);',
+    'export const useWidth = onHook(() => ref(390));',
+    'export const usePick = onHook(pick);',
+    '',
+  ].join('\n'),
+  'calls/src/tsx/index.tsx': [
+    "import { useCalls, usePick, useWidth } from '@kit';",
+    '',
+    'export function useRight(): string {',
+    "  const { last, add } = useCalls('a');",
+    '  return last.trim() + add(last).toFixed() + useWidth().toFixed();',
+    '}',
+    "export const useItems = (): string[] => usePick(['a']).all();",
+    'export const useWrong = () => useCalls(1);',
+    "export const useWrongToo = () => useCalls('a').last.value;",
+    '',
+  ].join('\n'),
   'work/src/tsx/index.tsx': [
     "import { Plate } from '@kit';",
     '',
@@ -300,6 +323,23 @@ test('a listener and a slot that is handed data take the type a person gives tha
     [
       ['src/tsx/index.tsx', 7],
       ['src/tsx/index.tsx', 8],
+    ],
+  );
+});
+
+test('a composable has its own parameters and gives its refs as their values', async () => {
+  const workingDir = join(project, 'calls');
+  const messages = await createTscChecker({ roots: [PLUGIN_ROOT] }).check({
+    workingDir,
+    entry: join(workingDir, 'src', 'tsx', 'index.tsx'),
+    kitEntry: join(project, 'kit', 'calls.ts'),
+    project,
+  });
+  assert.deepEqual(
+    messages.map((message) => [message.file, message.line]),
+    [
+      ['src/tsx/index.tsx', 8],
+      ['src/tsx/index.tsx', 9],
     ],
   );
 });

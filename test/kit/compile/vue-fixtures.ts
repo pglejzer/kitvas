@@ -2,7 +2,12 @@
 // reads its component files as the types say, and Vue's own render of the examples. The package is the
 // invented one of `fixtures.ts`.
 
-import type { DescribedComponent, VueFacts, VueWords } from '../../../src/compile/index.ts';
+import type {
+  Described,
+  DescribedComponent,
+  VueFacts,
+  VueWords,
+} from '../../../src/compile/index.ts';
 import type {
   KitCompiler,
   PackageFacts,
@@ -29,6 +34,7 @@ export const factsOf = (
     events: [],
   })),
   plugins: [],
+  calls: [],
   skipped: [{ name: 'Mixin', why: 'no render' }],
 });
 
@@ -50,10 +56,14 @@ export const filePiece = (
   ...extra,
 });
 
-/** A compiler for which the package is Vue's, says `words` and the kit's component files are `components`. */
+/**
+ * A compiler for which the package is Vue's, says `words` and the kit's component files are
+ * `components`, with what else their types say in `read`.
+ */
 export const vueCompiler = (
   components: DescribedComponent[],
   words: VueWords = {},
+  read: Partial<Described> = {},
 ): KitCompiler => ({
   ...fakeCompiler(),
   describe: () =>
@@ -67,6 +77,7 @@ export const vueCompiler = (
       skipped: [],
       missing: [],
       providers: [],
+      ...read,
     }),
   vue: () => ({
     source: { name: PACKAGE, version: VERSION },

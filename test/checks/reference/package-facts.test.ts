@@ -37,6 +37,7 @@ const ANSWER = {
     },
   ],
   plugins: [{ from: 'tiny', exported: 'createTiny', make: true }],
+  calls: [{ from: 'tiny', exported: 'useTiny', kind: 'hook' }],
   skipped: [{ name: 'broken', why: 'no options' }],
 };
 

@@ -1,6 +1,6 @@
-// What a Vue package's modules offer: its components with their props and plain defaults, and the
-// plugins an application must install. It runs in the check's offline page; nothing of `vue` is
-// imported here, the real one comes in as the last module of the list.
+// What a Vue package's modules offer: its components with their props and plain defaults, the
+// plugins an application must install, and what a person calls. It runs in the check's offline page;
+// nothing of `vue` is imported here, the real one comes in as the last module of the list.
 
 import type { createApp } from 'vue';
 import type { VueFacts } from '../../src/compile/index.ts';
@@ -168,12 +168,12 @@ function componentOf(
 
 /**
  * One install into a new application of the page's Vue: whether it gave the application more than
- * components and directives, and the other plugins it installed.
+ * components and directives, the other plugins it installed, and what it set as global properties.
  */
 function installOf(
   plugin: unknown,
   create: typeof createApp,
-): { needed: boolean; used: Set<unknown> } {
+): { needed: boolean; used: Set<unknown>; globals: unknown[] } {
   const app = create({});
   const use = app.use.bind(app);
   const used = new Set<unknown>();
@@ -191,7 +191,7 @@ function installOf(
     Reflect.ownKeys(provides).length > 0 ||
     mixins.length > 0 ||
     Reflect.ownKeys(config.globalProperties).length > 0;
-  return { needed, used };
+  return { needed, used, globals: Object.values(config.globalProperties) };
 }
 
 /** The plugin an export is, or makes when called with nothing; undefined when it is neither. */
@@ -200,6 +200,20 @@ function pluginOf(name: string, value: unknown): { plugin: unknown; make: boolea
   if (typeof value !== 'function' || !/^(create|make)/.test(name)) return undefined;
   const made: unknown = value();
   return typeof fieldsOf(made)?.install === 'function' ? { plugin: made, make: true } : undefined;
+}
+
+/** The functions a person calls, each once, under the first name it is exported by. */
+function callsOf(
+  functions: { from: string; exported: string; value: unknown }[],
+  globals: ReadonlySet<unknown>,
+): VueFacts['calls'] {
+  const met = new Set<unknown>();
+  return functions.flatMap(({ from, exported, value }) => {
+    const isHook = /^use[A-Z]/.test(exported);
+    if (met.has(value) || met.has(exported) || !(isHook || globals.has(value))) return [];
+    met.add(value).add(exported);
+    return [{ from, exported, kind: isHook ? ('hook' as const) : ('function' as const) }];
+  });
 }
 
 export function factsOf(modules: Module[]): VueFacts {
@@ -211,6 +225,8 @@ export function factsOf(modules: Module[]): VueFacts {
   const names = new Set<string>();
   const counted = new Set<unknown>();
   const tried = new Set<unknown>();
+  const functions: { from: string; exported: string; value: unknown }[] = [];
+  const globals = new Set<unknown>();
 
   for (const { from, exports } of modules) {
     if (from === 'vue') continue;
@@ -220,7 +236,12 @@ export function factsOf(modules: Module[]): VueFacts {
     );
     for (const [exportName, value] of entries) {
       if (exportName.startsWith('_') || ofVue.has(value)) continue;
-      if (isComponent(exportName, value) && !counted.has(value)) {
+      const isOne = isComponent(exportName, value);
+      // A default export has no name to be called by.
+      if (typeof value === 'function' && !isOne && exportName !== 'default') {
+        functions.push({ from, exported: exportName, value });
+      }
+      if (isOne && !counted.has(value)) {
         const name = nameOf(exportName, value);
         if (name === '') {
           skipped.push({ name: exportName, why: 'it has no name' });
@@ -240,8 +261,11 @@ export function factsOf(modules: Module[]): VueFacts {
       try {
         const found = pluginOf(String(own), value);
         if (found === undefined) continue;
-        const { needed, used } = installOf(found.plugin, vue.createApp as typeof createApp);
-        if (needed) plugins.push({ from, exported: exportName, ...found, used });
+        const install = installOf(found.plugin, vue.createApp as typeof createApp);
+        for (const one of install.globals) globals.add(one);
+        if (install.needed) {
+          plugins.push({ from, exported: exportName, ...found, used: install.used });
+        }
       } catch (error) {
         const text = error instanceof Error ? error.message : String(error);
         skipped.push({ name: exportName, why: text.split('\n')[0]?.trim() ?? '' });
@@ -254,6 +278,7 @@ export function factsOf(modules: Module[]): VueFacts {
     plugins: plugins
       .filter((one) => !plugins.some((outer) => outer !== one && outer.used.has(one.plugin)))
       .map(({ from, exported, make }) => ({ from, exported, make })),
+    calls: callsOf(functions, globals),
     skipped,
   };
 }

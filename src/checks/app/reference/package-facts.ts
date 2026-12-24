@@ -26,6 +26,13 @@ const FactsSchema = z.strictObject({
     }),
   ),
   plugins: z.array(z.strictObject({ from: z.string(), exported: z.string(), make: z.boolean() })),
+  calls: z.array(
+    z.strictObject({
+      from: z.string(),
+      exported: z.string(),
+      kind: z.enum(['hook', 'function']),
+    }),
+  ),
   skipped: z.array(z.strictObject({ name: z.string(), why: z.string() })),
 });
 

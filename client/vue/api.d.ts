@@ -9,7 +9,7 @@ import type {
   ReactNode,
   RefAttributes,
 } from 'react';
-import type { InputHTMLAttributes } from 'vue';
+import type { InputHTMLAttributes, Ref, ShallowUnwrapRef } from 'vue';
 
 /**
  * What a component gives: its props and slots. One made with options is a constructor, and may be
@@ -212,6 +212,21 @@ export type OnReact<C, Drawn = '*', Emitted extends string = never> = FunctionCo
 export declare function onReact<C, Drawn extends string = '*', Emitted extends string = never>(
   component: C,
 ): OnReact<C, Drawn, Emitted>;
+
+/** What a composable gives, as a template sees it: a ref is its value. */
+type Seen<T> =
+  T extends Ref<infer V>
+    ? V
+    : T extends (...args: never) => unknown
+      ? T
+      : T extends object
+        ? ShallowUnwrapRef<T>
+        : T;
+
+/** A composable as a React hook: it runs once, with the arguments of the first draw. */
+export declare function onHook<A extends unknown[], T>(
+  composable: (...args: A) => T,
+): (...args: A) => Seen<T>;
 
 /** The application of the page: what a package's own application is given. */
 export declare const app: { use(plugin: unknown, ...options: unknown[]): unknown };

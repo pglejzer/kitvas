@@ -16,6 +16,7 @@ import {
   compileDeps,
   drawnHtml,
   fakeCompiler,
+  KIT_FOLDER,
   KIT_ID,
   kitDir,
   kitText,
@@ -73,6 +74,7 @@ type WrittenKit = {
   source: { version: string; styles: string[] };
   runtime: { packages: { name: string; version: string }[]; styles: { imports: string[] } };
   components: Entry[];
+  helpers: unknown[];
 };
 
 const readKit = (project: string): WrittenKit =>
@@ -194,6 +196,74 @@ test('a second compile leaves every file as it was and writes no component file'
   );
   assert.deepEqual(removed, []);
   assert.deepEqual(report?.removed, []);
+});
+
+test('what a person calls is a helper of the kit, a second compile leaves it, and one no longer given leaves', async () => {
+  const project = packageProject();
+  const facts: VueFacts = {
+    ...factsOf(BOTH),
+    calls: [
+      { from: PACKAGE, exported: 'useToast', kind: 'hook' },
+      { from: PACKAGE, exported: 'showNote', kind: 'function' },
+      { from: PACKAGE, exported: 'askFirst', kind: 'function' },
+      // Its name is a component's.
+      { from: PACKAGE, exported: 'chip', kind: 'function' },
+    ],
+  };
+  const words = { showNote: { description: 'Shows a note for a while.', props: {} } };
+  const read = {
+    helpers: [
+      {
+        name: 'useToast',
+        import: { from: `${KIT_FOLDER}/components/useToast`, name: 'useToast' },
+        kind: 'hook' as const,
+        description: 'use toast',
+      },
+    ],
+    skipped: [
+      { name: 'askFirst', why: 'not a component' },
+      { name: 'other', why: 'not a component' },
+    ],
+  };
+  const compiler = vueCompiler(
+    BOTH.map((name) => filePiece(name)),
+    words,
+    read,
+  );
+  const deps = vueDeps(project, BOTH, { facts, extra: { compiler } });
+  const report = await compileVueKit(deps, KIT_ID, undefined);
+
+  const helper = (name: string, kind: string, description: string) => ({
+    name,
+    import: { from: `components/${name}`, name },
+    kind,
+    description,
+  });
+  assert.deepEqual(readKit(project).helpers, [
+    helper('useToast', 'hook', 'use toast'),
+    helper('showNote', 'function', 'Shows a note for a while.'),
+    helper('askFirst', 'function', 'ask first'),
+  ]);
+  assert.deepEqual(report?.skipped, [
+    { name: 'other', why: 'not a component' },
+    { name: 'Mixin', why: 'no render' },
+  ]);
+  assert.match(
+    kitText(project, 'generated/kit.ts'),
+    /^export \{ showNote \} from "\.\.\/components\/showNote";$/m,
+  );
+  assert.deepEqual(loadKit(layeredStore(project), KIT_ID).issues, []);
+
+  const before = filesOf(project);
+  await compileVueKit(deps, KIT_ID, undefined);
+  assert.deepEqual(filesOf(project), before);
+
+  await compileVueKit(vueDeps(project, BOTH), KIT_ID, undefined);
+  assert.deepEqual(readKit(project).helpers, []);
+  assert.deepEqual(
+    ['useToast', 'showNote', 'askFirst'].filter((name) => has(project, `components/${name}.ts`)),
+    [],
+  );
 });
 
 test('a component the package no longer gives leaves with its file, its entry and its original', async () => {

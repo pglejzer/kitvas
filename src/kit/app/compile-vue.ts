@@ -8,6 +8,7 @@ import {
   type Described,
   type DescribedComponent,
   type DescribedExample,
+  inWords,
   type VueFacts,
   type VueWords,
   vueFiles,
@@ -107,6 +108,31 @@ function offeredBy(files: { path: string; text: string }[], facts: VueFacts): Of
 }
 
 /**
+ * The functions of the package that have a file, as helpers of the kit. A hook is one by its name; a
+ * plain function the types tell from no other.
+ */
+function functionsOf(
+  files: { path: string; text: string }[],
+  { facts, words }: VuePackage,
+): Described['helpers'] {
+  return facts.calls
+    .filter(
+      ({ exported: name, kind }) =>
+        kind === 'function' &&
+        files.some(
+          ({ path, text }) =>
+            path === `components/${name}.ts` && text.startsWith(`${COMPILED_LINE} \`${name}\` of `),
+        ),
+    )
+    .map(({ exported: name }) => ({
+      name,
+      import: { from: `components/${name}`, name },
+      kind: 'function',
+      description: words[name]?.description || inWords(name),
+    }));
+}
+
+/**
  * Writes the component files of the package into the kit, but none a person or an agent wrote (one
  * without the compiled line), and removes, in a whole compile, each compiled one the package no
  * longer gives. Answers the names removed.
@@ -184,14 +210,15 @@ function described(
 /**
  * The description of the kit's component files as the package's own: imports from the kit, a
  * prop's plain default from the package when the types name none, in the examples too where the
- * types require the prop, and no provider, as what an application gives the package stands in the
- * files.
+ * types require the prop, the package's `functions` among the helpers, and no provider, as what an
+ * application gives the package stands in the files.
  */
 function asPackage(
   read: Described,
   { source, facts, words }: VuePackage,
   styles: string[],
   offered: Offered,
+  functions: Described['helpers'],
   kitFolder: string,
 ): Described {
   const inKit = <T extends { from: string }>(one: T): T => ({
@@ -216,9 +243,12 @@ function asPackage(
       }))
       .map(withDefaultsWritten)
       .map((one) => described(one, words[one.name])),
-    helpers: read.helpers.map((one) => ({ ...one, import: inKit(one.import) })),
+    helpers: [...read.helpers.map((one) => ({ ...one, import: inKit(one.import) })), ...functions],
     styles,
-    skipped: [...read.skipped, ...facts.skipped],
+    skipped: [
+      ...read.skipped.filter((one) => !functions.some(({ name }) => name === one.name)),
+      ...facts.skipped,
+    ],
     providers: [],
   };
 }
@@ -384,7 +414,7 @@ export async function compileVueKit(
     { ...deps, root: () => Promise.resolve(root) },
     { ...files, project, workspace },
     { type: 'npm', package: name, version },
-    asPackage(types, pkg, imported ? [] : pkg.styles, offered, kitFolder),
+    asPackage(types, pkg, imported ? [] : pkg.styles, offered, functionsOf(own, pkg), kitFolder),
     names,
     persons,
   );

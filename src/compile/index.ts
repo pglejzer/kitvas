@@ -43,6 +43,7 @@ export {
   shownIn,
   unmarkedCandidates,
 } from './domain/front/react/trial/verdicts.ts';
+export { inWords } from './domain/front/react/words.ts';
 // What is read of a Vue package without running it, and the text of its kit's files.
 export type { VueFacts } from './domain/front/vue/facts.ts';
 export { type AppUse, vueFiles } from './domain/front/vue/files.ts';

@@ -4,6 +4,8 @@
 const uses: unknown[][] = [];
 
 export const onReact = <C>(component: C): C => component;
+/** A composable stays Vue's own too. */
+export { onReact as onHook };
 
 export const app: { use(...use: unknown[]): unknown } = {
   use(...use) {
