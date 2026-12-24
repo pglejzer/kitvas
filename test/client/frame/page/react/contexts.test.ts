@@ -20,7 +20,8 @@ const TEST_MS = 120_000;
  * head, `Quiet` nothing, `Words` text alone, `Folded` a hidden element, `Late` a hidden element and
  * then a shown one, `Teller` and `Bulletin` a live region, empty with no children. `Tray` reads the
  * shelf and draws without one, `Tag` draws a `Swatch`, and `Dab`, exported as `Daub` too, reads the
- * tint.
+ * tint. `Slab`, exported as `Slate` too, is a box with a size of its own, and `Frame` draws words
+ * before what it holds.
  */
 const PARTS = [
   '',
@@ -114,6 +115,16 @@ const PARTS = [
   '',
   'export { Dab, Dab as Daub };',
   '',
+  'function Slab({ children }: Holds) {',
+  "  return createElement('div', { style: { padding: 8 } }, children);",
+  '}',
+  '',
+  'export { Slab, Slab as Slate };',
+  '',
+  'export function Frame({ children }: Holds) {',
+  "  return createElement('div', null, 'Framed', children);",
+  '}',
+  '',
 ].join('\n');
 
 const look = partsPage(PARTS, [
@@ -164,6 +175,15 @@ const look = partsPage(PARTS, [
     { code: '<Swatch />\n<Tag />', imports: ['Swatch', 'Tag'] },
   ),
   part('Dab', { code: '<Dab />', imports: ['Dab'] }),
+  part(
+    'Slab',
+    { code: '<Slab />', imports: ['Slab'] },
+    { code: '<Slab><svg width="16" height="16" /></Slab>', imports: ['Slab'] },
+    { code: '<Slab><button type="button" /></Slab>', imports: ['Slab'] },
+    { code: '<Slab>Said</Slab>', imports: ['Slab'] },
+    { code: '<Slab><span hidden>Kept</span></Slab>', imports: ['Slab'] },
+  ),
+  part('Frame', { code: '<Frame><Slab /></Frame>', imports: ['Frame', 'Slab'] }),
 ]);
 
 /** What the page read of React's contexts alone. */
@@ -330,6 +350,26 @@ test('a kit component whose first element is a live region that shows nothing is
   assert.deepEqual((await look('Teller.3'))?.silent, []);
   assert.deepEqual((await look('Bulletin.2'))?.silent, []);
   assert.deepEqual((await look('Folded.1'))?.silent, []);
+});
+
+test('a kit component in layout that shows no text, no graphic and no control is blank, whatever its holder shows', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const slab = await look('Slab.1');
+  if (slab === undefined) return t.skip(NO_BROWSER);
+  // One function under two names is blank under both.
+  assert.deepEqual([...slab.blank].sort(), ['Slab', 'Slate']);
+  // A graphic, a button with no words, and words; hidden words show nothing.
+  assert.deepEqual((await look('Slab.2'))?.blank, []);
+  assert.deepEqual((await look('Slab.3'))?.blank, []);
+  assert.deepEqual((await look('Slab.4'))?.blank, []);
+  assert.deepEqual([...((await look('Slab.5'))?.blank ?? [])].sort(), ['Slab', 'Slate']);
+  // The words are the frame's.
+  assert.deepEqual([...((await look('Frame.1'))?.blank ?? [])].sort(), ['Slab', 'Slate']);
+  // An empty live region is blank too; text alone, and nothing in layout, are not.
+  assert.deepEqual((await look('Teller.1'))?.blank, ['Teller']);
+  assert.deepEqual((await look('Words.1'))?.blank, []);
+  assert.deepEqual((await look('Folded.1'))?.blank, []);
 });
 
 test("a kit component's role is the role attribute of its first element in layout, for the names whose first element has one", {

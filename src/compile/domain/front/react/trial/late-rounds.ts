@@ -1,9 +1,9 @@
 // The late rounds of the trial: after the end rounds, an open part in SVG, in a parent that has
-// data or in a parent's own prop, and a component given functions; then a component kept with no box,
-// given what it does not require; last of all, a component that drew only the words it was given,
-// holding an element.
+// data or in a parent's own prop, and a component given functions; then a component kept with no box
+// or an empty one, given what it does not require; last of all, a component that drew only the words
+// it was given, holding an element.
 
-import type { DescribedComponent } from '../../../described.ts';
+import type { DescribedComponent, DescribedExample } from '../../../described.ts';
 import { bareLevel, outsideInteractive, wrapped, wrappedIn, wrappersOf } from './chains.ts';
 import { heldIn } from './elements.ts';
 import { missedBy, siblingsOf } from './first-phase.ts';
@@ -24,7 +24,7 @@ import {
   withSamples,
   withValue,
 } from './variants.ts';
-import { chosenVariants, hasBox, openOf, settled, shownClean } from './verdicts.ts';
+import { chosenVariants, hasFilledBox, openOf, settled, shownClean } from './verdicts.ts';
 
 /** Every number a late try writes, one a person can see: twice it fits in the 300 by 150 an `svg` with no size has. */
 const SIZE = 50;
@@ -169,13 +169,26 @@ export function partRound(
   return round;
 }
 
+/** `alone` of `c` with the attributes of its `content`; null when it has none. */
+function withContent(c: DescribedComponent, alone: DescribedExample): DescribedExample | null {
+  if (c.content === undefined) return null;
+  const { attrs, imports } = c.content;
+  return {
+    ...alone,
+    code: withAttrs(c.name, alone.code, attrs),
+    imports: [...new Set([...alone.imports, ...imports])],
+  };
+}
+
 /**
  * The round after `partRound`: each component with a kept example, none of whose clean drawings
- * shows it in a box, with what it does not require (`fullerForms`, then its `full` with its flags
- * on too), then with a button in place of its words, which its styles may hide, then in the chain
- * its example stands in, else its name chain: as the part its parent chooses (`withChoice`), then
- * the same forms. `chosenVariants` keeps the first that shows a box, else the example it had. Not covered: a bare element between the wrappers of that
- * chain, which is left out.
+ * shows it in a box with something in it: with what it may show alone (`content`), then so in its
+ * chain, then with what it does not require (`fullerForms`, then its `full` with its flags on too),
+ * then with a button in place of its words, which its styles may hide, then in the chain its example
+ * stands in, else its name chain: as the part its parent chooses (`withChoice`), then those fuller
+ * forms. `chosenVariants` keeps the first with something in its box, else the first with a box, else
+ * the example it had. Not covered: a bare element between the wrappers of that chain, which is left
+ * out.
  */
 export function boxRound(
   components: DescribedComponent[],
@@ -188,7 +201,7 @@ export function boxRound(
     const kept = kit.chosen.get(c.name);
     const tried = trial.get(c.name) ?? [];
     if (kept === undefined || c.alone === null) continue;
-    if (tried.some((t) => shownClean(t.drawing) && hasBox(t.drawing, c.name))) continue;
+    if (tried.some((t) => shownClean(t.drawing) && hasFilledBox(t.drawing, c.name))) continue;
     const family = kept.chain.length > 0 ? kit.of(kept.chain) : kit.shapeOf(c).family;
     const chain = family.map(withOwnFlags);
     const forms = fullerForms(c, c.alone, chain);
@@ -198,7 +211,9 @@ export function boxRound(
     }
     const button = withButton(c);
     const chosen = withChoice(family, c, c.alone);
+    const shown = withContent(c, c.alone);
     const variants = untried(tried, [
+      ...(shown === null ? [] : [{ example: shown, chain: [] }, wrapped(chain, shown)]),
       ...forms.filter((one) => one.chain.length === 0),
       ...(button === null ? [] : [{ example: button, chain: [] }]),
       ...(chosen === null ? [] : [chosen]),

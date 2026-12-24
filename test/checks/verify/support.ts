@@ -255,6 +255,7 @@ export const report = (over: Partial<InspectReport> = {}): InspectReport => ({
   contexts: { missing: [], misses: {}, provides: {}, rendered: {} },
   hosts: {},
   silent: [],
+  blank: [],
   roles: {},
   effects: {},
   expands: false,

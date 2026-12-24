@@ -28,10 +28,15 @@ export const renderedOf = (drawing: Drawing, name: string): string | undefined =
 
 /**
  * `name` shows in a box: the page shows something, and its mark is in layout or something React made
- * of it is. A class may land on an element out of layout, and one in layout may have no size.
+ * of it is. A class may land on an element out of layout, and one in layout may have no size. The
+ * box may be empty.
  */
-export const hasBox = (drawing: Drawing, name: string): boolean =>
+const hasBox = (drawing: Drawing, name: string): boolean =>
   drawing.content && (drawing.drawn.includes(name) || renderedOf(drawing, name) !== undefined);
+
+/** `name` shows in a box with a text, a graphic or a control in it. */
+export const hasFilledBox = (drawing: Drawing, name: string): boolean =>
+  hasBox(drawing, name) && !drawing.blank.includes(name);
 
 /**
  * One of the variants of `name` showed clean with something React made of it in layout: with no mark
@@ -132,8 +137,9 @@ const shownOn = (drawing: Drawing): string =>
 
 /**
  * Each component's first variant that drew, shown and clean, one of `modelRound` that drew a box
- * before any other, as the box of a closed one may be its trigger's, then one with a box before one
- * with none, as a mark may land by class on an empty element; when React made only text of the
+ * before any other, as the box of a closed one may be its trigger's, then one with something in its
+ * box, then one with an empty box before one with none, as a mark may land by class on an element
+ * out of layout; when React made only text of the
  * component there, its first one with an element of it in layout, if any. A variant that asks for the render
  * (`renders`) drew only where React rendered something of the component, or mounted it (a key in
  * `rendered`, with nothing of its own in layout: what holds it may draw the item from a hidden copy)
@@ -198,6 +204,7 @@ export function chosenVariants(
     const best =
       models.find((t) => t.drawing.drawn.includes(c.name)) ??
       models.find((t) => renderedOf(t.drawing, c.name) !== undefined) ??
+      all.find((t) => hasFilledBox(t.drawing, c.name)) ??
       all.find((t) => hasBox(t.drawing, c.name)) ??
       first;
     const element =

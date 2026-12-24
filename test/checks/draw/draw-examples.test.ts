@@ -119,6 +119,7 @@ test('each page is read as a drawing: errors, failed requests, shown, tags by na
       rendered: {},
       hosts: {},
       silent: [],
+      blank: [],
       roles: {},
       effects: {},
       expands: false,
@@ -147,6 +148,7 @@ test('each page is read as a drawing: errors, failed requests, shown, tags by na
       rendered: {},
       hosts: {},
       silent: [],
+      blank: [],
       roles: {},
       effects: {},
       expands: false,
@@ -261,6 +263,7 @@ test('what the page tells of each component reaches the drawing, the marks with 
       },
       hosts: { Button: ['button', 'svg'], Icon: ['svg'] },
       silent: ['Icon'],
+      blank: ['Button', 'Icon'],
       roles: { Button: 'dialog' },
       effects: { Button: ['listens:resize'] },
       expands: true,
@@ -272,6 +275,7 @@ test('what the page tells of each component reaches the drawing, the marks with 
   assert.deepEqual(one?.rendered, { Button: 'button', Icon: '' });
   assert.deepEqual(one?.hosts, { Button: ['button', 'svg'], Icon: ['svg'] });
   assert.deepEqual(one?.silent, ['Icon']);
+  assert.deepEqual(one?.blank, ['Button', 'Icon']);
   assert.deepEqual(one?.roles, { Button: 'dialog' });
   assert.deepEqual(one?.effects, { Button: ['listens:resize'] });
   assert.equal(one?.expands, true);
@@ -380,6 +384,7 @@ test('a clean page is clean; only the keys asked for are opened', async () => {
       rendered: {},
       hosts: {},
       silent: [],
+      blank: [],
       roles: {},
       effects: {},
       expands: false,
@@ -528,6 +533,7 @@ test('an example the catalog left out because it does not parse is not shown, it
       rendered: {},
       hosts: {},
       silent: [],
+      blank: [],
       roles: {},
       effects: {},
       expands: false,

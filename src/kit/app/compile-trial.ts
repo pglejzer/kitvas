@@ -91,6 +91,7 @@ const MISSED: Drawing = {
   rendered: {},
   hosts: {},
   silent: [],
+  blank: [],
   roles: {},
   effects: {},
   expands: false,
@@ -406,7 +407,7 @@ export async function trialKit(
     }
     // Once no round is left, the end rounds: the last variants of what is still open, then the
     // family drawn whole for what is still mounted and empty, the places left for a part, twice, and
-    // more props for what is kept with no box.
+    // more props for what is kept with no box, or with an empty one.
     for (const last of [endRound, wholeFamily, partRound, partRound, boxRound]) {
       const ending = taken(last(components, trial, unmarked));
       if (ending.size > 0) await play(ending);

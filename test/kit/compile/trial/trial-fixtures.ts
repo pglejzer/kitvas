@@ -181,6 +181,7 @@ export function drawing(
             rendered: {},
             hosts: {},
             silent: [],
+            blank: [],
             roles: {},
             effects: {},
             expands: false,

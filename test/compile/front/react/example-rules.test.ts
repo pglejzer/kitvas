@@ -237,6 +237,75 @@ test('full: an optional render prop is written as a function that returns its no
   );
 });
 
+test('full: an optional prop that takes an element is given one of its name, before a literal of another branch; one an empty object fits too, and React’s own, are not', () => {
+  const element = typeFacts({ element: true, takesElement: true, kinds: ['object'] });
+  const node = typeFacts({ node: true, takesElement: true, kinds: ['number', 'object', 'string'] });
+  const either = typeFacts({
+    takesElement: true,
+    kinds: ['object'],
+    members: [required('label', TEXT)],
+  });
+  const loose = typeFacts({ takesElement: true, takesEmpty: true, kinds: ['object'] });
+  const card = byName(
+    [
+      widget('Card', [
+        prop('header', { type: element }),
+        prop('subTitle', { type: node }),
+        prop('action', { type: either }),
+        prop('options', { type: loose }),
+        prop('content', { type: node, fromReact: true }),
+      ]),
+    ],
+    'Card',
+  );
+  assert.equal(card.alone?.code, '<Card />');
+  assert.equal(
+    card.full?.code,
+    '<Card header={<span key="header">header</span>} subTitle={<span key="sub title">sub title</span>} action={<span key="action">action</span>} />',
+  );
+});
+
+test('content: the attributes of what a component may show alone: its elements, render props and lists of objects or words, no value and no class', () => {
+  const list = (item: TypeFacts, beside: TypeFacts['kinds'] = []) =>
+    typeFacts({ kinds: ['array', ...beside], item });
+  const row = typeFacts({ kinds: ['object'], members: [required('title', TEXT)] });
+  const props = [
+    required('size', typeFacts({ kinds: ['number'] })),
+    prop('header', { type: typeFacts({ takesElement: true, kinds: ['object'] }) }),
+    callback('foot', 'node'),
+    prop('entries', { type: list(row) }),
+    prop('steps', { type: list(TEXT) }),
+    prop('marks', { type: list(typeFacts({ kinds: ['number'] })) }),
+    prop('openKeys', { type: list(typeFacts({ kinds: ['number', 'string'] })) }),
+    prop('innerClass', { type: list(TEXT, ['string']) }),
+    prop('caption', { type: TEXT }),
+    prop('max', { type: typeFacts({ kinds: ['number'] }) }),
+    prop('look', { type: row }),
+  ];
+  const card = byName([widget('Card', props)], 'Card');
+  assert.equal(
+    card.content?.attrs,
+    ' header={<span key="header">header</span>} foot={() => <span key="foot">foot</span>} entries={[{ title: "title" }]} steps={["steps"]}',
+  );
+  const plain = byName([widget('Bar', [prop('caption', { type: TEXT })])], 'Bar');
+  assert.equal(plain.content, undefined);
+});
+
+test('full: an item of a list is given the string of an optional member that takes a string or a function', () => {
+  const item = typeFacts({
+    kinds: ['object'],
+    members: [
+      prop('label', { type: typeFacts({ kinds: ['callable', 'string'] }) }),
+      prop('url', { type: TEXT }),
+    ],
+  });
+  const bar = byName(
+    [widget('Bar', [prop('entries', { type: typeFacts({ kinds: ['array'], item }) })])],
+    'Bar',
+  );
+  assert.equal(bar.full?.code, '<Bar entries={[{ label: "label", url: "url" }]} />');
+});
+
 test('full: an optional prop that a function of the module with no required argument makes is written as that call, with its import', () => {
   const makeSkin = maker('makeSkin', 'family:Skin', []);
   const surface = byName(

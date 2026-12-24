@@ -56,14 +56,24 @@ function readInner(): Record<string, string[]> {
 }
 
 /** What the catalog's context reader says of React's tree (`client/frame/page/react/contexts.ts`). */
-type ReactRead = InspectReport['contexts'] & Pick<InspectReport, 'hosts' | 'silent' | 'roles'>;
+type ReactRead = InspectReport['contexts'] &
+  Pick<InspectReport, 'hosts' | 'silent' | 'blank' | 'roles'>;
 
 /** Runs in the page: what the catalog's context reader saw; nothing on a page without it. */
 function readContexts(): ReactRead {
   const read = (globalThis as { __KITVAS_CONTEXTS__?: unknown }).__KITVAS_CONTEXTS__;
   return typeof read === 'function'
     ? (read as () => ReactRead)()
-    : { missing: [], misses: {}, provides: {}, rendered: {}, hosts: {}, silent: [], roles: {} };
+    : {
+        missing: [],
+        misses: {},
+        provides: {},
+        rendered: {},
+        hosts: {},
+        silent: [],
+        blank: [],
+        roles: {},
+      };
 }
 
 /** Runs in the page: what the catalog's effects reader noted; nothing on a page without it. */
@@ -315,6 +325,7 @@ export async function inspectPage(
     contexts: { missing: [], misses: {}, provides: {}, rendered: {} },
     hosts: {},
     silent: [],
+    blank: [],
     roles: {},
     effects: {},
     expands: false,
@@ -420,10 +431,11 @@ export async function inspectPage(
         report.tags = read.tags;
         report.marks = Object.keys(read.tags);
         report.inner = read.inner;
-        const { hosts, silent, roles, ...contexts } = read.react;
+        const { hosts, silent, blank, roles, ...contexts } = read.react;
         report.contexts = contexts;
         report.hosts = hosts;
         report.silent = silent;
+        report.blank = blank;
         report.roles = roles;
         report.effects = read.effects;
         report.expands = read.expands;

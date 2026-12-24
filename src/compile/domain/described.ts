@@ -62,8 +62,10 @@ export type DescribedComponent = {
   alone: DescribedExample | null;
   /** `<Name attrs />`: null when its `children` is required, or `alone` writes no content. */
   bare: DescribedExample | null;
-  /** `alone` with each optional render prop, each optional prop a same-module function makes (a hook only with no required argument), each optional array with its items (one, or one for each value of the item's first optional union of string literals), each optional object literal and each optional element of the page written, and the object such a function takes with its optional `default<X>` booleans on; null when that adds nothing. */
+  /** `alone` with each optional render prop, each optional prop that takes an element, each optional prop a same-module function makes (a hook only with no required argument), each optional array with its items (one, or one for each value of the item's first optional union of string literals), each optional object literal and each optional element of the page written, and the object such a function takes with its optional `default<X>` booleans on; null when that adds nothing. */
   full: DescribedExample | null;
+  /** The attributes `full` adds for what the component may show, each after a space, with the names they import: its optional render props, elements, and lists of objects or of words. No plain value, class or object. Omitted when none. */
+  content?: { attrs: string; imports: string[] };
   /** `opening` with the attributes `full` writes; null when there is no opening or `full` is null. */
   fullOpening: string | null;
   /** The component written from its types alone, with no value a function of the module makes, for the trial's last tries: first with its required props, then with the optional ones too (a second equal to the first is left out). Empty when none can be written; a callback's takers hand nothing on. */

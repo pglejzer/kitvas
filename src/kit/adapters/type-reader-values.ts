@@ -149,8 +149,8 @@ function tupleOf(
 
 /**
  * An optional member an example may write: a flag of an initial state, an array, a plain string, a
- * union of string literals or of string and number, or a function that returns a node or an element,
- * the last four never one of React's attributes.
+ * union that holds a string or holds only string literals and numbers, or a function that returns a
+ * node or an element, all but the flag never one of React's attributes.
  */
 function isWritable(reading: Reading, member: TsSymbol, raw: TsType): boolean {
   const { checker, ts } = reading;
@@ -163,9 +163,14 @@ function isWritable(reading: Reading, member: TsSymbol, raw: TsType): boolean {
     (part.flags & (StringLiteral | EnumLiteral)) === StringLiteral;
   // A function that returns a node or an element is a render prop, which code calls.
   if (draws(typeFacts(reading, raw))) return true;
-  const isText = (part: TsType): boolean =>
-    (part.flags & (ts.TypeFlags.String | ts.TypeFlags.Number)) !== 0;
-  if (type.isUnionType()) return branches(type).every((part) => isLiteral(part) || isText(part));
+  const is = (part: TsType, flag: number): boolean => (part.flags & flag) !== 0;
+  if (type.isUnionType()) {
+    const parts = branches(type);
+    return (
+      parts.some((part) => is(part, ts.TypeFlags.String)) ||
+      parts.every((part) => isLiteral(part) || is(part, ts.TypeFlags.Number))
+    );
+  }
   return type.id === reading.string.id || checker.isArrayType(type);
 }
 

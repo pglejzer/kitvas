@@ -50,7 +50,7 @@ const DRAWING_PAGE = `<!doctype html>
 <html><body><div id="root"></div><script>
 window.__READS__ = [];
 window.__KITVAS_CONTEXTS__ = () => ({
-  missing: window.__READS__, misses: {}, provides: {}, rendered: {}, hosts: {}, silent: [], roles: {},
+  missing: window.__READS__, misses: {}, provides: {}, rendered: {}, hosts: {}, silent: [], blank: [], roles: {},
 });
 window.__NOTES__ = ['listens:resize'];
 window.__KITVAS_EFFECTS__ = () => ({ Card: window.__NOTES__ });

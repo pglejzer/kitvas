@@ -8,9 +8,9 @@
 // reads: a page kept loaded calls it before each example it draws, while the ids stay.
 // `__KITVAS_CONTEXTS__()` walks the drawn tree from `#root` once: it lists each provider under the
 // nearest kit component above it, and for each kit component the first element of it in layout, the
-// tags of all its elements, and whether that first element is a live region that shows nothing, and
-// the `role` of that first element when it has one (`contexts.rendered`, `hosts`, `silent` and
-// `roles`).
+// tags of all its elements, whether what it has in layout shows nothing, and whether that first
+// element is a live region then, and the `role` of that first element when it has one
+// (`contexts.rendered`, `hosts`, `blank`, `silent` and `roles`).
 //
 // Vue's `provide` and `inject` are noted in the same lists, as the runtime that draws a Vue package
 // on React tells of them (`client/vue/instance/reads.ts`); the contexts that runtime makes for itself
@@ -36,6 +36,7 @@ export type ContextReads = {
   rendered: Record<string, string>;
   hosts: Record<string, string[]>;
   silent: string[];
+  blank: string[];
   roles: Record<string, string>;
 };
 
@@ -149,13 +150,17 @@ const boxed = (node: Element | Text): boolean =>
 const LIVE =
   '[aria-live="polite"], [aria-live="assertive"], [role="status"], [role="alert"], [role="log"]';
 
-/** A live region that shows neither a text nor a graphic. */
-function isSilent(element: Element): boolean {
-  if (!element.matches(LIVE)) return false;
-  if ([...element.querySelectorAll('svg, img, canvas, video')].some(boxed)) return false;
-  const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-  while (texts.nextNode() !== null) if (boxed(texts.currentNode as Text)) return false;
-  return true;
+/** What a person sees with no text in it: a graphic, a part of a drawing, a control. */
+const SEEN = 'svg, svg *, img, canvas, video, input, select, textarea, button, progress, meter';
+
+/** A text with a box, or an element that is or holds one, a graphic or a control. */
+function shows(node: Element | Text): boolean {
+  if (node instanceof Text) return boxed(node);
+  if (node.matches(SEEN) && boxed(node)) return true;
+  if ([...node.querySelectorAll(SEEN)].some(boxed)) return true;
+  const texts = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode() !== null) if (boxed(texts.currentNode as Text)) return true;
+  return false;
 }
 
 /** One walk of the drawn tree in document order: what it says of each kit component mounted in it, with what each missed. */
@@ -167,6 +172,8 @@ function readTree(): Omit<ContextReads, 'missing'> {
   const roles: Record<string, string> = {};
   /** Each kit name to its first element in layout. */
   const first = new Map<string, Element>();
+  /** The kit names with something of their own that `shows`. */
+  const seen = new Set<string>();
   const root = keptOn(document.getElementById('root'), '__reactContainer$');
   // The container keeps the first root fiber; the tree drawn now hangs from its root's `current`.
   // `above`: the kit components a fiber stands under, outermost first.
@@ -183,6 +190,10 @@ function readTree(): Omit<ContextReads, 'missing'> {
       if (!ids.includes(id)) provides[holder] = [...ids, id].sort((a, b) => a - b);
     }
     const node = at(fiber, 'stateNode');
+    const unseen = above.filter((name) => !seen.has(name));
+    if (unseen.length > 0 && (node instanceof Element || node instanceof Text) && shows(node)) {
+      for (const name of unseen) seen.add(name);
+    }
     if (node instanceof Element) {
       const tag = node.tagName.toLowerCase();
       const laid = rectsOf(node).length > 0;
@@ -209,7 +220,8 @@ function readTree(): Omit<ContextReads, 'missing'> {
       { fiber: at(fiber, 'child'), above: name === undefined ? above : [...above, name] },
     );
   }
-  const silent = [...first].filter(([, element]) => isSilent(element)).map(([name]) => name);
+  const blank = Object.keys(rendered).filter((name) => rendered[name] !== '' && !seen.has(name));
+  const silent = blank.filter((name) => first.get(name)?.matches(LIVE));
   // One function exported under two names is read under the last; the other names get the same
   // reads, but not `provides` (two holders for one provider would double the trial). Two different
   // functions that draw the same are not covered.
@@ -220,9 +232,10 @@ function readTree(): Omit<ContextReads, 'missing'> {
       if (name in misses) misses[alias] = misses[name] as number[];
       if (name in roles) roles[alias] = roles[name] as string;
       if (silent.includes(name)) silent.push(alias);
+      if (blank.includes(name)) blank.push(alias);
     }
   }
-  return { misses, provides, rendered, hosts, silent, roles };
+  return { misses, provides, rendered, hosts, silent, blank, roles };
 }
 
 const create = callable(react.createContext);

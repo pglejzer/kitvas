@@ -86,10 +86,12 @@ export type InspectReport = {
    */
   hosts: Record<string, string[]>;
   /**
-   * The kit names whose first element in layout is a live region (`aria-live`, or role `status`,
-   * `alert` or `log`) with no visible text and no graphic with a box.
+   * Of `blank`, the kit names whose first element in layout is a live region (`aria-live`, or role
+   * `status`, `alert` or `log`).
    */
   silent: string[];
+  /** The kit names with something in layout, none of which shows a text, a graphic or a control. */
+  blank: string[];
   /** Each kit name whose first element in layout has a `role` attribute to that role. */
   roles: Record<string, string>;
   /**

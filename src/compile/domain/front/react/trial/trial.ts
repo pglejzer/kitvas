@@ -45,8 +45,10 @@ export type Drawing = {
   rendered: Record<string, string>;
   /** Kit name to what it did to the page outside its own boxes. */
   effects: Record<string, string[]>;
-  /** The kit names whose first element in layout is a live region with no visible text. */
+  /** Of `blank`, the kit names whose first element in layout is a live region. */
   silent: string[];
+  /** The kit names with something in layout, none of which shows a text, a graphic or a control. */
+  blank: string[];
   /** Kit name to the `role` of its first element in layout, for the names whose first element has one. */
   roles: Record<string, string>;
   /** Kit name to the distinct tags of every host element made under it. */

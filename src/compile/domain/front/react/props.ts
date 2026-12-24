@@ -9,7 +9,9 @@ export function propType(type: TypeFacts): Pick<DescribedProp, 'type' | 'values'
   if (type.elementType) return { type: 'component' };
   if (type.node) return { type: 'node' };
   if (type.element) return { type: 'element' };
-  const { literals, kinds } = type;
+  const { literals, kinds, unknown, enumeration } = type;
+  // `any` fits a string and an object: its kinds do not say what it takes.
+  if (unknown && !enumeration) return { type: 'union' };
   if (literals.length > 0) {
     if (kinds.length === 0) return { type: 'enum', values: literals };
     if (kinds.every((kind) => kind === 'string' || kind === 'number')) {
@@ -21,6 +23,10 @@ export function propType(type: TypeFacts): Pick<DescribedProp, 'type' | 'values'
   if (kinds.length !== 1 || only === undefined || only === 'other') return { type: 'union' };
   return { type: only === 'callable' ? 'callback' : only };
 }
+
+/** It takes an element. One fits a plain object or a record too, which an empty object fits and a slot does not. */
+export const isSlot = ({ node, takesElement, takesEmpty }: TypeFacts): boolean =>
+  node || (takesElement && !takesEmpty);
 
 /** The kinds that do not say what a prop takes: which types, items, members or arguments. */
 const UNTOLD: DescribedProp['type'][] = ['array', 'callback', 'object', 'union'];

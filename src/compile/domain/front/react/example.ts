@@ -5,11 +5,12 @@
 import type { DescribedComponent, DescribedExample } from '../../described.ts';
 import type { ExportFacts, PropFacts, TypeFacts } from '../../type-facts.ts';
 import { holdsElement, nests } from './children.ts';
-import { propType } from './props.ts';
+import { isSlot, propType } from './props.ts';
 import {
   draws,
   firstValue,
   functionOf,
+  keyedSpan,
   listOf,
   literalOf,
   madeBy,
@@ -28,8 +29,9 @@ const isPlain = ({ literals, kinds, unknown }: TypeFacts): boolean =>
 
 /**
  * What an optional prop gets in the full example, never one of React's: a function that returns
- * its node or element (a render prop, which code calls; never an event handler), what its module
- * makes, an array of its items, what the page holds or a literal, or its plain string or number.
+ * its node or element (a render prop, which code calls; never an event handler), an element where
+ * it takes one, what its module makes, an array of its items, what the page holds or a literal, or
+ * its plain string or number.
  */
 function extraOf(
   prop: PropFacts,
@@ -40,12 +42,32 @@ function extraOf(
   const { name, type } = prop;
   if (prop.fromReact) return undefined;
   if (draws(type.returns)) return functionOf(prop, owner, takers, means);
+  if (isSlot(type)) return plain(keyedSpan(name));
   // An optional object holds its required members alone.
   const value =
     madeBy(prop, means) ?? listOf(prop, means) ?? literalOf(type, { ...means, full: false });
   if (value !== undefined) return value;
   const text = isPlain(type) ? firstValue(type.kinds, name) : undefined;
   return text === undefined ? undefined : plain(text);
+}
+
+/**
+ * An optional prop whose value a component may show: a node or an element, given or returned, or a
+ * list of objects or of words. A list that may hold numbers is a value or a set of keys, and one
+ * beside a plain string or number a value or a class. Not covered: a set of keys that are strings
+ * only.
+ */
+function isContent({ optional, type }: PropFacts): boolean {
+  if (!optional) return false;
+  if (draws(type.returns) || isSlot(type)) return true;
+  const { kinds, item } = type;
+  if (item === undefined || !kinds.includes('array')) return false;
+  if (kinds.includes('string') || kinds.includes('number')) return false;
+  return (
+    item.node ||
+    (item.kinds.some((kind) => kind === 'object' || kind === 'string') &&
+      !item.kinds.some((kind) => kind === 'number' || kind === 'boolean'))
+  );
 }
 
 /**
@@ -153,7 +175,8 @@ const asFunction = (prop: PropFacts): PropFacts =>
  * Its example holding no part; `<head>`, what wraps another example, where it holds an element
  * (its children a node, one that takes an element, or required); `<head />` where its children are
  * not required and its example writes content; `full`, `alone` with what `extraOf` adds for the
- * optional props its description has, null when that is nothing, and its `<head>`; `last`, the
+ * optional props its description has, null when that is nothing, and its `<head>`; `content`, those
+ * attributes of `isContent` alone, omitted when there are none; `last`, the
  * component written from its types alone, with no value a function of the module makes and its
  * render functions handing nothing on: with its required props, then with
  * the optional ones too (null ones left out, a second equal to the first left out); `called`,
@@ -166,7 +189,7 @@ export function piecesOf(
   takers: Takers,
 ): Pick<
   DescribedComponent,
-  'alone' | 'opening' | 'bare' | 'full' | 'fullOpening' | 'last' | 'called'
+  'alone' | 'opening' | 'bare' | 'full' | 'content' | 'fullOpening' | 'last' | 'called'
 > {
   const { name } = component;
   const alone = exampleOf(component, props, [], makers, takers);
@@ -174,7 +197,9 @@ export function piecesOf(
   const called = functions === null || functions.code === alone?.code ? {} : { called: functions };
   const head = headOf(name, props, makers, takers, false);
   const filled = exampleOf(component, props, [], makers, takers, true);
-  const fullHead = headOf(name, writable(component, props), makers, takers, true);
+  const own = writable(component, props);
+  const fullHead = headOf(name, own, makers, takers, true);
+  const shown = headOf(name, own.filter(isContent), makers, takers, true);
   const lastOf = (written: PropFacts[]): DescribedExample | null =>
     exampleOf(component, written, [], [], null, true);
   const required = lastOf(props.filter((p) => !p.optional));
@@ -193,6 +218,9 @@ export function piecesOf(
   return {
     alone,
     full: adds ? filled : null,
+    ...(shown === null || shown.text === name
+      ? {}
+      : { content: { attrs: shown.text.slice(name.length), imports: shown.imports } }),
     opening: wraps ? `<${head.text}>` : null,
     fullOpening: wraps && adds ? `<${fullHead.text}>` : null,
     bare: hasChildren || alone.code === bare ? null : { ...alone, code: bare },

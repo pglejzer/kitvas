@@ -66,6 +66,10 @@ export const firstValue = (kinds: TypeKind[], name: string): string | undefined 
 /** An element holding the name in words. */
 const spanOf = (name: string): string => `<span>${inWords(name)}</span>`;
 
+/** That element with a key, as the full example writes it: a component may put it in a list. */
+export const keyedSpan = (name: string): string =>
+  `<span key="${inWords(name)}">${inWords(name)}</span>`;
+
 /** An expression with the names of the package it uses. */
 export type Written = { code: string; imports: string[] };
 
@@ -89,14 +93,11 @@ export const draws = (returns: TypeFacts['returns']): returns is 'node' | 'eleme
 
 /**
  * What a callback returns: its name in a span for a node or an element, with a key in the full
- * example, as a list may call it for each item; else by its kinds, else the object it gives.
+ * example; else by its kinds, else the object it gives.
  */
 function returned(facts: PropFacts, means: Means): Written {
   const { returns, result } = facts.type;
-  if (draws(returns)) {
-    const words = inWords(facts.name);
-    return plain(means.full ? `<span key="${words}">${words}</span>` : spanOf(facts.name));
-  }
+  if (draws(returns)) return plain((means.full ? keyedSpan : spanOf)(facts.name));
   const value = firstValue(returns, facts.name);
   if (value !== undefined) return plain(value);
   if (!returns.includes('object')) return plain('{}');

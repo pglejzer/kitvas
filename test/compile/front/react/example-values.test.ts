@@ -536,14 +536,13 @@ test("page: a required element of the page, a ref to one and its window are the 
   );
 });
 
-test('full: an optional string or number no other rule fills is written by its kind; an enum, a node and an unknown one are not', () => {
+test('full: an optional string or number no other rule fills is written by its kind; an enum and an unknown one are not', () => {
   const amount = byName(
     [
       widget('Amount', [
         optional('value', typeFacts({ kinds: ['number', 'string'] })),
         optional('unit', TEXT),
         optional('tone', typeFacts({ literals: ['calm', 'loud'] })),
-        optional('icon', NODE),
         optional('extra', typeFacts({ unknown: true, kinds: ['string'] })),
         optional('title', TEXT, { fromReact: true }),
       ]),

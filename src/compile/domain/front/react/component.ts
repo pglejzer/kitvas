@@ -3,7 +3,7 @@
 
 import type { DescribedComponent, DescribedProp } from '../../described.ts';
 import type { DocTag, ExportFacts, PropFacts } from '../../type-facts.ts';
-import { describeProp, propType } from './props.ts';
+import { describeProp, isSlot, propType } from './props.ts';
 import { inWords, summaryOf } from './words.ts';
 
 export type Entry = {
@@ -159,9 +159,8 @@ export function describeComponent(entry: Entry, styleProps: string[]): Described
     .flat()
     .filter((p) => p === polymorphicProp(facts) && !props.some((q) => q.name === p.name))
     .map((p): DescribedProp => describeProp({ ...p, optional: true }));
-  // An element fits a plain object or a record too, which an empty object fits and a slot does not.
   const slots = typed
-    .filter(({ type }) => type.node || (type.takesElement && !type.takesEmpty))
+    .filter(({ type }) => isSlot(type))
     .map((p) => p.name)
     .filter((name) => name !== 'children');
   const asButton = props.filter(

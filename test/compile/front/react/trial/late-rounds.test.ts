@@ -368,6 +368,71 @@ test('a component whose element has no size is tried once with what it does not 
   );
 });
 
+/** The mark of `name` has a box, and nothing is in it. */
+const blankOf = (name: string): Drawing => ({ ...boxOf(name), blank: [name] });
+
+// Failed while an empty box counted as shown: a card drawn with none of its props.
+test('a component whose box is blank is tried with what it does not require, and keeps the first form that shows something (Choice, Count)', () => {
+  const kit = [CHOICE, COUNT];
+  const trial = first(kit, { Choice: blankOf('Choice'), Count: blankOf('Count') });
+  const round = boxRound(kit, trial, NOTHING);
+  assert.deepEqual([...round.keys()], ['Choice', 'Count']);
+  // One form of the second still shows an empty box.
+  const active = '<Count active>Count</Count>';
+  const after = drawn(trial, round, (name, { example }) =>
+    example.code === '<Count value="value">Count</Count>' ? blankOf(name) : boxOf(name),
+  );
+  const kept = chosenExamples(kit, after, NOTHING);
+  assert.equal(kept.get('Choice')?.code, '<Choice options={["Options"]}>Choice</Choice>');
+  assert.equal(kept.get('Count')?.code, active);
+  assert.equal(boxRound(kit, after, NOTHING).size, 0);
+});
+
+// Failed while the full example came first: every number and class was written beside the content.
+test('a blank component is tried first with what it may show alone, then so in its chain, then with the rest (BoardCard)', () => {
+  const card = unit('BoardCard', {
+    props: [{ name: 'size', type: 'number', required: true }],
+    alone: ex('<BoardCard size={0} />', ['BoardCard']),
+    full: ex('<BoardCard size={0} head={makeHead()} max={0} />', ['BoardCard', 'makeHead']),
+    content: { attrs: ' head={makeHead()}', imports: ['makeHead'] },
+  });
+  const kit = [unit('Board'), card];
+  const trial = first(kit, { Board: boxOf('Board'), BoardCard: blankOf('BoardCard') });
+  const round = boxRound(kit, trial, NOTHING);
+  const shown = '<BoardCard head={makeHead()} size={0} />';
+  assert.deepEqual(codesOf(round, 'BoardCard').slice(0, 3), [
+    shown,
+    `<Board>${shown}</Board>`,
+    card.full?.code,
+  ]);
+  assert.deepEqual(round.get('BoardCard')?.[0]?.example.imports, ['BoardCard', 'makeHead']);
+  const after = drawn(trial, round, boxOf);
+  assert.equal(chosenExamples(kit, after, NOTHING).get('BoardCard')?.code, shown);
+});
+
+test('a component that stays blank keeps its example, before a form with no box, and is tried once only (Choice)', () => {
+  const kit = [CHOICE];
+  const trial = first(kit, { Choice: blankOf('Choice') });
+  const after = drawn(trial, boxRound(kit, trial, NOTHING), (name, { example }) =>
+    example.code.includes('options') ? CLEAN : blankOf(name),
+  );
+  assert.equal(chosenExamples(kit, after, NOTHING).get('Choice')?.code, '<Choice>Choice</Choice>');
+  assert.equal(boxRound(kit, after, NOTHING).size, 0);
+});
+
+test('one drawn by its model stays first, blank or not (Choice)', () => {
+  const kit = [CHOICE];
+  const trial = first(kit, { Choice: boxOf('Choice') });
+  const opened = ex('<Choice open>Choice</Choice>', ['Choice']);
+  trial.get('Choice')?.push({
+    example: opened,
+    chain: [],
+    model: true,
+    drawing: blankOf('Choice'),
+  });
+  assert.equal(chosenExamples(kit, trial, NOTHING).get('Choice')?.code, opened.code);
+});
+
 // Failed while the chain came before it: a group whose styles hide bare words was kept in its name
 // parent, one choice of the group.
 test('a component whose words have no box is tried with a button in their place after its own forms and before its chain (ChoiceSet)', () => {
