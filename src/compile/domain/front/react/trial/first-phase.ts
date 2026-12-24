@@ -52,6 +52,33 @@ export function missedBy(c: DescribedComponent, { drawing }: Tried): number[] {
   return c.name in rendered ? (misses[c.name] ?? []) : missing;
 }
 
+/** In how many of its providers a context may not help before the others are not asked. */
+const HELPLESS = 3;
+
+/** What came of `c` where it was mounted: the error that spoiled the page and the element it drew. */
+const fate = (c: DescribedComponent, { drawing }: Tried): string =>
+  `${drawing.errors[0] ?? ''}|${drawing.rendered[c.name]}`;
+
+/**
+ * The components that provide the context `id`, which `c` missed. None once `c` stood in `HELPLESS`
+ * of them and came to what it does without it, as what it lacks is not that context: where a base
+ * they all extend provides it, that is every component of the kit.
+ */
+function providersOf(round: Round, c: DescribedComponent, id: number): string[] {
+  const mounted = (round.trial.get(c.name) ?? []).filter((t) => c.name in t.drawing.rendered);
+  const without = new Set(
+    mounted.filter((t) => missedBy(c, t).includes(id)).map((t) => fate(c, t)),
+  );
+  const all = round.providing.get(id) ?? [];
+  const helpless = mounted.filter(
+    (t) =>
+      !missedBy(c, t).includes(id) &&
+      t.chain.some((n) => all.includes(n)) &&
+      without.has(fate(c, t)),
+  );
+  return helpless.length < HELPLESS ? all : [];
+}
+
 /**
  * A variant inside each component that provides a context it missed (`missedBy`). Never one its code
  * already holds (its imports name the chain's wrappers too), and none of a context its chain already
@@ -62,14 +89,14 @@ export function missedBy(c: DescribedComponent, { drawing }: Tried): number[] {
  * context is not covered.
  */
 function inHolders(round: Round, c: DescribedComponent, t: Tried): Variant[] {
-  const { chosen, names, of, providing, tags } = round;
+  const { chosen, names, of, tags } = round;
   const { tag, family } = round.shapeOf(c);
   const { shown, errors } = t.drawing;
   const inside = outOfChain(of(t.chain), t.example);
   const placed = t.chain.every((n) => family.some((f) => f.name === n));
   if (inside === undefined || (shown && !placed) || inOpenSibling(round, c, t.chain)) return [];
   const providers = missedBy(c, t).flatMap((id) => {
-    const all = providing.get(id) ?? [];
+    const all = providersOf(round, c, id);
     return t.chain.some((n) => all.includes(n)) ? [] : all;
   });
   const named = placed ? namedIn(errors, names) : [];
@@ -219,7 +246,7 @@ function inRefused(round: Round, c: DescribedComponent, t: Tried): Variant[] {
 
 /** Phase one: its own variants, then, unless one of them `settled` it, the ones that need what other components drew. */
 export function firstPhase(round: Round, c: DescribedComponent, tried: Tried[]): Phase {
-  const { kit, names, of, parents, providing, chosen, tags, inner } = round;
+  const { kit, names, of, parents, chosen, tags, inner } = round;
   const { tag, held, family } = round.shapeOf(c);
   const button = withButton(c);
   const own: Variant[] = [];
@@ -278,7 +305,7 @@ export function firstPhase(round: Round, c: DescribedComponent, tried: Tried[]):
   const holders = new Set([
     ...family.slice(-1).map((f) => f.name),
     ...others,
-    ...missed.flatMap((t) => missedBy(c, t)).flatMap((id) => providing.get(id) ?? []),
+    ...missed.flatMap((t) => missedBy(c, t)).flatMap((id) => providersOf(round, c, id)),
     ...[parent, ...others].flatMap((p) => siblingsOf(round, c, p).map((s) => s.name)),
   ]);
   rest.push(
