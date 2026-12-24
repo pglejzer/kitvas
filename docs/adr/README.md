@@ -164,7 +164,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0157](0157-a-react-kits-examples-are-tried-in-a-browser-by-kit-compile.md) | A React kit's examples are tried in a browser by `kit compile` | 2026-12-19 | accepted, changed in part by ADR 0159 |
 | [0158](0158-a-browser-kitvas-launches-gets-its-pages-from-a-local-server.md) | A browser kitvas launches gets its pages from a local server | 2026-12-20 | accepted, changed in part by ADR 0160 |
 | [0159](0159-the-trial-reads-what-react-and-html-do-never-a-name.md) | The trial reads what React and HTML do, never a name | 2026-12-20 | accepted |
-| [0160](0160-a-kept-page-draws-the-examples-and-one-browser-serves-the-whole-trial.md) | A kept page draws the examples, and one browser serves the whole trial | 2026-12-20 | accepted |
+| [0160](0160-a-kept-page-draws-the-examples-and-one-browser-serves-the-whole-trial.md) | A kept page draws the examples, and one browser serves the whole trial | 2026-12-20 | accepted, changed in part by ADR 0182 |
 | [0161](0161-a-compiled-example-may-hold-hook-lines-open-itself-and-render-on-the-server.md) | A compiled example may hold hook lines, open itself at mount, render on the server, and the page gives back `findDOMNode` | 2026-12-21 | accepted |
 | [0162](0162-a-kit-may-be-made-from-a-project-outside-the-working-folder.md) | A kit may be made from a project outside the folder kitvas runs in | 2026-12-21 | accepted |
 | [0163](0163-a-rework-sees-its-original-and-is-judged-against-it.md) | A rework sees its original, keeps its pictures with a yes, and is judged against it | 2026-12-21 | accepted |
@@ -186,3 +186,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0179](0179-a-part-knows-the-group-it-stands-in.md) | A part knows the group it stands in | 2026-12-24 | accepted |
 | [0180](0180-a-vue-package-runs-its-own-code-on-react.md) | A Vue package runs its own code on React | 2026-12-24 | accepted |
 | [0181](0181-a-kits-tokens-are-read-from-its-drawn-pages.md) | A kit's tokens are read from its drawn pages | 2026-12-24 | accepted |
+| [0182](0182-a-kept-page-with-nothing-of-the-component-is-final.md) | A kept page with nothing of the component is final | 2026-12-24 | accepted |

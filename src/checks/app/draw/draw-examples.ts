@@ -7,14 +7,17 @@
 // outside its boxes, whether the page shows anything, its visible text, and the page's font. A key
 // with an act has it done on its page before the page is read.
 // Each example is drawn first in a page of the build kept loaded (`warm`, the draw's number in the
-// session, so a page loads again for each new build), which skips starting the package again. Only
-// a `failed` answer there is final: React and libraries warn some things once per page, so any other
-// answer is drawn again on a fresh page, and that report is the drawing.
+// session, so a page loads again for each new build), which skips starting the package again. An
+// answer there is final when the example failed, or when nothing of its component is on the page
+// (`lacks`). React and libraries warn some things once per page, so any other answer is drawn again
+// on a fresh page, and that report is the drawing.
 
 import { type DrawSession, requireKit } from '../../../kit/index.ts';
 import { buildCatalog, exampleMarkOf, type SessionBundler } from '../../../render/index.ts';
 import { catalogDir, KitvasError } from '../../../shared/index.ts';
+import { componentOf } from '../../domain/kit/compared.ts';
 import { isDeprecation, isNotice } from '../../domain/page/page.ts';
+import type { InspectReport } from '../../ports/inspect.ts';
 import { EXAMPLE_VIEWPORT, exampleSearch } from '../verify/render.ts';
 import { buildErrorText, eachPage } from '../verify/step.ts';
 import type { VerifyDeps } from '../verify-kit.ts';
@@ -22,6 +25,25 @@ import type { VerifyDeps } from '../verify-kit.ts';
 export type DrawDeps = Pick<VerifyDeps, 'kits' | 'kitWriter' | 'render' | 'pages'> & {
   browser: NonNullable<VerifyDeps['browser']>;
 };
+
+/**
+ * A page shown with no error has nothing of the component of `key` on it: no mark or class of it, no
+ * element or text React made of it, no change by it, and its name in words nowhere. No second look
+ * would find it drawn.
+ */
+function lacks({ contexts, ...page }: InspectReport, key: string): boolean {
+  const name = componentOf(key);
+  const mark = exampleMarkOf(key, name);
+  return (
+    page.example === 'shown' &&
+    page.errors.length + page.failed.length === 0 &&
+    !(mark in page.tags) &&
+    !page.classes.includes(mark) &&
+    (contexts.rendered[name] ?? '') === '' &&
+    (page.hosts[name] ?? []).length + (page.effects[name] ?? []).length === 0 &&
+    !page.text.replaceAll(' ', '').toLowerCase().includes(name.toLowerCase())
+  );
+}
 
 /**
  * Opens a drawing session for kit `id`: each `draw` builds the catalog and opens the pages of its
@@ -109,7 +131,7 @@ export async function drawExamples(
         const warm = await inspect({ ...look, warm: name });
         // A draw of every example also reads what the page's root holds: the package's theme.
         const report =
-          warm.example === 'failed'
+          warm.example === 'failed' || (keys !== undefined && lacks(warm, key))
             ? warm
             : await inspect(keys === undefined ? { ...look, root: true } : look);
         // The example's own marks, `<key>:<Name>`, by kit name.

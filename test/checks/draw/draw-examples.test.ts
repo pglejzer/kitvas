@@ -312,7 +312,6 @@ test("every page is opened with the class probe on every kit name's mark of its 
       ['?example=Button.1', true, ['Button.1:Button', 'Button.1:Icon']],
       ['?example=Button.1', false, ['Button.1:Button', 'Button.1:Icon']],
       ['?example=Icon.1', true, ['Icon.1:Button', 'Icon.1:Icon']],
-      ['?example=Icon.1', false, ['Icon.1:Button', 'Icon.1:Icon']],
     ],
   );
 });
@@ -400,6 +399,14 @@ test('a clean page is clean; only the keys asked for are opened', async () => {
   );
 });
 
+/** What React made of each component of a page, and nothing else read. */
+const contextsOf = (rendered: Record<string, string>): InspectReport['contexts'] => ({
+  missing: [],
+  misses: {},
+  provides: {},
+  rendered,
+});
+
 /**
  * A browser whose pages kept loaded (`warm`) and fresh pages answer apart, by the query; a query
  * without an answer is a clean, shown page. `asked` holds every inspect in order.
@@ -439,6 +446,28 @@ test('a key that fails on the page kept loaded is drawn from that page alone', a
     [{ key: 'Button.1', shown: false, clean: false }],
   );
   assert.deepEqual(asked, [['?example=Button.1', true]]);
+});
+
+test('a key whose component left nothing on the page kept loaded is drawn from that page alone', async () => {
+  const none = { classes: [], text: 'Ready', contexts: contextsOf({ Button: '' }) };
+  const search = '?example=Button.1';
+  const project = tempDir('kitvas-draw-');
+  const looks = async (warm: Partial<InspectReport>): Promise<number> => {
+    const { browser, asked } = warmBrowser({ [search]: warm }, {});
+    await drawOnce(twoExamples(), browser, project, ['Button.1']);
+    return asked.length;
+  };
+  assert.equal(await looks(none), 1);
+  assert.equal(await looks({ ...none, contexts: contextsOf({}) }), 1, 'never mounted');
+  // Anything of it there, or a page that is not clean, asks for the fresh page.
+  assert.equal(await looks({ ...none, tags: { 'Button.1:Button': 'div' } }), 2);
+  assert.equal(await looks({ ...none, classes: ['Button.1:Button'] }), 2);
+  assert.equal(await looks({ ...none, contexts: contextsOf({ Button: 'div' }) }), 2);
+  assert.equal(await looks({ ...none, hosts: { Button: ['script'] } }), 2);
+  assert.equal(await looks({ ...none, effects: { Button: ['head:style'] } }), 2);
+  assert.equal(await looks({ ...none, text: 'Ready Button' }), 2);
+  assert.equal(await looks({ ...none, errors: ['Invalid prop'] }), 2);
+  assert.equal(await looks({ ...none, failed: ['font.woff2'] }), 2);
 });
 
 test('a key shown on the page kept loaded, or left with no mark there, is drawn from a fresh page', async () => {
