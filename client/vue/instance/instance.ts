@@ -253,6 +253,8 @@ export function start(
     ec: hooks.ec,
   } as unknown as Living;
   inst.root = parent?.root ?? inst;
+  // Packages read the state of a component they hold a ref to through its `_`.
+  inst.ctx._ = inst;
   inst.emit = (event, ...args) => send(inst, event, args);
   inst.proxy = proxyOf(inst);
   const { props, attrs } = valuesOf(inst);

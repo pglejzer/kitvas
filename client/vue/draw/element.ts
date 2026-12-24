@@ -106,6 +106,9 @@ function mounted(el: Element, vnode: VNode, owner: Instance | null): void {
     tell('onVnodeMounted', vnode);
     entering(vnode)?.enter(el);
     direct('mounted', vnode);
+    // As the browser does for an element that comes with `autofocus` while nothing has focus.
+    if (el instanceof HTMLElement && el.autofocus && document.activeElement === document.body)
+      el.focus();
   });
 }
 

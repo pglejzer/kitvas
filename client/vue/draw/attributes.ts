@@ -6,7 +6,7 @@ import { isNoAddress, PROPERTY_ONLY } from './fields.ts';
 
 // The names React drops or warns about when written as HTML and SVG write them.
 const CAMEL = (
-  'acceptCharset accessKey allowFullScreen autoCapitalize autoComplete autoCorrect autoFocus ' +
+  'acceptCharset accessKey allowFullScreen autoCapitalize autoComplete autoCorrect ' +
   'autoPlay autoSave cellPadding cellSpacing charSet classID colSpan contentEditable contextMenu ' +
   'controlsList crossOrigin dateTime disablePictureInPicture disableRemotePlayback encType ' +
   'enterKeyHint fetchPriority formAction formEncType formMethod formNoValidate formTarget ' +
@@ -44,7 +44,7 @@ const NAMES = new Map<string, string>([
 // Under React's spelling: it takes these as true or not at all.
 const BOOLEANS = new Set(
   (
-    'allowFullScreen async autoFocus autoPlay checked controls default defer disabled ' +
+    'allowFullScreen async autoPlay checked controls default defer disabled ' +
     'disablePictureInPicture disableRemotePlayback formNoValidate hidden inert itemScope loop ' +
     'multiple muted noModule noValidate open playsInline readOnly required reversed'
   ).split(' '),
@@ -68,7 +68,9 @@ const DRAWING = new Set(
 /** An element of SVG, its filter parts too: its tag and the names on it keep their case. */
 export const isDrawing = (tag: string): boolean => DRAWING.has(tag) || /^fe[A-Z]/.test(tag);
 const FIELDS = new Set(['input', 'textarea', 'select']);
-const SKIPPED = new Set(['key', 'ref', 'ref_for', 'ref_key', 'selected']);
+// `selected` and `autofocus` are written by `patchFields`: React would give focus while it draws,
+// before the element's listeners are there to hear it.
+const SKIPPED = new Set(['key', 'ref', 'ref_for', 'ref_key', 'selected', 'autofocus']);
 
 const isOnValue = (value: unknown): boolean => Boolean(value) || value === '';
 

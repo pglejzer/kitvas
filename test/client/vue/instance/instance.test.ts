@@ -492,6 +492,8 @@ test('a ref to a component holds what it exposed, and its proxy where it exposed
 
   const bare = life({ render: () => null });
   assert.equal(publicOf(bare), bare.proxy);
+  // How a package reaches the state of a component it holds a ref to.
+  assert.equal((bare.proxy as unknown as Values)._, bare);
 });
 
 test('a model keeps its own value until a parent binds it', () => {

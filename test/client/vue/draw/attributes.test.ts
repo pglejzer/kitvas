@@ -73,9 +73,9 @@ const cases: Case[] = [
     { pathLength: 2, ownName: 'a' },
   ],
   [
-    'Boolean attributes',
+    'Boolean attributes, without the focus the runtime gives itself',
     'button',
-    { disabled: '', hidden: true, autofocus: false, readonly: 0 },
+    { disabled: '', hidden: true, autofocus: '', readonly: 0 },
     { disabled: true, hidden: true },
   ],
   [

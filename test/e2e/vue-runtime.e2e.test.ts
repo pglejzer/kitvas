@@ -41,8 +41,8 @@ const NAMES = [
 
 /**
  * What a package does once a whole tree is in the page: a child reads an element around it, a
- * directive draws a tip into a button that has a text, and what is there from the start does not
- * enter.
+ * directive draws a tip into a button that has a text and hears the focus it comes with, and what is
+ * there from the start does not enter.
  */
 const PLACED = `
 const Inner = Vue.defineComponent({
@@ -72,7 +72,7 @@ const Broken = onReact(Vue.defineComponent({
 }));
 const Flap = onReact(Vue.defineComponent({
   data: () => ({ by: '' }),
-  methods: { show(event) { this.by = event.currentTarget.textContent; } },
+  methods: { show(event) { this.by = event.currentTarget.localName; } },
   render() { return this.by === '' ? null : Vue.h('p', null, 'By ' + this.by); },
 }));
 const Hatch = onReact(Vue.defineComponent({
@@ -87,7 +87,7 @@ const Outer = onReact(Vue.defineComponent({
     const box = Vue.ref(null);
     return () => Vue.h('div', { ref: box, class: 'outer' }, [
       Vue.h(Inner, { around: () => box.value }),
-      Vue.withDirectives(Vue.h('button', { autofocus: '' }, 'Play'), [[vTip, 'Tip']]),
+      Vue.withDirectives(Vue.h('button', { autofocus: '', onFocus: (event) => event.target.setAttribute('data-heard', '') }, 'Play'), [[vTip, 'Tip']]),
       Vue.h(Vue.Transition, { onEnter: (el) => el.setAttribute('data-entered', '') }, () => Vue.h('b', null, 'In')),
     ]);
   },
@@ -296,7 +296,7 @@ test('a ref gives the methods that show a component, once', { timeout: TEST_MS }
   if (used(t) === undefined) return;
   for (const page of [pages.kitvas, pages.vue]) {
     const flap = caseSelector('shown by its own method');
-    assert.equal(await page?.textContent(`${flap} p`), 'By Open');
+    assert.equal(await page?.textContent(`${flap} p`), 'By span');
     // Called again, the toggle would have closed it.
     const hatch = caseSelector('shown by a method its setup exposes');
     assert.equal(await page?.textContent(`${hatch} p`), 'Up');
