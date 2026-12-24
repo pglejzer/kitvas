@@ -1,6 +1,6 @@
 # 0092. One record of how a project finds its files and types
 
-Date: 2026-11-27. Status: accepted. Changes in part `0032-packages-and-react-from-project.md` and `0033-component-styles-in-the-bundle.md`.
+Date: 2026-11-27. Status: accepted, changed in part by ADR 0183. Changes in part `0032-packages-and-react-from-project.md` and `0033-component-styles-in-the-bundle.md`.
 
 ## Context
 

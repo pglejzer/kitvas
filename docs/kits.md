@@ -69,17 +69,17 @@ You do not need to open Claude Code in each project. Make an empty folder, open 
 
 ### What you are asked
 
-With no source named, `/kitvas:learn` asks at most two things in one message: the source and the kit id. For `code` of more than 30 components it also asks the scope: the core (about 30 components), which is the default, or everything. An `npm` or `repo` source has no scope: kitvas reads every component, up to five minutes for a large system. If the kit id exists, you are asked for another id, or offered the existing kit for adding components. What you type and what it asks are in [skills.md](skills.md).
+With no source named, `/kitvas:learn` asks at most two things in one message: the source and the kit id. For `code` of more than 30 components (a folder of `.vue` files aside) it also asks the scope: the core (about 30 components), which is the default, or everything. An `npm` or `repo` source has no scope: kitvas reads every component, up to five minutes for a large system. If the kit id exists, you are asked for another id, or offered the existing kit for adding components. What you type and what it asks are in [skills.md](skills.md).
 
 ### An npm package or a folder of your components
 
 Tailwind 3 and 4 are supported; the major version of `tailwindcss` decides the build. Tailwind 2 or older is refused. The package needs React 18 or newer. If `imports` fails for a reason kitvas cannot fix in the kit, `/kitvas:learn` offers a `code` kit instead.
 
-`kitvas kit compile <id>` writes every component of the package or folder with its props, parts, state, one example opened in a browser, the helpers and the shared style props, with no agent. Run it again after the package or folder changed; it replaces the examples. `kitvas kit show <id>` lists the components and gaps, and `kitvas kit exports <id>` says how many the package offers and how many the kit lacks. One agent then writes what compile cannot read: tokens, themes, icons and fonts. A second kind of agent, only when you ask, fills the descriptions and props the types leave open. For a website kit, run `kitvas kit scan <id> --url <address>` first.
+`kitvas kit compile <id>` writes every component of the package or folder with its props, parts, state, one example opened in a browser, the helpers and the shared style props, with no agent. Run it again after the package or folder changed; it replaces the examples. `kitvas kit show <id>` lists the components and gaps, and `kitvas kit exports <id>` says how many the package offers and how many the kit lacks. The compile also reads tokens from the theme its pages show, when the kit has none. One agent then writes what compile cannot read: other themes, icons, fonts, breakpoints and what the compile names as open, and tokens only when it found none. A second kind of agent, only when you ask, fills the descriptions and props the types leave open. For a website kit, run `kitvas kit scan <id> --url <address>` first.
 
 ### A kit from code in any technology
 
-Drafts are written in React. When your components are written in anything else, `/kitvas:learn` reads their code as text and writes each one again in React, with your own names and values. Nothing of your project is built or run.
+Drafts are written in React. When your components are written in anything else (`.vue` files aside, see below), `/kitvas:learn` reads their code as text and writes each one again in React, with your own names and values. Nothing of your project is built or run.
 
 ```bash
 kitvas kit new acme --from code:src/components
@@ -119,7 +119,22 @@ A React package needs no copies, because a draft uses the package itself. There 
 | Primer 38.47.0                      | 241 of 241                            |
 | Chakra UI 3.38.0                    | 739 of 739                            |
 
-These are nine of the 18 React systems measured. In all 18, 4,105 of 4,110 components have an example that draws, and `kitvas kit verify` finds no problem in any of these components. The other five are one each in five kits: three draw nothing by themselves (a theme setting and two that only describe an option), one works only on a server, and one needs its page drawn twice. A React compile took from 48 seconds (Headless UI, 66 components) to 9 minutes (HeroUI, 466 components). The compiler does not write a React kit's tokens, themes and icons yet: `/kitvas:learn` does that with an agent.
+These are nine of the 18 React systems measured. In all 18, 4,105 of 4,110 components have an example that draws, and `kitvas kit verify` finds no problem in any of these components. The other five are one each in five kits: three draw nothing by themselves (a theme setting and two that only describe an option), one works only on a server, and one needs its page drawn twice. A React compile took from 48 seconds (Headless UI, 66 components) to 9 minutes (HeroUI, 466 components). The compiler reads a kit's colours, spacing, corners, shadows and type sizes from the theme its pages show, when the kit has no tokens yet. Other themes such as dark, icons and breakpoints are still written by an agent in `/kitvas:learn`.
+
+### Your own Vue components
+
+```bash
+kitvas kit new acme --from code:src/components
+kitvas kit compile acme
+```
+
+- A folder with `.vue` files is compiled by `kit new` itself, with no agent. Its own code runs on React in your drafts, and `kitvas kit verify` compares the kit with what Vue draws. The folder may lie in another project. Run `kit compile` after the files change.
+- It needs Vue 3 installed in that project and a browser. Nothing is installed for you.
+- It reads `<script setup>` and options components, TypeScript and JavaScript, and `<style>` blocks in CSS or SCSS (Less and Stylus when the project has their package). Descriptions come from your comments.
+- What your application gives its components comes too: what `createApp` registers, the page-wide styles of the root component, and the names your build gives without an import.
+- Your build configuration is read as text, never run, for its aliases and the Sass put before each sheet.
+- Not read: `lang="tsx"` and `lang="jsx"` scripts, and a path with a space. A change to a file outside the folder does not start a new compile by itself.
+- A folder with no `.vue` file is written by an agent, as above.
 
 ### An installed package of another technology
 

@@ -98,7 +98,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0089](0089-no-forbidden-name-guard.md) | No guard searches the repo for forbidden names | 2026-11-27 | accepted |
 | [0090](0090-one-built-in-kit.md) | One built-in kit, made from the studio's look | 2026-11-27 | accepted, changed in part by ADR 0167 |
 | [0091](0091-kit-product-icons.md) | The built-in kit has product icons of its own | 2026-11-27 | accepted |
-| [0092](0092-one-record-of-how-a-project-finds-its-files.md) | One record of how a project finds its files and types | 2026-11-27 | accepted |
+| [0092](0092-one-record-of-how-a-project-finds-its-files.md) | One record of how a project finds its files and types | 2026-11-27 | accepted, changed in part by ADR 0183 |
 | [0093](0093-a-kit-from-code-in-any-technology.md) | A kit from a project's code in any technology, compared with its drawn original | 2026-11-27 | accepted, changed in part by ADR 0119 |
 | [0094](0094-tailwind-3-from-the-project.md) | Tailwind 3 from the project | 2026-11-27 | accepted |
 | [0095](0095-public-env-from-the-project.md) | Public environment variables from the project | 2026-11-28 | accepted |
@@ -187,3 +187,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0180](0180-a-vue-package-runs-its-own-code-on-react.md) | A Vue package runs its own code on React | 2026-12-24 | accepted |
 | [0181](0181-a-kits-tokens-are-read-from-its-drawn-pages.md) | A kit's tokens are read from its drawn pages | 2026-12-24 | accepted |
 | [0182](0182-a-kept-page-with-nothing-of-the-component-is-final.md) | A kept page with nothing of the component is final | 2026-12-24 | accepted |
+| [0183](0183-a-build-configuration-is-read-as-text.md) | A build configuration is read as text | 2026-12-24 | accepted |
