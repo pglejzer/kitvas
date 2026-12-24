@@ -3,7 +3,7 @@
 // Vue draws the page itself (`own`), and every `vue` is the project's.
 
 import { join, sep } from 'node:path';
-import type { Plugin } from 'esbuild';
+import type { Plugin, ResolveResult } from 'esbuild';
 import { PLUGIN_ROOT, packageDirFrom } from '../../shared/index.ts';
 import type { BundleInput } from '../ports/bundler.ts';
 import { realPath } from './real-path.ts';
@@ -35,17 +35,24 @@ function vuePlugin(project: string, dir: string, vue: BundleInput['vue']): Plugi
   return {
     name: 'kitvas-vue',
     setup(build) {
+      // Asked once: a package imports `vue` from hundreds of files, and each question costs time.
+      const answers = new Map<string, Promise<ResolveResult>>();
       build.onResolve({ filter: VUE }, (args) => {
         if (VUE_FILE.test(args.importer)) return undefined;
         const real = vue === 'own' || realPath(args.importer).startsWith(runtime);
+        const path = real ? dir : VUE_ON_REACT;
         // By its path, so the plugin is not asked again, and always as an import: a `require` would
         // lead to a second copy, Vue's CommonJS build.
-        return build.resolve(real ? dir : VUE_ON_REACT, {
-          kind: 'import-statement',
-          importer: args.importer,
-          resolveDir: project,
-          pluginData: args.pluginData,
-        });
+        const answer =
+          answers.get(path) ??
+          build.resolve(path, {
+            kind: 'import-statement',
+            importer: args.importer,
+            resolveDir: project,
+            pluginData: args.pluginData,
+          });
+        answers.set(path, answer);
+        return answer;
       });
     },
   };
