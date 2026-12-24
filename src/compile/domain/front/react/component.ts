@@ -92,15 +92,18 @@ const NEVER_SHARED = ['children', 'ref', 'key', 'className', 'style'];
  * The own props more than half of the components take, each with one declaration and one type
  * wherever it is taken, never the props of NEVER_SHARED or a polymorphic prop: their names, sorted.
  * A type's `named` and `family` key it within one reading only, so they are left out of the
- * comparison.
+ * comparison; its members count by their names and places, as the types of a style prop's members
+ * are megabytes.
  */
 export function sharedStyleProps(all: PropFacts[][]): string[] {
   if (all.length < 2) return [];
+  const byPlace = (key: string, value: unknown): unknown =>
+    key === 'members' ? (value as PropFacts[]).map((p) => [p.name, p.declaration]) : value;
   const seen = new Map<string, { same: string; count: number; equal: boolean }>();
   for (const props of all) {
     for (const p of props) {
       if (p.fromReact || NEVER_SHARED.includes(p.name) || isPolymorphic(p)) continue;
-      const same = JSON.stringify([p.declaration, { ...p.type, named: '', family: '' }]);
+      const same = JSON.stringify([p.declaration, { ...p.type, named: '', family: '' }], byPlace);
       const before = seen.get(p.name);
       seen.set(p.name, {
         same: before?.same ?? same,
