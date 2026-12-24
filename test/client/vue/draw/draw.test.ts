@@ -16,7 +16,7 @@ import {
   type VNode,
 } from 'vue';
 import { toNode } from '../../../../client/vue/bridge/nodes.ts';
-import { draw } from '../../../../client/vue/draw/draw.ts';
+import { draw, drawAll } from '../../../../client/vue/draw/draw.ts';
 import { inject, provide } from '../../../../client/vue/instance/hooks.ts';
 import { current, drawing } from '../../../../client/vue/instance/instance.ts';
 import { loadDep } from '../../../../src/shared/deps/deps.ts';
@@ -250,4 +250,28 @@ test('a component with an async setup draws nothing until it answers', () => {
     render: () => h('i'),
   });
   assert.equal(html(h('p', null, [h(Late)])), '<p></p>');
+});
+
+test('siblings that share a key are both drawn, each under a key of its own', () => {
+  const list = drawAll([h('i', { key: 1 }), h('b', { key: 1 }), h('u')], null);
+  assert.deepEqual(
+    list.map((one) => element(one).key),
+    ['1', '1:1', null],
+  );
+});
+
+test('a component that drew a list, or no element, has a place marked before what it drew', () => {
+  // A page: on a server nothing is marked.
+  Object.defineProperty(globalThis, 'document', { value: {}, configurable: true });
+  try {
+    const slot = { default: () => [h('i')] };
+    const Through = defineComponent({ setup: (_, ctx) => () => renderSlot(ctx.slots, 'default') });
+    const None = defineComponent({ setup: () => () => null });
+    const One = defineComponent({ setup: () => () => h('b') });
+    assert.equal(html(h(Through, null, slot)), '<template></template><i></i>');
+    assert.equal(html(h(None)), '<template></template>');
+    assert.equal(html(h(One)), '<b></b>');
+  } finally {
+    Reflect.deleteProperty(globalThis, 'document');
+  }
 });

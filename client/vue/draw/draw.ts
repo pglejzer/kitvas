@@ -1,8 +1,10 @@
 // A tree of Vue nodes as React elements. Vue's block tree and patch flags are for its own renderer.
 import {
+  cloneElement,
   createContext,
   createElement,
   Fragment,
+  isValidElement,
   type ReactNode,
   type RefObject,
   useContext,
@@ -124,8 +126,16 @@ export function slotsFor(vnode: VNode, owner: Instance | null): Slots {
   return slots;
 }
 
+/** A key that siblings share, which Vue draws and React drops, stays the first one's alone. */
 export function drawAll(children: unknown, owner: Instance | null, from?: Scopes): ReactNode[] {
-  return (Array.isArray(children) ? children : [children]).map((child) => draw(child, owner, from));
+  const met = new Map<string, number>();
+  return (Array.isArray(children) ? children : [children]).map((child) => {
+    const drawn = draw(child, owner, from);
+    if (!isValidElement(drawn) || drawn.key === null) return drawn;
+    const before = met.get(drawn.key) ?? 0;
+    met.set(drawn.key, before + 1);
+    return before === 0 ? drawn : cloneElement(drawn, { key: `${drawn.key}:${before}` });
+  });
 }
 
 export function draw(node: unknown, owner: Instance | null, from?: Scopes): ReactNode {
@@ -193,9 +203,10 @@ function hasElement(node: unknown): boolean {
 }
 
 /**
- * An empty text in the page where a component drew no element, as Vue has one there: a component
- * finds its neighbours and its parent through `$el`. React gives no hold of a text of its own, so
- * an element marks the place until the text is put in, before the page is painted.
+ * An empty text in the page before what a component drew, where that is a list or no element, as Vue
+ * has one there: a component finds its neighbours and its parent through `$el`. React gives no hold
+ * of a text of its own, so an element marks the place until the text is put in, before the page is
+ * painted.
  */
 function Anchor({ at }: { at: RefObject<Node | null> }): ReactNode {
   const [isMarked, setMarked] = useState(typeof document !== 'undefined');
@@ -212,6 +223,9 @@ function Anchor({ at }: { at: RefObject<Node | null> }): ReactNode {
   });
   return isMarked ? createElement('template', { ref: mark }) : null;
 }
+
+/** Whether a component's element is the empty text before what it drew. */
+const isAnchored = (tree: VNode | null): boolean => tree?.type === VueFragment || !hasElement(tree);
 
 /** Whether a parent's new vnode asks for a new draw: Vue's `shouldUpdateComponent`. */
 function isChanged(before: VNode, now: VNode): boolean {
@@ -282,7 +296,7 @@ export function Drawn({ vnode, owner, from }: Drawing): ReactNode {
   }, [inst, wait]);
   useLayoutEffect(() => {
     const before = last.current;
-    const el = elOf(tree) ?? anchor.current;
+    const el = (tree?.type === VueFragment ? null : elOf(tree)) ?? anchor.current;
     if (tree) tree.el = el;
     vnode.el = el;
     vnode.component = inst as unknown as VNode['component'];
@@ -329,8 +343,8 @@ export function Drawn({ vnode, owner, from }: Drawing): ReactNode {
     drawn.current = createElement(
       Parent.Provider,
       { value: inst },
+      isAnchored(tree) ? createElement(Anchor, { at: anchor }) : null,
       draw(tree, inst, rootScopes(vnode, from)),
-      hasElement(tree) ? null : createElement(Anchor, { at: anchor }),
     );
   }
   return drawn.current;
