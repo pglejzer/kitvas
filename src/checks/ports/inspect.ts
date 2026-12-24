@@ -45,7 +45,7 @@ export type Inspect = {
   matches?: readonly string[];
   /** Given, an empty list too: `InspectReport.stays` for these colours, `images` and `lowContrast`. */
   painted?: readonly PaintedColor[];
-  /** Read the custom properties the page's root holds (`InspectReport.root`). */
+  /** Read what tells the page's theme: `InspectReport.root` and `InspectReport.paints`. */
   root?: true;
 };
 
@@ -177,4 +177,9 @@ export type InspectReport = {
    * its computed value on the body, once each in the order of the sheets; else empty.
    */
   root: ThemeProperty[];
+  /**
+   * With `Inspect.root`, the distinct computed text, ground and border colours of the elements under
+   * and with the body that have a box, as the browser writes them; else empty.
+   */
+  paints: string[];
 };

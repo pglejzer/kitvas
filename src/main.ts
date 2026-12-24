@@ -219,7 +219,7 @@ export function main(argv: string[]): Promise<number> {
   // after round in one session; its build tools live until the session closes.
   const draw = async (project: string, id: string) => {
     const tools = render();
-    const session = await drawExamples(drawDeps(tools), project, id).catch(
+    const session = await drawExamples(packagePage(tools), project, id).catch(
       async (error: unknown) => {
         await disposeRenderTools(tools);
         throw error;
@@ -230,7 +230,7 @@ export function main(argv: string[]): Promise<number> {
       return undefined;
     }
     return {
-      draw: session.draw,
+      ...session,
       async close() {
         try {
           await session.close();

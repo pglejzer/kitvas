@@ -18,6 +18,8 @@ import { catalogDir, KitvasError } from '../../../shared/index.ts';
 import { componentOf } from '../../domain/kit/compared.ts';
 import { isDeprecation, isNotice } from '../../domain/page/page.ts';
 import type { InspectReport } from '../../ports/inspect.ts';
+import { packageExports } from '../reference/package-exports.ts';
+import type { PackagePageDeps } from '../reference/package-page.ts';
 import { EXAMPLE_VIEWPORT, exampleSearch } from '../verify/render.ts';
 import { buildErrorText, eachPage } from '../verify/step.ts';
 import type { VerifyDeps } from '../verify-kit.ts';
@@ -52,7 +54,8 @@ function lacks({ contexts, ...page }: InspectReport, key: string): boolean {
  * can be opened.
  */
 export async function drawExamples(
-  deps: DrawDeps & { render: { bundler: SessionBundler } },
+  deps: DrawDeps &
+    Pick<PackagePageDeps, 'starter' | 'makeDir'> & { render: { bundler: SessionBundler } },
   project: string,
   id: string,
 ): Promise<DrawSession | undefined> {
@@ -115,6 +118,7 @@ export async function drawExamples(
             lightness: 1,
             deprecations: [],
             root: [],
+            paints: [],
           };
         }
         const act = acts?.get(key);
@@ -129,7 +133,8 @@ export async function drawExamples(
           ...(act === undefined ? {} : { act }),
         };
         const warm = await inspect({ ...look, warm: name });
-        // A draw of every example also reads what the page's root holds: the package's theme.
+        // A draw of every example also reads what the page's root holds and the colours it paints:
+        // the package's theme, or what tells it among the package's exports.
         const report =
           warm.example === 'failed' || (keys !== undefined && lacks(warm, key))
             ? warm
@@ -171,8 +176,16 @@ export async function drawExamples(
           lightness: report.lightness,
           deprecations,
           root: report.root,
+          paints: report.paints,
         };
       });
+    },
+    async exported() {
+      const { kit, project: at = project } = requireKit(deps.kits, id);
+      const { source } = kit;
+      const name = source.type === 'npm' || source.type === 'code' ? source.package : undefined;
+      if (name === undefined) return [];
+      return packageExports({ ...deps, bundler: deps.render.bundler }, at, name);
     },
     async close() {
       try {

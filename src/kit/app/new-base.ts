@@ -3,12 +3,14 @@
 // of the project's packages that load its fonts, and the page sheet. A package with no theme sheet
 // gets no base here: `kit compile` gives it the one its code wrote into the page of its own run
 // (`writtenBase`), or, for a kit that runs its source's code, the one its examples' pages hold
-// (`drawnBase`), and never touches a base the kit has.
+// (`drawnBase`), else the one the package exports as an object (`exportedBase`), and never touches a
+// base the kit has.
 
 import { drawnProperties } from '../domain/base/drawn-theme.ts';
+import { type ExportedObject, exportedTheme } from '../domain/base/exported-theme.ts';
 import { fontSheets, type StyleFile } from '../domain/base/font-sheets.ts';
 import { type ThemeProperty, themeProperties } from '../domain/base/theme-sheet.ts';
-import { type ThemeBase, themeBase } from '../domain/base/theme-tokens.ts';
+import { pageSheet, type ThemeBase, themeBase } from '../domain/base/theme-tokens.ts';
 import type { Kit } from '../domain/contract.ts';
 import { isPackageSpecifier, packageOf } from '../domain/sources.ts';
 import type { TextFile } from '../ports/kit-writer.ts';
@@ -72,6 +74,24 @@ export function drawnBase(
 ): (BaseFiles & { count: number }) | undefined {
   const base = themeBase(drawnProperties(pages, components));
   return base.count === 0 ? undefined : { ...baseFiles(base), count: base.count };
+}
+
+/**
+ * The base of the theme object a package exports (`exportedTheme`), with the count of its tokens. It
+ * has no map, since nothing on the page has the theme's names, and the page sheet of a kit with no
+ * theme. Undefined when it gives no token.
+ */
+export function exportedBase(
+  objects: ExportedObject[],
+  painted: string[],
+): { files: TextFile[]; cssVars: undefined; count: number } | undefined {
+  const { tokens, count } = themeBase(exportedTheme(objects, painted));
+  if (count === 0) return undefined;
+  const files = [
+    { path: EMPTY_TOKENS.path, text: json(tokens) },
+    { path: PAGE, text: pageSheet(undefined) },
+  ];
+  return { files, cssVars: undefined, count };
 }
 
 /**

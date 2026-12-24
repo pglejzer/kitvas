@@ -71,6 +71,8 @@ const deps = (root: string, browser: Browser, { bundler } = sessionBundler()) =>
   },
   browser,
   pages: 1,
+  starter: (name: string) => `${name}.ts`,
+  makeDir: () => {},
 });
 
 /** One drawing session that draws `keys` of the tiny kit in `root` once, then closes. */
@@ -133,6 +135,7 @@ test('each page is read as a drawing: errors, failed requests, shown, tags by na
       lightness: 1,
       deprecations: [],
       root: [],
+      paints: [],
     },
     {
       key: 'Icon.1',
@@ -159,6 +162,7 @@ test('each page is read as a drawing: errors, failed requests, shown, tags by na
       lightness: 1,
       deprecations: [],
       root: [],
+      paints: [],
     },
   ]);
   assert.deepEqual([browser.opened, browser.closed], [1, 1]);
@@ -316,14 +320,18 @@ test("every page is opened with the class probe on every kit name's mark of its 
   );
 });
 
-test('a draw of every example reads what the root of each fresh page holds; a draw of some keys does not ask', async () => {
+test('a draw of every example reads what the root of each fresh page holds and what it paints; a draw of some keys does not ask', async () => {
   const root = [{ name: '--acme-ink', value: '#111111' }];
-  const browser = fakeBrowser({ '?example=Button.1': { root } });
+  const paints = ['rgb(17, 17, 17)'];
+  const browser = fakeBrowser({ '?example=Button.1': { root, paints } });
   const project = tempDir('kitvas-draw-');
   const drawn = await drawOnce(twoExamples(), browser, project, undefined);
   assert.deepEqual(
-    drawn?.map((one) => one.root),
-    [root, []],
+    drawn?.map((one) => [one.root, one.paints]),
+    [
+      [root, paints],
+      [[], []],
+    ],
   );
   await drawOnce(twoExamples(), browser, project, ['Icon.1']);
   assert.deepEqual(
@@ -387,6 +395,7 @@ test('a clean page is clean; only the keys asked for are opened', async () => {
       lightness: 1,
       deprecations: [],
       root: [],
+      paints: [],
     },
   ]);
   // Shown on the page kept loaded, so drawn again on a fresh one.
@@ -534,6 +543,7 @@ test('an example the catalog left out because it does not parse is not shown, it
       lightness: 1,
       deprecations: [],
       root: [],
+      paints: [],
     },
   ]);
   assert.deepEqual(browser.asked, []);

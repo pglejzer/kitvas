@@ -205,10 +205,7 @@ test('`kit compile` counts the tokens it read from the pages, and then says noth
   const h = kitCli(npmProject(), compiler, undefined, draw);
   assert.equal(await h.run('compile', KIT_ID), 0);
   const lines = (h.out.at(-1) ?? '').split('\n');
-  assert.ok(
-    lines.includes('1 design token(s) read from the pages of the examples.'),
-    lines.join('\n'),
-  );
+  assert.ok(lines.includes("1 design token(s) read from the package's theme."), lines.join('\n'));
   assert.ok(!lines.some((one) => one.includes('runtime.styles.imports')), lines.join('\n'));
 });
 

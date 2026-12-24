@@ -42,7 +42,7 @@ function isPropRule(value: unknown): boolean {
   );
 }
 
-function isComponent(exportName: string, value: unknown): value is object {
+export function isComponent(exportName: string, value: unknown): value is object {
   if (typeof value === 'function') {
     const fields = value as unknown as Fields;
     const marked = fields.props !== undefined || typeof fields.displayName === 'string';

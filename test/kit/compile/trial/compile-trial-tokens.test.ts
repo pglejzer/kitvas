@@ -1,6 +1,6 @@
 // `trialKit`, the tokens of a kit that has none: the theme the roots of its drawn pages hold
 // (`DrawnExample.root`) is written as the token file, its map and, where the page has no font, the
-// page sheet. The package is invented.
+// page sheet; with none there, the theme object its package exports. The package is invented.
 
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
@@ -88,6 +88,41 @@ test('the theme is read under the provider the trial kept, from the pages that s
   assert.deepEqual(report.providers, ['PaintProvider']);
   assert.equal(report.tokens, 1);
   assert.match(kitText(project, 'json/tokens.json'), /0\.066667/);
+});
+
+const THEME = [
+  { path: ['common', 'ink'], value: '#123456' },
+  { path: ['common', 'line'], value: '#abcdef' },
+  { path: ['common', 'gap'], value: '8px' },
+];
+const PAINTS = ['rgb(18, 52, 86)', 'rgb(171, 205, 239)'];
+
+test('a kit whose pages hold no theme takes the one its package exports, with no map, and the next compile leaves it', async () => {
+  const project = npmProject([CARD, BADGE]);
+  // Each example paints one of the two colours; a page that threw counts for nothing.
+  const { draw, exports } = drawing(
+    ({ code }) => ({ paints: [PAINTS[code.includes('<Card') ? 0 : 1] ?? ''], font: false }),
+    [THEME],
+  );
+  const report = await trial(project, describedOf([CARD, BADGE]), draw);
+  assert.equal(report.tokens, 3);
+  assert.equal(exports.read, 1);
+  assert.deepEqual(tokensOf(project), PLAIN);
+  assert.equal(existsSync(join(kitDir(project), 'json', 'css-var-map.json')), false);
+  assert.match(kitText(project, 'styles/page.css'), /font-family: system-ui/);
+
+  const written = [kitText(project, 'json/tokens.json'), kitText(project, 'kit.json')];
+  const again = drawing(() => ({ paints: PAINTS }), [THEME.slice(0, 2)]);
+  assert.equal((await trial(project, describedOf([CARD, BADGE]), again.draw)).tokens, 0);
+  assert.equal(again.exports.read, 0);
+  assert.deepEqual([kitText(project, 'json/tokens.json'), kitText(project, 'kit.json')], written);
+});
+
+test('a kit whose pages hold a theme does not ask for the exports', async () => {
+  const project = npmProject([CARD]);
+  const { draw, exports } = drawing(() => ({ root: [INK], paints: PAINTS }), [THEME]);
+  assert.equal((await trial(project, describedOf([CARD]), draw)).tokens, 1);
+  assert.equal(exports.read, 0);
 });
 
 test('a kit with tokens of its own, pages with no theme and a compile with names write none', async () => {

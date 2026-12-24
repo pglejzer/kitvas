@@ -9,6 +9,7 @@ import type {
   DescribedProvider,
 } from '../../../../src/compile/index.ts';
 import { trialKit } from '../../../../src/kit/app/compile-trial.ts';
+import type { ExportedObject } from '../../../../src/kit/domain/base/exported-theme.ts';
 import { describedEntry } from '../../../../src/kit/domain/described/entry.ts';
 import type { DrawExamples, DrawnExample } from '../../../../src/kit/ports/draw.ts';
 import type { Json } from '../../helpers/project-kit.ts';
@@ -131,12 +132,17 @@ const marksOf = (code: string, unmarked: string[]): Record<string, string> =>
 /**
  * A browser that draws each asked example of kit.json as it stands on disk: shown, clean, with a
  * font and content, the mark of every name the kit does not write unmarked landed, no class and no
- * unresolved name unless `answer` says otherwise. It records the keys and the providers of each
- * draw, and how many drawing sessions were opened and closed.
+ * unresolved name unless `answer` says otherwise. The package exports `objects`. It records the keys
+ * and the providers of each draw, how many drawing sessions were opened and closed, and how often
+ * the exports were read.
  */
-export function drawing(answer: (page: Page) => Partial<DrawnExample> = () => ({})) {
+export function drawing(
+  answer: (page: Page) => Partial<DrawnExample> = () => ({}),
+  objects: ExportedObject[] = [],
+) {
   const calls: { keys: string[] | undefined; providers: string[] }[] = [];
   const sessions = { opened: 0, closed: 0 };
+  const exports = { read: 0 };
   const draw: DrawExamples = (project) => {
     sessions.opened += 1;
     return Promise.resolve({
@@ -191,16 +197,21 @@ export function drawing(answer: (page: Page) => Partial<DrawnExample> = () => ({
             lightness: 1,
             deprecations: [],
             root: [],
+            paints: [],
             ...given,
           };
         });
+      },
+      async exported() {
+        exports.read += 1;
+        return objects;
       },
       async close() {
         sessions.closed += 1;
       },
     });
   };
-  return { calls, draw, sessions };
+  return { calls, draw, sessions, exports };
 }
 
 export const trial = (project: string, described: Described, draw: DrawExamples) => {

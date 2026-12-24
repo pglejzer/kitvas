@@ -6,10 +6,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import {
-  type PackageFactsDeps,
-  packageFacts,
-} from '../../../src/checks/app/reference/package-facts.ts';
+import { packageFacts } from '../../../src/checks/app/reference/package-facts.ts';
+import type { PackagePageDeps } from '../../../src/checks/app/reference/package-page.ts';
 import type { Browser, BrowserSession, PageRun, PageRunReport } from '../../../src/checks/index.ts';
 import type { BundleInput, Bundler } from '../../../src/render/index.ts';
 import { KitvasError, referenceDir } from '../../../src/shared/index.ts';
@@ -100,7 +98,7 @@ function shop(options: Options = {}) {
     },
     async dispose() {},
   };
-  const deps: PackageFactsDeps = {
+  const deps: PackagePageDeps = {
     browser: options.browser === 'none' ? undefined : browser,
     bundler,
     starter: (name) => join(PROJECT, `${name}.ts`),

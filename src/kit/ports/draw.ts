@@ -3,6 +3,7 @@
 // implements it (`drawExamples`); `src/main.ts` hands it in.
 
 import type { Act, Drawing } from '../../compile/index.ts';
+import type { ExportedObject } from '../domain/base/exported-theme.ts';
 import type { ThemeProperty } from '../domain/base/theme-sheet.ts';
 
 export type DrawnExample = Drawing & {
@@ -18,6 +19,8 @@ export type DrawnExample = Drawing & {
   deprecations: string[];
   /** The custom properties the page's root holds, in a draw of every example: `InspectReport.root`. */
   root: ThemeProperty[];
+  /** The colours the page paints, in a draw of every example: `InspectReport.paints`. */
+  paints: string[];
 };
 
 /** One browser kept for a whole trial, so the pages it keeps serve every round. */
@@ -30,6 +33,11 @@ export type DrawSession = {
     keys: readonly string[] | undefined,
     acts?: ReadonlyMap<string, Act>,
   ): Promise<DrawnExample[]>;
+  /**
+   * The plain objects the kit's package exports, read by running it once in an offline page; none
+   * for a kit of no package, or a package that does not bundle or run.
+   */
+  exported(): Promise<ExportedObject[]>;
   close(): Promise<void>;
 };
 

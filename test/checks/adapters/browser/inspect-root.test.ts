@@ -1,6 +1,6 @@
 // `inspectPage` asked for the custom properties the page's root holds (`Inspect.root`), on one page
 // for each way a package puts them there: a static sheet, layers with bare colour channels, a sheet
-// its code writes. The packages are invented. Skips without a browser.
+// its code writes; and for the colours it paints. The packages are invented. Skips without a browser.
 
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
@@ -37,8 +37,8 @@ after(async () => {
   await browser?.close();
 });
 
-/** What the root of a page with `head` holds, asked for unless `asked` says otherwise. */
-async function rootOf(head: string, asked = true): Promise<InspectReport['root']> {
+/** What the root of a page with `head` holds and the page paints, asked for unless `asked` says otherwise. */
+async function lookAt(head: string, asked = true): Promise<Pick<InspectReport, 'root' | 'paints'>> {
   const page = join(tempDir('kitvas-inspect-root-'), 'example.html');
   writeFileSync(
     page,
@@ -53,9 +53,33 @@ async function rootOf(head: string, asked = true): Promise<InspectReport['root']
     fonts: [],
     ...(asked ? { root: true } : {}),
   };
-  const report = await inspectPage(browser as PlaywrightBrowser, keepPages(), look, '');
-  return report.root;
+  return inspectPage(browser as PlaywrightBrowser, keepPages(), look, '');
 }
+
+const rootOf = async (head: string, asked = true): Promise<InspectReport['root']> =>
+  (await lookAt(head, asked)).root;
+
+test('what the page paints: text, ground and border colours of what has a box, each once', {
+  timeout: TEST_MS,
+}, async (t) => {
+  if (browser === undefined) return t.skip(NO_BROWSER);
+  const head = `<style>
+html { color: #010203; }
+.card { color: #18a058; background: #efeff5; border: 1px solid #333639; }
+.card::before { content: ''; color: #abcdef; }
+</style>`;
+  const { paints } = await lookAt(head);
+  assert.deepEqual([...paints].sort(), [
+    'rgb(1, 2, 3)',
+    'rgb(239, 239, 245)',
+    'rgb(24, 160, 88)',
+    'rgb(51, 54, 57)',
+    'rgba(0, 0, 0, 0)',
+  ]);
+  const hidden = await lookAt(`${head}<style>.card { display: none; }</style>`);
+  assert.equal(hidden.paints.includes('rgb(24, 160, 88)'), false);
+  assert.deepEqual((await lookAt(head, false)).paints, []);
+});
 
 const STATIC = `<style>
 :root { --acme-blue: #0b57d0; --acme-primary: var(--acme-blue); --acme-lost: var(--acme-none); --kit-ink: #111111; }

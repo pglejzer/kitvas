@@ -274,6 +274,7 @@ export const report = (over: Partial<InspectReport> = {}): InspectReport => ({
   text: '',
   fonts: {},
   root: [],
+  paints: [],
   ...over,
 });
 
