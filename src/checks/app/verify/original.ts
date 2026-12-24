@@ -106,18 +106,18 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
   const shown = new Set(build.shown);
   const base = pageAddress(join(project, sep));
   const compiled = new Map<string, Awaited<ReturnType<ProjectStyles>>>();
-  // `sources` are the files whose class names a Tailwind sheet is built for; the same sheet for
-  // other files is another result.
+  // A sheet is compiled once for the kit. One built for the class names of `sources` (Tailwind) is
+  // another result for other files, so it is kept under them too.
   const compile = async (file: string, sources: string[]) => {
     const key = `${file}\n${sources.join('\n')}`;
-    let result = compiled.get(key);
+    let result = compiled.get(file) ?? compiled.get(key);
     if (!result) {
       try {
         result = await input.projectStyles({ project, file, resolve: kit.resolve, sources });
       } catch (error) {
         result = { ok: false, reason: 'failed', detail: `${file}: ${failure(error)}` };
       }
-      compiled.set(key, result);
+      compiled.set(result.ok && !result.ofSources ? file : key, result);
     }
     return result;
   };

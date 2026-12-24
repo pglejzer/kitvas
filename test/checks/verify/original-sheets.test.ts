@@ -22,14 +22,17 @@ const PAGE = join(ACME_CATALOG, 'originals', 'Button.1.html');
 async function run(answers: Record<string, ProjectStyleResult>) {
   const loaded = codeLoaded((json) => {
     json.source = { type: 'code', path: 'src/components', styles: [SHELL, PACKAGE], urls: [] };
+    const [button] = json.components as { examples: { original?: string }[] }[];
+    button?.examples.push({ ...button.examples[0], original: 'originals/Button.2.html' });
   });
   const fs = memoryFs();
   fs.writeText(join(loaded.dir, 'originals', 'Button.1.html'), ORIGINAL_MARKUP);
+  fs.writeText(join(loaded.dir, 'originals', 'Button.2.html'), ORIGINAL_MARKUP);
   const examples = await parseExamples(fakeBundler(), loaded.kit);
   const styles = fakeStyles(answers);
   const result = await originalStep({
     loaded,
-    build: catalog({ shown: ['Button.1'] }),
+    build: catalog({ shown: ['Button.1', 'Button.2'] }),
     dir: ACME_CATALOG,
     examples,
     measure: fakeMeasure().measure,
@@ -57,6 +60,22 @@ test("the page loads the shell's sheet and a package's sheet", async () => {
   assert.ok(shell >= 0, 'the shell sheet is in the page');
   assert.ok(pack > shell, 'the package sheet follows the shell sheet');
   assert.equal(page.includes('@scope'), false);
+});
+
+const shellCompiles = async (shell: ProjectStyleResult): Promise<number> => {
+  const { styles } = await run({ [SHELL]: shell });
+  return styles.asked.filter((input) => input.file === SHELL).length;
+};
+
+test('a sheet that reads no class is compiled once for the kit', async () => {
+  assert.equal(await shellCompiles({ ok: true, css: '.shell { color: red; }' }), 1);
+});
+
+test('a sheet built for the classes of its sources is compiled again for other sources', async () => {
+  assert.equal(
+    await shellCompiles({ ok: true, css: '.p-4 { padding: 1rem; }', ofSources: true }),
+    2,
+  );
 });
 
 test('a package sheet that is missing is named', async () => {

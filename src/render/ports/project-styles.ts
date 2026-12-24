@@ -19,7 +19,8 @@ export type ProjectStyleInput = {
 };
 
 export type ProjectStyleResult =
-  | { ok: true; css: string }
+  /** `ofSources`: the CSS is built from the class names of `sources`, so other files give other CSS. */
+  | { ok: true; css: string; ofSources?: true }
   | { ok: false; reason: 'missing' | 'unsupported' | 'failed'; detail: string };
 
 export type ProjectStyles = (input: ProjectStyleInput) => Promise<ProjectStyleResult>;

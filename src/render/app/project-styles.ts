@@ -57,7 +57,11 @@ export function createProjectStyles(deps: ProjectStylesDeps): ProjectStyles {
       });
       const first = built.errors[0];
       if (first !== undefined) return fail('failed', `${file}: ${first.message}`);
-      return { ok: true, css: rebaseUrls(built.css, dirname(absolute), deps.exists) };
+      return {
+        ok: true,
+        css: rebaseUrls(built.css, dirname(absolute), deps.exists),
+        ofSources: true,
+      };
     }
 
     let sources: { syntax: StyleSyntax; text: string }[];
