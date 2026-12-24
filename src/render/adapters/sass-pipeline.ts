@@ -7,6 +7,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadDep, pathTargets } from '../../shared/index.ts';
 import type { BuildError } from '../domain/report.ts';
+import { NOT_OWN } from '../domain/style-blocks.ts';
 import type { CompileStyleText, StyleLookup } from '../ports/project-styles.ts';
 import type { StylePipeline } from '../ports/style-pipeline.ts';
 import { ownSheets } from './own-sheets.ts';
@@ -120,9 +121,6 @@ async function compileSheet(
     importer: ownSheets(own),
   });
 }
-
-/** Where sheets stand that are not the project's own: a package's, and what kitvas keeps. */
-const NOT_OWN = /[\\/](?:node_modules|\.kitvas)[\\/]/;
 
 /** The lines the project's build puts before the sheet `file`; none before one not its own. */
 const linesBefore = (file: string, { before }: StyleLookup): string =>

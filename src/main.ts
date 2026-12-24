@@ -87,6 +87,7 @@ import { createTailwindCss } from './render/adapters/tailwind-css.ts';
 import {
   buildDraft,
   createProjectStyles,
+  createSassVariables,
   RUNTIME_FILES,
   type SessionBundler,
 } from './render/index.ts';
@@ -171,15 +172,22 @@ export function main(argv: string[]): Promise<number> {
       await disposeRenderTools(tools);
     }
   };
-  // A project's own style files, compiled for the originals of a `code` kit (ADR 0093).
-  const projectStyles = (tools: ReturnType<typeof render>) =>
-    createProjectStyles({
-      read: (path) => (existsSync(path) ? readFileSync(path, 'utf8') : undefined),
-      exists: existsSync,
-      lookup: scssLookup,
-      compile: tools.styles.compileText,
-      utility: tools.utility,
-    });
+  // What compiles a project's own style files: a `code` kit's originals (ADR 0093), Sass variables.
+  const styleDeps = (tools: ReturnType<typeof render>) => ({
+    read: (path: string) => (existsSync(path) ? readFileSync(path, 'utf8') : undefined),
+    exists: existsSync,
+    lookup: scssLookup,
+    compile: tools.styles.compileText,
+    utility: tools.utility,
+  });
+  // What every command that opens the examples of a kit needs.
+  const drawDeps = (tools: ReturnType<typeof render>) => ({
+    kits,
+    kitWriter,
+    render: tools,
+    browser: browser(),
+    pages,
+  });
   const verify = (
     project: string,
     id: string,
@@ -189,14 +197,10 @@ export function main(argv: string[]): Promise<number> {
     withTools((tools) =>
       verifyKit(
         {
-          kits,
-          kitWriter,
+          ...drawDeps(tools),
           projectFiles: createProjectFiles,
-          render: tools,
-          projectStyles: projectStyles(tools),
+          projectStyles: createProjectStyles(styleDeps(tools)),
           types: types(),
-          browser: browser(),
-          pages,
           progress,
           // The problems a whole run fixed, kept in the project's `.kitvas/` (ADR 0110).
           fixLog: createFileFixLog(workspaceDir(project)),
@@ -207,14 +211,6 @@ export function main(argv: string[]): Promise<number> {
         only,
       ),
     );
-  // What every command that opens the examples of a kit needs.
-  const drawDeps = (tools: ReturnType<typeof render>) => ({
-    kits,
-    kitWriter,
-    render: tools,
-    browser: browser(),
-    pages,
-  });
   // The trial of `kit compile`: the examples of a kit read from types, drawn in its catalog round
   // after round in one session; its build tools live until the session closes.
   const draw = async (project: string, id: string) => {
@@ -262,7 +258,9 @@ export function main(argv: string[]): Promise<number> {
   const packagePage = (tools: ReturnType<typeof render>) => ({
     ...tools,
     ...drawDeps(tools),
-    projectStyles: projectStyles(tools),
+    projectStyles: createProjectStyles(styleDeps(tools)),
+    projectFiles: createProjectFiles,
+    sassVariables: createSassVariables(styleDeps(tools)),
     starter: (name: string) => join(PLUGIN_ROOT, 'client', 'starters', `${name}.ts`),
     makeDir: (path: string) => mkdirSync(ownPath(path), { recursive: true }),
   });

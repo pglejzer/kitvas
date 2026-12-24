@@ -9,11 +9,18 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { type Browser, drawExamples, type InspectReport } from '../../../src/checks/index.ts';
 import { createFolderKitStore } from '../../../src/kit/adapters/folder-store.ts';
+import { createProjectFiles } from '../../../src/kit/adapters/project-files.ts';
 import { createNodeBuildFs } from '../../../src/render/adapters/node-build-fs.ts';
-import type { BundleSession } from '../../../src/render/index.ts';
+import type { BundleSession, SassVariables } from '../../../src/render/index.ts';
 import { KitvasError } from '../../../src/shared/index.ts';
 import { copyKit, tinyKitJson } from '../../helpers/kit/kits.ts';
 import { tempDir } from '../../helpers/tmp.ts';
+import {
+  layeredStore,
+  repoKitJson,
+  tempProject,
+  writeProjectKit,
+} from '../../kit/helpers/project-kit.ts';
 import {
   bundleError,
   fakeBrowser,
@@ -87,6 +94,8 @@ const deps = (
   pages: 1,
   starter: (name: string) => `${name}.ts`,
   makeDir: () => {},
+  projectFiles: createProjectFiles,
+  sassVariables: async () => [],
 });
 
 /** One drawing session that draws `keys` of the tiny kit in `root` once, then closes. */
@@ -628,6 +637,41 @@ test('the examples the types refuse are named by their keys, and no page is open
   assert.deepEqual(await session?.refused(), ['Icon.1']);
   assert.deepEqual(browser.asked, []);
   await session?.close();
+});
+
+test('a kit of a project folder exports the variables of its sheets as one object', async () => {
+  const project = tempProject({
+    'src/ds/tokens.css': '',
+    'src/ds/Button.vue': '',
+    'src/ds/parts/_tokens.scss': '',
+    'src/ds/card.ts': '',
+  });
+  writeProjectKit(project, repoKitJson(), { 'json/tokens.json': '{}\n' });
+  const asked: Parameters<SassVariables>[0][] = [];
+  const answers = [[{ path: ['paper'], value: '#f4efe2' }], []];
+  const session = await drawExamples(
+    {
+      ...deps(twoExamples(), fakeBrowser()),
+      kits: layeredStore(project),
+      sassVariables: async (input) => {
+        asked.push(input);
+        return answers[asked.length - 1] ?? [];
+      },
+    },
+    project,
+    'firma',
+  );
+  assert.deepEqual(await session?.exported(), [[{ path: ['paper'], value: '#f4efe2' }]]);
+  // No variable, no object.
+  assert.deepEqual(await session?.exported(), []);
+  await session?.close();
+  // The page-wide sheets first, then the sheets of the folder.
+  assert.deepEqual(asked[0]?.sheets, [
+    'src/ds/tokens.css',
+    'react-day-picker/style.css',
+    'src/ds/Button.vue',
+    'src/ds/parts/_tokens.scss',
+  ]);
 });
 
 /** Draws the kit, takes Icon's example away and draws it again, then closes the session. */

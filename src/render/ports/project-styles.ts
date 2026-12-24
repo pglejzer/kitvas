@@ -38,14 +38,15 @@ export type StyleLookup = {
 
 /**
  * Compiles `text` as if it were the file `file` (absolute), so relative loads start from its
- * folder. Rejects with an error that may carry `file` and `line` (1-based).
+ * folder. `loaded` holds the files read, absolute. Rejects with an error that may carry `file` and
+ * `line` (1-based).
  */
 export type CompileStyleText = (
   text: string,
   file: string,
   syntax: StyleSyntax,
   lookup: StyleLookup,
-) => Promise<{ css: string }>;
+) => Promise<{ css: string; loaded: string[] }>;
 
 export type ProjectStylesDeps = {
   /** The text of a file, or `undefined` when it is not there. */

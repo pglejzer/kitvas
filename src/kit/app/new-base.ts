@@ -3,8 +3,9 @@
 // of the project's packages that load its fonts, and the page sheet. A package with no theme sheet
 // gets no base here: `kit compile` gives it the one its code wrote into the page of its own run
 // (`writtenBase`), or, for a kit that runs its source's code, the one its examples' pages hold
-// (`drawnBase`), else the one the package exports as an object or writes on one component's page
-// (`exportedBase`), and never touches a base the kit has.
+// (`drawnBase`), else the one the package exports as an object (a project folder's Sass variables
+// count as one) or writes on one component's page (`exportedBase`), and never touches a base the
+// kit has.
 
 import { drawnProperties } from '../domain/base/drawn-theme.ts';
 import { type ExportedObject, exportedTheme } from '../domain/base/exported-theme.ts';

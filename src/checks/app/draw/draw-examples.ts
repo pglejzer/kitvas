@@ -13,8 +13,14 @@
 // on a fresh page, and that report is the drawing.
 // `refused` runs the step `types` of verify on the kit as it is written.
 
-import { type DrawSession, requireKit } from '../../../kit/index.ts';
-import { buildCatalog, exampleMarkOf, type SessionBundler } from '../../../render/index.ts';
+import { posix } from 'node:path';
+import { type DrawSession, type ProjectSetup, requireKit } from '../../../kit/index.ts';
+import {
+  buildCatalog,
+  exampleMarkOf,
+  type SassVariables,
+  type SessionBundler,
+} from '../../../render/index.ts';
 import { catalogDir, KitvasError } from '../../../shared/index.ts';
 import { componentOf } from '../../domain/kit/compared.ts';
 import { isDeprecation, isNotice } from '../../domain/page/page.ts';
@@ -59,7 +65,11 @@ function lacks({ contexts, ...page }: InspectReport, key: string): boolean {
 export async function drawExamples(
   deps: DrawDeps &
     Pick<VerifyDeps, 'types'> &
-    Pick<PackagePageDeps, 'starter' | 'makeDir'> & { render: { bundler: SessionBundler } },
+    Pick<PackagePageDeps, 'starter' | 'makeDir'> & {
+      render: { bundler: SessionBundler };
+      projectFiles: (project: string) => Pick<ProjectSetup, 'listFiles'>;
+      sassVariables: SassVariables;
+    },
   project: string,
   id: string,
 ): Promise<DrawSession | undefined> {
@@ -191,10 +201,23 @@ export async function drawExamples(
     },
     async exported() {
       const { kit, project: at = project } = requireKit(deps.kits, id);
-      const { source } = kit;
+      const { source, runtime } = kit;
       const name = source.type === 'npm' || source.type === 'code' ? source.package : undefined;
-      if (name === undefined) return [];
-      return packageExports({ ...deps, bundler: deps.render.bundler }, at, name);
+      if (name !== undefined) {
+        return packageExports({ ...deps, bundler: deps.render.bundler }, at, name);
+      }
+      // A kit of a project folder: the variables of its sheets are the one object it exports.
+      const folder = source.type === 'repo' || source.type === 'code' ? source.path : undefined;
+      if (folder === undefined) return [];
+      const own = deps
+        .projectFiles(at)
+        .listFiles(folder)
+        .filter((file) => /\.(?:vue|scss|sass)$/i.test(file))
+        .map((file) => posix.join(folder, file));
+      const wide = source.type === 'code' ? source.styles : runtime.styles.imports;
+      const sheets = [...wide, ...own];
+      const variables = await deps.sassVariables({ project: at, sheets, resolve: kit.resolve });
+      return variables.length === 0 ? [] : [variables];
     },
     async refused() {
       const loaded = requireKit(deps.kits, id);

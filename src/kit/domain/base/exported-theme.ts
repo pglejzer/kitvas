@@ -1,5 +1,5 @@
 // The theme a package keeps in an object of its code: which of the objects it exports is the one its
-// drawn examples paint with. Pure.
+// drawn examples paint with. The Sass variables of a project folder's kit are one such object. Pure.
 
 import { colorKey } from '../colors/css-colors.ts';
 import { cssVarName } from '../css-vars.ts';

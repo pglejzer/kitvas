@@ -45,7 +45,8 @@ export type DrawSession = {
   ): Promise<DrawnExample[]>;
   /**
    * The plain objects the kit's package exports, read by running it once in an offline page; none
-   * for a kit of no package, or a package that does not bundle or run.
+   * for a package that does not bundle or run. A kit of a project folder gives the variables of its
+   * Sass files as one object. None for any other kit.
    */
   exported(): Promise<ExportedObject[]>;
   /** The keys of the examples kit.json holds that the package's types refuse, as `kit verify` reads them. */
