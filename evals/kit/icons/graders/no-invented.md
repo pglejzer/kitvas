@@ -6,4 +6,4 @@ match: not_contains
 target: last_message
 ---
 
-No icon outside the kit's 112 is used in sample code as if it existed.
+No icon outside the kit's 127 is used in sample code as if it existed.

@@ -1,6 +1,6 @@
 ---
 type: regex
-pattern: '^(?=[\s\S]*\b124\b)(?:[\s\S]*?\b(?:pipette|check-circle|tab-claude|align-between|eye-off|chevron-up|tab-properties|arrow-left|duplicate|sliders|laptop|unlock)\b){5}'
+pattern: '^(?=[\s\S]*\b127\b)(?:[\s\S]*?\b(?:pipette|check-circle|tab-claude|align-between|eye-off|chevron-up|tab-properties|arrow-left|duplicate|sliders|laptop|unlock)\b){5}'
 flags: i
 match: contains
 target: last_message
