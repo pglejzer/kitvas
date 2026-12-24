@@ -1,0 +1,297 @@
+// A tree of Vue nodes as React elements. Vue's block tree and patch flags are for its own renderer.
+import {
+  createContext,
+  createElement,
+  Fragment,
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
+import {
+  BaseTransition,
+  Comment,
+  type ComponentOptions,
+  isVNode,
+  KeepAlive,
+  proxyRefs,
+  Static,
+  Suspense,
+  Teleport,
+  Text,
+  Transition,
+  TransitionGroup,
+  toRaw,
+  type VNode,
+  Fragment as VueFragment,
+} from 'vue';
+import { heldElement } from '../bridge/nodes.ts';
+import {
+  call,
+  given,
+  type Instance,
+  publicOf,
+  runIn,
+  type Slots,
+  start,
+  stop,
+  treeOf,
+  type Values,
+} from '../instance/instance.ts';
+import {
+  KeepAliveView,
+  Leaving,
+  StaticView,
+  SuspenseView,
+  slotted,
+  TeleportView,
+  useGone,
+  Waiting,
+} from './builtins.ts';
+import { Host, setRef, tell } from './element.ts';
+import { modelled, type Sent } from './models.ts';
+import { slotsOf } from './slots.ts';
+import { GroupView, TransitionView } from './transition.ts';
+
+/** What every view is given: the node, and the instance whose render made it. */
+export type Drawing = { vnode: VNode; owner: Instance | null };
+type View = (drawing: Drawing) => ReactNode;
+
+/** The instance the components below stand in on the page. */
+export const Parent = createContext<Instance | null>(null);
+
+const BUILT_IN = new Map<unknown, View>([
+  [Static, StaticView],
+  [Teleport, TeleportView],
+  [Transition, slotted(TransitionView)],
+  [BaseTransition, slotted(TransitionView)],
+  [TransitionGroup, slotted(GroupView)],
+  [KeepAlive, slotted(KeepAliveView)],
+  [Suspense, slotted(SuspenseView)],
+]);
+const views = new Map<unknown, View>(BUILT_IN);
+
+/** A React type for each Vue type, so that React starts anew where one takes another's place. */
+function viewOf(type: unknown): View {
+  let view = views.get(type);
+  if (!view) {
+    const Drawer = typeof type === 'string' ? Host : Drawn;
+    view = (drawing) => Drawer(drawing);
+    views.set(type, view);
+  }
+  return view;
+}
+
+export const isComponent = (node: unknown): node is VNode =>
+  isVNode(node) && (typeof node.type === 'object' || typeof node.type === 'function');
+
+/** The slots given to a component: they run in the instance they are written in. */
+export function slotsFor(vnode: VNode, owner: Instance | null): Slots {
+  const slots: Slots = {};
+  for (const [name, run] of Object.entries(slotsOf(vnode.children))) {
+    slots[name] = (scope) => runIn(owner, 'render', () => run(scope));
+  }
+  return slots;
+}
+
+export function drawAll(children: unknown, owner: Instance | null): ReactNode[] {
+  return (Array.isArray(children) ? children : [children]).map((child) => draw(child, owner));
+}
+
+export function draw(node: unknown, owner: Instance | null): ReactNode {
+  if (Array.isArray(node)) return createElement(Fragment, null, ...drawAll(node, owner));
+  if (node === null || node === undefined || typeof node === 'boolean') return null;
+  if (!isVNode(node)) return String(node);
+  const held = heldElement(node);
+  if (held) return held;
+  if (node.type === Comment) return null;
+  if (node.type === Text) return node.children as string;
+  // `ctx` is the instance whose render made the node: for one of a slot, not the one it is drawn in.
+  const own = (node as unknown as { ctx: Instance | null }).ctx ?? owner;
+  const key = node.key === null ? {} : { key: String(node.key) };
+  if (node.type === VueFragment) {
+    return createElement(Fragment, key, ...drawAll(node.children, own));
+  }
+  return createElement(viewOf(node.type), { ...key, vnode: node, owner: own });
+}
+
+/** A copy of a node with other parts. An element found for the copy is the node's own. */
+export function copyOf(vnode: VNode, parts: { props?: Values; children?: Slots }): VNode {
+  const copy = { ...vnode, ...parts } as unknown as VNode;
+  return Object.defineProperty(copy, 'el', {
+    enumerable: true,
+    get: () => vnode.el,
+    set: (el: VNode['el']) => {
+      vnode.el = el;
+    },
+  });
+}
+
+/** The first element a tree drew. */
+export function elOf(node: unknown): VNode['el'] {
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const el = elOf(child);
+      if (el) return el;
+    }
+    return null;
+  }
+  if (!isVNode(node)) return null;
+  return node.type === VueFragment ? elOf(node.children) : node.el;
+}
+
+/** Whether a tree surely draws an element of its own. */
+function hasElement(node: unknown): boolean {
+  if (Array.isArray(node)) return node.some(hasElement);
+  if (!isVNode(node)) return false;
+  if (node.type === VueFragment) return hasElement(node.children);
+  if (BUILT_IN.has(node.type) || heldElement(node)) return false;
+  return typeof node.type === 'string' || isComponent(node);
+}
+
+/**
+ * An empty text in the page where a component drew no element, as Vue has one there: a component
+ * finds its neighbours and its parent through `$el`. React gives no hold of a text of its own, so
+ * an element marks the place until the text is put in, before the page is painted.
+ */
+function Anchor({ at }: { at: RefObject<Node | null> }): ReactNode {
+  const [isMarked, setMarked] = useState(typeof document !== 'undefined');
+  const mark = useRef<Element>(null);
+  useLayoutEffect(() => {
+    if (at.current !== null || mark.current === null) return;
+    at.current = document.createTextNode('');
+    mark.current.before(at.current);
+    setMarked(false);
+  }, [at]);
+  useGone(() => {
+    at.current?.parentNode?.removeChild(at.current);
+    at.current = null;
+  });
+  return isMarked ? createElement('template', { ref: mark }) : null;
+}
+
+/** Whether a parent's new vnode asks for a new draw: Vue's `shouldUpdateComponent`. */
+function isChanged(before: VNode, now: VNode): boolean {
+  if (before === now) return false;
+  if (before.children || now.children || now.dirs || now.transition) return true;
+  const old: Values = before.props ?? {};
+  const props: Values = now.props ?? {};
+  const names = Object.keys(props);
+  return (
+    names.length !== Object.keys(old).length || names.some((name) => props[name] !== old[name])
+  );
+}
+
+/** The answer of an async `setup` that has not come yet. */
+function pendingOf(inst: Instance): Promise<unknown> | null {
+  const answer: unknown = toRaw(inst.setupState);
+  return answer instanceof Promise ? answer : null;
+}
+
+/** Whether a component is all that another one drew. */
+const isTreeOf = (inst: Instance, parent: Instance): boolean =>
+  (parent.subTree?.component as unknown) === inst;
+
+/** One draw of a component. */
+type Life = { inst: Instance; vnode: VNode; turn: number; tree: VNode | null; isNew: boolean };
+
+function lifeOf(inst: Instance, vnode: VNode, turn: number, before?: VNode): Life {
+  if (pendingOf(inst)) return { inst, vnode, turn, tree: null, isNew: true };
+  tell(inst.isMounted ? 'onVnodeBeforeUpdate' : 'onVnodeBeforeMount', vnode, before);
+  call(inst, inst.isMounted ? 'bu' : 'bm');
+  return { inst, vnode, turn, tree: treeOf(inst), isNew: true };
+}
+
+export function Drawn({ vnode, owner }: Drawing): ReactNode {
+  const parent = useContext(Parent);
+  const wait = useContext(Waiting);
+  const isLeaving = useContext(Leaving);
+  const [turn, redraw] = useReducer((count: number) => count + 1, 0);
+  const box = useRef<Life>(null);
+  const last = useRef<VNode>(null);
+  const anchor = useRef<Node>(null);
+  const drawn = useRef<ReactNode>(null);
+  const sent = useRef<Sent>({});
+
+  let life = box.current;
+  if (life === null) {
+    const slots = slotsFor(vnode, owner);
+    const shown = modelled(vnode, sent.current, redraw);
+    const inst = start(vnode.type as ComponentOptions, shown, slots, parent, redraw);
+    life = lifeOf(inst, vnode, turn);
+  } else if (!isLeaving() && (turn !== life.turn || isChanged(life.vnode, vnode))) {
+    const shown = modelled(vnode, sent.current, redraw);
+    if (shown !== life.vnode) given(life.inst, shown, slotsFor(vnode, owner));
+    life = lifeOf(life.inst, vnode, turn, life.vnode);
+  }
+  box.current = life;
+  const { inst, tree } = life;
+
+  useLayoutEffect(() => {
+    const answer = pendingOf(inst);
+    if (answer === null) return;
+    wait?.(answer);
+    const answered = (got: unknown): void => {
+      inst.setupState = typeof got === 'object' && got !== null ? (proxyRefs(got) as Values) : {};
+      if (!inst.isUnmounted) inst.update();
+    };
+    answer.then(answered, () => answered(null));
+  }, [inst, wait]);
+  useLayoutEffect(() => {
+    const before = last.current;
+    const el = elOf(tree) ?? anchor.current;
+    if (tree) tree.el = el;
+    vnode.el = el;
+    vnode.component = inst as unknown as VNode['component'];
+    const current = box.current;
+    // One that asked for no new draw: a draw has given the instance its node.
+    if (vnode !== current?.vnode) inst.vnode = vnode;
+    last.current = vnode;
+    // A component whose whole tree is this one has the same element.
+    for (let at = inst; at.parent && isTreeOf(at, at.parent); at = at.parent) {
+      at.parent.vnode.el = el;
+    }
+    setRef(vnode.ref, before?.ref, publicOf(inst), owner);
+    if (!current?.isNew || pendingOf(inst)) return;
+    current.isNew = false;
+    if (inst.isMounted) {
+      call(inst, 'u');
+      tell('onVnodeUpdated', vnode, before ?? undefined);
+    } else {
+      inst.isMounted = true;
+      call(inst, 'm');
+      tell('onVnodeMounted', vnode);
+    }
+  });
+  useGone(
+    () => {
+      const gone = last.current ?? vnode;
+      setRef(null, gone.ref, publicOf(inst), owner);
+      tell('onVnodeBeforeUnmount', gone);
+      call(inst, 'bum');
+      stop(inst);
+      call(inst, 'um');
+      // Not before: a hook may still send an event.
+      inst.isUnmounted = true;
+      tell('onVnodeUnmounted', gone);
+    },
+    (shown) => {
+      inst.isDeactivated = !shown;
+      call(inst, shown ? 'a' : 'da');
+    },
+  );
+
+  // The same elements as last time let React leave the tree below alone.
+  if (life.isNew) {
+    drawn.current = createElement(
+      Parent.Provider,
+      { value: inst },
+      draw(tree, inst),
+      hasElement(tree) ? null : createElement(Anchor, { at: anchor }),
+    );
+  }
+  return drawn.current;
+}

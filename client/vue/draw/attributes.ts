@@ -1,0 +1,93 @@
+// A host element's Vue props as React takes them, so the element gets the attributes Vue gives it.
+import { camelize, normalizeClass, normalizeStyle } from 'vue';
+import type { Values } from '../instance/instance.ts';
+import { isListener } from './events.ts';
+import { PROPERTY_ONLY } from './fields.ts';
+
+// The names React drops or warns about when written as HTML and SVG write them.
+const CAMEL = (
+  'acceptCharset accessKey allowFullScreen autoCapitalize autoComplete autoCorrect autoFocus ' +
+  'autoPlay autoSave cellPadding cellSpacing charSet classID colSpan contentEditable contextMenu ' +
+  'controlsList crossOrigin dateTime disablePictureInPicture disableRemotePlayback encType ' +
+  'enterKeyHint fetchPriority formAction formEncType formMethod formNoValidate formTarget ' +
+  'frameBorder hrefLang httpEquiv imageSizes imageSrcSet inputMode itemID itemProp itemRef ' +
+  'itemScope itemType keyParams keyType marginHeight marginWidth maxLength mediaGroup minLength ' +
+  'noModule noValidate playsInline popoverTarget popoverTargetAction radioGroup readOnly ' +
+  'referrerPolicy rowSpan spellCheck srcDoc srcLang srcSet tabIndex useMap'
+).split(' ');
+const JOINED = (
+  'accept-charset accent-height alignment-baseline arabic-form baseline-shift cap-height ' +
+  'clip-path clip-rule color-interpolation color-interpolation-filters color-profile ' +
+  'color-rendering dominant-baseline enable-background fill-opacity fill-rule flood-color ' +
+  'flood-opacity font-family font-size font-size-adjust font-stretch font-style font-variant ' +
+  'font-weight glyph-name glyph-orientation-horizontal glyph-orientation-vertical horiz-adv-x ' +
+  'horiz-origin-x http-equiv image-rendering letter-spacing lighting-color marker-end ' +
+  'marker-mid marker-start overline-position overline-thickness paint-order panose-1 ' +
+  'pointer-events rendering-intent shape-rendering stop-color stop-opacity ' +
+  'strikethrough-position strikethrough-thickness stroke-dasharray stroke-dashoffset ' +
+  'stroke-linecap stroke-linejoin stroke-miterlimit stroke-opacity stroke-width text-anchor ' +
+  'text-decoration text-rendering transform-origin underline-position underline-thickness ' +
+  'unicode-bidi unicode-range units-per-em v-alphabetic v-hanging v-ideographic v-mathematical ' +
+  'vector-effect vert-adv-y vert-origin-x vert-origin-y word-spacing writing-mode x-height ' +
+  'xlink:actuate xlink:arcrole xlink:href xlink:role xlink:show xlink:title xlink:type ' +
+  'xml:base xml:lang xml:space xmlns:xlink'
+).split(' ');
+const NAMES = new Map<string, string>([
+  ...CAMEL.map((name): [string, string] => [name.toLowerCase(), name]),
+  ...JOINED.map((name): [string, string] => [
+    name,
+    name.replace(/[-:](\w)/g, (_, letter: string) => letter.toUpperCase()),
+  ]),
+  ['for', 'htmlFor'],
+]);
+
+// Under React's spelling: it takes these as true or not at all.
+const BOOLEANS = new Set(
+  (
+    'allowFullScreen async autoFocus autoPlay checked controls default defer disabled ' +
+    'disablePictureInPicture disableRemotePlayback formNoValidate hidden inert itemScope loop ' +
+    'multiple muted noModule noValidate open playsInline readOnly required reversed'
+  ).split(' '),
+);
+const FIELDS = new Set(['input', 'textarea', 'select']);
+const SKIPPED = new Set(['key', 'ref', 'ref_for', 'ref_key', 'selected']);
+
+const isOnValue = (value: unknown): boolean => Boolean(value) || value === '';
+
+// React's style takes no priority, so `!important` is taken off and the value still applies.
+function styleOf(value: unknown): Record<string, string> {
+  const style: Record<string, string> = {};
+  for (const [key, held] of Object.entries((normalizeStyle([value]) ?? {}) as Values)) {
+    // Of several values the browser keeps the last it can read.
+    const last: unknown = Array.isArray(held) ? held.at(-1) : held;
+    if (last === null || last === undefined || last === '') continue;
+    const name = key.startsWith('--') ? key : camelize(key).replace(/^Ms(?=[A-Z])/, () => 'ms');
+    // As text: React would add `px` to a number.
+    style[name] = String(last).replace(/\s*!important$/, () => '');
+  }
+  return style;
+}
+
+export function attributesOf(tag: string, props: Values | null): Values {
+  const out: Values = {};
+  for (const [given, value] of Object.entries(props ?? {})) {
+    if (value === null || value === undefined) continue;
+    if (SKIPPED.has(given) || PROPERTY_ONLY.has(given)) continue;
+    // A leading dot forces a property, which `patchFields` sets.
+    if (isListener(given) || given.startsWith('.')) continue;
+    const key = given.startsWith('^') ? given.slice(1) : given;
+    if (key === 'class') out.className = normalizeClass(value);
+    else if (key === 'style') out.style = styleOf(value);
+    else if (key === 'innerHTML') out.dangerouslySetInnerHTML = { __html: String(value) };
+    else if (key === 'textContent') out.children = value;
+    else if (key === 'value' && FIELDS.has(tag))
+      out.defaultValue = Array.isArray(value) ? value.map(String) : String(value);
+    else if (key === 'checked' && tag === 'input') out.defaultChecked = isOnValue(value);
+    else {
+      const name = NAMES.get(key) ?? key;
+      if (!BOOLEANS.has(name)) out[name] = typeof value === 'boolean' ? String(value) : value;
+      else if (isOnValue(value)) out[name] = true;
+    }
+  }
+  return out;
+}

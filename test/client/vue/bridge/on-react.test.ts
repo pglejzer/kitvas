@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { ComponentProps, FunctionComponent, ReactElement, ReactNode } from 'react';
+import {
+  type ComponentOptions,
+  type DefineComponent,
+  Fragment,
+  type FunctionalComponent,
+  h,
+  isVNode,
+  type VNode,
+} from 'vue';
+import type { OnReact } from '../../../../client/vue/api.d.ts';
+import { heldElement, toNode } from '../../../../client/vue/bridge/nodes.ts';
+import { onReact } from '../../../../client/vue/bridge/on-react.ts';
+import { loadDep } from '../../../../src/shared/deps/deps.ts';
+import { PLUGIN_ROOT } from '../../../../src/shared/env/paths.ts';
+
+const React = await loadDep<typeof import('react')>('react', [PLUGIN_ROOT]);
+const { renderToStaticMarkup } = await loadDep<typeof import('react-dom/server')>(
+  'react-dom/server',
+  [PLUGIN_ROOT],
+);
+
+type Slots = Record<string, ((scope?: unknown) => VNode[]) | undefined>;
+type Context = { slots: Slots; emit(event: string, value: unknown): void };
+
+const bridged = (component: object): FunctionComponent<Record<string, unknown>> =>
+  onReact(component as ComponentOptions);
+const el = React.createElement;
+
+const Panel = {
+  name: 'Panel',
+  props: { heading: String },
+  setup: (props: { heading?: string }, { slots }: Context) => {
+    return () =>
+      h('section', [
+        h('h2', [slots.heading?.() ?? props.heading]),
+        slots.default?.(),
+        slots.item?.({ text: 'One' }),
+      ]);
+  },
+};
+const Item = { name: 'Item', setup: () => () => h('b', 'item') };
+const Foreign = ({ children }: { children?: ReactNode }): ReactElement => el('em', null, children);
+
+const PanelInReact = bridged(Panel);
+const ItemInReact = bridged(Item);
+
+test('children, a named slot and a scoped slot are drawn, and the rest falls to the root', () => {
+  assert.equal(
+    renderToStaticMarkup(
+      el(
+        PanelInReact,
+        {
+          heading: el('i', null, 'Plan'),
+          item: ({ text }: { text: string }) => el('u', null, text),
+          className: 'wide',
+          'data-part': 'a',
+        },
+        'Text',
+        el(ItemInReact),
+        el(Foreign, null, 'held'),
+      ),
+    ),
+    '<section class="wide" data-part="a"><h2><i>Plan</i></h2>Text<b>item</b><em>held</em><u>One</u></section>',
+  );
+  assert.equal(PanelInReact.displayName, 'Panel');
+});
+
+test("a bridged component is a real node in another's slot, a foreign one is held", () => {
+  const item = toNode(el(ItemInReact, { key: 'a', title: 'x' })) as VNode;
+  assert.equal(item.type, Item);
+  assert.equal(item.key, 'a');
+  assert.deepEqual(item.props, { title: 'x', key: 'a' });
+
+  const foreign = el(Foreign);
+  const held = toNode(foreign) as VNode;
+  assert.equal(heldElement(held), foreign);
+  assert.equal(heldElement(item), undefined);
+});
+
+test('a host element is a real node when all it holds can be one', () => {
+  const real = toNode(el('p', { className: 'a' }, 'Text', el(ItemInReact))) as VNode;
+  assert.equal(real.type, 'p');
+  assert.deepEqual(real.props, { class: 'a' });
+  const mixed = el('p', null, el('span', null, el(Foreign)));
+  assert.equal(heldElement(toNode(mixed) as VNode), mixed);
+});
+
+test("a fragment's content and a list are taken one by one; text and empty values stay", () => {
+  const group = toNode(el(React.Fragment, { key: 'g' }, el(ItemInReact), el(Foreign))) as VNode;
+  assert.equal(group.type, Fragment);
+  assert.equal(group.key, 'g');
+  const [item, foreign] = group.children as VNode[];
+  assert.equal(item?.type, Item);
+  assert.ok(foreign && isVNode(foreign) && heldElement(foreign));
+  assert.deepEqual(toNode(['Text', 1, null, false]), ['Text', 1, null, false]);
+});
+
+test('a model starts with what the parent gives, and the parent hears what is sent', () => {
+  const Field = {
+    name: 'Field',
+    props: { modelValue: String },
+    emits: ['update:modelValue'],
+    setup: (props: { modelValue?: string }, { emit }: Context) => {
+      emit('update:modelValue', 'b');
+      return () => h('output', [props.modelValue]);
+    },
+  };
+  const heard: unknown[] = [];
+  const onUpdateModelValue = (value: unknown): void => {
+    heard.push(value);
+  };
+  assert.equal(
+    renderToStaticMarkup(el(bridged(Field), { modelValue: 'a', onUpdateModelValue })),
+    '<output>a</output>',
+  );
+  assert.deepEqual(heard, ['b']);
+});
+
+// The type check proves these: a wrong name or type in `api.d.ts` fails it.
+type Input = DefineComponent<{
+  label?: string;
+  'onUpdate:modelValue'?: (value: string) => unknown;
+  'onClick:append'?: (event: MouseEvent) => unknown;
+}> & {
+  new (): { $slots: { default(): unknown; 'append-inner'(scope: { size: number }): unknown } };
+};
+type Tag = FunctionalComponent<{ label?: string }>;
+
+test('the types of `onReact` name props, events and slots as React does', () => {
+  const input: ComponentProps<OnReact<Input>> = {
+    label: 'Name',
+    onUpdateModelValue: (value) => value.trim(),
+    onClickAppend: (event) => event.preventDefault(),
+    appendInner: ({ size }) => size.toFixed(),
+    className: 'wide',
+    tabIndex: 0,
+  };
+  const tag: ComponentProps<OnReact<Tag>> = { label: 'New', title: 'x' };
+  const keepsItsType: number extends (typeof tag)['label'] ? false : true = true;
+  assert.deepEqual([input.label, tag.label, keepsItsType], ['Name', 'New', true]);
+});

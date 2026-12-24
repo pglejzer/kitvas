@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { type VNode, Fragment as VueFragment } from 'vue';
+import { app, onReact, usesOf } from '../../../client/vue/own.ts';
+import { createElement, Fragment, jsx, jsxDEV, jsxs } from '../../../client/vue/own-jsx.ts';
+
+const Card = {
+  name: 'Card',
+  props: { heading: String },
+  emits: ['update:open'],
+  render: () => null,
+};
+
+type Slots = Record<string, (scope?: unknown) => unknown>;
+const slotsOf = (node: VNode): Slots => node.children as unknown as Slots;
+
+test("a component stays Vue's own, and the uses of the application are kept in order", () => {
+  assert.equal(onReact(Card), Card);
+  const first = { install: () => {} };
+  const second = { install: () => {} };
+  app.use(first, { dense: true });
+  app.use(second);
+  assert.deepEqual(usesOf(), [[first, { dense: true }], [second]]);
+});
+
+test("a component's JSX is its Vue node, its names read as a page of kitvas reads them", () => {
+  const onUpdateOpen = (): void => {};
+  const icon = jsxDEV('i', {});
+  const node = jsxDEV(
+    Card,
+    {
+      heading: 'Plan',
+      className: 'wide',
+      onUpdateOpen,
+      icon,
+      item: (scope: unknown) => scope,
+      children: ['Text', icon],
+    },
+    'one',
+  );
+  assert.equal(node.type, Card);
+  assert.equal(node.key, 'one');
+  assert.deepEqual(node.props, {
+    heading: 'Plan',
+    class: 'wide',
+    'onUpdate:open': onUpdateOpen,
+    key: 'one',
+  });
+  const slots = slotsOf(node);
+  assert.equal(slots.icon?.(), icon);
+  assert.equal(slots.item?.('scope'), 'scope');
+  assert.deepEqual(slots.default?.(), ['Text', icon]);
+});
+
+test("an element's JSX is a host node with Vue's names", () => {
+  const onChange = (): void => {};
+  const label = jsxDEV('label', { htmlFor: 'name', style: { width: 8 }, children: 'Name' });
+  assert.equal(label.type, 'label');
+  assert.deepEqual(label.props, { for: 'name', style: { width: '8px' } });
+  assert.equal(label.children, 'Name');
+  assert.deepEqual(jsxDEV('input', { onChange }).props, { onInput: onChange });
+  assert.deepEqual(jsxDEV('select', { onChange }).props, { onChange });
+  assert.deepEqual(jsxDEV('path', { strokeWidth: 2, d: 'M0 0' }).props, {
+    'stroke-width': 2,
+    d: 'M0 0',
+  });
+  assert.deepEqual(jsxDEV('p', { dangerouslySetInnerHTML: { __html: '<b>x</b>' } }).props, {
+    innerHTML: '<b>x</b>',
+  });
+});
+
+test('a fragment, a list and `createElement` make the same nodes', () => {
+  const children = [jsx('li', { children: 1 }, 'a'), jsx('li', { children: 2 }, 'b')];
+  const group = jsxs(Fragment, { children });
+  assert.equal(group.type, VueFragment);
+  assert.deepEqual(group.children, children);
+  // Text alone in a fragment is a list too: Vue draws only a list there.
+  assert.deepEqual(jsx(Fragment, { children: 'x' }).children, ['x']);
+
+  const item = createElement('li', { key: 'a', className: 'on' }, 'One');
+  assert.equal(item.key, 'a');
+  assert.deepEqual(item.props, { class: 'on', key: 'a' });
+  assert.equal(item.children, 'One');
+  assert.deepEqual(createElement('ul', null, ...children).children, children);
+});
