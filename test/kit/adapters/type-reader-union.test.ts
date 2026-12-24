@@ -66,6 +66,11 @@ writeFileSync(
     '  props: { value: number; label: string } | { value: string; label: string },',
     '): React.ReactElement;',
     '',
+    '/** Both branches require the word that tells them apart. */',
+    'export declare function Group(',
+    "  props: { mode: 'one'; value?: string } | { mode: 'many'; value?: string[] },",
+    '): React.ReactElement;',
+    '',
     '/** Each prop takes a tuple, `range` nothing else. */',
     'export declare function Drawn(props: {',
     '  icon: string | [path: string, opacity: number];',
@@ -135,6 +140,14 @@ test('a required node is plain, as it takes a string: the branch with an object 
 test('on a tie of two plain branches the first still wins', async () => {
   const plain = prop(exported(await readUnions(), 'Plain'), 'value');
   assert.deepEqual(plain.type.kinds, ['number']);
+});
+
+// Only the first branch's word was read, so a kit offered no other.
+test('a required word that tells the branches apart has the words of them all, its own branch first', async () => {
+  const group = exported(await readUnions(), 'Group');
+  const mode = prop(group, 'mode');
+  assert.equal(mode.optional, false);
+  assert.deepEqual(mode.type.literals, ['one', 'many']);
 });
 
 test("a union whose branches each require one prop keeps the first branch's required one", async () => {

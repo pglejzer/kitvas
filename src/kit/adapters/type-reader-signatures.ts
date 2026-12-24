@@ -62,8 +62,9 @@ function typedBy(reading: Reading, owner: TsType, symbol: TsSymbol, type: TsType
 /**
  * The props of a signature's first parameter. Of a union, every branch's: the ones every branch
  * has with the union of their types, then each other one, the other branches' optional. A prop
- * the branch requiring the fewest props requires is that branch's, required and of its type there:
- * the least a use must give is the plainest valid use. On a tie, the first branch whose every
+ * the branch requiring the fewest props requires is that branch's, required and of its type there,
+ * whose words have those of the other branches after them: the least a use must give is the
+ * plainest valid use. On a tie, the first branch whose every
  * required prop takes a string, number, boolean or array, whatever else it takes (a node does), as
  * TypeScript lists the union, else the first. Only the props whose types `keep` takes are read.
  */
@@ -101,7 +102,12 @@ export function propsOf(
   const required = new Map(own.filter((prop) => !prop.optional).map((prop) => [prop.name, prop]));
   const names = new Set(all.map((prop) => prop.name));
   const merged = [
-    ...all.map((prop) => required.get(prop.name) ?? prop),
+    ...all.map((prop) => {
+      const its = required.get(prop.name);
+      if (its === undefined || its.type.literals.length === 0) return its ?? prop;
+      const literals = [...new Set([...its.type.literals, ...prop.type.literals])];
+      return { ...its, type: { ...its.type, literals } };
+    }),
     ...own.filter((prop) => !names.has(prop.name)),
   ];
   for (const prop of own) names.add(prop.name);

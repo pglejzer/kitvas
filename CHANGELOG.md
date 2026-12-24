@@ -30,6 +30,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Learned kits, the font of the page:** When a component package sets the font of the whole page itself, the learned kit now keeps it. Before, the system font could stand in its place.
 - **Learned kits, icons and fonts:** When a component package leaves its icon font or its text font to your project, the learned kit now takes them from the packages your project has installed. Before, the icons were missing and the text had another font.
 - **Learned kits, a font you have not installed:** A kit no longer fails its check when its design system names a font your project does not have. kitvas tells you which font to install.
+- **Learned kits, every choice of a setting:** Some components have a setting that decides how the rest works, such as an accordion that keeps one part open or several. A kit could name only one of the choices, so Claude did not use the other. Now it names them all.
 - **Learned kits, buttons:** A component that draws a button now takes a click in every learned kit. In some kits the click was missing from what the component offers, and the check marked it as a mistake.
 
 ## [1.8.0] - 2026-12-24
