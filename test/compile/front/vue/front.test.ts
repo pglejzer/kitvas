@@ -1,0 +1,154 @@
+// What is read of an invented Vue package: whether it is one, its modules and its own sheet.
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readsVue, vueModules, vueStyles } from '../../../../src/compile/index.ts';
+import type { PackageSource } from '../../../../src/compile/ports/source.ts';
+
+const NAME = '@acme/widgets';
+
+/** A package of `manifest` and `files`, held in memory. */
+function packageOf(manifest: object, files: Record<string, string> = {}): PackageSource {
+  const all: Record<string, string> = {
+    ...files,
+    'package.json': JSON.stringify({ name: NAME, version: '1.0.0', ...manifest }),
+  };
+  return {
+    name: NAME,
+    version: '1.0.0',
+    list: (folder) => {
+      const under = folder === '' ? '' : `${folder}/`;
+      const names = Object.keys(all)
+        .filter((path) => path.startsWith(under))
+        .map((path) => path.slice(under.length).split('/')[0] ?? '');
+      return [...new Set(names)].sort();
+    },
+    read: (path) => all[path],
+  };
+}
+
+const needs = (range: string, more: Record<string, string> = {}): PackageSource =>
+  packageOf({ peerDependencies: { vue: range, ...more } });
+
+test('a package is read as Vue when its range of vue allows 3 and it needs no other framework', () => {
+  for (const range of ['^3.2.0', '3.x', '>=2.7', '^2.6 || ^3.0', '>= 3.0.0 < 4', '*']) {
+    assert.equal(readsVue(needs(range)), true, range);
+  }
+  assert.equal(readsVue(packageOf({ dependencies: { vue: '~3.4' } })), true);
+  for (const range of ['^2.7.0', '>=2.0.0 <3', '^30.0.0']) {
+    assert.equal(readsVue(needs(range)), false, range);
+  }
+  assert.equal(readsVue(needs('^3', { react: '^19' })), false);
+  assert.equal(readsVue(needs('^3', { '@angular/core': '^20' })), false);
+  assert.equal(readsVue(packageOf({ devDependencies: { vue: '^3' } })), false);
+});
+
+test('a manifest that names no framework is judged by what its own files import', () => {
+  const exports = { '.': { import: './index.mjs' }, './*': { import: './*/index.mjs' } };
+  const read = (part: string): boolean =>
+    readsVue(
+      packageOf(
+        { exports },
+        {
+          'index.mjs': `export * from '${NAME}/tile';`,
+          'tile/index.mjs': "import './tile.mjs';",
+          'tile/tile.mjs': part,
+        },
+      ),
+    );
+
+  assert.equal(read("import { h } from 'vue';"), true);
+  assert.equal(read("import { createElement } from 'react';"), false);
+  assert.equal(read("import { Component } from '@angular/core';"), false);
+  assert.equal(read('export const tile = 1;'), false);
+});
+
+test('a file two keys reach is one module, under the first key', () => {
+  const exports = { '.': './es/index.mjs', './es': './es/index.mjs', './a': './x.mjs' };
+
+  assert.deepEqual(vueModules(packageOf({ exports: { ...exports, './b': './x.mjs' } })), [
+    NAME,
+    `${NAME}/a`,
+  ]);
+});
+
+test("beside a main entry, a key that is a script's file is left out", () => {
+  const build = { './dist/widgets.js': './dist/widgets.js' };
+
+  assert.deepEqual(vueModules(packageOf({ exports: { '.': './index.mjs', ...build } })), [NAME]);
+  assert.deepEqual(vueModules(packageOf({ exports: build })), [`${NAME}/dist/widgets.js`]);
+});
+
+test("a sheet's key below another sheet's key is a part of it", () => {
+  const exports = {
+    './styles': './styles/main.css',
+    './styles/core': './styles/core.css',
+    './styles/colors': './styles/colors.css',
+    './styles/layers': './styles/layers.css',
+  };
+
+  assert.deepEqual(vueStyles(packageOf({ exports })), [`${NAME}/styles`]);
+});
+
+test('the modules are the main entry and each key whose target an import reaches as a script', () => {
+  const source = packageOf({
+    exports: {
+      './config': { types: './config.d.ts', import: './config.mjs' },
+      '.': { types: './index.d.ts', import: './index.mjs' },
+      './icons/*': './icons/*.mjs',
+      './theme.css': './theme.css',
+      './styles': { default: './styles/main.css' },
+      './package.json': './package.json',
+      './types': { types: './types.d.ts' },
+      './global': './global.d.ts',
+      './nuxt': './nuxt.mjs',
+    },
+  });
+
+  assert.deepEqual(vueModules(source), [NAME, `${NAME}/config`, `${NAME}/nuxt`]);
+});
+
+test('a package without exports gives its main entry alone', () => {
+  assert.deepEqual(vueModules(packageOf({ module: './index.mjs' })), [NAME]);
+});
+
+test('beside a main entry, more than 40 keys leave the keys that are an index of several modules', () => {
+  const names = Array.from({ length: 41 }, (_, at) => `tile-${at}`);
+  const keys = Object.fromEntries(names.map((name) => [`./${name}`, `./${name}/index.mjs`]));
+  const files = Object.fromEntries(
+    names.map((name) => [`${name}/index.mjs`, "export { Tile } from './tile.mjs';"]),
+  );
+  files['all/index.mjs'] = "export * from './one.mjs';\nexport * from './two.mjs';";
+  const exports = { '.': './index.mjs', ...keys, './all': './all/index.mjs' };
+
+  assert.deepEqual(vueModules(packageOf({ exports }, files)), [NAME, `${NAME}/all`]);
+  // With no main entry the keys are the only way in.
+  const bare = { ...keys, './all': './all/index.mjs' };
+  assert.equal(vueModules(packageOf({ exports: bare }, files)).length, 42);
+});
+
+test('the sheet is a key named for the whole package, or one without an ending that is a sheet', () => {
+  const source = packageOf({
+    exports: {
+      '.': './index.mjs',
+      './styles': { sass: './lib/main.sass', default: './lib/main.css' },
+      './dist/widgets.css': './dist/widgets.css',
+      './tile.css': './dist/tile.css',
+    },
+  });
+
+  assert.deepEqual(vueStyles(source), [`${NAME}/styles`, `${NAME}/dist/widgets.css`]);
+});
+
+test('a package without exports has its sheet as a root file, and one with none gives nothing', () => {
+  const source = packageOf({}, { 'style.css': '', 'tile.css': '', 'index.mjs': '' });
+
+  assert.deepEqual(vueStyles(source), [`${NAME}/style.css`]);
+  assert.deepEqual(vueStyles(packageOf({ exports: { '.': './index.mjs' } })), []);
+});
+
+test('a sheet only the manifest declares is taken when an exports key covers it', () => {
+  const source = packageOf({ style: 'dist/index.css', exports: { './*': './*' } });
+
+  assert.deepEqual(vueStyles(source), [`${NAME}/dist/index.css`]);
+});

@@ -1,0 +1,19 @@
+// What a run of a Vue package's modules tells of it: its components and what an application gives it.
+
+export type VueFacts = {
+  /** Each component an entry exports, once, under the first module that exports it, in export order. */
+  components: {
+    name: string;
+    from: string;
+    /** The name `from` exports it under: `name` for most, `default` or another spelling for some. */
+    exported: string;
+    /** Every prop it declares at run time, its `extends` and `mixins` counted, as declared. */
+    props: string[];
+    /** The defaults that are plain values. */
+    defaults: Record<string, string | number | boolean>;
+  }[];
+  /** What an application must install: an export with `install`, or a function that makes such (`make`), whose install does more than register components and directives. */
+  plugins: { from: string; exported: string; make: boolean }[];
+  /** Exports that look like a component and are left out, with why. */
+  skipped: { name: string; why: string }[];
+};

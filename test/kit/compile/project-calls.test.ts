@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createProjectFiles } from '../../../src/kit/adapters/project-files.ts';
-import { projectProviderCalls } from '../../../src/kit/app/project-calls.ts';
+import { projectAppUses, projectProviderCalls } from '../../../src/kit/app/project-calls.ts';
 import { tempProject } from '../helpers/project-kit.ts';
 import { PACKAGE } from './fixtures.ts';
 
@@ -94,6 +94,77 @@ test('a call in a test file, a file of types or a folder of packages gives nothi
   });
 
   assert.deepEqual(found, []);
+});
+
+const uses = (files: Record<string, string>) => {
+  const project = tempProject(files);
+  const src = `${project.replaceAll('\\', '/')}/src`;
+  return { src, found: projectAppUses(createProjectFiles(project), project, PACKAGE) };
+};
+
+test('what a chain of `use` gives from the package comes with its imports and constants', () => {
+  const text = [
+    "import { createApp } from 'vue';",
+    `import { createAcme } from '${PACKAGE}';`,
+    `import Toasts from '${PACKAGE}/toasts';`,
+    "import Router from './router';",
+    "import preset from './preset';",
+    "import App from './App.vue';",
+    '',
+    "// Written without semicolons, and a comment with a quote: don't",
+    "const tone = 'calm'",
+    'const acme = createAcme({',
+    '  theme: { preset, name: `the-${tone}`, pick: (one) => one.tone },',
+    '})',
+    '',
+    'createApp(App).use(Router).use(acme).use(Toasts, { life: 3000 }).mount("#app")',
+    '// app.use(createAcme())',
+    '',
+  ].join('\n');
+  const { src, found } = uses({ 'src/main.ts': text });
+
+  assert.deepEqual(found, [
+    {
+      imports: [`import { createAcme } from "${PACKAGE}";`, `import preset from "${src}/preset";`],
+      consts: [
+        "const tone = 'calm'",
+        'const acme = createAcme({\n  theme: { preset, name: `the-${tone}`, pick: (one) => one.tone },\n})',
+      ],
+      given: 'acme',
+    },
+    {
+      imports: [`import Toasts from "${PACKAGE}/toasts";`],
+      consts: [],
+      given: 'Toasts, { life: 3000 }',
+    },
+  ]);
+});
+
+test('a use that reads what is neither an import nor a constant of the file is left out', () => {
+  const { found } = uses({
+    'src/main.ts': [
+      `import { createAcme } from '${PACKAGE}';`,
+      "import { other } from '@other/kit';",
+      'let dark = false;',
+      'const options = { dark };',
+      'app.use(createAcme(options));',
+      // Nothing of the package.
+      'app.use(other());',
+    ].join('\n'),
+  });
+
+  assert.deepEqual(found, []);
+});
+
+test('of two files that give the same of the package the first by path gives the use', () => {
+  const from = (tone: string): string =>
+    `import { createAcme } from '${PACKAGE}';\napp.use(\n  createAcme('${tone}'),\n);\n`;
+  const { found } = uses({ 'src/b.ts': from('late'), 'src/a.ts': from('early') });
+
+  assert.deepEqual(
+    found.map((one) => one.given),
+    ["createAcme('early')"],
+  );
 });
 
 test('of two files that call the same provider the first by path gives the call', () => {

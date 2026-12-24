@@ -1,0 +1,128 @@
+// The text of the files of a kit made of an invented Vue package.
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { type VueFacts, vueFiles } from '../../../../src/compile/index.ts';
+
+const SOURCE = { name: 'acme-widgets', version: '2.1.0' };
+
+const component = (name: string, from: string, exported = name) => ({
+  name,
+  from,
+  exported,
+  props: [],
+  defaults: {},
+});
+
+const facts = (part: Partial<VueFacts>): VueFacts => ({
+  components: [],
+  plugins: [],
+  skipped: [],
+  ...part,
+});
+
+const textOf = (files: { path: string; text: string }[], path: string): string | undefined =>
+  files.find((file) => file.path === path)?.text;
+
+test('each component has a file that makes a React component of the export', () => {
+  const files = vueFiles(
+    SOURCE,
+    facts({
+      components: [
+        component('AcmeTile', 'acme-widgets/components'),
+        component('Badge', 'acme-widgets/badge', 'default'),
+        component('acme-thing', 'acme-widgets'),
+        // Under the same name in a kit as the first: the first stays.
+        component('AcmeTile', 'acme-widgets/other'),
+      ],
+    }),
+    [],
+  );
+
+  assert.deepEqual(
+    files.map((file) => file.path),
+    [
+      'components/AcmeTile.tsx',
+      'components/Badge.tsx',
+      'components/AcmeThing.tsx',
+      'components/app.ts',
+    ],
+  );
+  assert.equal(
+    textOf(files, 'components/AcmeTile.tsx'),
+    [
+      '// Compiled from `AcmeTile` of acme-widgets 2.1.0.',
+      "import { AcmeTile as Own } from 'acme-widgets/components';",
+      "import { onReact } from 'kitvas-vue';",
+      "import './app';",
+      '',
+      'export const AcmeTile = onReact(Own);',
+      '',
+    ].join('\n'),
+  );
+  assert.match(
+    textOf(files, 'components/Badge.tsx') ?? '',
+    /^import Own from 'acme-widgets\/badge';$/m,
+  );
+  assert.match(
+    textOf(files, 'components/AcmeThing.tsx') ?? '',
+    /^import \{ "acme-thing" as Own \} from 'acme-widgets';$/m,
+  );
+});
+
+test('with no plugin the application file holds only its first line', () => {
+  assert.equal(
+    textOf(vueFiles(SOURCE, facts({}), []), 'components/app.ts'),
+    '// Compiled from acme-widgets 2.1.0: what an application gives the package.\nexport {};\n',
+  );
+});
+
+test('the application uses each plugin, a maker called, each default export under its own name', () => {
+  const plugins = [
+    { exported: 'createAcme', from: 'acme-widgets', make: true },
+    { exported: 'default', from: 'acme-widgets/toasts', make: false },
+    { exported: 'default', from: 'acme-widgets/dialogs', make: false },
+  ];
+
+  assert.equal(
+    textOf(vueFiles(SOURCE, facts({ plugins }), []), 'components/app.ts'),
+    [
+      '// Compiled from acme-widgets 2.1.0: what an application gives the package.',
+      "import { createAcme } from 'acme-widgets';",
+      "import plugin3 from 'acme-widgets/dialogs';",
+      "import plugin2 from 'acme-widgets/toasts';",
+      "import { app } from 'kitvas-vue';",
+      '',
+      'app.use(createAcme());',
+      'app.use(plugin2);',
+      'app.use(plugin3);',
+      '',
+    ].join('\n'),
+  );
+});
+
+test("the project's own uses replace every plugin, each import once", () => {
+  const preset = 'import Preset from "C:/shop/src/preset";';
+  const own = 'import { createAcme } from "acme-widgets";';
+  const uses = [
+    { imports: [own, preset], consts: ['const dense = true;'], given: 'createAcme({ dense })' },
+    { imports: [own], consts: [], given: 'createAcme.extra, { a: 1 }' },
+  ];
+  const plugins = [{ exported: 'default', from: 'acme-widgets/toasts', make: false }];
+
+  assert.equal(
+    textOf(vueFiles(SOURCE, facts({ plugins }), uses), 'components/app.ts'),
+    [
+      '// Compiled from acme-widgets 2.1.0: what an application gives the package.',
+      own,
+      preset,
+      "import { app } from 'kitvas-vue';",
+      '',
+      'const dense = true;',
+      '',
+      'app.use(createAcme({ dense }));',
+      'app.use(createAcme.extra, { a: 1 });',
+      '',
+    ].join('\n'),
+  );
+});

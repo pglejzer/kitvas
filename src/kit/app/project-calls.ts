@@ -1,7 +1,9 @@
-// Use case: the calls the project's own code makes of the provider functions a package exports,
-// read from the source files under its `src/` folder, for the run of the package to make again.
+// Use case: the calls the project's own code makes of a package, read from the source files under
+// its `src/` folder, to be made again: of its provider functions for the run of the package, and of
+// `use` for a kit's application.
 
-import { providerCalls } from '../domain/provider-calls.ts';
+import type { AppUse } from '../../compile/index.ts';
+import { appUses, providerCalls } from '../domain/provider-calls.ts';
 import type { ProviderCall } from '../ports/package-reference.ts';
 import type { ProjectSetup } from '../ports/project-files.ts';
 
@@ -14,6 +16,19 @@ const SOURCE = /\.m?[jt]s$/;
 const NOT_SOURCE = /\.d\.m?ts$|\.(?:spec|test)\.[^.]+$/;
 const FILES_MAX = 20_000;
 
+/** The project's source files by path, each with its absolute path. */
+function sourcesOf(files: SourceFiles, project: string): { path: string; text: string }[] {
+  const root = `${project.replaceAll('\\', '/')}/${FOLDER}`;
+  const decoder = new TextDecoder();
+  return files
+    .walk(FOLDER, { skip: ['node_modules', '.*'], cap: FILES_MAX })
+    .filter((path) => SOURCE.test(path) && !NOT_SOURCE.test(path))
+    .flatMap((path) => {
+      const bytes = files.readBytes(`${FOLDER}/${path}`);
+      return bytes === undefined ? [] : [{ path: `${root}/${path}`, text: decoder.decode(bytes) }];
+    });
+}
+
 /**
  * The project's calls of the provider functions of `pkg`: of each function, the call in the first
  * source file by path that makes one. `project` is the project's absolute folder.
@@ -23,14 +38,10 @@ export function projectProviderCalls(
   project: string,
   pkg: string,
 ): ProviderCall[] {
-  const root = `${project.replaceAll('\\', '/')}/${FOLDER}`;
-  const decoder = new TextDecoder();
-  const sources = files
-    .walk(FOLDER, { skip: ['node_modules', '.*'], cap: FILES_MAX })
-    .filter((path) => SOURCE.test(path) && !NOT_SOURCE.test(path))
-    .flatMap((path) => {
-      const bytes = files.readBytes(`${FOLDER}/${path}`);
-      return bytes === undefined ? [] : [{ path: `${root}/${path}`, text: decoder.decode(bytes) }];
-    });
-  return providerCalls(sources, pkg);
+  return providerCalls(sourcesOf(files, project), pkg);
+}
+
+/** What the project's own code gives its application from `pkg` with `use`. */
+export function projectAppUses(disk: SourceFiles, project: string, pkg: string): AppUse[] {
+  return appUses(sourcesOf(disk, project), pkg);
 }
