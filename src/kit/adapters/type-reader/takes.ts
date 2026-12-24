@@ -9,10 +9,10 @@ import { isOutside } from '../type-reader-elements.ts';
 import { branches, type Reading, typed } from '../type-reader-props.ts';
 import { ANY, NAMES_MAX, parametersAs, signaturesOf } from '../type-reader-signatures.ts';
 
-/** What a named type holds, and the types that text names in turn. */
-export type Spelling = { text: string; names: TsType[] };
+/** What a named type holds, the types that text names in turn, and its members' names alone. */
+export type Spelling = { whole: string; names: TsType[]; short: string };
 
-/** Past this many characters no further type is spelled out: a kit is read for every screen. */
+/** The characters a text grows to by the types spelled out: a kit is read for every screen. */
 const TAKES_MAX = 600;
 
 /** What TypeScript writes for an object in a type too long for it. */
@@ -76,16 +76,21 @@ function nameOf({ ts }: Reading, type: TsType): TsSymbol | undefined {
 function isSpelled(reading: Reading, type: TsType, name: TsSymbol): boolean {
   if (isOutside(reading, name) || (name.flags & reading.ts.SymbolFlags.Class) !== 0) return false;
   if (type.isUnionType()) return typesOf(type).every((one) => one.value !== undefined);
-  return (
-    reading.checker.getPropertiesOfType(type).length > 0 && signaturesOf(reading, type).length === 0
-  );
+  return ownOf(reading, type).length > 0 && signaturesOf(reading, type).length === 0;
 }
 
-/** The first members of an object, each with its type; an optional one's without `undefined`. */
-const membersOf = (reading: Reading, type: TsType): [TsSymbol, TsType][] =>
-  typed(reading.checker, reading.checker.getPropertiesOfType(type).slice(0, NAMES_MAX)).map(
-    ([symbol, member]) => [symbol, isOptional(reading, symbol) ? nonNull(reading, member) : member],
-  );
+/** The members of an object but those only React or TypeScript's lib declares: an element's attributes, a list's methods. */
+const ownOf = (reading: Reading, type: TsType): TsSymbol[] =>
+  reading.checker
+    .getPropertiesOfType(type)
+    .filter((symbol) => symbol.declarations.length === 0 || !isOutside(reading, symbol));
+
+/** `symbols`, members of an object, each with its type; an optional one's without `undefined`. */
+const membersOf = (reading: Reading, symbols: TsSymbol[]): [TsSymbol, TsType][] =>
+  typed(reading.checker, symbols).map(([symbol, member]) => [
+    symbol,
+    isOptional(reading, symbol) ? nonNull(reading, member) : member,
+  ]);
 
 const isOptional = ({ ts }: Reading, symbol: TsSymbol): boolean =>
   (symbol.flags & ts.SymbolFlags.Optional) !== 0;
@@ -95,7 +100,9 @@ function partsOf(reading: Reading, type: TsType): readonly TsType[] {
   const { checker } = reading;
   if (type.isUnionType() || type.isIntersectionType()) return typesOf(type);
   const signatures = signaturesOf(reading, type);
-  if (signatures.length === 0) return membersOf(reading, type).map(([, member]) => member);
+  if (signatures.length === 0) {
+    return membersOf(reading, ownOf(reading, type)).map(([, member]) => member);
+  }
   return signatures.flatMap((signature) => [
     ...typed(checker, signature.getParameters()).map(([, parameter]) => parameter),
     ...[checker.getReturnTypeOfSignature(signature)].filter((given) => given !== undefined),
@@ -134,35 +141,37 @@ function namedBy(reading: Reading, types: readonly TsType[]): TsType[] {
   return found;
 }
 
-/** `texts` of the first of `count` things, `…` for the rest. */
+/** `texts` of some of `count` things, `…` for the rest. */
 const listed = (texts: string[], count: number, between: string): string =>
-  [...texts, ...(count > NAMES_MAX ? ['…'] : [])].join(between);
+  [...texts, ...(count > texts.length ? ['…'] : [])].join(between);
 
 function spellingOf(reading: Reading, type: TsType): Spelling {
   const { checker } = reading;
   if (type.isUnionType()) {
     const values = typesOf(type);
     const texts = values.slice(0, NAMES_MAX).map((one) => checker.typeToString(one));
-    return { text: listed(texts, values.length, ' | '), names: [] };
+    const whole = listed(texts, values.length, ' | ');
+    return { whole, names: [], short: whole };
   }
-  const members = membersOf(reading, type);
-  const texts = members.map(([symbol, member]) => {
+  const count = checker.getPropertiesOfType(type).length;
+  const own = ownOf(reading, type);
+  const keys = own.map((symbol) => {
     const key = IDENTIFIER.test(symbol.name) ? symbol.name : JSON.stringify(symbol.name);
-    return `${key}${isOptional(reading, symbol) ? '?' : ''}: ${written(reading, member)}`;
+    return isOptional(reading, symbol) ? `${key}?` : key;
   });
-  return {
-    text: `{ ${listed(texts, checker.getPropertiesOfType(type).length, '; ')} }`,
-    names: namedBy(
-      reading,
-      members.map(([, member]) => member),
-    ),
-  };
+  const short = `{ ${listed(keys, count, '; ')} }`;
+  // The rules of a sheet: their types are not asked for.
+  if (short.length > TAKES_MAX) return { whole: short, names: [], short };
+  const types = membersOf(reading, own).map(([, member]) => member);
+  const texts = types.map((member, index) => `${keys[index]}: ${written(reading, member)}`);
+  return { whole: `{ ${listed(texts, count, '; ')} }`, names: namedBy(reading, types), short };
 }
 
 /**
  * What a value of a type is written from: the type without its empty values, `any` as `unknown`, then
  * each type of the package's or the project's own it names, `<Name> = <what it holds>`, and those they
- * name. A generic one is spelled under its name alone, as it is where it is first met.
+ * name. One too long for what is left of the text is said by its members' names, or not at all. A
+ * generic one is spelled under its name alone, as it is where it is first met.
  */
 export function takesOf(reading: Reading, raw: TsType): string {
   const type = nonNull(reading, raw);
@@ -171,14 +180,15 @@ export function takesOf(reading: Reading, raw: TsType): string {
   // The list grows with the types each spelled one names.
   const queue = namedBy(reading, [type]);
   for (const one of queue) {
-    if (text.length > TAKES_MAX) break;
     const name = nameOf(reading, one)?.name;
     if (name === undefined || said.has(name)) continue;
     said.add(name);
     const spelling = reading.spelled.get(one.id) ?? spellingOf(reading, one);
     reading.spelled.set(one.id, spelling);
-    text += `; ${name} = ${spelling.text}`;
-    queue.push(...spelling.names);
+    const { whole, names, short } = spelling;
+    const room = TAKES_MAX - text.length - `; ${name} = `.length;
+    if (whole.length <= room) queue.push(...names);
+    if (short.length <= room) text += `; ${name} = ${whole.length <= room ? whole : short}`;
   }
   return text.replaceAll(ANY, 'unknown');
 }

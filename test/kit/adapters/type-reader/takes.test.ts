@@ -14,7 +14,7 @@ const members = (name: string, count: number): string =>
   Array.from({ length: count }, (_, index) => `${name}${index + 1}: string`).join('; ');
 
 const TYPES = `
-import type { CSSProperties, MouseEvent, ReactElement, ReactNode } from 'react';
+import type { CSSProperties, HTMLAttributes, MouseEvent, ReactElement, ReactNode } from 'react';
 type Harbour = 'ebbhaven' | 'lanternsund' | 'skarvik';
 interface Crossing { id: string; from: Harbour; departs?: string; fare: number }
 interface Seat { row: number; mark: string; taken?: boolean }
@@ -24,6 +24,12 @@ interface Trip { lead: Passenger; others: Passenger[]; back: Trip | null; paid: 
 interface Column<T> { key: string; cell: (row: T) => ReactNode }
 interface Held<T> { value: T; 'data-at'?: string }
 interface Wide { ${members('part', 13)} }
+interface Berth { ${members('extra', 40)}; deck?: Seat }
+interface Finish { ${members('shade', 90)} }
+interface Frame extends HTMLAttributes<HTMLElement> { at: Harbour; pressed?: boolean }
+interface Plain extends HTMLAttributes<HTMLElement> {}
+interface Stack extends Array<Extra> {}
+type Loads = Record<Harbour, number>;
 declare class Desk { readonly size: number }
 ${Array.from(
   { length: 9 },
@@ -42,6 +48,12 @@ export declare function Board(props: {
   look: { base: CSSProperties };
   desk: Desk;
   wide: Wide;
+  berth: Berth;
+  finish: Finish;
+  frame: Frame;
+  plain: Plain;
+  stack: Stack;
+  loads: Loads;
   steps: Step1;
   children: ReactNode | ((scope: { hours: number; minutes: number }) => ReactNode);
   draw: (berth: { ${members('longerName', 12)} }, size: { width: number; height: number }) => ReactNode;
@@ -113,16 +125,27 @@ test("a type of React's or of TypeScript's lib and a class are named only", asyn
   }
 });
 
-test('a type of more than twelve members is spelled with its first twelve', async () => {
-  const twelve = members('part', 12);
-  assert.equal(await takes('wide'), `Wide; Wide = { ${twelve}; … }`);
+test('a type is spelled whole, a longer one by the names of its members, and one whose names are too many is named only', async () => {
+  assert.equal(await takes('wide'), `Wide; Wide = { ${members('part', 13)} }`);
+  const names = Array.from({ length: 40 }, (_, index) => `extra${index + 1}`).join('; ');
+  assert.equal(await takes('berth'), `Berth; Berth = { ${names}; deck? }`);
+  assert.equal(await takes('finish'), 'Finish');
 });
 
-test('once the text is over 600 characters no further type is spelled', async () => {
+test("the members a type has from React's or TypeScript's lib are left out", async () => {
+  assert.equal(
+    await takes('frame'),
+    `Frame; Frame = { at: Harbour; pressed?: boolean; … }; ${HARBOUR}`,
+  );
+  assert.equal(await takes('plain'), 'Plain');
+  assert.equal(await takes('stack'), 'Stack');
+  assert.match((await takes('loads')) ?? '', /; Loads = \{ ebbhaven: number; /);
+});
+
+test('the text grows to 600 characters: the type that is too long for the rest is said by its names, and none it holds', async () => {
   const text = (await takes('steps')) ?? '';
-  assert.ok(text.length > 600);
-  assert.ok(text.slice(0, text.lastIndexOf('; Step')).length <= 600);
-  assert.doesNotMatch(text, /Step9 = /);
+  assert.ok(text.length <= 600, `${text.length}`);
+  assert.match(text, /; next: Step5 \}; Step5 = \{ detail1; .*; next \}$/);
 });
 
 test('a node or a function of data says so, with the members of the data', async () => {

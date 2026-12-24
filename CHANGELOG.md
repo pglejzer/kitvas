@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Your own Vue components:** kitvas now learns the components in your project's folder with no AI, plain JavaScript too. Your drafts run your own code, with your styles, your app's router, store and translations, and the names your project gives without an import. It needs Vue 3 in the project and a browser.
 - **Learned kits, sizes of text:** Some design systems name no sizes of text. kitvas now proposes them from the sizes the components use, as it already did for spacing and rounded corners.
 - **Learned kits, functions:** A kit now says how to call each function of its package, such as the one that shows a message, and what it gives back.
+- **Learned kits, the data a component takes:** A kit now names the fields of that data, for example what a column of a table can hold, so Claude does not have to guess them.
 - **Learned kits, colours and sizes:** Many design systems keep their theme in their code and ship no file for it. kitvas now finds it there or on the pages it draws, so your kit gets the system's own colours, spacing, corners and shadows with no AI.
 - **Learned kits, examples that show something:** An example that drew an empty box is now tried again with the component's texts, items or picture. The kit keeps the shortest one that shows something and that the package's types accept.
 
