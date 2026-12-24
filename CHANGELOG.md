@@ -7,9 +7,14 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 
 - **Vue design systems:** kitvas now learns a component package made for Vue 3, the one your project has installed, and reads its components with no AI. Your drafts run the package's own code, so a button or a dialog works as it does in your app. The package's own messages and confirm dialogs work too: a draft can say "Saved" or ask before it deletes. It needs Vue in the project and a browser on your computer.
+- **Learned kits, sizes of text:** Some design systems name no sizes of text. kitvas now proposes them from the sizes the components use, as it already did for spacing and rounded corners.
+- **Learned kits, functions:** A kit now says how to call each function of its package, such as the one that shows a message, and what it gives back.
 
 ### Fixed
 
+- **Checks, a label on its field:** The check said that a label stands beside its field when it lay on the field's border or inside the field. It no longer does.
+- **Checks, a list that just opened:** On a busy computer the check could call an open list covered while it was still coming in. It no longer does.
+- **Checks, sizes off the scale:** When a kit named only one or two sizes, the check reported every other size in your draft. It now needs a real scale first.
 - **Checks, a button that is switched off:** Some buttons switch off after a press, such as "Next" on the last page of a list. The check could call such a button dead. It no longer does.
 - **Learned kits, the font of the page:** When a component package sets the font of the whole page itself, the learned kit now keeps it. Before, the system font could stand in its place.
 - **Learned kits, icons and fonts:** When a component package leaves its icon font or its text font to your project, the learned kit now takes them from the packages your project has installed. Before, the icons were missing and the text had another font.
