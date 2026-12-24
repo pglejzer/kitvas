@@ -224,6 +224,8 @@ test('an event only the code declares is an optional callback under its React na
     ),
   );
   assert.deepEqual(props.find((prop) => prop.name === 'visible')?.type.kinds, ['boolean']);
+  // No type tells what it hands over, and the kit says so in words a person knows.
+  assert.equal(props.find((prop) => prop.name === 'onHide')?.takes, '(...args: unknown[]) => void');
 });
 
 test('a handler of such an event takes a setter, a typed parameter or none, and `update:x` the type of `x`', async () => {

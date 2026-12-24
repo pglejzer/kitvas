@@ -131,19 +131,18 @@ type Children<S> = S extends { default?: infer D }
     }
   : { children?: ReactNode };
 
-/** The handler of an event whose values no type tells: a parameter without a type is `unknown`. */
-type Handler = Called<unknown[], void>;
 /**
  * The events of `Emitted` that no prop of `P` (the props, under React's names) is the listener of.
  * `update:x` hands the new value of the prop `x`: the type leaves out its empty values, so that the
- * setter of a plain state takes it.
+ * setter of a plain state takes it. Where no type tells the values, a parameter without a type is
+ * `unknown`.
  */
 type Events<P, Emitted extends string> = {
   [E in Emitted as Exclude<`on${Capitalize<Name<E>>}`, keyof P>]?: E extends `update:${infer X}`
     ? Name<X> extends infer K extends keyof P
       ? Called<[value: NonNullable<P[K]>], void>
-      : Handler
-    : Handler;
+      : Called<unknown[], void>
+    : Called<unknown[], void>;
 };
 
 type Own<C, Drawn, Emitted extends string> = Given<PropsOf<C>, keyof Slots<C, Drawn>> &
