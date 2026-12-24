@@ -4,7 +4,10 @@ import { createElement, type FunctionComponent, type ReactNode, useContext } fro
 import type { ComponentOptions } from 'vue';
 import { Drawn, Parent } from '../draw/draw.ts';
 import type { Values } from '../instance/instance.ts';
+import { reader } from '../instance/reads.ts';
 import { MADE, nodeOf, toNode } from './nodes.ts';
+
+reader.own?.(Parent);
 
 export function onReact(component: ComponentOptions): FunctionComponent<Values> {
   function Bridged(given: Values): ReactNode {
@@ -18,5 +21,6 @@ export function onReact(component: ComponentOptions): FunctionComponent<Values> 
   };
   Bridged.displayName = displayName || name || __name || 'Component';
   MADE.set(Bridged, component);
+  reader.bridged?.(component, Bridged);
   return Bridged;
 }

@@ -17,6 +17,7 @@ import {
 import { createPortal } from 'react-dom';
 import { h, ReactiveEffect, type VNode, type VNodeArrayChildren } from 'vue';
 import type { Slots, Values } from '../instance/instance.ts';
+import { reader } from '../instance/reads.ts';
 import { queueRedraw } from '../instance/schedule.ts';
 import { copyOf, type Drawing, draw, drawAll, elOf, isComponent, slotsFor } from './draw.ts';
 
@@ -183,6 +184,8 @@ export function KeepAliveView({ vnode, owner }: Drawing): ReactNode {
 
 /** Tells the `Suspense` around a component to wait for its `setup`. */
 export const Waiting = createContext<((answer: Promise<unknown>) => void) | null>(null);
+
+reader.own?.(Kept, Leaving, Waiting);
 
 export function SuspenseView({ vnode, owner }: Drawing): ReactNode {
   const [open, setOpen] = useState(0);

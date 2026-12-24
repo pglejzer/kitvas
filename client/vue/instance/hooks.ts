@@ -20,6 +20,7 @@ import {
   type Slots,
   type Values,
 } from './instance.ts';
+import { reader } from './reads.ts';
 
 export { current as getCurrentInstance } from './instance.ts';
 
@@ -48,6 +49,7 @@ export function provide(key: string | symbol, value: unknown): void {
   const above = inst.parent?.provides ?? inst.appContext.provides;
   if (inst.provides === above) inst.provides = Object.create(above);
   inst.provides[key] = value;
+  reader.provided?.(key);
 }
 
 export function inject(key: string | symbol, fallback?: unknown, factory = false): unknown {
@@ -56,6 +58,7 @@ export function inject(key: string | symbol, fallback?: unknown, factory = false
   if (inst === null) return vueInject<unknown>(key as string, fallback, factory as true);
   const from = inst.parent?.provides ?? inst.appContext.provides;
   if (key in from) return from[key];
+  reader.missed?.(key);
   return factory && typeof fallback === 'function' ? fallback.call(inst.proxy) : fallback;
 }
 

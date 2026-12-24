@@ -64,7 +64,8 @@ export type InspectReport = {
   inner: Record<string, string[]>;
   /**
    * React's contexts on a catalog page (`client/frame/page/react/contexts.ts`), each by its id: its
-   * creation order in the page, the same on every page of one catalog. `missing`: the contexts read
+   * creation order in the page, or, for a key of Vue's `provide` and `inject`, a number made from its
+   * text; the same on every page of one catalog. `missing`: the contexts read
    * with no provider above, in read order. `misses`: each kit name to those of them read in that kit
    * component or in anything it draws or holds. `provides`: each kit name to the contexts whose
    * provider stands nearest under that kit component in the drawn tree. `rendered`: each kit name

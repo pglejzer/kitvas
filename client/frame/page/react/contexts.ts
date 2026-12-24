@@ -12,13 +12,19 @@
 // the `role` of that first element when it has one (`contexts.rendered`, `hosts`, `silent` and
 // `roles`).
 //
+// Vue's `provide` and `inject` are noted in the same lists, as the runtime that draws a Vue package
+// on React tells of them (`client/vue/instance/reads.ts`); the contexts that runtime makes for itself
+// are left out.
+//
 // The page reaches React through the default import: esbuild binds it to React's CommonJS exports
 // object, which every importer reads at call time, so a function put on it here is the one the
 // kit calls. Nothing changes a value React hands back. A field React does not have (another
 // version, a production build) makes the read skip, never throw.
 
 import React from 'react';
+import { shortHash } from '../../../../src/shared/values/numbers.ts';
 import { kitAliases, kitName } from '../../../jsx/kit-name.ts';
+import { type Reader, reader } from '../../../vue/instance/reads.ts';
 
 export type Call = (...args: unknown[]) => unknown;
 
@@ -43,6 +49,11 @@ const providers = new Map<unknown, number>();
 const missing: number[] = [];
 /** Each kit name to the ids of `missing` read in it, in read order. */
 const missedIn = new Map<string, number[]>();
+/** Each kit name to the ids of the Vue keys provided in it. */
+const providedIn = new Map<string, number[]>();
+/** Each Vue component the kit runs on React, to the React component made of it. */
+const bridged = new Map<unknown, unknown>();
+let created = 0;
 
 /** A field of an object; undefined for anything else. */
 function at(value: unknown, name: string): unknown {
@@ -65,11 +76,20 @@ export function renderingFiber(): unknown {
   return callable(at(dispatcher, 'getOwner'))?.call(dispatcher);
 }
 
-/** Notes a read of a known context that returned its default with no provider above, and in which kit components. */
+/** Adds an id to those of a kit name, once. */
+function add(to: Map<string, number[]>, name: string, id: number): void {
+  const ids = to.get(name) ?? [];
+  if (!ids.includes(id)) to.set(name, [...ids, id]);
+}
+
+/** Notes a read of a known context that returned its default. */
 function noteRead(context: unknown, value: unknown): void {
   const known = contexts.get(context);
-  if (known === undefined || !Object.is(value, known.fallback)) return;
-  const { id } = known;
+  if (known !== undefined && Object.is(value, known.fallback)) noteMissed(known.id);
+}
+
+/** Notes what the component drawn now read with no provider above, and in which kit components. */
+function noteMissed(id: number): void {
   const fiber = renderingFiber();
   if (typeof fiber !== 'object' || fiber === null) return;
   const names: string[] = [];
@@ -79,15 +99,26 @@ function noteRead(context: unknown, value: unknown): void {
     if (name !== undefined) names.push(name);
   }
   if (!missing.includes(id)) missing.push(id);
-  for (const name of names) {
-    const ids = missedIn.get(name) ?? [];
-    if (!ids.includes(id)) missedIn.set(name, [...ids, id]);
-  }
+  for (const name of names) add(missedIn, name, id);
+}
+
+/**
+ * The id of a key of Vue's `provide`, made from its text, so it is the same on every page; past every
+ * id of a React context. None for a symbol with no description: nothing tells two of them apart.
+ */
+function idOf(key: string | symbol): number | undefined {
+  if (typeof key === 'symbol' && !key.description) return undefined;
+  return 2 ** 32 + shortHash(String(key));
 }
 
 /** The kit name of the component a fiber stands for. */
-const nameOf = (fiber: unknown): string | undefined =>
-  kitName(at(fiber, 'elementType')) ?? kitName(at(fiber, 'type'));
+function nameOf(fiber: unknown): string | undefined {
+  const own = kitName(at(fiber, 'elementType')) ?? kitName(at(fiber, 'type'));
+  if (own !== undefined) return own;
+  // Inside another Vue component it is drawn from its node, not through what the kit exports.
+  const made = bridged.get(at(at(at(fiber, 'pendingProps'), 'vnode'), 'type'));
+  return made === undefined ? undefined : kitName(made);
+}
 
 /** The name of the nearest kit component at a fiber or above it; undefined under none. */
 export function holderOf(fiber: unknown): string | undefined {
@@ -130,7 +161,7 @@ function isSilent(element: Element): boolean {
 /** One walk of the drawn tree in document order: what it says of each kit component mounted in it, with what each missed. */
 function readTree(): Omit<ContextReads, 'missing'> {
   const misses = Object.fromEntries(missedIn);
-  const provides: Record<string, number[]> = {};
+  const provides: Record<string, number[]> = Object.fromEntries(providedIn);
   const rendered: Record<string, string> = {};
   const hosts: Record<string, string[]> = {};
   const roles: Record<string, string> = {};
@@ -200,7 +231,7 @@ const use = callable(react.use);
 if (create !== undefined && read !== undefined) {
   react.createContext = (fallback: unknown, ...rest: unknown[]): unknown => {
     const context = create(fallback, ...rest);
-    const id = contexts.size;
+    const id = created++;
     contexts.set(context, { id, fallback });
     const provider = at(context, 'Provider');
     if (provider !== undefined) providers.set(provider, id);
@@ -221,6 +252,27 @@ if (create !== undefined && read !== undefined) {
   }
 }
 
+Object.assign(reader, {
+  own: (...made) => {
+    for (const context of made) {
+      contexts.delete(context);
+      providers.delete(at(context, 'Provider'));
+    }
+  },
+  bridged: (component, made) => {
+    bridged.set(component, made);
+  },
+  missed: (key) => {
+    const id = idOf(key);
+    if (id !== undefined) noteMissed(id);
+  },
+  provided: (key) => {
+    const id = idOf(key);
+    const name = holderOf(renderingFiber());
+    if (id !== undefined && name !== undefined) add(providedIn, name, id);
+  },
+} satisfies Reader);
+
 (globalThis as { __KITVAS_CONTEXTS__?: () => ContextReads }).__KITVAS_CONTEXTS__ = () => ({
   missing: [...missing],
   ...readTree(),
@@ -228,4 +280,5 @@ if (create !== undefined && read !== undefined) {
 (globalThis as { __KITVAS_CONTEXTS_CLEAR__?: () => void }).__KITVAS_CONTEXTS_CLEAR__ = () => {
   missing.length = 0;
   missedIn.clear();
+  providedIn.clear();
 };
