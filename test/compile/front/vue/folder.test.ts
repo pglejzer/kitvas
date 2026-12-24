@@ -161,6 +161,104 @@ export default defineComponent({
   );
 });
 
+test('a validator that asks a list of the file gives its prop the values as its type', () => {
+  const folder = read({
+    'src/ui/Lamp.vue': `<script setup lang="ts">
+const TONES = ['neutral', 'info', 'danger'];
+const SIZES = ['sm', 'md'] as const;
+const MARKS = { star: '*', 'two-dots': ':' };
+
+defineProps({
+  tone: { type: String, default: 'info', validator: (value) => TONES.includes(value) },
+  size: {
+    type: String,
+    validator: function (value) {
+      return SIZES.indexOf(value) !== -1;
+    },
+    required: true,
+  },
+  gap: {
+    type: Number,
+    validator(value) {
+      return [0, 4, -4].indexOf(value) > -1;
+    },
+  },
+  level: { type: [String, Number], validator: (value) => ['', "it's", 2].indexOf(value) >= 0 },
+  mark: { type: String, validator: (value) => Object.keys(MARKS).includes(value) },
+  end: { validator: (value) => value in MARKS, type: String },
+});
+</script>
+`,
+    'src/ui/Card.vue': `<script lang="ts">
+import { defineComponent, type PropType } from 'vue';
+const KINDS = ['flat', 'raised'];
+export default defineComponent({
+  props: {
+    kind: { type: String, validator: (value) => KINDS.includes(value) },
+    held: { type: String as PropType<'own'>, validator: (value) => KINDS.includes(value) },
+  },
+});
+</script>
+`,
+  });
+  assert.equal(
+    typesOf(folder, 'src/ui/Lamp.vue'),
+    `// The types of src/ui/Lamp.vue.
+import { defineComponent } from 'vue';
+import type { PropType } from 'vue';
+
+export default defineComponent({
+  props: {
+  tone: { type: String as PropType<'neutral' | 'info' | 'danger'>, default: 'info' },
+  size: {
+    type: String as PropType<'sm' | 'md'>,
+    required: true,
+  },
+  gap: {
+    type: Number as PropType<0 | 4 | -4>,
+  },
+  level: { type: [String, Number] as PropType<'' | 'it\\'s' | 2> },
+  mark: { type: String as PropType<'star' | 'two-dots'> },
+  end: { type: String as PropType<'star' | 'two-dots'> },
+},
+});
+`,
+  );
+  assert.equal(
+    typesOf(folder, 'src/ui/Card.vue'),
+    `// The types of src/ui/Card.vue.
+import { defineComponent, type PropType } from 'vue';
+
+export default defineComponent({
+  props: {
+    kind: { type: String as PropType<'flat' | 'raised'> },
+    held: { type: String as PropType<'own'> },
+  },
+});
+`,
+  );
+});
+
+test('a validator that asks no list is cut and leaves the type and its constant', () => {
+  const folder = read({
+    'src/ui/Count.vue': `<script setup>
+const LOWEST = 0;
+defineProps({ count: { type: Number, validator: (value) => value > LOWEST } });
+</script>
+`,
+  });
+  assert.equal(
+    typesOf(folder, 'src/ui/Count.vue'),
+    `// The types of src/ui/Count.vue.
+import { defineComponent } from 'vue';
+
+export default defineComponent({
+  props: { count: { type: Number } },
+});
+`,
+  );
+});
+
 test('a component of options in JavaScript keeps what it declares and the file it extends, and asks for what nothing registers', () => {
   const folder = read({
     'src/ui/Bar.vue': `<script>

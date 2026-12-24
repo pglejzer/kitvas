@@ -104,6 +104,21 @@ export function objectOf(node: Node | null | undefined): ObjectNode | undefined 
   return node?.type === 'ObjectExpression' ? node : undefined;
 }
 
+/** What each `const` of the scripts is given, by its name. */
+export const constantsOf = (sfc: Sfc): Map<string, Node> =>
+  new Map(
+    sfc.blocks.flatMap(({ body }) =>
+      body.flatMap((statement) => {
+        const node =
+          statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
+        if (node?.type !== 'VariableDeclaration' || node.kind !== 'const') return [];
+        return node.declarations.flatMap(({ id, init }): [string, Node][] =>
+          id.type === 'Identifier' && init ? [[id.name, init]] : [],
+        );
+      }),
+    ),
+  );
+
 /** `export default …` of the plain script. */
 export const defaultExport = (sfc: Sfc) =>
   sfc.script?.body.find((statement) => statement.type === 'ExportDefaultDeclaration');

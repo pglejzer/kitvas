@@ -2,7 +2,7 @@
 // and the names it uses.
 
 import { isRecord } from '../angular/literal.ts';
-import { keyOf, type Node, type ObjectNode } from './sfc.ts';
+import { keyOf, memberOf, type Node, type ObjectNode } from './sfc.ts';
 
 /** `names`: every name the piece uses; `values`: those of them it uses as a value. */
 export type Copied = { text: string; names: Set<string>; values: Set<string> };
@@ -66,8 +66,119 @@ function cutsOf(object: ObjectNode): Edit[] {
     : [...cuts, { start: endOf(last), end: endOf(end), text: '' }];
 }
 
-/** The text of `root`, a node of `text`; `rebased` gives a module's name as the new file writes it. */
-export function copied(root: Node, text: string, rebased: (specifier: string) => string): Copied {
+type Constants = Map<string, Node>;
+
+/** `as const` and `satisfies` say nothing of the value they follow. */
+const bare = (node: Node | undefined): Node | undefined =>
+  node?.type === 'TSAsExpression' || node?.type === 'TSSatisfiesExpression'
+    ? bare(node.expression)
+    : node;
+
+const isName = (node: Node, name: string): boolean =>
+  node.type === 'Identifier' && node.name === name;
+
+/** A string or a number written out, `-1` too. */
+function literalOf(node: Node | null | undefined): string | number | undefined {
+  if (node?.type === 'StringLiteral' || node?.type === 'NumericLiteral') return node.value;
+  if (node?.type !== 'UnaryExpression' || node.operator !== '-') return undefined;
+  return node.argument.type === 'NumericLiteral' ? -node.argument.value : undefined;
+}
+
+/** The two sides of `<object>.<method>(<argument>)`. */
+function calledOn(node: Node, method: string): { object: Node; argument: Node } | undefined {
+  if (node.type !== 'CallExpression' || node.arguments.length !== 1) return undefined;
+  const { callee } = node;
+  const [argument] = node.arguments;
+  if (callee.type !== 'MemberExpression' || callee.computed) return undefined;
+  if (!isName(callee.property, method) || argument === undefined) return undefined;
+  return { object: callee.object, argument };
+}
+
+/** The keys of a constant object of the file; one that is not written out has no name. */
+function keysOf(name: Node, constants: Constants): (string | undefined)[] | undefined {
+  const object = name.type === 'Identifier' ? bare(constants.get(name.name)) : undefined;
+  return object?.type === 'ObjectExpression' ? object.properties.map(keyOf) : undefined;
+}
+
+/** What a list holds: an array written out or a constant of one, or `Object.keys(…)`. */
+function heldBy(list: Node, constants: Constants): (string | number | undefined)[] | undefined {
+  const keys = calledOn(list, 'keys');
+  if (keys !== undefined && isName(keys.object, 'Object')) return keysOf(keys.argument, constants);
+  const array = bare(list.type === 'Identifier' ? constants.get(list.name) : list);
+  return array?.type === 'ArrayExpression' ? array.elements.map(literalOf) : undefined;
+}
+
+/** What the list holds that `test` looks `value` up in. */
+function lookedUp(test: Node, value: string, constants: Constants) {
+  if (test.type !== 'BinaryExpression') {
+    const call = calledOn(test, 'includes');
+    return call && isName(call.argument, value) ? heldBy(call.object, constants) : undefined;
+  }
+  const { left, operator, right } = test;
+  if (operator === 'in') return isName(left, value) ? keysOf(right, constants) : undefined;
+  const than = literalOf(right);
+  const isFound =
+    (than === -1 && (operator === '!==' || operator === '>')) || (than === 0 && operator === '>=');
+  const call = isFound ? calledOn(left, 'indexOf') : undefined;
+  return call && isName(call.argument, value) ? heldBy(call.object, constants) : undefined;
+}
+
+/** The values a validator accepts, when all it does is look its value up in a list of the file. */
+function acceptedBy(member: Node, constants: Constants): (string | number)[] | undefined {
+  const made = member.type === 'ObjectProperty' ? member.value : member;
+  if (
+    made.type !== 'ArrowFunctionExpression' &&
+    made.type !== 'FunctionExpression' &&
+    made.type !== 'ObjectMethod'
+  ) {
+    return undefined;
+  }
+  const [value] = made.params;
+  if (made.params.length !== 1 || value?.type !== 'Identifier') return undefined;
+  let test: Node | null | undefined = made.body;
+  if (made.body.type === 'BlockStatement') {
+    const [only, more] = made.body.body;
+    test = only?.type === 'ReturnStatement' && more === undefined ? only.argument : undefined;
+  }
+  const values = test ? lookedUp(test, value.name, constants) : undefined;
+  return values?.length && values.every((one) => one !== undefined) ? values : undefined;
+}
+
+const literalType = (value: string | number): string =>
+  typeof value === 'number'
+    ? String(value)
+    : `'${JSON.stringify(value)
+        .slice(1, -1)
+        .replaceAll("'", () => "\\'")}'`;
+
+/**
+ * `as PropType<…>` after the `type` of a prop whose validator names the strings or numbers it
+ * takes: the validator itself is cut, and TypeScript reads the values from the type.
+ */
+function valuesType(object: ObjectNode, constants: Constants): Edit[] {
+  const type = memberOf(object, 'type');
+  const validator = object.properties.find((member) => keyOf(member) === 'validator');
+  if (type === undefined || validator === undefined) return [];
+  const kinds = type.type === 'ArrayExpression' ? type.elements : [type];
+  const isPlain = kinds.every(
+    (kind) => kind?.type === 'Identifier' && /^(?:String|Number)$/.test(kind.name),
+  );
+  const values = isPlain ? acceptedBy(validator, constants) : undefined;
+  if (values === undefined) return [];
+  const union = values.map(literalType).join(' | ');
+  return [{ start: endOf(type), end: endOf(type), text: ` as PropType<${union}>` }];
+}
+
+/**
+ * The text of `root`, a node of `text`; `rebased` gives a module's name as the new file writes it,
+ * and `constants` what a validator's list may be named by.
+ */
+export function copied(
+  root: Node,
+  text: string,
+  rebased: (specifier: string) => string,
+  constants: Constants = new Map(),
+): Copied {
   const names = new Set<string>();
   const values = new Set<string>();
   const edits: Edit[] = [];
@@ -88,7 +199,10 @@ export function copied(root: Node, text: string, rebased: (specifier: string) =>
       edits.push({ start: module.start ?? 0, end: endOf(module), text: specifier });
     }
     if (node.type === 'ObjectExpression') {
-      edits.push(...cutsOf(node));
+      const typed = valuesType(node, constants);
+      if (typed.length > 0) names.add('PropType');
+      // Before the cuts: one that takes the validator out starts where the type ends.
+      edits.push(...typed, ...cutsOf(node));
       for (const member of node.properties) if (!runs(member)) visit(member, isType);
       return;
     }

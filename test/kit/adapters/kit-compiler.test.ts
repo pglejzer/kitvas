@@ -104,6 +104,22 @@ defineSlots<{ default(): unknown }>();
     'src/ui/Field.spec.vue': field,
     'src/ui/.old/Field.vue': field,
     'src/plain/index.ts': 'export {};\n',
+    'src/ui/Tag.vue': `<script setup>
+const TONES = ['neutral', 'info'];
+defineProps({
+  tone: { type: String, default: 'info', validator: (value) => TONES.includes(value) },
+});
+</script>
+<template><b /></template>
+`,
+    'kit/components/Tag.tsx': [
+      "import type Types from '../generated/vue/src/ui/Tag.vue';",
+      "import { onReact } from 'kitvas-vue';",
+      '',
+      'declare const Own: never;',
+      'export const Tag = onReact<typeof Types>(Own);',
+      '',
+    ].join('\n'),
     'kit/components/Field.tsx': [
       "import type Types from '../generated/vue/src/ui/Field.vue';",
       "import { onReact } from 'kitvas-vue';",
@@ -119,13 +135,19 @@ defineSlots<{ default(): unknown }>();
   const folder = await compiler.vueFolder(project, 'src/ui', 'kit');
   assert.deepEqual(
     folder?.components.map(({ path }) => path),
-    ['src/ui/Field.vue'],
+    ['src/ui/Field.vue', 'src/ui/Tag.vue'],
   );
   for (const { path, text } of folder?.types ?? []) writeFile(project, `kit/${path}`, text);
 
   const read = createTypeReader({ roots: [PLUGIN_ROOT] })(project, undefined, project);
-  const { exports } = await read({ kind: 'repo', modules: ['kit/components/Field.tsx'] });
-  const props = exports[0]?.signatures.at(-1) ?? [];
+  const modules = ['kit/components/Field.tsx', 'kit/components/Tag.tsx'];
+  const { exports } = await read({ kind: 'repo', modules });
+  const propsOf = (name: string) =>
+    exports.find((one) => one.name === name)?.signatures.at(-1) ?? [];
+  // A runtime prop takes the values its validator asks a list for.
+  const tone = propsOf('Tag').find((prop) => prop.name === 'tone');
+  assert.deepEqual([...(tone?.type.literals ?? [])].sort(), ['info', 'neutral']);
+  const props = propsOf('Field');
   const optional = (name: string) => props.find((prop) => prop.name === name)?.optional;
   assert.deepEqual(
     ['label', 'size', 'value', 'note', 'onUpdateNote', 'onClear', 'children'].map(optional),

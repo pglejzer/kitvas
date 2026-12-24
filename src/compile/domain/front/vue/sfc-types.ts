@@ -4,6 +4,7 @@
 import { copied } from './copied.ts';
 import {
   type Block,
+  constantsOf,
   defaultExport,
   docOf,
   keyOf,
@@ -61,8 +62,9 @@ const isOffered = (statement: Statement): boolean =>
 export function sfcTypes(path: string, sfc: Sfc, rebased: (specifier: string) => string): string {
   const names = new Set<string>();
   const values = new Set<string>();
+  const constants = constantsOf(sfc);
   const copy = (node: Node, { text }: Block): string => {
-    const piece = copied(node, text, rebased);
+    const piece = copied(node, text, rebased, constants);
     for (const name of piece.names) names.add(name);
     for (const name of piece.values) values.add(name);
     return piece.text;
@@ -171,6 +173,7 @@ function importsOf(
   // What the types file itself writes, where no import of the scripts gives it.
   const lacks = (name: string): boolean => names.has(name) && !taken.has(name);
   if (lacks('EmitFn')) lines.unshift("import type { EmitFn } from 'vue';");
+  if (lacks('PropType')) lines.unshift("import type { PropType } from 'vue';");
   if (lacks('defineComponent')) lines.unshift("import { defineComponent } from 'vue';");
   return lines;
 }
