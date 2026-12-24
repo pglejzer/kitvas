@@ -15,8 +15,8 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { h, ReactiveEffect, type VNode, type VNodeArrayChildren } from 'vue';
-import type { Slots, Values } from '../instance/instance.ts';
+import { ErrorCodes, h, ReactiveEffect, type VNode, type VNodeArrayChildren } from 'vue';
+import { guarded, type Slots, type Values } from '../instance/instance.ts';
 import { reader } from '../instance/reads.ts';
 import { queueRedraw } from '../instance/schedule.ts';
 import { copyOf, type Drawing, draw, drawAll, elOf, isComponent, slotsFor } from './draw.ts';
@@ -86,8 +86,9 @@ export function slotted(View: (drawing: Drawing) => ReactNode): (drawing: Drawin
       effect.current = new ReactiveEffect(() => {
         const held: Slots = {};
         for (const [name, run] of Object.entries(slots.current)) {
-          const nodes = run();
-          held[name] = () => nodes;
+          // One that throws draws nothing, as a built-in's own render does in Vue.
+          const nodes = guarded(run, owner, ErrorCodes.RENDER_FUNCTION) as VNode[] | undefined;
+          held[name] = () => nodes ?? [];
         }
         return held;
       });

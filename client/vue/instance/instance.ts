@@ -105,7 +105,7 @@ type Render = (...args: unknown[]) => unknown;
 /** Vue's own call: an error goes to `errorCaptured` and to the application's handler. */
 export const guarded = callWithAsyncErrorHandling as unknown as (
   run: Render | Render[],
-  inst: Instance,
+  inst: Instance | null,
   from: ErrorCodes | HookName,
   args?: unknown[],
 ) => unknown;

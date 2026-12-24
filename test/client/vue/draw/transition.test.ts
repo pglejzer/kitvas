@@ -42,6 +42,16 @@ test('a transition that enters at once draws its child too', () => {
   assert.equal(html(node), '<p>here</p>');
 });
 
+test('a slot that throws draws nothing, and what stands around the transition stays', (t) => {
+  const said = t.mock.method(console, 'error', () => {});
+  const fails = (): never => {
+    throw new Error('no message');
+  };
+  const Part = { render: () => h('p', [h(Transition, null, { default: fails })]) };
+  assert.equal(html(h(Part)), '<p></p>');
+  assert.equal(said.mock.callCount(), 1);
+});
+
 test('what a transition does not declare falls on its child', () => {
   const props = { name: 'fade', 'enter-active-class': 'soft', class: 'given', id: 'one' };
   const node = h(Transition, props, { default: () => h('p', { class: 'own' }, 'here') });
