@@ -328,3 +328,31 @@ test("a prop's plain default comes from the package when the types name none and
     ['m', undefined, true],
   );
 });
+
+test("a prop the types require is written as the package's default, and as its sample with none or an empty one", async () => {
+  const project = packageProject();
+  const required = (name: string, type: 'string' | 'number') =>
+    ({ name, type, required: true }) as const;
+  const facts = factsOf(BOTH, { tag: 'section', gap: 8, label: '' });
+  const inside = (name: string, attrs: string): Partial<DescribedComponent> => {
+    const code = `<${name} ${attrs}>${name}</${name}>`;
+    const example = { title: 'Default', code, imports: [name] };
+    return { example, alone: example, opening: `<${name} ${attrs}>` };
+  };
+  const components = [
+    filePiece('Button', {
+      ...inside('Button', 'tag="tag" gap={0} label="label"'),
+      props: [required('tag', 'string'), required('gap', 'number'), required('label', 'string')],
+    }),
+    filePiece('Chip', { ...inside('Chip', 'tone="tone"'), props: [required('tone', 'string')] }),
+  ];
+  await compileVueKit(vueDeps(project, BOTH, { components, facts }), KIT_ID, undefined);
+
+  assert.deepEqual(
+    BOTH.map((name) => entryOf(project, name).examples[0]?.code),
+    [
+      '<Button tag="section" gap={8} label="label">Button</Button>',
+      '<Chip tone="tone">Chip</Chip>',
+    ],
+  );
+});

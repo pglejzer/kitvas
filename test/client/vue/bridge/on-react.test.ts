@@ -7,6 +7,7 @@ import {
   Fragment,
   type FunctionalComponent,
   h,
+  type InputHTMLAttributes,
   isVNode,
   type VNode,
 } from 'vue';
@@ -141,4 +142,20 @@ test('the types of `onReact` name props, events and slots as React does', () => 
   const tag: ComponentProps<OnReact<Tag>> = { label: 'New', title: 'x' };
   const keepsItsType: number extends (typeof tag)['label'] ? false : true = true;
   assert.deepEqual([input.label, tag.label, keepsItsType], ['Name', 'New', true]);
+});
+
+type FieldState = 'checked' | 'defaultChecked' | 'defaultValue' | 'onChange' | 'value';
+type StateOf<C> = Extract<keyof ComponentProps<OnReact<C>>, FieldState>;
+type Choice = FunctionalComponent<{ value?: string; onChange?: (value: string) => void }>;
+
+test("the types of `onReact` name a field's state only where the component declares it", () => {
+  const none: [StateOf<Tag>] extends [never] ? true : false = true;
+  const choice: Record<StateOf<Choice>, true> = { value: true, onChange: true };
+  // One that takes every attribute of a field passes React's on.
+  const passes: Record<StateOf<FunctionalComponent<InputHTMLAttributes>>, true> = {
+    checked: true,
+    onChange: true,
+    value: true,
+  };
+  assert.deepEqual([none, choice.value, passes.checked], [true, true, true]);
 });

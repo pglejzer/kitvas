@@ -304,6 +304,23 @@ test('state pair: checked takes onChange; another prop takes onXChange; defaultX
   assert.deepEqual(open.pairs, [{ value: 'open', onChange: 'onOpenChange' }]);
 });
 
+test('state pair: a prop with the event that updates it, before a plain onChange', () => {
+  const flag = typeFacts({ kinds: ['boolean'] });
+  const call = typeFacts({ kinds: ['callable'] });
+  const sheet = describeOne([
+    prop('modelValue', { type: flag }),
+    prop('onUpdateModelValue', { type: call }),
+  ]);
+  assert.deepEqual(sheet.pairs, [{ value: 'modelValue', onChange: 'onUpdateModelValue' }]);
+
+  const field = describeOne([
+    prop('value', { type: TEXT }),
+    prop('onChange', { type: call }),
+    prop('onUpdateValue', { type: call }),
+  ]);
+  assert.deepEqual(field.pairs, [{ value: 'value', onChange: 'onUpdateValue' }]);
+});
+
 test('state pair: a defaultX with no change handler is no pair, and a plain onChange pairs with no other prop', () => {
   const count = typeFacts({ kinds: ['number'] });
   const none = describeOne([

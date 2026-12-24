@@ -309,13 +309,13 @@ test('no children, a render function or no example: no opening and no bare form'
 
 const deprecated = [{ name: 'deprecated', text: 'Use the other one.' }];
 
-// Children that take an element beside a render function: an opening, and nothing nested.
+// Children that take a node beside a render function hold content as a node's do.
 const EITHER = typeFacts({
   takesElement: true,
   kinds: ['boolean', 'number', 'string', 'object', 'callable'],
 });
 
-test('pieces: children that take an element or a render function give an opening; the example and the parts stay as they were', () => {
+test('pieces: children that take a node or a render function hold words, and the parts', () => {
   const kit = describeAll([
     widget('Menu', [prop('children', { type: EITHER })], {
       members: [widget('Item', [children])],
@@ -324,15 +324,22 @@ test('pieces: children that take an element or a render function give an opening
   const menu = kit.components.find((c) => c.name === 'Menu');
   const item = kit.components.find((c) => c.name === 'MenuItem');
   assert.equal(menu?.opening, '<Menu>');
-  assert.equal(menu?.example?.code, '<Menu />');
-  assert.equal(menu?.bare, null);
-  assert.equal(item?.example?.code, '<MenuItem>Menu item</MenuItem>');
+  assert.equal(menu?.example?.code, '<Menu><MenuItem>Menu item</MenuItem></Menu>');
+  assert.equal(menu?.alone?.code, '<Menu>Menu</Menu>');
+  assert.equal(menu?.bare?.code, '<Menu />');
+  assert.deepEqual(item?.example, menu?.example);
 
   // A second shape: required attributes go into the opening.
   const label = prop('label', { optional: false, type: TEXT });
   const toggle = byName([widget('Toggle', [label, prop('children', { type: EITHER })])], 'Toggle');
   assert.equal(toggle.opening, '<Toggle label="label">');
-  assert.equal(toggle.example?.code, '<Toggle label="label" />');
+  assert.equal(toggle.example?.code, '<Toggle label="label">Toggle</Toggle>');
+
+  // With no text it takes no node: an opening alone.
+  const element = typeFacts({ takesElement: true, kinds: ['callable', 'object'] });
+  const slot = byName([widget('Slot', [prop('children', { type: element })])], 'Slot');
+  assert.equal(slot.opening, '<Slot>');
+  assert.equal(slot.example?.code, '<Slot />');
 });
 
 test('pieces: children of a text or a text function or a void element give no opening, an element beside a function notwithstanding', () => {

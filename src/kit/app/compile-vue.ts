@@ -4,7 +4,13 @@
 // draws each example, and what it drew is that example's original.
 
 import { join } from 'node:path';
-import { type Described, type VueFacts, vueFiles } from '../../compile/index.ts';
+import {
+  type Described,
+  type DescribedComponent,
+  type DescribedExample,
+  type VueFacts,
+  vueFiles,
+} from '../../compile/index.ts';
 import { KitvasError } from '../../shared/index.ts';
 import { fileOwner } from '../domain/compiled-entry.ts';
 import { exampleKey, parseKit, parseKitResolve, parseKitSource } from '../domain/contract.ts';
@@ -126,9 +132,37 @@ function writeFiles(
 }
 
 /**
+ * `one` with each required prop its examples write as a sample written as its default: a package's
+ * types may require what its code has a default for. An empty, zero or off default leaves the
+ * sample, which shows no less.
+ */
+function withDefaultsWritten(one: DescribedComponent): DescribedComponent {
+  const written = (code: string): string =>
+    one.props.reduce((text, { name, required, default: value }) => {
+      if (!required || !value) return text;
+      const attribute = new RegExp(` ${name}=(?:"[^"]*"|\\{[^{}]*\\})`);
+      const own = typeof value === 'string' ? `"${value}"` : `{${value}}`;
+      return text.replace(attribute, () => ` ${name}=${own}`);
+    }, code);
+  const example = (each: DescribedExample | null): DescribedExample | null =>
+    each && { ...each, code: written(each.code) };
+  return {
+    ...one,
+    example: example(one.example),
+    opening: one.opening && written(one.opening),
+    alone: example(one.alone),
+    bare: example(one.bare),
+    full: example(one.full),
+    fullOpening: one.fullOpening && written(one.fullOpening),
+    last: one.last.map((each) => ({ ...each, code: written(each.code) })),
+  };
+}
+
+/**
  * The description of the kit's component files as the package's own: imports from the kit, a
- * prop's plain default from the package when the types name none, and no provider, as what an
- * application gives the package stands in the files.
+ * prop's plain default from the package when the types name none, in the examples too where the
+ * types require the prop, and no provider, as what an application gives the package stands in the
+ * files.
  */
 function asPackage(
   read: Described,
@@ -156,7 +190,8 @@ function asPackage(
             ? { ...prop, default: value }
             : prop;
         }),
-      })),
+      }))
+      .map(withDefaultsWritten),
     helpers: read.helpers.map((one) => ({ ...one, import: inKit(one.import) })),
     styles,
     skipped: [...read.skipped, ...facts.skipped],

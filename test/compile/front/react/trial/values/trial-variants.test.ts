@@ -6,10 +6,6 @@ import { test } from 'node:test';
 import type { DescribedComponent } from '../../../../../../src/compile/domain/described.ts';
 import { describeReact } from '../../../../../../src/compile/domain/front/react/describe.ts';
 import {
-  firstRound,
-  nextRound,
-} from '../../../../../../src/compile/domain/front/react/trial/trial.ts';
-import {
   withButton as buttonOf,
   withAttrs,
   withFlags,
@@ -27,7 +23,6 @@ import {
   CLEAN,
   type Draw,
   drawing,
-  drawn,
   ex,
   THREW,
   triedOf,
@@ -72,11 +67,14 @@ test('nextRound: a part whose name parent takes an element or a render function 
         : drawing({ missing: [5] });
   assert.deepEqual(
     triedOf(kit, draw, 'FrameLeg').find((variant) => variant.chain.includes('Frame')),
-    { example: ex('<Frame><FrameLeg /></Frame>', ['Frame', 'FrameLeg']), chain: ['Frame'] },
+    {
+      example: ex('<Frame><FrameLeg>Frame leg</FrameLeg></Frame>', ['Frame', 'FrameLeg']),
+      chain: ['Frame'],
+    },
   );
   assert.equal(
     chosenExamples(kit, untilDone(kit, draw), new Set()).get('FrameLeg')?.code,
-    '<Frame><FrameLeg /></Frame>',
+    '<Frame><FrameLeg>Frame leg</FrameLeg></Frame>',
   );
 });
 
@@ -88,11 +86,9 @@ test('nextRound: a component that missed a context is tried inside its provider,
       : variant.chain.includes('Field')
         ? CLEAN
         : drawing({ missing: [2] });
-  assert.ok(codesOf(triedOf(kit, draw, 'Label')).includes('<Field><Label /></Field>'));
-  assert.equal(
-    chosenExamples(kit, untilDone(kit, draw), new Set()).get('Label')?.code,
-    '<Field><Label /></Field>',
-  );
+  const held = '<Field><Label>Label</Label></Field>';
+  assert.ok(codesOf(triedOf(kit, draw, 'Label')).includes(held));
+  assert.equal(chosenExamples(kit, untilDone(kit, draw), new Set()).get('Label')?.code, held);
 });
 
 test('nextRound: a component taking an element or a render function that threw is tried holding a button', () => {
@@ -102,13 +98,13 @@ test('nextRound: a component taking an element or a render function that threw i
     signatures: [[label, prop('children', { type: EITHER })]],
   });
   const kit = [...either(['Menu']), ...describeReact(readOf([toggle]), NPM_SOURCE).components];
-  const next = nextRound(
-    kit,
-    drawn(new Map(), firstRound(kit), () => THREW),
-    new Set(),
-  );
-  assert.deepEqual(next.get('Menu'), [{ example: ex(withButton('Menu'), ['Menu']), chain: [] }]);
-  assert.deepEqual(next.get('Toggle'), [
+  const firstTwo = (name: string) => triedOf(kit, () => THREW, name).slice(0, 2);
+  assert.deepEqual(firstTwo('Menu'), [
+    { example: ex('<Menu />', ['Menu']), chain: [] },
+    { example: ex(withButton('Menu'), ['Menu']), chain: [] },
+  ]);
+  assert.deepEqual(firstTwo('Toggle'), [
+    { example: ex('<Toggle label="label" />', ['Toggle']), chain: [] },
     { example: ex(withButton('Toggle', '<Toggle label="label">'), ['Toggle']), chain: [] },
   ]);
 });

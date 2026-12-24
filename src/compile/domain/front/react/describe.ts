@@ -143,7 +143,7 @@ export function describeReact(
   // A deprecated part is left out of its parent's whole, and keeps its own example.
   const deprecated = new Set(described.filter((c) => c.deprecated).map((c) => c.name));
   const shown = (c: DescribedComponent): string[] => c.parts.filter((p) => !deprecated.has(p));
-  // A parent whose children is no node (a render function, deprecated, or none) nests no part.
+  // A parent whose children take no node (a render function alone, deprecated, or none) nests no part.
   const nesting = described.filter((c) => c.parts.length > 0 && nests(propsOf.get(c.name) ?? []));
   const wholes = new Map(
     nesting.map((c) => [

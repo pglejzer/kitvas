@@ -105,8 +105,12 @@ type Own<C> = Given<PropsOf<C>> &
   Named<SlotsOf<C>, Given<PropsOf<C>>> &
   Children<SlotsOf<C>> & { className?: string; style?: CSSProperties; ref?: Ref<HTMLElement> };
 
+/** React's names of a field's state: a Vue component takes one only when it declares it. */
+type FieldState = 'checked' | 'defaultChecked' | 'defaultValue' | 'onChange' | 'value';
+
 export type OnReact<C> = FunctionComponent<
-  Own<C> & Omit<AllHTMLAttributes<HTMLElement>, keyof Own<C>>
+  Own<C> &
+    Omit<AllHTMLAttributes<HTMLElement>, keyof Own<C> | Exclude<FieldState, keyof PropsOf<C>>>
 >;
 
 export declare function onReact<C>(component: C): OnReact<C>;

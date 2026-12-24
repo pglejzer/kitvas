@@ -16,8 +16,7 @@ export type Entry = {
 
 /**
  * TypeScript infers from the last signature, so does the description. JSX nests anything between
- * the tags, so a `children` whose type nothing declares (`any`, `unknown`) is a node. Not covered:
- * a `children` typed "a node or a render function" stays a union and does not nest.
+ * the tags, so a `children` whose type nothing declares (`any`, `unknown`) is a node.
  */
 export const lastProps = (facts: ExportFacts): PropFacts[] =>
   (facts.signatures.at(-1) ?? []).map((p) =>
@@ -61,13 +60,17 @@ const FIELD_KEEP = ['name', 'autoComplete', 'inputMode', 'required', 'placeholde
 
 const cap = (text: string): string => text.slice(0, 1).toUpperCase() + text.slice(1);
 
-/** A prop `x` with its change handler (and `defaultX` when there is one) is a state pair. */
+/**
+ * A prop `x` with its change handler (and `defaultX` when there is one) is a state pair. A Vue
+ * component's handler is its event `update:x`, which stands before a plain `onChange`.
+ */
 function pairsOf(props: PropFacts[]): DescribedComponent['pairs'] {
   const names = new Set(props.map((p) => p.name));
   const pairs: DescribedComponent['pairs'] = [];
   for (const { name } of props) {
     const handlers = [
       `on${cap(name)}Change`,
+      `onUpdate${cap(name)}`,
       ...(name === 'value' || name === 'checked' ? ['onChange'] : []),
     ];
     const onChange = handlers.find((handler) => names.has(handler));

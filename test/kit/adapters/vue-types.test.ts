@@ -35,6 +35,12 @@ test("the type reader reads a Vue component's props through kitvas-vue", async (
   assert.equal(plate?.component, true);
   const label = plate?.signatures.at(-1)?.find((prop) => prop.name === 'label');
   assert.deepEqual(label?.type.kinds, ['string']);
+  // React's props of a field's state are none of a component that declares none.
+  const state = ['checked', 'defaultChecked', 'defaultValue', 'onChange', 'value'];
+  assert.deepEqual(
+    plate?.signatures.at(-1)?.filter((prop) => state.includes(prop.name)),
+    [],
+  );
 });
 
 test("a draft's types check holds a Vue component's props through kitvas-vue", async () => {
