@@ -72,9 +72,10 @@ const AWAY: [number, number] = [-10, -10];
  * Both pages stand in one frame: every element around the root, and the root. What an example's code
  * moved out beside the root, and `standMoved` left there, is in no original: it is cut away, so it
  * covers nothing and the pointer passes through it, and its code still finds it where it put it.
+ * Every element of it: one with `display: contents` has no box to cut its children with.
  */
 const FRAME = `${pinnedFrame(':has(#root), #root', 'body:has(#root)')}
-body > :not(:has(#root), #root) { clip-path: inset(100%) !important; }`;
+body > :not(:has(#root), #root), body > :not(:has(#root), #root) * { clip-path: inset(100%) !important; }`;
 
 const SAY = {
   empty: 'the page rendered nothing',

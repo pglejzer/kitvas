@@ -9,7 +9,7 @@ import type { ReferenceDrawn, Started } from '../../src/kit/ports/package-refere
 import { firstLine } from './angular-mount.ts';
 import { settle } from './settle.ts';
 import { sheetsOf } from './sheets.ts';
-import { besideOf, htmlOf } from './vue-markup.ts';
+import { besideOf, htmlOf, movedIn } from './vue-markup.ts';
 import { withStates } from './walked.ts';
 
 type Framework = Pick<typeof Vue, 'createApp' | 'nextTick'>;
@@ -43,10 +43,14 @@ function mount(
   return { app, why: () => why };
 }
 
-/** What the example of `host` drew outside it, marked as the example's. */
+/**
+ * What the example of `host` drew outside it; what of that is in its markup is marked as the
+ * example's. The rest (an open menu beside its opener) is in no original, so the walk's pointer
+ * passes through it.
+ */
 function partsOf(host: Element, key: string): Element[] {
   const parts = besideOf(document.body, host);
-  for (const one of parts) one.setAttribute(EXAMPLE_MARK, key);
+  for (const one of movedIn(host, parts)) one.setAttribute(EXAMPLE_MARK, key);
   return parts;
 }
 
@@ -74,7 +78,7 @@ export async function start(
       : { key, state: 'refused', why: refused };
 
   return {
-    // The host and each part outside it carry the mark.
+    // The host and each part of its markup outside it carry the mark.
     walk: refused === undefined ? [{ key, within: `[${EXAMPLE_MARK}="${key}"]` }] : [],
     open: () => Promise.resolve(null),
     async again() {

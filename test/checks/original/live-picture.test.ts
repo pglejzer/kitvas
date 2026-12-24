@@ -99,15 +99,17 @@ test('a panel the code moved out of the root covers neither the picture nor the 
       '.bar:hover { background: #00ff00; }',
       '.panel { position: fixed; inset: 0; background: #ff0000; }',
     ].join('\n');
-    const body =
-      '<div id="root"><button class="bar"></button></div><div><div class="panel"></div></div>';
-    const page = writePage(join(tempDir('kitvas-measure-'), 'over.html'), css, body);
-    const { pixels, frames } = await measureOf(session, page);
-    assert.deepEqual([...pixels.data.subarray(0, 3)], [0, 0, 255]);
-    assert.ok(
-      frames.some(({ state }) => state === 'hover'),
-      'the pointer reaches the bar',
-    );
+    // The panel stands in a box, or in an element that makes none.
+    for (const display of ['block', 'contents']) {
+      const body = `<div id="root"><button class="bar"></button></div><div style="display: ${display}"><div class="panel"></div></div>`;
+      const page = writePage(join(tempDir('kitvas-measure-'), 'over.html'), css, body);
+      const { pixels, frames } = await measureOf(session, page);
+      assert.deepEqual([...pixels.data.subarray(0, 3)], [0, 0, 255], display);
+      assert.ok(
+        frames.some(({ state }) => state === 'hover'),
+        `the pointer reaches the bar: ${display}`,
+      );
+    }
   });
 });
 
