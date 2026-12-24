@@ -3,7 +3,7 @@
 // `renderSlot` and the watchers stay Vue's own: a render runs with its instance known to Vue, and
 // a setup in its instance's scope.
 
-import { flushSync } from 'react-dom';
+import { createPortal } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import type {
   App,
@@ -19,6 +19,7 @@ import type {
 import * as Vue from 'vue';
 import { draw } from './draw/draw.ts';
 import { current, type Instance, publicOf, runIn } from './instance/instance.ts';
+import { drawNow } from './instance/schedule.ts';
 
 export * from 'vue';
 export {
@@ -67,10 +68,11 @@ export function render(vnode: VNode | null, container: Container): void {
   const known = roots.get(container);
   if (vnode === null) {
     roots.delete(container);
-    flushSync(() => known?.unmount());
+    drawNow(() => known?.unmount());
     return;
   }
-  const root = known ?? createRoot(container);
+  // Beside what the container holds already, as in Vue: a root in it would empty it.
+  const root = known ?? createRoot(document.createDocumentFragment());
   if (!known) {
     roots.set(container, root);
     // A package may move what was drawn to another place; React looks for it here.
@@ -79,7 +81,7 @@ export function render(vnode: VNode | null, container: Container): void {
       return child;
     };
   }
-  flushSync(() => root.render(draw(vnode, null)));
+  drawNow(() => root.render(createPortal(draw(vnode, null), container)));
 }
 
 /** A second application, with a context of its own. */
@@ -90,6 +92,7 @@ export function createApp(component: Component, props?: Record<string, unknown> 
   return Object.assign(made, {
     mount(to: Container | string): ComponentPublicInstance {
       container = typeof to === 'string' ? (document.querySelector(to) as Element) : to;
+      container.textContent = '';
       const vnode = Vue.createVNode(made._component, made._props);
       vnode.appContext = made._context;
       render(vnode, container);

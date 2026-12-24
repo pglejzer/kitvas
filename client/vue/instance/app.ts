@@ -8,4 +8,7 @@ export const app: App = Object.assign(createApp({}), {
   unmount: () => {},
 });
 
+// In development Vue throws on what a component threw, so the page would lose all that is drawn.
+app.config.errorHandler = (error) => console.error(error);
+
 export const appContext: AppContext = app._context;

@@ -10,7 +10,11 @@ export const PROPERTY_ONLY = new Set(
 
 // What React's attributes do not keep in step. Other names are left to React: a second write of an
 // address would load it again.
-const LIVE = new Set(['checked', 'selected', 'muted', 'multiple', ...PROPERTY_ONLY]);
+const LIVE = new Set(['autofocus', 'checked', 'selected', 'muted', 'multiple', ...PROPERTY_ONLY]);
+
+/** An empty address, which React leaves out: a picture with one must tell that it failed. */
+export const isNoAddress = (name: string, value: unknown): boolean =>
+  value === '' && (name === 'src' || name === 'href');
 
 type Host = Element & Record<string, unknown>;
 
@@ -43,6 +47,7 @@ export function patchFields(el: Element, now: Values | null, before: Values | nu
     if (key === 'true-value') host._trueValue = value;
     else if (key === 'false-value') host._falseValue = value;
     else if (key.startsWith('.')) setProperty(host, key.slice(1), value);
+    else if (isNoAddress(key, value)) host.setAttribute(key, '');
     else if (LIVE.has(key) && key in host) {
       setProperty(host, key, value);
       // React is not given `selected`, so its attribute is written here.

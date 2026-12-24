@@ -2,7 +2,7 @@
 import { camelize, normalizeClass, normalizeStyle } from 'vue';
 import type { Values } from '../instance/instance.ts';
 import { isListener } from './events.ts';
-import { PROPERTY_ONLY } from './fields.ts';
+import { isNoAddress, PROPERTY_ONLY } from './fields.ts';
 
 // The names React drops or warns about when written as HTML and SVG write them.
 const CAMEL = (
@@ -72,7 +72,7 @@ export function attributesOf(tag: string, props: Values | null): Values {
   const out: Values = {};
   for (const [given, value] of Object.entries(props ?? {})) {
     if (value === null || value === undefined) continue;
-    if (SKIPPED.has(given) || PROPERTY_ONLY.has(given)) continue;
+    if (SKIPPED.has(given) || PROPERTY_ONLY.has(given) || isNoAddress(given, value)) continue;
     // A leading dot forces a property, which `patchFields` sets.
     if (isListener(given) || given.startsWith('.')) continue;
     const key = given.startsWith('^') ? given.slice(1) : given;

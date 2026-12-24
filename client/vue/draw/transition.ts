@@ -29,7 +29,7 @@ import {
 import { toNode } from '../bridge/nodes.ts';
 import type { Instance, Values } from '../instance/instance.ts';
 import { splitProps } from '../instance/props.ts';
-import { queueRedraw } from '../instance/schedule.ts';
+import { afterDraw, queueRedraw } from '../instance/schedule.ts';
 import { MayLeave, useGone } from './builtins.ts';
 import { type Drawing, draw } from './draw.ts';
 import { slotsOf } from './slots.ts';
@@ -160,7 +160,10 @@ function useEntries(life: Life, children: VNode[], owner: Instance | null, mode:
     // React runs an effect again when it shows a hidden tree.
     if (life.entries === entries) return;
     life.entries = entries;
-    life.state.isMounted = true;
+    // After the hooks of the children: one that is there from the start does not enter.
+    afterDraw(() => {
+      life.state.isMounted = true;
+    });
     for (const { vnode } of entries) {
       const el = elementOf(vnode);
       if (el) keepClasses(el);

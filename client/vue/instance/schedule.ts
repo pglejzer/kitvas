@@ -11,6 +11,39 @@ const waiting = new Set<() => void>();
 /** How often each ran in this flush. */
 const ran = new Map<() => void, number>();
 
+/** Vue's queue of what runs once all of a draw is in the page, such as the `mounted` hooks. */
+const after: (() => void)[] = [];
+let isDrawing = false;
+
+function runAfter(): void {
+  for (const job of after.splice(0)) {
+    try {
+      job();
+    } catch (error) {
+      // As in Vue, what is in the page stays there.
+      reportError(error);
+    }
+  }
+}
+
+/**
+ * Runs `job` when all of this draw is in the page and has its refs: a child's `mounted` hook may
+ * read an element around it, which React hands over after the child. Outside React's own work, so
+ * a hook may draw something of its own at once.
+ */
+export function afterDraw(job: () => void): void {
+  if (after.length === 0 && !isDrawing) queueMicrotask(runAfter);
+  after.push(job);
+}
+
+/** Has React draw what `run` asks for at once, and runs what waits for it. */
+export function drawNow(run: () => void): void {
+  isDrawing = true;
+  flushSync(run);
+  isDrawing = false;
+  runAfter();
+}
+
 // A new object each time: a change that is made without a read, which would be tracked.
 const asked = shallowRef({});
 const settled = shallowRef({});
@@ -24,7 +57,7 @@ watch(settled, () => {
   if (ran.size === 0) void nextTick().finally(() => ran.clear());
   const runs = [...waiting];
   waiting.clear();
-  flushSync(() => {
+  drawNow(() => {
     for (const run of runs) {
       const times = (ran.get(run) ?? 0) + 1;
       ran.set(run, times);

@@ -41,6 +41,7 @@ import {
   treeOf,
   type Values,
 } from '../instance/instance.ts';
+import { afterDraw } from '../instance/schedule.ts';
 import {
   KeepAliveView,
   Leaving,
@@ -260,14 +261,12 @@ export function Drawn({ vnode, owner }: Drawing): ReactNode {
     setRef(vnode.ref, before?.ref, publicOf(inst), owner);
     if (!current?.isNew || pendingOf(inst)) return;
     current.isNew = false;
-    if (inst.isMounted) {
-      call(inst, 'u');
-      tell('onVnodeUpdated', vnode, before ?? undefined);
-    } else {
-      inst.isMounted = true;
-      call(inst, 'm');
-      tell('onVnodeMounted', vnode);
-    }
+    const isUpdate = inst.isMounted;
+    inst.isMounted = true;
+    afterDraw(() => {
+      call(inst, isUpdate ? 'u' : 'm');
+      tell(isUpdate ? 'onVnodeUpdated' : 'onVnodeMounted', vnode, before ?? undefined);
+    });
   });
   useGone(
     () => {
@@ -276,10 +275,12 @@ export function Drawn({ vnode, owner }: Drawing): ReactNode {
       tell('onVnodeBeforeUnmount', gone);
       call(inst, 'bum');
       stop(inst);
-      call(inst, 'um');
-      // Not before: a hook may still send an event.
-      inst.isUnmounted = true;
-      tell('onVnodeUnmounted', gone);
+      afterDraw(() => {
+        call(inst, 'um');
+        // Not before: a hook may still send an event.
+        inst.isUnmounted = true;
+        tell('onVnodeUnmounted', gone);
+      });
     },
     (shown) => {
       inst.isDeactivated = !shown;

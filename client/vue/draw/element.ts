@@ -5,12 +5,12 @@ import {
   createElement,
   type DOMAttributes,
   type ReactNode,
-  useId,
   useLayoutEffect,
   useRef,
 } from 'react';
 import { type DirectiveHook, isRef, type ObjectDirective, type VNode } from 'vue';
 import type { Instance, Values } from '../instance/instance.ts';
+import { afterDraw } from '../instance/schedule.ts';
 import { attributesOf } from './attributes.ts';
 import { useGone } from './builtins.ts';
 import { type Drawing, drawAll } from './draw.ts';
@@ -102,9 +102,11 @@ function beforeMount(el: Element, vnode: VNode): void {
 
 function mounted(el: Element, vnode: VNode, owner: Instance | null): void {
   setRef(vnode.ref, null, el, owner);
-  tell('onVnodeMounted', vnode);
-  entering(vnode)?.enter(el);
-  direct('mounted', vnode);
+  afterDraw(() => {
+    tell('onVnodeMounted', vnode);
+    entering(vnode)?.enter(el);
+    direct('mounted', vnode);
+  });
 }
 
 function updated(el: Element, vnode: VNode, before: VNode, owner: Instance | null): void {
@@ -114,37 +116,15 @@ function updated(el: Element, vnode: VNode, before: VNode, owner: Instance | nul
   patchListeners(el, vnode.props, before.props);
   patchFields(el, vnode.props, before.props);
   setRef(vnode.ref, before.ref, el, owner);
-  tell('onVnodeUpdated', vnode, before);
-  direct('updated', vnode, before);
-}
-
-/** Marks an element that a transition puts in, for its first commit. */
-const MARK = 'data-entering';
-
-/**
- * The first child of an element that enters. React runs the effects of the children first and gives
- * the element only then, but a `mounted` hook among them must see the classes it enters with: so
- * this child, before all others, finds the element by its mark.
- */
-function First({ id, begin }: { id: string; begin: (el: Element) => void }): ReactNode {
-  useLayoutEffect(() => {
-    const el = document.querySelector(`[${MARK}="${id}"]`);
-    if (el) begin(el);
+  afterDraw(() => {
+    tell('onVnodeUpdated', vnode, before);
+    direct('updated', vnode, before);
   });
-  return null;
 }
 
 export function Host({ vnode, owner }: Drawing): ReactNode {
-  const id = useId();
   const box = useRef<Element>(null);
   const last = useRef<VNode>(null);
-  const hasBegun = useRef(false);
-  const begin = (el: Element): void => {
-    if (hasBegun.current) return;
-    hasBegun.current = true;
-    el.removeAttribute(MARK);
-    beforeMount(el, vnode);
-  };
   useLayoutEffect(() => {
     const el = box.current;
     const before = last.current;
@@ -152,7 +132,7 @@ export function Host({ vnode, owner }: Drawing): ReactNode {
     vnode.el = el;
     last.current = vnode;
     if (before === null) {
-      begin(el);
+      beforeMount(el, vnode);
       mounted(el, vnode, owner);
     } else updated(el, vnode, before, owner);
   });
@@ -162,8 +142,10 @@ export function Host({ vnode, owner }: Drawing): ReactNode {
     setRef(null, gone.ref, gone.el, owner);
     tell('onVnodeBeforeUnmount', gone);
     direct('beforeUnmount', gone);
-    tell('onVnodeUnmounted', gone);
-    direct('unmounted', gone);
+    afterDraw(() => {
+      tell('onVnodeUnmounted', gone);
+      direct('unmounted', gone);
+    });
   });
   const attributes = attributesOf(vnode.type as string, vnode.props as Values | null);
   const tag = vnode.type as string;
@@ -172,14 +154,5 @@ export function Host({ vnode, owner }: Drawing): ReactNode {
   if (attributes.dangerouslySetInnerHTML || 'children' in attributes) {
     return createElement(tag, props);
   }
-  const children = drawAll(vnode.children, owner);
-  if (!Array.isArray(vnode.children)) return createElement(tag, props, ...children);
-  const isFirst = typeof document !== 'undefined' && !hasBegun.current && vnode.transition !== null;
-  // The place of the first child is always there, so the others keep theirs when it goes.
-  return createElement(
-    tag,
-    isFirst ? ({ ...props, [MARK]: id } as typeof props) : props,
-    isFirst ? createElement(First, { id, begin }) : null,
-    ...children,
-  );
+  return createElement(tag, props, ...drawAll(vnode.children, owner));
 }

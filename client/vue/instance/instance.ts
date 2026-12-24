@@ -415,8 +415,10 @@ export function publicOf(inst: Instance): unknown {
   if (living.exposed === null) return living.proxy;
   // Under this name Vue's own `withDirectives` finds the same object.
   living.exposeProxy ??= new Proxy(proxyRefs(markRaw(living.exposed)), {
-    get: (exposed, key) =>
-      Reflect.get(key in exposed || !String(key).startsWith('$') ? exposed : living.proxy, key),
+    get: (exposed, key) => {
+      if (key in exposed) return Reflect.get(exposed, key);
+      return String(key).startsWith('$') ? Reflect.get(living.proxy, key) : undefined;
+    },
     has: (exposed, key) => key in exposed || (String(key).startsWith('$') && key in living.proxy),
   }) as unknown as ComponentPublicInstance;
   return living.exposeProxy;

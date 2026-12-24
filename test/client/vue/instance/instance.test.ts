@@ -411,6 +411,8 @@ test('a ref to a component holds what it exposed, and its proxy where it exposed
   assert.equal(held.$props, shown.props);
   assert.equal(held.refs, undefined);
   assert.equal(publicOf(shown), held);
+  // A ref that keeps it asks for what is under it: nothing, or its refs would come out bare.
+  assert.equal((ref(held).value as Values).open, false);
 
   const bare = life({ render: () => null });
   assert.equal(publicOf(bare), bare.proxy);
