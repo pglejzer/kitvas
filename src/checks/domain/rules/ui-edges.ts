@@ -129,6 +129,9 @@ const stickyGap: VisitRule = {
   },
 };
 
+/** Roles of a row of choices: the box of one is the track that the mark of the chosen part lies in. */
+const CHOICE: ReadonlySet<string> = new Set(['radiogroup', 'tablist']);
+
 const frameOnEdge: VisitRule = {
   id: UI_FRAME_ON_EDGE.id,
   run(input) {
@@ -149,6 +152,7 @@ const frameOnEdge: VisitRule = {
         const [gLeft, gTop, gWidth, gHeight] = ground.box;
         if (gLeft > left || gLeft + gWidth < left + width || gWidth <= width + maxGap) continue;
         if (ancestorsOf(input.facts, at).includes(index)) continue;
+        if (CHOICE.has(ground.role ?? '') && ancestorsOf(input.facts, index).includes(at)) continue;
         // An edge where another node of the same fill, across the frame, takes over is no edge.
         const goesOn = (line: number) =>
           nodes.some(
