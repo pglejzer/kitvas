@@ -123,7 +123,8 @@ test('an inject with nothing above is missed under the id its provider has on an
   if (ids === undefined) return t.skip(NO_BROWSER);
   const { lane, ink } = ids;
   const crate = await look('Crate.1');
-  assert.equal(crate?.example, 'failed');
+  // Its setup throws, so it draws nothing and the page hears why, as with Vue itself.
+  assert.match(crate?.errors.join('\n') ?? '', /Could not find the lane/);
   assert.deepEqual(readsOf(crate), { missing: [lane], misses: { Crate: [lane] }, provides: {} });
   // One that draws its default misses it too; a symbol with no description is left out.
   const label = await look('Label.1');
