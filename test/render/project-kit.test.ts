@@ -146,6 +146,19 @@ test("a compiled kit's style file of its own package counts for the build; anoth
   assert.ok(!named.some((file) => file.includes('/node_modules/')), named.join('\n'));
 });
 
+test("a compiled kit that runs its package counts the package's package.json for the build", () => {
+  const { project, loaded } = kitImportingPackageStyles();
+  const manifest = slashed(join(project, 'node_modules', '@acme', 'ui', 'package.json'));
+  const running = (packages: { name: string; version: string }[]): string[] =>
+    projectInputs(fs, {
+      ...loaded,
+      kit: { ...loaded.kit, runtime: { ...loaded.kit.runtime, packages } },
+    }).files.map(slashed);
+  assert.ok(running([{ name: '@acme/ui', version: '1.2.0' }]).includes(manifest));
+  // A kit that runs copies kitvas compiled takes nothing of the package's code.
+  assert.ok(!running([]).includes(manifest));
+});
+
 test('sheets join in order without empty ones; file lists compare in order', () => {
   assert.equal(
     joinSheets([':root {}\n', '', '  \n', '.a {}', '.b {}']),

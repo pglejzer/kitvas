@@ -22,12 +22,14 @@ import {
   KIT_ID,
   kitDir,
   kitText,
+  packageKitJson,
   packageProject,
   recording,
   replaceFiles,
   TABLE_WHY,
   writeKitFile,
 } from './fixtures.ts';
+import { vueCompiler } from './vue-fixtures.ts';
 
 /** A project whose kit `ng` was compiled from `compiled`, and the compiler that did it. */
 async function compiledKit(
@@ -78,6 +80,31 @@ const FILLED_CHECKBOX = [
 
 const namesOf = (report: { briefs: { names: string[] }[] }): string[][] =>
   report.briefs.map((brief) => brief.names);
+
+test('a kit that runs its package has no brief, and passing names what drew and verified', async () => {
+  const entry = (name: string, original?: string) => ({
+    name,
+    category: 'display',
+    description: 'A part of the package.',
+    import: { from: `components/${name}`, name },
+    props: [],
+    examples: [{ title: 'Default', code: `<${name} />`, imports: [name], original }],
+  });
+  const components = [entry('Button', 'originals/Button.1.html'), entry('Chip')];
+  const project = packageProject(packageKitJson({ components }), {
+    'briefs/1.md': 'of an earlier run\n',
+  });
+  const compiler = vueCompiler([]);
+
+  assert.deepEqual(await briefKit(briefDeps(project, compiler), KIT_ID), {
+    briefs: [],
+    passing: null,
+    notCompiled: [],
+  });
+  assert.equal(existsSync(join(kitDir(project), 'briefs')), false);
+  const report = await briefKit(briefDeps(project, compiler, fresh(project)), KIT_ID);
+  assert.deepEqual(report.passing, ['Button']);
+});
 
 test('seven open components of one file make two briefs', async () => {
   const names = ['ListA', 'ListB', 'ListC', 'ListD', 'ListE', 'ListF', 'ListG'];

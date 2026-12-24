@@ -1,7 +1,8 @@
 // The project's root file, read off TypeScript's syntax tree through the package's unstable sync
 // API: the file that makes the React root (`createRoot(…)` then `.render(<…>)`, `hydrateRoot(…, <…>)`)
-// or whose default export renders `<html>`. A text test picks the files worth parsing; only those
-// join a small project of their own, kept in kitvas's cache folder.
+// or whose default export renders `<html>`; of a Vue application, the file that calls `createApp`.
+// A text test picks the files worth parsing; only those join a small project of their own, kept in
+// kitvas's cache folder.
 
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, posix, sep } from 'node:path';
@@ -65,7 +66,10 @@ type SyncApi = { API: new (options: { cwd: string }) => Api };
 const SCRIPT = /\.(?:[jt]sx?|mjs)$/;
 const TYPES = /\.d\.m?ts$/;
 /** The text test: a file without one of these is never parsed. */
-const MAYBE_ROOT = /\bcreateRoot\s*\(|\bhydrateRoot\s*\(|<html[\s>]/;
+const MAYBE_ROOT = {
+  react: /\bcreateRoot\s*\(|\bhydrateRoot\s*\(|<html[\s>]/,
+  vue: /\bcreateApp\s*\(/,
+};
 const PROVIDER = /Provider$/;
 const FILES_MAX = 20_000;
 
@@ -225,8 +229,22 @@ function rootOf(source: Node, path: string, k: Kinds): RootFacts | undefined {
   return { file: path, elements: providersFrom(root, { k, imports }), styles };
 }
 
+/** A file that calls the `createApp` it imports from `vue`. */
+function vueRootOf(source: Node, path: string, k: Kinds): RootFacts | undefined {
+  const { imports, styles } = importsOf(source, path, k);
+  let creates = false;
+  eachUnder(source, (node) => {
+    if (node.kind !== k.CallExpression || node.expression?.kind !== k.Identifier) return;
+    const imported = imports.get(node.expression.text ?? '');
+    if (imported?.from === 'vue' && imported.name === 'createApp') creates = true;
+  });
+  return creates ? { file: path, elements: [], styles } : undefined;
+}
+
+const ROOT_OF = { react: rootOf, vue: vueRootOf };
+
 export function createRootReader({ roots }: { roots: string[] }): ReadProjectRoot {
-  return async (project, workspace) => {
+  return async (project, workspace, framework) => {
     const home = realpathSync.native(project);
     const disk = createProjectFiles(home);
     const decoder = new TextDecoder();
@@ -235,7 +253,7 @@ export function createRootReader({ roots }: { roots: string[] }): ReadProjectRoo
       .filter((path) => SCRIPT.test(path) && !TYPES.test(path))
       .filter((path) => {
         const bytes = disk.readBytes(path);
-        return bytes !== undefined && MAYBE_ROOT.test(decoder.decode(bytes));
+        return bytes !== undefined && MAYBE_ROOT[framework].test(decoder.decode(bytes));
       });
     if (candidates.length === 0) return undefined;
 
@@ -270,7 +288,8 @@ export function createRootReader({ roots }: { roots: string[] }): ReadProjectRoo
       const program = api.updateSnapshot({ openProjects: [configFile] }).getProjects()[0]?.program;
       for (const path of candidates) {
         const source = program?.getSourceFile(absolute(path));
-        const facts = source === undefined ? undefined : rootOf(source, path, SyntaxKind);
+        const facts =
+          source === undefined ? undefined : ROOT_OF[framework](source, path, SyntaxKind);
         if (facts !== undefined) return facts;
       }
       return undefined;

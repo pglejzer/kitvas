@@ -285,7 +285,7 @@ export async function writeDescribed(
         .filter((name): name is string => typeof name === 'string')
     : [];
   // The root gives only what the kit does not hold yet, and nothing with names.
-  const facts = named === undefined ? await deps.root(project, workspace) : undefined;
+  const facts = named === undefined ? await deps.root(project, workspace, 'react') : undefined;
   const tailwindStyled =
     named === undefined &&
     styles.tailwind === undefined &&

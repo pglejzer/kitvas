@@ -12,7 +12,7 @@ const FIXTURES = join(PLUGIN_ROOT, 'test', 'fixtures', 'compile', 'react');
 
 const reader = createRootReader({ roots: [PLUGIN_ROOT] });
 /** A project that holds the workspace too. */
-const read = (project: string) => reader(project, project);
+const read = (project: string) => reader(project, project, 'react');
 
 /** A copy of the fixture app; `layout` lays the root layout over it, `main` keeps its `createRoot` file. */
 function app({ layout = false, main = true }: { layout?: boolean; main?: boolean } = {}): string {
@@ -39,7 +39,7 @@ test('the createRoot file gives its provider, its props as written and its style
 test('a project outside the workspace is read the same, and nothing is written into it', async () => {
   const project = app();
   const before = readdirSync(project);
-  const facts = await reader(project, tempDir('kitvas-root-work-'));
+  const facts = await reader(project, tempDir('kitvas-root-work-'), 'react');
   assert.deepEqual([facts?.file, facts?.styles], ['src/main.tsx', STYLES]);
   assert.deepEqual(readdirSync(project), before);
 });
@@ -66,6 +66,32 @@ test('a project with no root file has none; a root under node_modules or a dot f
   writeText(join(project, 'node_modules', 'other-app', 'main.tsx'), call);
   writeText(join(project, '.cache', 'main.tsx'), call);
   assert.equal(await read(project), undefined);
+});
+
+test("a Vue application's root is the file that calls createApp of vue, with its sheets", async () => {
+  const project = app();
+  const main = (from: string): string =>
+    [
+      `import { createApp } from '${from}';`,
+      "import 'shapes-ui/dark.css';",
+      "import './index.css';",
+      "import App from './App.vue';",
+      '',
+      "createApp(App).mount('#app');",
+      '',
+    ].join('\n');
+  // The same call of another module makes no root, and this file comes first by path.
+  writeText(join(project, 'src', 'boot.ts'), main('./factory'));
+  assert.equal(await reader(project, project, 'vue'), undefined);
+
+  writeText(join(project, 'src', 'start.ts'), main('vue'));
+  assert.deepEqual(await reader(project, project, 'vue'), {
+    file: 'src/start.ts',
+    elements: [],
+    styles: ['shapes-ui/dark.css', 'src/index.css'],
+  });
+  // Each framework has its own root in a project that holds both.
+  assert.equal((await read(project))?.file, 'src/main.tsx');
 });
 
 test('a hydrateRoot call is a root; a prop that is an expression or a local name is open', async () => {

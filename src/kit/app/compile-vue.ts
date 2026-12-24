@@ -23,7 +23,6 @@ import {
   REFERENCE_FILE,
   statesPath,
 } from '../domain/reference.ts';
-import { packageOf } from '../domain/sources.ts';
 import type { DrawExamples } from '../ports/draw.ts';
 import type { KitFiles } from '../ports/kit-store.ts';
 import type { PackageFacts } from '../ports/package-facts.ts';
@@ -353,9 +352,11 @@ export async function compileVueKit(
     workspace,
   );
   if (types === undefined) throw refuse(NO_COMPONENT);
-  // The sheets of the package the project's own application imports stand for its whole ones.
-  const root = whole ? await deps.root(project, workspace) : undefined;
-  const imported = root?.styles.some((one) => packageOf(one) === name);
+  // A whole sheet of the package the project's own application imports stands for them all; the
+  // same file may be imported under another path.
+  const root = whole ? await deps.root(project, workspace, 'vue') : undefined;
+  const fileOf = (sheet: string): string => deps.compiler.sheetFile(project, sheet);
+  const imported = root?.styles.some((one) => pkg.styles.map(fileOf).includes(fileOf(one)));
   const written = await writeDescribed(
     { ...deps, root: () => Promise.resolve(root) },
     { ...files, project, workspace },

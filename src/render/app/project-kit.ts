@@ -9,6 +9,7 @@ import {
   isWrittenKit,
   type LoadedKit,
   PROJECT_PATH,
+  runsItsSource,
 } from '../../kit/index.ts';
 import { ENV_FILES, packageDirFrom, TAILWIND_FILE, type TailwindFile } from '../../shared/index.ts';
 import { CANDIDATE_LIMITS } from '../domain/candidates.ts';
@@ -79,16 +80,17 @@ export function componentDir(loaded: LoadedKit): string | undefined {
   if (project === undefined) return undefined;
   if (source.type === 'repo') return inProject(project, source.path);
   if (source.type !== 'npm') return undefined;
-  return (
-    packageDirFrom(project, source.package) ??
-    join(project, 'node_modules', ...source.package.split('/'))
-  );
+  return packageFolder(project, source.package);
 }
+
+/** Where the package is installed, or would be. */
+const packageFolder = (project: string, name: string): string =>
+  packageDirFrom(project, name) ?? join(project, 'node_modules', ...name.split('/'));
 
 /**
  * What of the project counts for a build's cache key besides the kit folder: every file of a repo
- * kit's folder; an npm kit's `package.json`, so an upgrade of the package builds again; the kit's
- * additions folder, for any kit that has one; the project files kit.json names (a provider, its
+ * kit's folder; the `package.json` of a package whose code the kit runs (an npm kit, a compiled one
+ * of a Vue package), so an upgrade of the package builds again; the kit's additions folder, for any kit that has one; the project files kit.json names (a provider, its
  * bindings, a style import).
  */
 export function projectInputs(fs: BuildFs, loaded: LoadedKit): { dirs: string[]; files: string[] } {
@@ -97,12 +99,19 @@ export function projectInputs(fs: BuildFs, loaded: LoadedKit): { dirs: string[];
   // The bundle holds the public variables of these files (ADR 0095).
   const env = project === undefined ? [] : ENV_FILES.map((name) => join(project, name));
   const files = [...env, ...namedFiles(fs, loaded)];
+  const { source } = loaded.kit;
+  if (
+    project !== undefined &&
+    source.type === 'code' &&
+    source.package !== undefined &&
+    runsItsSource(loaded.kit)
+  )
+    files.push(join(packageFolder(project, source.package), 'package.json'));
   const dir = componentDir(loaded);
   if (dir === undefined) return { dirs: added, files };
-  const { type } = loaded.kit.source;
   // A written kit's components are inside the kit folder, which is hashed already.
   if (isWrittenKit(loaded.kit)) return { dirs: added, files };
-  return type === 'repo'
+  return source.type === 'repo'
     ? { dirs: [dir, ...added], files }
     : { dirs: added, files: [join(dir, 'package.json'), ...files] };
 }

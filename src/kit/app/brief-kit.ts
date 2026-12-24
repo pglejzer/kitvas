@@ -3,6 +3,7 @@
 
 import { join } from 'node:path';
 import type { CompiledComponent } from '../../compile/index.ts';
+import { KitvasError } from '../../shared/index.ts';
 import { type BriefPart, briefText } from '../domain/brief-text.ts';
 import {
   compiledEntry,
@@ -11,8 +12,9 @@ import {
   memberNames,
   valueCounts,
 } from '../domain/compiled-entry.ts';
-import { exampleKey } from '../domain/contract.ts';
+import { exampleKey, parseKit, parseKitSource } from '../domain/contract.ts';
 import { parseReference, REFERENCE_FILE } from '../domain/reference.ts';
+import type { KitFiles } from '../ports/kit-store.ts';
 import {
   assertNames,
   type CompileKitDeps,
@@ -115,16 +117,59 @@ const undrawnWhy = (one: CompiledComponent): string => {
 };
 
 /**
+ * The `held` components the fresh records found no issue in, of those `drawn` holds; null when no
+ * record compared any. A record whose `original` step did not run found no issue because it
+ * compared nothing.
+ */
+function passingOf<T extends { name: string }>(
+  verified: Map<string, VerifyRecord>,
+  held: T[],
+  drawn: (one: T) => boolean,
+): string[] | null {
+  const compared = new Map([...verified].filter(([, last]) => last.original));
+  if (compared.size === 0) return null;
+  return held
+    .filter((one) => drawn(one) && compared.get(one.name)?.issues.length === 0)
+    .map((one) => one.name);
+}
+
+/** A kit that runs its package's own code holds nothing for an agent: no brief, and what passed. */
+function ownCode(
+  deps: BriefKitDeps,
+  id: string,
+  files: KitFiles,
+  names: readonly string[] | undefined,
+): BriefReport {
+  const { components } = parseKit(files.kitJson, id);
+  if (names !== undefined) assertNames(components, id, names);
+  deps.kitWriter.remove(id, 'briefs');
+  const passing = passingOf(freshRecords(deps, id), components, (one) =>
+    one.examples.every((each) => each.original !== undefined),
+  );
+  return { briefs: [], passing, notCompiled: [] };
+}
+
+/**
  * Writes `briefs/<n>.md` for the compiled components with an entry and an open member: by default
  * those whose behaviour file is a skeleton, whose values hold a fill marker, or that a fresh verify
  * found an issue in; with `names`, those named. `briefs/` is emptied first. KIT_NOT_FOUND and
- * KIT_SOURCE_INVALID as `compileKit`.
+ * KIT_SOURCE_INVALID as `compileKit`. A Vue package's kit gets none.
  */
 export async function briefKit(
   deps: BriefKitDeps,
   id: string,
   names?: readonly string[],
 ): Promise<BriefReport> {
+  const own = deps.kits.read(id);
+  if (own === undefined) throw new KitvasError('KIT_NOT_FOUND', { id });
+  const source = parseKitSource(own.kitJson, id);
+  if (
+    source.type === 'code' &&
+    source.package !== undefined &&
+    own.project !== undefined &&
+    deps.compiler.vue(own.project, source.package) !== undefined
+  )
+    return ownCode(deps, id, own, names);
   const { files, project, compiled } = await compilePackageKit(deps, id);
   if (names !== undefined) assertNames([...compiled.components, ...compiled.failed], id, names);
   const kitFolder = kitFolderOf(files, project);
@@ -200,19 +245,13 @@ export async function briefKit(
     };
   });
 
-  // A record whose `original` step did not run found no issue because it compared nothing.
-  const compared = new Map([...verified].filter(([, last]) => last.original));
-  const passing =
-    compared.size === 0
-      ? null
-      : withEntry
-          .filter(
-            (one) =>
-              (one.state === 'done' || one.state === 'behaviour') &&
-              one.examples.every((each) => each.original !== null || each.title in drawnOf(one)) &&
-              compared.get(one.name)?.issues.length === 0,
-          )
-          .map((one) => one.name);
+  const passing = passingOf(
+    verified,
+    withEntry,
+    (one) =>
+      (one.state === 'done' || one.state === 'behaviour') &&
+      one.examples.every((each) => each.original !== null || each.title in drawnOf(one)),
+  );
   const notCompiled = compiled.components
     .filter((one) => isPublic(one) && one.state === 'not-compiled')
     .map((one) => ({ name: one.name, why: one.why ?? '' }));

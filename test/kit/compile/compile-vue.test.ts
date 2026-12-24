@@ -303,13 +303,25 @@ test("the sheets the project's root imports stand for the package's own, a font'
     { 'package.json': JSON.stringify({ name: 'app', dependencies }) },
     { [PACKAGE]: { version: VERSION }, 'plain-font': { version: '2.0.0' }, ...REACT },
   );
-  const styles = ['plain-font/index.css', `${PACKAGE}/dark.css`];
+  const styles = ['plain-font/index.css', VUE_SHEET, `${PACKAGE}/dark.css`];
   const root = () => Promise.resolve({ file: 'src/main.ts', elements: [], styles });
   await newVueKit(newDeps(project, { extra: { root } }), KIT_ID, FROM);
 
   const { runtime } = readKit(project);
   assert.deepEqual(runtime.styles.imports, styles);
   assert.ok(runtime.packages.some((one) => one.name === 'plain-font' && one.version === '2.0.0'));
+});
+
+test("a root that imports another sheet of the package keeps the package's own", async () => {
+  const project = tempProject(
+    { 'package.json': JSON.stringify({ name: 'app', dependencies: { [PACKAGE]: VERSION } }) },
+    { [PACKAGE]: { version: VERSION }, ...REACT },
+  );
+  const styles = [`${PACKAGE}/dark.css`];
+  const root = () => Promise.resolve({ file: 'src/main.ts', elements: [], styles });
+  await newVueKit(newDeps(project, { extra: { root } }), KIT_ID, FROM);
+
+  assert.deepEqual(readKit(project).runtime.styles.imports, [...styles, VUE_SHEET]);
 });
 
 test("a prop's plain default comes from the package when the types name none and allow it", async () => {
