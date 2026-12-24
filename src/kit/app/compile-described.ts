@@ -321,19 +321,16 @@ export async function writeDescribed(
     named === undefined && kept.length === 0
       ? [...new Set([...base.imports, ...described.styles])]
       : kept;
-  // A sheet, a helper or a passed-on component of a package the kit does not list yet brings that
-  // package, as installed;
-  // a project path's first folder is no installed package, and the kit's own package is its source.
+  // The package the components run, and one a sheet, a helper or a passed-on component is of, is
+  // listed as installed; a project path's first folder is no installed package.
   const listed = new Set(packages);
-  const ownPackage = source.type === 'npm' ? source.package : undefined;
   const added = [
     ...new Set([
+      ...(source.type === 'npm' ? [source.package] : []),
       ...[...base.imports, ...described.styles]
         .filter((one) => imports.includes(one))
         .map(packageOf),
-      ...described.helpers
-        .map((helper) => packageOf(helper.import.from))
-        .filter((name) => name !== ownPackage),
+      ...described.helpers.map((helper) => packageOf(helper.import.from)),
       // The package a component is passed on from: the trial may offer one of its components.
       ...described.components.flatMap((one) => (one.outer ?? []).map((held) => held.import.from)),
     ]),

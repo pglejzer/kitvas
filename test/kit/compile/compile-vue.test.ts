@@ -354,6 +354,24 @@ test("the sheets the project's root imports stand for the package's own, a font'
   assert.ok(runtime.packages.some((one) => one.name === 'plain-font' && one.version === '2.0.0'));
 });
 
+test('a package with no sheet of its own is on the list of the kit it is run for', async () => {
+  const project = tempProject({}, { [PACKAGE]: { version: VERSION }, ...REACT });
+  const compiler = vueCompiler(BOTH.map((name) => filePiece(name)));
+  const vue: typeof compiler.vue = (...given) => {
+    const found = compiler.vue(...given);
+    return found && { ...found, styles: [] };
+  };
+  const deps = newDeps(project);
+  await newVueKit({ ...deps, compiler: { ...compiler, vue } }, KIT_ID, FROM);
+
+  const { runtime } = readKit(project);
+  assert.deepEqual(runtime.styles.imports, []);
+  assert.deepEqual(
+    runtime.packages.filter((one) => one.name === PACKAGE),
+    [{ name: PACKAGE, version: VERSION }],
+  );
+});
+
 test("a root that imports another sheet of the package keeps the package's own", async () => {
   const project = tempProject(
     { 'package.json': JSON.stringify({ name: 'app', dependencies: { [PACKAGE]: VERSION } }) },
