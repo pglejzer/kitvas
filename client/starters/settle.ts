@@ -18,14 +18,10 @@ const moving = (): boolean =>
       (one) => one.playState === 'running' && one.effect?.getComputedTiming().endTime !== Infinity,
     );
 
-/**
- * Waits for `stable`, then for the data the page may have asked for as it opened, as the judge's
- * page does, then until the page has settled, at most STABLE_MS in all, then a frame.
- */
+/** Waits for `stable`, then until the page has settled, at most STABLE_MS in all, then a frame. */
 export async function settle(stable: Promise<unknown>): Promise<void> {
   const until = Date.now() + STABLE_MS;
   await Promise.race([stable, new Promise((resolve) => setTimeout(resolve, STABLE_MS))]);
-  await timersOver(1000);
   let changes = 0;
   const watch = new MutationObserver(() => {
     changes += 1;
@@ -42,4 +38,14 @@ export async function settle(stable: Promise<unknown>): Promise<void> {
   }
   watch.disconnect();
   await new Promise((resolve) => requestAnimationFrame(resolve));
+}
+
+/**
+ * `settle` once the examples came into the page: the data one asked for as it opened is there too,
+ * as on the judge's page. Not after an opening: what opened may close itself.
+ */
+export async function settleIn(stable: Promise<unknown>): Promise<void> {
+  await settle(stable);
+  await timersOver(1000);
+  await settle(stable);
 }

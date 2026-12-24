@@ -7,7 +7,7 @@ import type * as Vue from 'vue';
 import { EXAMPLE_MARK } from '../../src/checks/domain/kit/original-page.ts';
 import type { ReferenceDrawn, Started } from '../../src/kit/ports/package-reference.ts';
 import { firstLine } from './angular-mount.ts';
-import { settle } from './settle.ts';
+import { settleIn } from './settle.ts';
 import { sheetsOf } from './sheets.ts';
 import { besideOf, htmlOf, movedIn } from './vue-markup.ts';
 import { withStates } from './walked.ts';
@@ -68,7 +68,7 @@ export async function start(
   const host = document.body.appendChild(document.createElement('div'));
   host.setAttribute(EXAMPLE_MARK, key);
   let stand = mount(vue, uses, host, render);
-  await settle(vue.nextTick());
+  await settleIn(vue.nextTick());
   let parts = partsOf(host, key);
   const rest = htmlOf(host, parts);
   const refused = stand.why() ?? (rest === '' ? DREW_NOTHING : undefined);

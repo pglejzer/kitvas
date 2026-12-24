@@ -38,7 +38,7 @@ import {
 import { boxless, drawsNothing } from './boxes.ts';
 import { type Call, called, feedOf, ownCall } from './calls.ts';
 import { memberOf, NONE } from './data.ts';
-import { settle } from './settle.ts';
+import { settle, settleIn } from './settle.ts';
 import { sheetsOf } from './sheets.ts';
 import { type Opened, type Stand, walkOf, withStates } from './walked.ts';
 
@@ -449,7 +449,7 @@ export async function start(
   }));
   await settle(app.whenStable());
   heldAgain(core, app, imported, mounted);
-  await settle(app.whenStable());
+  await settleIn(app.whenStable());
   const page: Page = {
     core,
     app,
