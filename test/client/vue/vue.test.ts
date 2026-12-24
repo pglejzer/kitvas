@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as Own from 'vue';
+import { slotsOf } from '../../../client/vue/draw/slots.ts';
 import { app } from '../../../client/vue/instance/app.ts';
 import { type Instance, type Slots, start, treeOf } from '../../../client/vue/instance/instance.ts';
 import * as Vue from '../../../client/vue/vue.ts';
+import { loadDep } from '../../../src/shared/deps/deps.ts';
+import { PLUGIN_ROOT } from '../../../src/shared/env/paths.ts';
+
+const React = await loadDep<typeof import('react')>('react', [PLUGIN_ROOT]);
 
 const life = (part: object, slots: Slots = {}): Instance => {
   const type = part as Own.ComponentOptions;
@@ -19,7 +24,7 @@ function rootOf(inst: Instance): Own.VNode {
 test('every name of Vue is there; what needs no instance is the original', () => {
   for (const name of Object.keys(Own)) assert.ok(name in Vue, name);
   assert.equal(Vue.ref, Own.ref);
-  assert.equal(Vue.h, Own.h);
+  assert.equal(Vue.withCtx, Own.withCtx);
   assert.equal(Vue.Transition, Own.Transition);
   assert.notEqual(Vue.onMounted, Own.onMounted);
 });
@@ -55,6 +60,24 @@ test('renderSlot draws the slot, and the fallback where the slot is missing or o
   assert.equal(textOf({ lead: (scope) => [Vue.h('b', (scope as { tone: string }).tone)] }), 'warm');
   assert.equal(textOf({}), 'fallback');
   assert.equal(textOf({ lead: () => [Vue.createVNode(Vue.Comment)] }), 'fallback');
+});
+
+test("what a page's function answers, an element of React, is a node to a package", () => {
+  const { createElement } = React;
+  const answer = () => createElement('b', { className: 'a' }, 'One');
+  const isB = (node: unknown): boolean =>
+    Own.isVNode(node) && node.type === 'b' && node.props?.class === 'a' && node.children === 'One';
+  const childOf = (node: Own.VNode): unknown => (node.children as unknown[])[0];
+
+  assert.ok(Vue.isVNode(answer()));
+  assert.ok(isB(Vue.cloneVNode(answer() as unknown as Own.VNode)));
+  assert.ok(isB(Vue.createVNode(answer() as unknown as Own.VNode)));
+  assert.ok(isB(Vue.createBlock(answer() as unknown as Own.VNode)));
+  assert.ok(isB(childOf(Vue.h('td', answer() as unknown as Own.VNode))));
+  assert.ok(isB(childOf(Vue.h('td', null, answer() as unknown as Own.VNode))));
+  // A component may answer with it as its whole tree, and a slot as its content.
+  assert.ok(isB(rootOf(life({ render: answer }))));
+  assert.ok(isB(slotsOf({ default: answer }).default?.()[0]));
 });
 
 test('names are found in a setup and in a render: its own, what it extends, the application', () => {

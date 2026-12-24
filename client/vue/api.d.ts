@@ -9,7 +9,15 @@ import type {
   ReactNode,
   RefAttributes,
 } from 'react';
-import type { InputHTMLAttributes, Ref, ShallowUnwrapRef } from 'vue';
+import type { InputHTMLAttributes, Ref, ShallowUnwrapRef, VNode } from 'vue';
+
+/** What a page writes stands wherever a component takes a node of Vue: a table's cell, a message. */
+type AsNode = Omit<VNode, keyof ReactElement>;
+declare module 'react' {
+  namespace JSX {
+    interface Element extends AsNode {}
+  }
+}
 
 /**
  * What a component gives: its props and slots. One made with options is a constructor, and may be

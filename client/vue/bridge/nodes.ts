@@ -95,6 +95,13 @@ export function toNode(child: unknown): unknown {
     : nodeOf(type, child.props, child.key, toNode);
 }
 
+/**
+ * What a page's function answers where Vue takes a node (a table's cell, a message), an element of
+ * React, as a node; any other value as it is.
+ */
+export const answeredNode = (value: unknown): unknown =>
+  isValidElement(value) ? toNode(value) : value;
+
 /** The React element a node holds. */
 export function heldElement(vnode: VNode): ReactElement | undefined {
   return vnode.type === Held ? (vnode.props?.element as ReactElement) : undefined;

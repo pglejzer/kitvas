@@ -29,7 +29,7 @@ import {
   type VNode,
   Fragment as VueFragment,
 } from 'vue';
-import { heldElement } from '../bridge/nodes.ts';
+import { heldElement, toNode } from '../bridge/nodes.ts';
 import {
   answered,
   call,
@@ -143,6 +143,7 @@ export function draw(node: unknown, owner: Instance | null, from?: Scopes): Reac
     return createElement(Fragment, null, ...drawAll(node, owner, handedOn(from)));
   }
   if (node === null || node === undefined || typeof node === 'boolean') return null;
+  if (isValidElement(node)) return draw(toNode(node), owner, from);
   if (!isVNode(node)) return String(node);
   const held = heldElement(node);
   if (held) return held;

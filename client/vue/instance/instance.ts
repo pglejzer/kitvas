@@ -33,6 +33,7 @@ import {
   toHandlerKey,
   withCtx,
 } from 'vue';
+import { answeredNode } from '../bridge/nodes.ts';
 import { appContext } from './app.ts';
 import { applyOptions, optionsOf } from './options.ts';
 import { splitProps } from './props.ts';
@@ -317,7 +318,8 @@ export function given(inst: Instance, vnode: VNode, slots: Slots): void {
   }
 }
 
-function nodeOf(made: unknown): VNode | null {
+function nodeOf(answer: unknown): VNode | null {
+  const made = answeredNode(answer);
   if (made === null || made === undefined || typeof made === 'boolean') return null;
   if (isVNode(made)) return made;
   return Array.isArray(made)

@@ -1,8 +1,9 @@
 // `vue` as a package gets it in a page of kitvas: Vue itself, and over it each name whose original
-// needs Vue's renderer or the instance that its renderer sets up. `h`, `withCtx`, `withDirectives`
-// and `renderSlot` stay Vue's own: a render runs with its instance known to Vue, and a setup in its
-// instance's scope.
+// needs Vue's renderer or the instance that its renderer sets up, or takes a node, which may be an
+// element of React here. `withCtx`, `withDirectives` and `renderSlot` stay Vue's own: a render runs
+// with its instance known to Vue, and a setup in its instance's scope.
 
+import { isValidElement } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import type {
@@ -17,6 +18,7 @@ import type {
   VNodeTypes,
 } from 'vue';
 import * as Vue from 'vue';
+import { answeredNode } from './bridge/nodes.ts';
 import { draw } from './draw/draw.ts';
 import { current, type Instance, publicOf, runIn } from './instance/instance.ts';
 import { drawNow } from './instance/schedule.ts';
@@ -59,6 +61,18 @@ export const resolveDynamicComponent = (component: unknown): VNodeTypes =>
   lookedUp(() => Vue.resolveDynamicComponent(component));
 export const resolveDirective = (name: string): Directive | undefined =>
   lookedUp(() => Vue.resolveDirective(name));
+
+/** A package asks this of what a page's function answers, and makes a text of all that is no node. */
+export const isVNode = (value: unknown): value is VNode =>
+  Vue.isVNode(value) || isValidElement(value);
+
+const takingElements = <Make extends (...args: never[]) => VNode>(make: Make): Make =>
+  ((...args: unknown[]) => make(...(args.map(answeredNode) as never[]))) as unknown as Make;
+
+export const h = takingElements(Vue.h);
+export const createVNode = takingElements(Vue.createVNode);
+export const createBlock = takingElements(Vue.createBlock);
+export const cloneVNode = takingElements(Vue.cloneVNode);
 
 type Container = Element | ShadowRoot;
 

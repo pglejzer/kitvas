@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { ComponentProps, FunctionComponent, ReactElement, ReactNode } from 'react';
+import type { ComponentProps, FunctionComponent, JSX, ReactElement, ReactNode } from 'react';
 import {
   type ComponentOptions,
   type DefineComponent,
@@ -10,6 +10,7 @@ import {
   type InputHTMLAttributes,
   isVNode,
   type VNode,
+  type VNodeChild,
 } from 'vue';
 import type { OnReact } from '../../../../client/vue/api.d.ts';
 import { heldElement, toNode } from '../../../../client/vue/bridge/nodes.ts';
@@ -142,6 +143,30 @@ test('the types of `onReact` name props, events and slots as React does', () => 
   const tag: ComponentProps<OnReact<Tag>> = { label: 'New', title: 'x' };
   const keepsItsType: number extends (typeof tag)['label'] ? false : true = true;
   assert.deepEqual([input.label, tag.label, keepsItsType], ['Name', 'New', true]);
+});
+
+type Table = DefineComponent<{ columns: { key: string; render?: (row: string) => VNodeChild }[] }>;
+
+test('where a component takes a node of Vue, a page may write its own element', () => {
+  const Cell: FunctionComponent<{ text: string }> = ({ text }) => el('b', null, text);
+  // What `<Cell text={…} />` is to a page's types.
+  const jsx = (props: { text: string }) => el(Cell, props) as unknown as JSX.Element;
+  const { columns }: ComponentProps<OnReact<Table>> = {
+    columns: [{ key: 'name', render: (row) => jsx({ text: row }) }],
+  };
+  const Rows = {
+    name: 'Rows',
+    props: { columns: Array },
+    setup: (props: { columns: { render(row: string): VNodeChild }[] }) => () =>
+      h(
+        'tr',
+        props.columns.map((column) => h('td', [column.render('One')])),
+      ),
+  };
+  assert.equal(
+    renderToStaticMarkup(el(bridged(Rows), { columns })),
+    '<tr><td><b>One</b></td></tr>',
+  );
 });
 
 type FieldState = 'checked' | 'defaultChecked' | 'defaultValue' | 'onChange' | 'value';

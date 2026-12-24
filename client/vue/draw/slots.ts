@@ -1,9 +1,11 @@
 // A vnode's children as slot functions, each answering with vnodes.
 // The rules follow `normalizeSlot` and `normalizeVNode` of Vue's runtime-core (MIT, (c) Yuxi (Evan) You).
 import { Comment, createVNode, Fragment, isVNode, Text, type VNode } from 'vue';
+import { answeredNode } from '../bridge/nodes.ts';
 import type { Slots } from '../instance/instance.ts';
 
-function nodeOf(value: unknown): VNode {
+function nodeOf(given: unknown): VNode {
+  const value = answeredNode(given);
   if (isVNode(value)) return value;
   if (value === null || value === undefined || typeof value === 'boolean') {
     return createVNode(Comment);
