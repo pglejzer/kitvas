@@ -418,10 +418,11 @@ export function scanStyles(css: string): StyleScan {
 }
 
 /**
- * A name of one browser engine: no build step writes it, and the browser reads or drops it as the
- * app's does. Chromium even reads `::-webkit-*` in a sheet while `CSS.supports(selector())` says no.
+ * A name of one browser engine, the filters of the old Internet Explorer too: no build step writes
+ * it, and the browser reads or drops it as the app's does. Chromium even reads `::-webkit-*` in a
+ * sheet while `CSS.supports(selector())` says no.
  */
-const ENGINE_NAME = /(?:^|[\s:(,@])-(?:webkit|moz|ms|o|khtml)-/i;
+const ENGINE_NAME = /(?:^|[\s:(,@])-(?:webkit|moz|ms|o|khtml)-|:\s*(?:alpha\(opacity|progid:)/i;
 
 /** A mark of a build step in a value: a function, a Sass or Less variable, an interpolation. */
 const BUILD_MARK = /[($@~]|#\{/;

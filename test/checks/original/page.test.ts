@@ -342,12 +342,13 @@ test('only what the project build would change is reported', () => {
 
 test('a declaration every browser drops is no build step: the app drops it too', () => {
   const scan = scanStyles(
-    '.a { cursor: hand; *zoom: 1; color: v-bind(tone); width: $gap; margin: @gap; composes: b; }',
+    '.a { cursor: hand; *zoom: 1; filter: alpha(opacity=0); color: v-bind(tone); width: $gap; margin: @gap; composes: b; }',
   );
   assert.deepEqual(
     needsBuild(scan, [
       'cursor: hand',
       '*zoom: 1',
+      'filter: alpha(opacity=0)',
       'color: v-bind(tone)',
       'width: $gap',
       'margin: @gap',

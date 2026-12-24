@@ -55,12 +55,14 @@ test('lengths are compared in px, a rem being 16', () => {
   assert.equal(sameDimension('1em', '1em'), false);
 });
 
-test('other values are the same text once spaces are tidied', () => {
+test('other values are the same text once spaces and leading zeros are tidied', () => {
   assert.equal(
     sameText(' Inter,  "Segoe UI",\tsans-serif ', 'Inter, "Segoe UI", sans-serif'),
     true,
   );
   assert.equal(sameText('700', '700'), true);
+  assert.equal(sameText('0.3s', '.3s'), true);
+  assert.equal(sameText('cubic-bezier(0.4, 0, 1.2, 1)', 'cubic-bezier(.4, 0, 1.2, 1)'), true);
   assert.equal(sameText('120ms', '0.12s'), false);
   assert.equal(sameText('Inter', 'inter'), false);
 });
