@@ -16,6 +16,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- **Learning a kit that never ended:** When one example of a component ran without end, learning the whole kit stood still for good. Now kitvas gives up on that example after 15 seconds and goes on with the rest.
 - **Hand-off, your own components:** When you hand a draft to another project that uses the same Vue or Angular package, the result now uses that package's own components. Before, kitvas could write such a component again from scratch.
 - **Hand-off, a second time:** When you hand the same draft off again, to another project or some days later, kitvas no longer lists your own changes since the first time as files changed outside the agreed folder.
 - **Checks, a label on its field:** The check said that a label stands beside its field when it lay on the field's border or inside the field. It no longer does.

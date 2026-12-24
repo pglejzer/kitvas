@@ -261,6 +261,28 @@ function drawInPlace(key: string): void {
   (globalThis as unknown as { __KITVAS_DRAW__: (key: string) => unknown }).__KITVAS_DRAW__(key);
 }
 
+/**
+ * `work` in the page, where an example's own code runs. Code that never ends holds the page, or
+ * ends its process with the memory it takes, and Playwright waits for the answer for good: after
+ * PAGE_TIMEOUT_MS the page is closed, and what was asked of it fails.
+ */
+async function withinTime(
+  page: import('playwright-core').Page,
+  work: () => Promise<void>,
+): Promise<void> {
+  const late = setTimeout(() => {
+    page
+      .context()
+      .close()
+      .catch(() => undefined);
+  }, PAGE_TIMEOUT_MS);
+  try {
+    await work();
+  } finally {
+    clearTimeout(late);
+  }
+}
+
 /** What the one read in the page brings back. */
 type ReadAll = Pick<
   InspectReport,
@@ -397,20 +419,21 @@ export async function inspectPage(
               await page.evaluate(settle, true);
             }
           }
-          if (warm !== undefined) {
-            await page.evaluate(drawInPlace, new URLSearchParams(search).get('example') ?? '');
-          }
+          await withinTime(page, async () => {
+            if (warm !== undefined) {
+              await page.evaluate(drawInPlace, new URLSearchParams(search).get('example') ?? '');
+            }
+            await page.evaluate(settle, true);
+            if (act === undefined) return;
+            if (act.type !== undefined && (await page.evaluate(focusField))) {
+              await page.keyboard.type(act.type);
+            }
+            if (act.fire) await page.evaluate(fireEffects);
+            await page.evaluate(settle, true);
+          });
         } catch (cause) {
           report.errors.push(cause instanceof Error ? cause.message : String(cause));
           return report;
-        }
-        await page.evaluate(settle, true);
-        if (act !== undefined) {
-          if (act.type !== undefined && (await page.evaluate(focusField))) {
-            await page.keyboard.type(act.type);
-          }
-          if (act.fire) await page.evaluate(fireEffects);
-          await page.evaluate(settle, true);
         }
         // One round trip: an expression made of the readers' own sources, each using nothing outside.
         const read = await page.evaluate<ReadAll>(`({
