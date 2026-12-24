@@ -428,7 +428,7 @@ test('kit new writes the base of a package that ships theme sheets: the first on
   });
   assert.equal(
     readKitFile(project, 'styles/page.css'),
-    'body {\n  margin: 0;\n  font-family: var(--acme-sys-body-font);\n}\n',
+    ':where(body) {\n  margin: 0;\n  font-family: var(--acme-sys-body-font);\n}\n',
   );
 
   // The kit loads whole, its tokens follow the theme, and the package's run draws on the same page.

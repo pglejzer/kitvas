@@ -111,7 +111,10 @@ test('the prefix stops at a dash, even when one name is the start of another', (
 
 test('the page sheet takes the font family most of the sheet shares', () => {
   const base = themeBase(properties(SHEET));
-  assert.equal(base.page, 'body {\n  margin: 0;\n  font-family: var(--acme-body-font);\n}\n');
+  assert.equal(
+    base.page,
+    ':where(body) {\n  margin: 0;\n  font-family: var(--acme-body-font);\n}\n',
+  );
 });
 
 test('the fonts it names: the first family of each stack and each weight, once each', () => {
@@ -123,7 +126,7 @@ test('the fonts it names: the first family of each stack and each weight, once e
 
 /** The page sheet of a theme that names no family of its own: the system's fonts. */
 const SYSTEM_PAGE =
-  'body {\n  margin: 0;\n  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;\n}\n';
+  ':where(body) {\n  margin: 0;\n  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;\n}\n';
 
 // Failed while a theme with no family of its own left the page's font to the browser: every
 // example and every draft of the kit was drawn in the browser's default serif.
@@ -148,7 +151,10 @@ test('a family beside one left to the page is the page font', () => {
   const base = themeBase(
     properties('html { --acme-body-font: inherit; --acme-text-font: Inter, sans-serif; }'),
   );
-  assert.equal(base.page, 'body {\n  margin: 0;\n  font-family: var(--acme-text-font);\n}\n');
+  assert.equal(
+    base.page,
+    ':where(body) {\n  margin: 0;\n  font-family: var(--acme-text-font);\n}\n',
+  );
 });
 
 test('a sheet with no token value has no tokens', () => {

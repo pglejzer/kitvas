@@ -69,7 +69,7 @@ test("a page with no font takes the theme's in the page sheet", async () => {
   assert.equal(report.base, 'system');
   assert.equal(
     kitText(project, 'styles/page.css'),
-    'body {\n  margin: 0;\n  font-family: var(--acme-body-font);\n}\n',
+    ':where(body) {\n  margin: 0;\n  font-family: var(--acme-body-font);\n}\n',
   );
 });
 

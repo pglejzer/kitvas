@@ -52,10 +52,13 @@ function groupOf(name: string, typed: TypedValue): string {
 /** The page's font when the theme names no family of its own, as an app that uses it sets one. */
 const SYSTEM_FONTS = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 
-/** The page sheet: the body's margin and the font variable, or the system's fonts with none. */
+/**
+ * The page sheet: the body's margin and the font variable, or the system's fonts with none. A rule
+ * for the body that the package's own code writes wins over it, wherever its sheet stands.
+ */
 export const pageSheet = (font: string | undefined): string =>
   [
-    'body {',
+    ':where(body) {',
     '  margin: 0;',
     `  font-family: ${font === undefined ? SYSTEM_FONTS : `var(${font})`};`,
     '}',
