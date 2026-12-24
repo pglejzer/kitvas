@@ -1,6 +1,6 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-24):** 0 open · 18 fixed in code, to confirm in the lab · 0 fixed, not committed · 362 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-25):** 0 open · 16 fixed in code, to confirm in the lab · 0 fixed, not committed · 364 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
@@ -22,22 +22,6 @@ Each entry is fixed in code with a named test and waits only for its case to be 
 - **Closed:** `test/handoff/code/fit.test.ts` (a new test for `remove`; the full report carries one) and `test/cli/handoff/handoff-code.test.ts`, red first: 8 failed on the old schema, 20 of 20 pass on the new.
 - **Seen in the lab (2026-12-24):** `returns-primevue` handed off over a Vue page made of parts, two of which the new screen has no use for: `fit.json` and `handoff changes` list exactly those two under `remove`, the fitter left them in place, and nothing in the new page names them.
 - **Confirm:** the skill asks before it deletes them (a hand-off with a person).
-
-### KB-329 · `handoff compare` shot a page before its code and its data had come
-
-- **Seen:** 2026-12-10, `handoff compare` of kitvas-showcase-demo against kitvas-page at localhost:3000: the site's shot showed "Loading the prototype…", and at 390 px the compare page still showed its 1280 layout. In a browser 5 to 6 s after `load` both pages were right.
-- **Cause:** `openGuarded` (`src/checks/adapters/scan/playwright-scan-view.ts`) waited for `load` and then a fixed `SETTLE_MS` (2 s). A page that fetches its code or its data after `load` (a dev server building on the first request, a page drawn in the browser) had not drawn yet. Then the guard of that visit (`guardRequests`, `playwright-scan-policy.ts`) closed every web socket unjudged; and since the routes answer the page, the browser takes it for a public page and blocks its sockets to this machine anyway (Local Network Access, `net::ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS`). A Next dev server's page does not hydrate before its own socket is open: kitvas-page's demo stayed at "Loading the prototype…" and its 1280 layout for good (a page probe: no socket, no hydration; the same visit without the guard, both). The website scan uses the same visit.
-- **Fix:** after `load` the visit waits until the page has had no request open for 500 ms (`networkidle`), at most `QUIET_MS_MAX` (15 s, `src/checks/domain/scan/scan-facts.ts`); a page that never goes quiet is read when the wait ends. The settle and the scroll follow as before. A web socket is judged by the same policy as a request (`ws:` as `http:`, `wss:` as `https:`) and connected when it is allowed, so a dev server's socket on loopback opens and one to a refused address stays closed; the guard grants the context `local-network-access`, since the policy has judged every request and socket already. Any page and any framework: both read the network only.
-- **Closed:** `test/e2e/match.e2e.test.ts`, "a page is shot once what it still fetches has come and been drawn": the fixture `test/fixtures/handoff/page/late.html` draws its band after a fetch the server answers in 4 s; and "a page is shot once its own web socket on an allowed address is open": `socket.html` draws its band when its socket to the test server opens. Each red on the old visit, green on the new.
-- **Confirm:** in the lab, `handoff compare` of kitvas-showcase-demo against kitvas-page: the site's shot shows the prototype, and at 390 px its narrow layout.
-
-### KB-328 · `handoff compare` cut the person's page at 16 000 px while the draft's shot is whole
-
-- **Seen:** 2026-12-10, `handoff compare` of kitvas-changelog against kitvas-page's `/changelog` at 390 px scored 36.9 for two pages that look the same: the draft's shot was whole, the site's stopped at 16 000 px.
-- **Cause:** `shootIn` (`src/checks/adapters/images/playwright-match.ts`) clipped its full-page shot at `SHOT_HEIGHT_MAX`, while the reference, the check's `filled-<width>.png`, is shot whole in parts. The size part of the score read a shorter page.
-- **Fix:** `wholeShot` (`src/checks/adapters/browser/tall-shot.ts`) shoots any page whole in the check's parts and joins them; `handoff compare` and the check's `takeShot` share the parts. `SHOT_HEIGHT_MAX` is gone; `matchScale` still scales both images to `PIXELS_MAX`.
-- **Closed:** `test/e2e/match.e2e.test.ts`, "a page taller than one capture is shot whole, as the draft check shoots its reference": a 20 000 px page (`long.html`) was kept as 1280x16000 on the old code and is 1280x20000 on the new.
-- **Confirm:** in the lab, the compare of kitvas-changelog at 390 px against kitvas-page scores as the pages look.
 
 ### KB-310 · Some elements could not be carried out to the board
 
