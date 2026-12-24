@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
-- **Vue design systems:** kitvas now learns a component package made for Vue 3, the one your project has installed, and reads its components with no AI. Your drafts run the package's own code, so a button or a dialog works as it does in your app. It needs Vue in the project and a browser on your computer.
+- **Vue design systems:** kitvas now learns a component package made for Vue 3, the one your project has installed, and reads its components with no AI. Your drafts run the package's own code, so a button or a dialog works as it does in your app. The package's own messages and confirm dialogs work too: a draft can say "Saved" or ask before it deletes. It needs Vue in the project and a browser on your computer.
 
 ### Fixed
 
