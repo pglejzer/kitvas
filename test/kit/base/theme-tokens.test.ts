@@ -11,6 +11,7 @@ const SHEET = `
     --acme-corner-small: 4px;
     --acme-radius-large: 16px;
     --acme-body-size: 1rem;
+    --acme-font-size-small: 0.75rem;
     --acme-body-line-height: 1.5rem;
     --acme-gap: 8px;
     --acme-speed: 200ms;
@@ -48,7 +49,7 @@ test('each custom property that is one token value becomes a token of its group,
     Object.keys(base.tokens[group] ?? {}).filter((key) => !key.startsWith('$'));
   assert.deepEqual(named('color'), ['primary', 'on-primary']);
   assert.deepEqual(named('radius'), ['corner-small', 'radius-large']);
-  assert.deepEqual(named('fontSize'), ['body-size']);
+  assert.deepEqual(named('fontSize'), ['body-size', 'font-size-small']);
   assert.deepEqual(named('lineHeight'), ['body-line-height']);
   assert.deepEqual(named('space'), ['gap']);
   assert.deepEqual(named('font'), ['body-font', 'mono-font', 'heading-font']);
@@ -72,7 +73,7 @@ test('a value that is a shorthand, a var(), a calc() or a plain number is left o
   for (const left of ['--acme-label', '--acme-ref', '--acme-span', '--acme-opacity']) {
     assert.ok(!mapped.includes(left), left);
   }
-  assert.equal(base.count, 14);
+  assert.equal(base.count, 15);
   assert.equal(Object.keys(base.map).length, 14);
 });
 

@@ -44,7 +44,7 @@ function groupOf(name: string, typed: TypedValue): string {
       return 'easing';
     case 'dimension':
       if (name.includes('line-height')) return 'lineHeight';
-      if (name.endsWith('size')) return 'fontSize';
+      if (/font-size|size$/.test(name)) return 'fontSize';
       return /radius|corner/.test(name) ? 'radius' : 'space';
   }
 }
