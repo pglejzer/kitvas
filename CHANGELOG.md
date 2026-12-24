@@ -8,6 +8,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - **Vue design systems:** kitvas now learns a component package made for Vue 3, the one your project has installed, and reads its components with no AI. Your drafts run the package's own code, so a button or a dialog works as it does in your app. It needs Vue in the project and a browser on your computer.
 
+### Fixed
+
+- **Checks, a button that is switched off:** Some buttons switch off after a press, such as "Next" on the last page of a list. The check could call such a button dead. It no longer does.
+- **Learned kits, the font of the page:** When a component package sets the font of the whole page itself, the learned kit now keeps it. Before, the system font could stand in its place.
+- **Learned kits, buttons:** A component that draws a button now takes a click in every learned kit. In some kits the click was missing from what the component offers, and the check marked it as a mistake.
+
 ## [1.8.0] - 2026-12-24
 
 ### Added
