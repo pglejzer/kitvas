@@ -10,6 +10,7 @@ import type { FlatToken } from '../../../kit/index.ts';
 import { type Bundler, type CatalogReport, exampleMarkOf } from '../../../render/index.ts';
 import { isAdvice, type VerifyIssue } from '../../domain/kit/kit-verify.ts';
 import { isNotice } from '../../domain/page/page.ts';
+import { isSystemFont } from '../../domain/page/system-fonts.ts';
 import { type ParsedExample, parseError } from './example-parse.ts';
 import {
   buildErrorText,
@@ -71,20 +72,6 @@ const writes = (code: string, name: string): boolean =>
   new RegExp(`<${name}(?![\\w$.])`).test(code);
 
 /**
- * The families an operating system ships and the generic ones, in lower case: a stack lists those of
- * several systems, and no machine has them all.
- */
-const SYSTEM_FAMILIES = new Set([
-  ...['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'math', 'emoji', 'fangsong'],
-  ...['system-ui', 'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded'],
-  ...['-apple-system', 'blinkmacsystemfont', 'segoe ui', 'helvetica neue', 'helvetica', 'arial'],
-  ...['pingfang sc', 'hiragino sans gb', 'microsoft yahei', 'ubuntu', 'cantarell', 'oxygen'],
-  ...['sfmono-regular', 'sf mono', 'menlo', 'monaco', 'consolas', 'liberation mono'],
-  ...['courier new', 'courier', 'georgia', 'times new roman', 'times', 'tahoma', 'verdana'],
-  ...['apple color emoji', 'segoe ui emoji', 'segoe ui symbol', 'noto color emoji'],
-]);
-
-/**
  * The first family of each font token, with the token's path. A stack that opens with a system's
  * font is meant to look like the system it is on, so it is not judged.
  */
@@ -92,7 +79,7 @@ function judgedFamilies(tokens: readonly FlatToken[]): { token: string; family: 
   return tokens.flatMap((token) => {
     if (token.type !== 'fontFamily') return [];
     const [family] = [token.value].flat();
-    if (family === undefined || SYSTEM_FAMILIES.has(family.toLowerCase())) return [];
+    if (family === undefined || isSystemFont(family)) return [];
     return [{ token: token.path.join('.'), family }];
   });
 }
