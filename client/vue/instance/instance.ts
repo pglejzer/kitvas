@@ -328,13 +328,36 @@ function fallingOf(inst: Instance): Values & VNodeProps {
 /** An element or a component: what can take attributes. */
 const TAKES_ATTRS = 1 | 2 | 4;
 
+/** What kitvas's editor finds an element by. */
+const MARK = 'data-ks';
+
+/** A copy of a tree with the mark on its first element, if it holds one. */
+function withMark(tree: VNode, mark: unknown): VNode | null {
+  if (tree.shapeFlag & TAKES_ATTRS) return cloneVNode(tree, { [MARK]: mark });
+  if (!Array.isArray(tree.children)) return null;
+  for (const [at, child] of tree.children.entries()) {
+    const node = nodeOf(child);
+    const made = node && withMark(node, mark);
+    if (!made) continue;
+    const copy = cloneVNode(tree);
+    copy.children = tree.children.with(at, made);
+    return copy;
+  }
+  return null;
+}
+
+/** A root that takes no attributes, a list or a teleport: only the mark reaches into it. */
+function marked(inst: Instance, root: VNode): VNode {
+  const { [MARK]: mark } = fallingOf(inst);
+  return (mark !== undefined && withMark(root, mark)) || root;
+}
+
 function dressed(inst: Instance, root: VNode): VNode {
   const { dirs, transition } = inst.vnode;
   const falling = fallingOf(inst);
   let made = root;
-  if (Object.keys(falling).length > 0 && root.shapeFlag & TAKES_ATTRS) {
-    made = cloneVNode(made, falling);
-  }
+  if (!(root.shapeFlag & TAKES_ATTRS)) made = marked(inst, root);
+  else if (Object.keys(falling).length > 0) made = cloneVNode(root, falling);
   if (dirs) {
     made = cloneVNode(made);
     made.dirs = [...(made.dirs ?? []), ...dirs];
@@ -361,7 +384,10 @@ export function treeOf(inst: Instance): VNode | null {
     return inst.subTree;
   }
   // As in Vue: what falls on a component reaches into a list only where its compiler says so.
-  if (!(tree.patchFlag > 0 && tree.patchFlag & ROOT_IN_LIST)) return tree;
+  if (!(tree.patchFlag > 0 && tree.patchFlag & ROOT_IN_LIST)) {
+    inst.subTree = marked(inst, tree);
+    return inst.subTree;
+  }
   const [only, ...others] = tree.children.filter((child) => !isEmpty(child));
   if (isVNode(only) && others.length === 0) {
     // A copy: a render may give the same node each time.

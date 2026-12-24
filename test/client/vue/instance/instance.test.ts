@@ -7,10 +7,12 @@ import {
   createVNode,
   Fragment,
   h,
+  isVNode,
   nextTick,
   type Ref,
   ref,
   shallowRef,
+  Teleport,
   type VNode,
   watch,
 } from 'vue';
@@ -262,6 +264,27 @@ test('the only child of a list is a root where the compiler says so, as in Vue',
     propsIn(() => [h('p'), h('p')]),
     null,
   );
+});
+
+test("the editor's mark reaches the first element under a root that takes no attributes", () => {
+  const given = { 'data-ks': 'a:1', class: 'own' };
+  const box = () => h('div', { class: 'box' });
+  const first = (tree: VNode): VNode => {
+    const child: unknown = Array.isArray(tree.children) && tree.children.find((one) => one);
+    return isVNode(child) && typeof child.type !== 'string' ? first(child) : (child as VNode);
+  };
+  const roots = [
+    () => h(Teleport, { to: 'body' }, [box()]),
+    () => [null, [box()], h('p')],
+    () => h(Teleport, { to: 'body' }, [h(Fragment, [box()])]),
+  ];
+  for (const root of roots) {
+    // As in Vue, nothing else falls.
+    assert.deepEqual(first(rootOf(life({ setup: () => root }, given))).props, {
+      class: 'box',
+      'data-ks': 'a:1',
+    });
+  }
 });
 
 test('directives and the transition of the component move to its root', () => {
