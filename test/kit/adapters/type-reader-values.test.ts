@@ -423,7 +423,7 @@ test("an object's optional arrays, plain strings, unions of string literals or t
   assert.equal(frame?.includes('className'), false);
 });
 
-test("a holder's pushes are its required store's functions that take one item", async () => {
+test("a holder's pushes are its required store's functions that take one item, none that draws it", async () => {
   const read = await readPackage('holder-store');
   assert.deepEqual(exported(read, 'Holder').pushes, [
     { of: 'store', path: ['add'], argument: ['title', 'body'] },

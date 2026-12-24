@@ -346,13 +346,17 @@ type Call = Pick<Push, 'path' | 'argument'>;
 /** React's names for a component and a hook: an example calls neither. */
 const REACT_NAME = /^(?:use)?[A-Z]/;
 
-/** What a function that adds an item is given; undefined for any other value. */
+/**
+ * What a function that adds an item is given; undefined for any other value, one that draws what it
+ * is given (a component, a render function) among them.
+ */
 function argumentOf(reading: Reading, name: string, type: TsType): Push['argument'] | undefined {
   const { checker, ts } = reading;
   if (REACT_NAME.test(name)) return undefined;
   const [signature] = checker.getSignaturesOfType(type, ts.SignatureKind.Call);
   const required = signature?.getParameters().filter((param) => !isOptionalParam(param));
   if (signature === undefined || required?.length !== 1) return undefined;
+  if (draws(typeFacts(reading, type))) return undefined;
   const raw = checker.getParameterType(signature, 0);
   const facts = raw === undefined ? undefined : typeFacts(reading, raw);
   if (raw === undefined || facts === undefined || facts.unknown) return undefined;
