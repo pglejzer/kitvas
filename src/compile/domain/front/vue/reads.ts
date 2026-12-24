@@ -21,6 +21,7 @@ import {
 } from './given.ts';
 import { defaultExport, keyOf, macrosOf, memberOf, type Node, objectOf, type Sfc } from './sfc.ts';
 import {
+  type Draw,
   emptyShape,
   join,
   loopedIn,
@@ -29,6 +30,7 @@ import {
   type Run,
   type Scope,
   type Shape,
+  slotsType,
   type Written,
 } from './shape.ts';
 import { camel } from './words.ts';
@@ -94,6 +96,19 @@ function readCall(node: Call, scope: Scope): void {
   }
   for (const argument of node.arguments) read(argument, scope);
   if (isName(callee, '_createVNode') || isName(callee, '_createBlock')) readDrawn(node, scope);
+  if (isName(callee, '_renderSlot')) readSlot(node, scope);
+}
+
+/** Notes a slot the template draws, with the data written out for it. */
+function readSlot({ arguments: [, name, given] }: Call, scope: Scope): void {
+  const data = given?.type === 'ObjectExpression' ? shapeAt(given, scope)?.members : undefined;
+  // Vue's own, which tells the items of a list and the branches of a test apart.
+  data?.delete('key');
+  for (const shape of data?.values() ?? []) shape.isHanded = runOf(shape) !== undefined;
+  scope.get('_renderSlot')?.draws?.push({
+    name: name?.type === 'StringLiteral' ? name.value : undefined,
+    data: data ?? new Map(),
+  });
 }
 
 /** What a component of the project is given is read as the component reads its props. */
@@ -180,8 +195,13 @@ export type Given = {
   drawn: (name: string) => Shape | undefined;
 };
 
-/** `types`: of each prop declared as `Object` or `Array` alone, by the node that declares it so. */
-export type Reads = { props: Shape; types: Map<Node, string> };
+export type Reads = {
+  props: Shape;
+  /** Of each prop declared as `Object` or `Array` alone, by the node that declares it so. */
+  types: Map<Node, string>;
+  /** Of the slots the template draws with data, where the scripts do not declare the slots. */
+  slots: string | undefined;
+};
 
 /** What a file reads off its own props. */
 export function readsOf(sfc: Sfc, given: Given): Reads {
@@ -257,8 +277,10 @@ export function readsOf(sfc: Sfc, given: Given): Reads {
     const component = given.drawn(name);
     return component === undefined ? [] : [[name, component]];
   });
+  const draws: Draw[] = [];
   const found: Scope = new Map([
     ['_resolveComponent', { ...emptyShape(), members: new Map(drawn) }],
+    ['_renderSlot', { ...emptyShape(), draws }],
   ]);
   const context = sfc.setup === undefined ? self : instance(scope);
   for (const statement of sfc.drawn) {
@@ -270,5 +292,8 @@ export function readsOf(sfc: Sfc, given: Given): Reads {
     const text = propType(type.name, shape);
     return text === undefined ? [] : [[type, text]];
   });
-  return { props, types: new Map(types) };
+  const saysSlots =
+    macros.some((macro) => macro.name === 'defineSlots') ||
+    memberOf(options, 'slots') !== undefined;
+  return { props, types: new Map(types), slots: saysSlots ? undefined : slotsType(draws) };
 }

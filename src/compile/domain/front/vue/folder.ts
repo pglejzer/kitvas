@@ -101,6 +101,9 @@ function asksOf(path: string, sfc: Sfc): string[] {
   return [...new Set(sfc.asked.filter((asked) => !isGiven(asked)).map(kitName))];
 }
 
+/** The macros that say something of the whole component; a model has words of its own. */
+const DECLARES_COMPONENT = /^(?:define(?:Props|Emits|Slots|Options|Expose)|withDefaults)$/;
+
 function wordsOf(sfc: Sfc): VueFolder['components'][number]['words'] {
   const props: Record<string, string> = {};
   const take = (name: string, node: Node): void => {
@@ -121,7 +124,12 @@ function wordsOf(sfc: Sfc): VueFolder['components'][number]['words'] {
   for (const macro of macros) {
     if (macro.name === 'defineModel') take(modelOf(macro).name, macro.statement);
   }
-  const description = [declared?.statement, plain]
+  // A comment on top of a setup is the component's, unless it stands above a thing of its own.
+  const [first] = sfc.setup?.body ?? [];
+  const isOnTop =
+    first?.type === 'ImportDeclaration' ||
+    macros.some(({ name, statement }) => statement === first && DECLARES_COMPONENT.test(name));
+  const description = [declared?.statement, plain, isOnTop ? first : undefined]
     .map((node) => (node === undefined ? '' : saidOf(node)))
     .find((said) => said !== '');
   return { description: description ?? '', props };
@@ -162,7 +170,7 @@ export function readVueFolder(request: VueFolderRequest): VueFolder {
         : specifier;
     };
     const constants = { get: (name: string) => constantOf(path, sfc, name) };
-    types.set(path, sfcTypes(path, sfc, rebased, constants, reads(path)?.types ?? new Map()));
+    types.set(path, sfcTypes(path, sfc, rebased, constants, reads(path)));
     return true;
   };
 

@@ -445,6 +445,32 @@ test('a file the project has a name for keeps that name, and no other file takes
   );
 });
 
+test('a comment on top of a setup is the words of the component, above an import or a macro', () => {
+  const setup = (code: string): string =>
+    `<script setup>\n/**\n * A stamp of a state. It is small.\n */\n${code}\n</script>\n`;
+  const folder = read({
+    'src/ui/Stamp.vue': setup("import { TONES } from './tones';\ndefineProps({ at: Number });"),
+    'src/ui/Seal.vue': setup("defineEmits(['press']);"),
+    'src/ui/Own.vue': setup(
+      "import { TONES } from './tones';\n/** What it is. */\ndefineProps({ at: Number });",
+    ),
+    'src/ui/Late.vue': setup("const TONES = ['calm'];\ndefineProps({ at: Number });"),
+    'src/ui/Call.vue': setup("const paging = usePaging();\ndefineEmits(['press']);"),
+    'src/ui/Model.vue': setup('const text = defineModel();'),
+  });
+  assert.deepEqual(
+    folder.components.map(({ name, words }) => [name, words.description]),
+    [
+      ['Stamp', 'A stamp of a state.'],
+      ['Seal', 'A stamp of a state.'],
+      ['Own', 'What it is.'],
+      ['Late', ''],
+      ['Call', ''],
+      ['Model', ''],
+    ],
+  );
+});
+
 test('a file that does not parse is left out with the first line of why', () => {
   const folder = read({
     'src/ui/Open.vue': '<template><b></template>\n',

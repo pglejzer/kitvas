@@ -2,6 +2,7 @@
 // holds the declarations its props, events and slots reach, and none of the code it runs.
 
 import { type Constants, copied } from './copied.ts';
+import type { Reads } from './reads.ts';
 import {
   type Block,
   defaultExport,
@@ -27,6 +28,9 @@ const DEFAULTED =
   'type KitvasDefaulted<P, K> = P extends unknown\n  ? Omit<P, K & keyof P> & Partial<Pick<P, K & keyof P>>\n  : never;';
 /** Events are declared as calls or as a record of what each hands over. */
 const EMIT = 'type KitvasEmit<E> = E extends (...args: never) => unknown ? E : EmitFn<E>;';
+
+/** The option of a component that says its slots, up to their type. */
+const SLOTS = 'slots: Object as SlotsType<';
 
 /** The names a statement of a script declares. */
 function declaredBy(statement: Statement): string[] {
@@ -55,19 +59,19 @@ const isOffered = (statement: Statement): boolean =>
 /**
  * The text of the types file of `path`, a file from the project's root. `rebased` gives a module's
  * name in an import of it as the types file writes it, `constants` what a name of its scripts is
- * given, and `shapes` the type of what a prop holds, by the node of its runtime `type`.
+ * given, and `known` what the file reads off its props and hands to its slots.
  */
 export function sfcTypes(
   path: string,
   sfc: Sfc,
   rebased: (specifier: string) => string,
   constants: Constants,
-  shapes: Map<Node, string>,
+  known: Reads | undefined,
 ): string {
   const names = new Set<string>();
   const values = new Set<string>();
   const copy = (node: Node, { text }: Block): string => {
-    const piece = copied(node, text, rebased, constants, shapes);
+    const piece = copied(node, text, rebased, constants, known?.types);
     for (const name of piece.names) names.add(name);
     for (const name of piece.values) values.add(name);
     return piece.text;
@@ -77,11 +81,12 @@ export function sfcTypes(
       .filter((member) => wanted.includes(keyOf(member) ?? ''))
       .map((member) => copy(member, block));
 
-  const component = componentOf(sfc, copy, fields);
+  const component = componentOf(sfc, copy, fields, known?.slots);
   if (component.includes('defineComponent(')) {
     names.add('defineComponent');
     values.add('defineComponent');
   }
+  if (component.includes(SLOTS)) names.add('SlotsType');
   if (component.includes(EMIT)) names.add('EmitFn');
 
   const declarations: Declaration[] = [
@@ -175,8 +180,9 @@ function importsOf(
   }
   // What the types file itself writes, where no import of the scripts gives it.
   const lacks = (name: string): boolean => names.has(name) && !taken.has(name);
-  if (lacks('EmitFn')) lines.unshift("import type { EmitFn } from 'vue';");
-  if (lacks('PropType')) lines.unshift("import type { PropType } from 'vue';");
+  for (const name of ['SlotsType', 'EmitFn', 'PropType']) {
+    if (lacks(name)) lines.unshift(`import type { ${name} } from 'vue';`);
+  }
   if (lacks('defineComponent')) lines.unshift("import { defineComponent } from 'vue';");
   return lines;
 }
@@ -184,12 +190,16 @@ function importsOf(
 const made = (fields: string[]): string =>
   fields.length === 0 ? 'defineComponent({})' : `defineComponent({\n  ${fields.join(',\n  ')},\n})`;
 
-/** The declarations the component itself takes, its default export last. */
-function componentOf(sfc: Sfc, copy: Copy, fields: Fields): string {
+/**
+ * The declarations the component itself takes, its default export last. `drawn`: the type of the
+ * slots its template hands data to, when it does not declare its slots.
+ */
+function componentOf(sfc: Sfc, copy: Copy, fields: Fields, drawn: string | undefined): string {
   const { script, setup } = sfc;
   const plain = (wanted: string[]): string[] =>
     script === undefined ? [] : fields(objectOf(defaultExport(sfc)?.declaration), script, wanted);
-  if (setup === undefined) return `export default ${made(plain(DECLARES))};`;
+  const given = drawn === undefined ? [] : [`${SLOTS}${drawn}>`];
+  if (setup === undefined) return `export default ${made([...plain(DECLARES), ...given])};`;
 
   const macros = macrosOf(setup);
   const macro = (name: string): Macro | undefined => macros.find((one) => one.name === name);
@@ -204,17 +214,17 @@ function componentOf(sfc: Sfc, copy: Copy, fields: Fields): string {
   const isTyped = [props, emits, slots, models[0]].some((one) => one !== undefined);
 
   const wanted = isTyped ? DECLARES.filter((name) => name !== 'name') : DECLARES;
-  const given = (name: string, field: string): string[] => {
+  const argumentOf = (name: string, field: string): string[] => {
     const argument = macro(name)?.args[0];
     return argument === undefined ? [] : [`${field}: ${copy(argument, setup)}`];
   };
   const runtime = [
     ...fields(objectOf(macro('defineOptions')?.args[0]), setup, wanted),
     ...plain(wanted),
-    ...given('defineProps', 'props'),
-    ...given('defineEmits', 'emits'),
+    ...argumentOf('defineProps', 'props'),
+    ...argumentOf('defineEmits', 'emits'),
   ];
-  if (!isTyped) return `export default ${made(runtime)};`;
+  if (!isTyped) return `export default ${made([...runtime, ...given])};`;
 
   const parts: string[] = [];
   const takes: string[] = [];
@@ -258,7 +268,7 @@ function componentOf(sfc: Sfc, copy: Copy, fields: Fields): string {
   const members = [
     ...(takes.length > 1 ? [`$props: ${takes.map((one) => `(${one})`).join(' & ')};`] : []),
     ...(takes.length === 1 ? [`$props: ${takes[0]};`] : []),
-    ...(slots === undefined ? [] : [`$slots: ${slots};`]),
+    ...[slots ?? drawn].flatMap((type) => (type === undefined ? [] : [`$slots: ${type};`])),
     ...(emits !== undefined ? [`$emit: KitvasEmit<${emits}>;`] : []),
     ...(emits === undefined && own !== undefined ? [`$emit: ${own}['$emit'];`] : []),
   ];
