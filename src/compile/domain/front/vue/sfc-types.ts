@@ -4,7 +4,6 @@
 import { type Constants, copied } from './copied.ts';
 import {
   type Block,
-  constantsOf,
   defaultExport,
   docOf,
   keyOf,
@@ -53,44 +52,20 @@ const isOffered = (statement: Statement): boolean =>
   statement.type === 'ExportNamedDeclaration' &&
   (statement.exportKind === 'type' || statement.declaration?.type === 'TSEnumDeclaration');
 
-/** What the constant `name` of the module an import names is given. */
-type ConstantOf = (specifier: string, name: string) => Node | undefined;
-
-/** The constants of the file and those it imports by name; a module is read when one is asked for. */
-function constantsIn(sfc: Sfc, constantOf: ConstantOf): Constants {
-  const own = constantsOf(sfc.blocks);
-  const imported = (name: string): Node | undefined => {
-    for (const statement of sfc.blocks.flatMap(({ body }) => body)) {
-      if (statement.type !== 'ImportDeclaration') continue;
-      for (const one of statement.specifiers) {
-        if (one.type !== 'ImportSpecifier' || one.local.name !== name) continue;
-        const { imported: given } = one;
-        return constantOf(
-          statement.source.value,
-          given.type === 'Identifier' ? given.name : given.value,
-        );
-      }
-    }
-    return undefined;
-  };
-  return { get: (name) => own.get(name) ?? imported(name) };
-}
-
 /**
  * The text of the types file of `path`, a file from the project's root. `rebased` gives a module's
- * name in an import of it as the types file writes it, and `shapes` the type of what a prop holds, by
- * the node of its runtime `type`.
+ * name in an import of it as the types file writes it, `constants` what a name of its scripts is
+ * given, and `shapes` the type of what a prop holds, by the node of its runtime `type`.
  */
 export function sfcTypes(
   path: string,
   sfc: Sfc,
   rebased: (specifier: string) => string,
-  constantOf: ConstantOf,
+  constants: Constants,
   shapes: Map<Node, string>,
 ): string {
   const names = new Set<string>();
   const values = new Set<string>();
-  const constants = constantsIn(sfc, constantOf);
   const copy = (node: Node, { text }: Block): string => {
     const piece = copied(node, text, rebased, constants, shapes);
     for (const name of piece.names) names.add(name);

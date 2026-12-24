@@ -116,20 +116,37 @@ export function objectOf(node: Node | null | undefined): ObjectNode | undefined 
   return node?.type === 'ObjectExpression' ? node : undefined;
 }
 
-/** What each `const` of the scripts is given, by its name. */
-export const constantsOf = (blocks: Block[]): Map<string, Node> =>
-  new Map(
-    blocks.flatMap(({ body }) =>
-      body.flatMap((statement) => {
-        const node =
-          statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
-        if (node?.type !== 'VariableDeclaration' || node.kind !== 'const') return [];
-        return node.declarations.flatMap(({ id, init }): [string, Node][] =>
-          id.type === 'Identifier' && init ? [[id.name, init]] : [],
-        );
-      }),
-    ),
-  );
+/** What the scripts declare as `name`: the value of a `const`, or a function. */
+export function declaredAs(blocks: Block[], name: string): Node | undefined {
+  for (const statement of blocks.flatMap(({ body }) => body)) {
+    const node = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
+    if (node?.type === 'FunctionDeclaration' && node.id?.name === name) return node;
+    if (node?.type !== 'VariableDeclaration' || node.kind !== 'const') continue;
+    const found = node.declarations.find(({ id }) => id.type === 'Identifier' && id.name === name);
+    if (found?.init) return found.init;
+  }
+  return undefined;
+}
+
+/** The module the scripts import `name` from, and what that module calls it. */
+export function importOf(
+  blocks: Block[],
+  name: string,
+): { specifier: string; exported: string } | undefined {
+  for (const statement of blocks.flatMap(({ body }) => body)) {
+    if (statement.type !== 'ImportDeclaration') continue;
+    const one = statement.specifiers.find(({ local }) => local.name === name);
+    if (one === undefined || one.type === 'ImportNamespaceSpecifier') continue;
+    const exported = one.type === 'ImportSpecifier' ? exportName(one.imported) : 'default';
+    return { specifier: statement.source.value, exported };
+  }
+  return undefined;
+}
+
+/** The name of an export, which may stand in quotes. */
+export const exportName = (
+  node: Extract<Node, { type: 'Identifier' | 'StringLiteral' }>,
+): string => (node.type === 'Identifier' ? node.name : node.value);
 
 /** The text of the script file `path` read; none when it does not parse. */
 export function parseScript(compiler: SfcCompiler, path: string, text: string): Block | undefined {

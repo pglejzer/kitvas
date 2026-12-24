@@ -1,15 +1,29 @@
-// What the files of a project give each other: the constants and the functions of its scripts, and
-// what each `.vue` file reads off its props. Each file is read once.
+// What the files of a project give each other: the constants, the functions and the options of its
+// scripts, and what each `.vue` file reads off its props. Each file is read once.
 
 import { joined } from '../angular/carry/packs.ts';
 import { kitName } from './files.ts';
 import type { VueFolderRequest } from './folder.ts';
-import { moduleScope, type Reads, readsOf } from './reads.ts';
-import { type Block, constantsOf, type Node, parseScript, parseSfc, type Sfc } from './sfc.ts';
-import { type Closure, functionShape, type Scope, type Shape } from './shape.ts';
+import { type CodeOf, declareScripts, shapeAt } from './given.ts';
+import { type Reads, readsOf } from './reads.ts';
+import {
+  type Block,
+  declaredAs,
+  exportName,
+  importOf,
+  type Node,
+  parseScript,
+  parseSfc,
+  type Sfc,
+} from './sfc.ts';
+import { codeShape, type Scope, type Shape, type Written } from './shape.ts';
 
 /** What an import may leave out of the name of a script file, in the order it is tried. */
 const SCRIPT_ENDS = ['', '.ts', '.js', '.mjs', '/index.ts', '/index.js'];
+
+/** The scripts of a file, and a piece of code in them. */
+type Scripts = { path: string; blocks: Block[] };
+type Found = Scripts & { node: Node };
 
 /** The files of the project of `request`; `kitNames` holds the kit's name of each it asks for. */
 export function projectFiles(request: VueFolderRequest, kitNames: Map<string, string>) {
@@ -39,41 +53,98 @@ export function projectFiles(request: VueFolderRequest, kitNames: Map<string, st
     return found;
   };
 
-  const scripts = new Map<string, Block | undefined>();
+  const parsedScripts = new Map<string, Block | undefined>();
   /** The first script file that `files` name. */
-  const scriptAt = (files: string[]): { path: string; block: Block } | undefined => {
+  const scriptAt = (files: string[]): Scripts | undefined => {
     const paths = files.flatMap((file) => SCRIPT_ENDS.map((end) => file + end));
     for (const path of paths.filter((one) => /\.(?:ts|js|mjs)$/.test(one))) {
-      if (!scripts.has(path)) {
+      if (!parsedScripts.has(path)) {
         const text = read(path);
-        scripts.set(path, text === undefined ? undefined : parseScript(compiler, path, text));
+        parsedScripts.set(path, text === undefined ? undefined : parseScript(compiler, path, text));
       }
-      const block = scripts.get(path);
-      if (block !== undefined) return { path, block };
+      const block = parsedScripts.get(path);
+      if (block !== undefined) return { path, blocks: [block] };
     }
     return undefined;
   };
-  const constantOf = (path: string, specifier: string, name: string): Node | undefined => {
-    const script = scriptAt(targets(path, specifier));
-    return script && constantsOf([script.block]).get(name);
+
+  /** What `name` is given in a file, by itself or by the file it is imported from. */
+  const named = (scripts: Scripts, name: string): Found | undefined => {
+    const from = importOf(scripts.blocks, name);
+    if (from !== undefined) return exportOf(targets(scripts.path, from.specifier), from.exported);
+    const node = declaredAs(scripts.blocks, name);
+    return node && { ...scripts, node };
   };
+  /** What a script file hands on as `name`. */
+  const handedOn = (scripts: Scripts, name: string): Found | undefined => {
+    const body = scripts.blocks.flatMap((block) => block.body);
+    for (const statement of body) {
+      if (statement.type === 'ExportDefaultDeclaration' && name === 'default') {
+        const node = statement.declaration;
+        return node.type === 'Identifier' ? named(scripts, node.name) : { ...scripts, node };
+      }
+      if (statement.type !== 'ExportNamedDeclaration') continue;
+      for (const one of statement.specifiers) {
+        if (one.type !== 'ExportSpecifier' || exportName(one.exported) !== name) continue;
+        return statement.source
+          ? exportOf(targets(scripts.path, statement.source.value), one.local.name)
+          : named(scripts, one.local.name);
+      }
+    }
+    const own = declaredAs(scripts.blocks, name);
+    if (own !== undefined) return { ...scripts, node: own };
+    // `export *` hands on every name but the default.
+    if (name === 'default') return undefined;
+    for (const statement of body) {
+      if (statement.type !== 'ExportAllDeclaration') continue;
+      const found = exportOf(targets(scripts.path, statement.source.value), name);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  };
+  /** The exports that are looked for now: files that hand a name on in a circle end there. */
+  const asked = new Set<string>();
+  const exportOf = (files: string[], name: string): Found | undefined => {
+    const scripts = scriptAt(files);
+    const key = `${scripts?.path} ${name}`;
+    if (scripts === undefined || asked.has(key)) return undefined;
+    asked.add(key);
+    const found = handedOn(scripts, name);
+    asked.delete(key);
+    return found;
+  };
+  const constantOf = (path: string, { blocks }: Sfc, name: string): Node | undefined =>
+    named({ path, blocks }, name)?.node;
 
   const scopes = new Map<string, Scope>();
-  const functionIn = (files: string[], name: string): Closure | undefined => {
-    const script = scriptAt(files);
-    if (script === undefined) return undefined;
-    const { path, block } = script;
-    const scope =
-      scopes.get(path) ??
-      moduleScope([block], given, (specifier, one) => functionIn(targets(path, specifier), one));
-    scopes.set(path, scope);
-    return scope.get(name)?.run?.();
+  const scopeOf = (scripts: Scripts): Scope => {
+    const known = scopes.get(scripts.path);
+    if (known !== undefined) return known;
+    const scope = new Map(given);
+    // Known before it is filled: two files may call each other.
+    scopes.set(scripts.path, scope);
+    declareScripts(scripts.blocks, scope, codesOf(scripts));
+    return scope;
   };
+  const codes = new Map<string, Written | undefined>();
+  /** The function or the object that `find` leads to, looked for once; none for one in a circle. */
+  const codeOf = (key: string, find: () => Found | undefined): Written | undefined => {
+    if (codes.has(key)) return codes.get(key);
+    codes.set(key, undefined);
+    const found = find();
+    const code = found && shapeAt(found.node, scopeOf(found))?.code?.();
+    codes.set(key, code);
+    return code;
+  };
+  const codesOf =
+    (scripts: Scripts): CodeOf =>
+    (name) =>
+      codeOf(`${scripts.path} ${name}`, () => named(scripts, name));
   /** What the project's build gives every file; a function is read when it is called. */
   const given: Scope = new Map(
     Array.from(names.values, ([name, { from, exported }]): [string, Shape] => [
       name,
-      functionShape(() => functionIn(inside(from), exported)),
+      codeShape(() => codeOf(name, () => exportOf(inside(from), exported))),
     ]),
   );
 
@@ -104,7 +175,7 @@ export function projectFiles(request: VueFolderRequest, kitNames: Map<string, st
     if ('why' in sfc) return undefined;
     const found = readsOf(sfc, {
       names: given,
-      functionOf: (specifier, name) => functionIn(targets(path, specifier), name),
+      codeOf: codesOf({ path, blocks: sfc.blocks }),
       drawn: (name) => {
         const file = componentFile(path, sfc, name);
         return file === undefined ? undefined : reads(file)?.props;

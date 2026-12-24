@@ -2,9 +2,10 @@
 
 import { keyText, type Node } from './sfc.ts';
 
-/** A function with the names in its reach. */
+/** A function as it is written. */
 export type Run = Extract<Node, { params: unknown[]; body: unknown }>;
-export type Closure = { node: Run; scope: Scope };
+/** A piece of code with the names in its reach. */
+export type Written<Kind extends Node = Node> = { node: Kind; scope: Scope };
 
 export type Shape = {
   members: Map<string, Shape>;
@@ -18,10 +19,12 @@ export type Shape = {
   isCalled: boolean;
   /** As a member it may be missing. */
   isOptional: boolean;
-  /** Of what `computed` gives a script: what its `value` holds. */
-  ref?: Shape;
-  /** Of a name that stands for a function: that function, found when it is called. */
-  run?: () => Closure | undefined;
+  /** Of a ref: what its `value` holds. */
+  ref?: () => Shape | undefined;
+  /** Of a component as its template and `this` see it: a member that is a ref is what it holds. */
+  isUnwrapped?: boolean;
+  /** Of a function or an object written out: its code, found when it is asked for. */
+  code?: () => Written | undefined;
 };
 
 /** What the names in reach stand for; one that hides another and says nothing of a value has none. */
@@ -37,12 +40,12 @@ export const emptyShape = (): Shape => ({
   isOptional: false,
 });
 
-export const functionShape = (run: () => Closure | undefined): Shape => ({ ...emptyShape(), run });
+export const codeShape = (code: () => Written | undefined): Shape => ({ ...emptyShape(), code });
 
 export function memberIn(whole: Shape, name: string): Shape {
   const member = whole.members.get(name) ?? emptyShape();
   whole.members.set(name, member);
-  return member;
+  return (whole.isUnwrapped ? member.ref?.() : undefined) ?? member;
 }
 
 export function itemIn(list: Shape | undefined): Shape | undefined {

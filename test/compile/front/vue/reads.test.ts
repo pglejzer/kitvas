@@ -1,36 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import * as compiler from 'vue/compiler-sfc';
-import { readVueFolder } from '../../../../src/compile/index.ts';
-
-type Names = Parameters<typeof readVueFolder>[0]['names'];
-const NO_NAMES: Names = { values: new Map(), components: new Map() };
-
-/**
- * The types file of `src/ui/Card.vue`, in a project at `/work/app` that also holds `beside` and whose
- * build gives `names`.
- */
-function typesOf(card: string, beside: Record<string, string> = {}, names = NO_NAMES): string {
-  const files: Record<string, string> = { 'src/ui/Card.vue': card, ...beside };
-  const { types, skipped } = readVueFolder({
-    compiler,
-    project: '/work/app',
-    kitFolder: '.kitvas/kits/acme',
-    paths: Object.keys(files).filter((path) => /^src\/ui\/.*\.vue$/.test(path)),
-    read: (path) => files[path],
-    aliased: (name) => (name.startsWith('@/') ? [`/work/app/src/${name.slice(2)}`] : []),
-    names,
-  });
-  assert.deepEqual(skipped, []);
-  return types.find(({ path }) => path === 'generated/vue/src/ui/Card.vue.ts')?.text ?? '';
-}
-
-/** The line of each prop of `card` that holds an object or a list, as the types file writes it. */
-const shapesIn = (...given: Parameters<typeof typesOf>): string[] =>
-  typesOf(...given)
-    .split('\n')
-    .filter((line) => /\b(?:Object|Array)\b/.test(line))
-    .map((line) => line.trim());
+import { NO_NAMES, shapesIn, typesOf } from './shapes-in.ts';
 
 const propsRead = (props: string, template: string): string[] =>
   shapesIn(`<script setup>
@@ -92,7 +62,7 @@ test('what a use may lack is optional: what stands before `?.` or is tested firs
 <i v-if="seed.on && seed.at" />`,
     ),
     [
-      'seed: Object as PropType<{ note?: unknown; shown?: unknown; maker?: { name: unknown }; on?: unknown; at?: unknown }>,',
+      'seed: Object as PropType<{ note?: unknown; maker?: { name: unknown }; shown?: unknown; on?: unknown; at?: unknown }>,',
     ],
   );
 });
@@ -170,8 +140,7 @@ export default defineComponent({
 <template><p>{{ label }} {{ seed.name }}</p></template>
 `);
   assert.deepEqual(shapes, [
-    // What a computed gives is known before the code around it is read.
-    'seed: Object as PropType<{ code: unknown; label: unknown; name: unknown }>,',
+    'seed: Object as PropType<{ label: unknown; code: unknown; name: unknown }>,',
     'rows: { required: true, type: Array as PropType<{ title: unknown }[]> },',
   ]);
 });

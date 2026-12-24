@@ -161,8 +161,8 @@ export function readVueFolder(request: VueFolderRequest): VueFolder {
         ? between(from, joined(`${project}/${path}`, specifier))
         : specifier;
     };
-    const constant = (specifier: string, name: string) => constantOf(path, specifier, name);
-    types.set(path, sfcTypes(path, sfc, rebased, constant, reads(path)?.types ?? new Map()));
+    const constants = { get: (name: string) => constantOf(path, sfc, name) };
+    types.set(path, sfcTypes(path, sfc, rebased, constants, reads(path)?.types ?? new Map()));
     return true;
   };
 
