@@ -192,7 +192,7 @@ export function otherOption(at: number): number {
  * Runs in the page: the layers that take the page's input (dialogs, native modal or by role, menus
  * and listboxes: a menu or select keeps the page behind it from the pointer while it is open) shown
  * now and not at the last look, and whether one of them is painted under something else at its
- * middle. A layer whose middle is out of the window is brought into it first.
+ * middle, which is brought into the window first. One that lets the pointer through is never hit.
  */
 export function openLayers(): { opened: number; covered: boolean } {
   const store = (window as unknown as PressWindow).__KITVAS_PRESS__;
@@ -215,7 +215,7 @@ export function openLayers(): { opened: number; covered: boolean } {
     }
     const [x, y] = middle(layer);
     const top = document.elementFromPoint(x, y);
-    return top !== null && !layer.contains(top);
+    return top !== null && !layer.contains(top) && getComputedStyle(layer).pointerEvents !== 'none';
   });
   return { opened: opened.length, covered };
 }

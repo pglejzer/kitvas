@@ -188,6 +188,8 @@ test('a panel a use opened is covered when the next field paints over its middle
   assert.equal(coveredOf('Department'), true);
   // The same panel drawn on body is on top of every field.
   assert.equal(coveredOf('Country'), false);
+  // A panel that lets the pointer through (one still coming in) is not hit where it is on top.
+  assert.equal(coveredOf('City'), false);
 });
 
 test('a use that pulls text over text of another parent tells the new pair, and only that one', {
