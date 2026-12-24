@@ -152,7 +152,7 @@ test('a theme on a class the components carry: its values, after what the root h
   ]);
 });
 
-test('a value the browser calculates: a length in px and a shadow, not one that depends on its place', {
+test('a value the browser calculates: a length in px, a shadow, a mixed colour, not one that depends on its place', {
   timeout: TEST_MS,
 }, async (t) => {
   if (browser === undefined) return t.skip(NO_BROWSER);
@@ -162,6 +162,7 @@ test('a value the browser calculates: a length in px and a shadow, not one that 
   --acme-gap: calc(0.625rem * var(--acme-scale));
   --acme-pull: calc(4px * -1);
   --acme-shadow: 0 calc(0.0625rem * 1) 3px rgba(0, 0, 0, 0.05);
+  --acme-tint: color-mix(in srgb, #000000 50%, #ffffff);
   --acme-width: calc(100% - 8px);
   --acme-tracking: calc(0.02em * 1);
   --acme-count: calc(2 * 3);
@@ -172,6 +173,7 @@ test('a value the browser calculates: a length in px and a shadow, not one that 
     { name: '--acme-gap', value: '10px' },
     { name: '--acme-pull', value: '-4px' },
     { name: '--acme-shadow', value: 'rgba(0, 0, 0, 0.05) 0px 1px 3px 0px' },
+    { name: '--acme-tint', value: 'color(srgb 0.5 0.5 0.5)' },
     { name: '--acme-width', value: 'calc(100% - 8px)' },
     { name: '--acme-tracking', value: 'calc(0.02em * 1)' },
     { name: '--acme-count', value: 'calc(2 * 3)' },

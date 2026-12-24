@@ -9,7 +9,7 @@ import type { InspectReport } from '../../ports/browser.ts';
  * matches `html` or `body` and not the `head`, so a reset for every element does not; after those,
  * the ones of each rule that sets nothing else and whose selector an element of the page matches (a
  * theme on a class). The value is the one computed there, with each `var()` in it resolved and a
- * `calc()` of px and rem calculated. One that some rule reads as a colour's channels
+ * `calc()` of px and rem or a `color-mix()` calculated. One that some rule reads as a colour's channels
  * (`rgb(var(--x), 0.5)`) gives that colour. The kit's own
  * `--kit-` names and names with an escaped character are left out.
  */
@@ -62,12 +62,12 @@ export function readRootProperties(): InspectReport['root'] {
     }
   }
   const probe = document.body.appendChild(document.createElement('div'));
-  /** `value` as the browser calculates it: a length no place on the page changes, else a shadow. */
+  /** `value` as the browser calculates it: a length no place on the page changes, a shadow or a colour. */
   const calculated = (value: string): string => {
-    if (!value.includes('calc(')) return value;
-    const property = CSS.supports('margin-left', value) ? 'margin-left' : 'box-shadow';
+    if (!/calc\(|color-mix\(/.test(value)) return value;
+    const property = ['margin-left', 'box-shadow', 'color'].find((one) => CSS.supports(one, value));
+    if (property === undefined) return value;
     if (property === 'margin-left' && /\d(?!px|rem)[a-z%]/i.test(value)) return value;
-    if (!CSS.supports(property, value)) return value;
     probe.style.setProperty(property, value);
     return getComputedStyle(probe).getPropertyValue(property);
   };

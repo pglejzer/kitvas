@@ -18,9 +18,18 @@ export type ThemeBase = {
   fonts: { families: string[]; weights: number[] };
 };
 
-/** The start every name shares, cut after its last dash. */
+/** The first word of a custom property, its dashes with it. */
+const firstWord = (name: string): string => /^--[^-]*-?/.exec(name)?.[0] ?? '';
+
+/**
+ * The start every name shares, cut after its last dash. Up to one name in ten may start with another
+ * word: a theme's sheet may set a few properties that are not its own.
+ */
 function sharedPrefix(names: string[]): string {
-  const [first = '', ...others] = names;
+  const word = names
+    .map(firstWord)
+    .find((one, _, all) => all.filter((other) => other === one).length * 10 >= all.length * 9);
+  const [first = '', ...others] = names.filter((name) => name.startsWith(word ?? '--'));
   let shared = first;
   for (const name of others) {
     while (!name.startsWith(shared)) shared = shared.slice(0, -1);
@@ -44,10 +53,10 @@ function groupOf(name: string, typed: TypedValue): string {
       return 'easing';
     case 'dimension':
       if (name.includes('line-height')) return 'lineHeight';
-      if (/font-size|size$/.test(name)) return 'fontSize';
+      if (/font-size|size$|-text-(?:\d*x[sl]|sm|base|md|lg)$/.test(name)) return 'fontSize';
       if (/letter-spacing|tracking/.test(name)) return 'letterSpacing';
-      if (/radius|corner/.test(name)) return 'radius';
-      return /height|width/.test(name) ? 'size' : 'space';
+      if (/radius|radii|corner/.test(name)) return 'radius';
+      return /height|width|sizes?-|blur|breakpoint|container/.test(name) ? 'size' : 'space';
   }
 }
 
@@ -83,7 +92,7 @@ export function themeBase(properties: ThemeProperty[]): ThemeBase {
     const typed = typedValue(name, value);
     if (typed === undefined) continue;
     const group = groupOf(name, typed);
-    const key = name.slice(prefix.length);
+    const key = name.slice(name.startsWith(prefix) ? prefix.length : '--'.length);
     tokens[group] ??= { $type: typed.type };
     tokens[group][key] = { $value: typed.value };
     if (!valueOnly) map[`${group}.${key}`] = name;

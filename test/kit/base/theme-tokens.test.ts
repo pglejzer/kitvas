@@ -174,3 +174,34 @@ test('a sheet with no token value has no tokens', () => {
   assert.deepEqual(base.map, {});
   assert.equal(base.count, 0);
 });
+
+test('one name in ten with another start leaves the prefix as it is, and keeps its own name', () => {
+  const sizes = Array.from({ length: 9 }, (_, i) => ({ name: `--acme-gap-${i}`, value: '8px' }));
+  const other = { name: '--field-ground', value: '#ffffff' };
+  const base = themeBase([other, { name: '--acme-ink', value: '#111111' }, ...sizes]);
+  assert.equal(base.prefix, '--acme-');
+  assert.deepEqual(Object.keys(base.tokens.color ?? {}), ['$type', 'field-ground', 'ink']);
+  assert.equal(base.map['color.field-ground'], '--field-ground');
+  // Twin: two in ten.
+  assert.equal(themeBase([other, { ...other, name: '--field-ink' }, ...sizes]).prefix, '--');
+});
+
+test('the scales of a theme by the words they go by: plural corners, text sizes, sizes, blurs, breakpoints', () => {
+  const groups = {
+    radius: ['radii-sm', 'radii-full'],
+    fontSize: ['text-xs', 'text-2xl', 'text-base'],
+    size: ['sizes-4', 'size-large', 'blur-xs', 'breakpoint-md', 'container-sm'],
+    space: ['spacing-4', 'text-gap'],
+  };
+  const { tokens } = themeBase(
+    Object.values(groups)
+      .flat()
+      .map((name) => ({ name: `--acme-${name}`, value: '4px' })),
+  );
+  assert.deepEqual(
+    Object.fromEntries(
+      Object.entries(tokens).map(([group, all]) => [group, Object.keys(all).slice(1)]),
+    ),
+    groups,
+  );
+});

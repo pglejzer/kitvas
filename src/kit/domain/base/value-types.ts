@@ -51,6 +51,15 @@ const srgb = ([red, green, blue]: [number, number, number], alpha: number): Colo
 });
 
 function colorCall(name: string, args: string[]): ColorValue | undefined {
+  if (name === 'color') {
+    // The same channels as `rgb()` with percentages, from 0 to 1.
+    const [space, ...parts] = args;
+    const [red, green, blue] = parts.slice(0, 3).map((part) => amount(part, 1));
+    const alpha = amount(parts[3] ?? '1', 1);
+    if (space !== 'srgb' || parts.length > 4 || alpha === undefined) return undefined;
+    if (red === undefined || green === undefined || blue === undefined) return undefined;
+    return srgb([red, green, blue], alpha);
+  }
   const [first = '', second = '', third = '', fourth = '1'] = args;
   const alpha = amount(fourth, 1);
   if (args.length < 3 || args.length > 4 || alpha === undefined) return undefined;
@@ -149,9 +158,9 @@ function familyOf(text: string): string[] | undefined {
 
 /**
  * The value of the custom property `name` (with its `--`) as a token value, or `undefined` for a
- * value that is not one: a colour (hex, rgb, hsl or oklch, read as sRGB), a single px or rem
+ * value that is not one: a colour (hex, rgb, hsl, oklch or `color(srgb)`, read as sRGB), a single px or rem
  * length, a duration, a cubic-bezier, a shadow list, an integer weight in a name that holds
- * `weight`, or a font family list in a name that ends in `font` or holds `family`.
+ * `weight` or `weights`, or a font family list in a name that ends in `font` or holds `family` or `fonts`.
  */
 export function typedValue(name: string, text: string): TypedValue | undefined {
   const color = colorOf(text);
@@ -165,11 +174,11 @@ export function typedValue(name: string, text: string): TypedValue | undefined {
   const shadow = shadowOf(text);
   if (shadow !== undefined) return { type: 'shadow', value: shadow };
   const words = name.slice(2).split('-');
-  if (/^\d+$/.test(text) && words.includes('weight')) {
+  if (/^\d+$/.test(text) && words.some((word) => /^weights?$/.test(word))) {
     const weight = Number(text);
     return weight >= 1 && weight <= 1000 ? { type: 'fontWeight', value: weight } : undefined;
   }
-  if (words.at(-1) === 'font' || words.includes('family')) {
+  if (words.at(-1) === 'font' || words.includes('family') || words.includes('fonts')) {
     const family = familyOf(text);
     return family === undefined ? undefined : { type: 'fontFamily', value: family };
   }
