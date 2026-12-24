@@ -13,7 +13,7 @@
 // visit owns its state, and loading the page again would double its time.
 // After each use that changed something it reads where the text stands (`playwright-spacing.ts`,
 // the text blocks of one layer as one group) and keeps the pairs that newly overlap (`overlapping`).
-// A layer is what scrolls together: a fixed or sticky element, one with its own scroll, or the page.
+// At each read a layer is what scrolls together: a fixed or sticky element, a scroller, the page.
 // Text a use creates has no node, so only text shown before the uses is measured.
 // It runs last in a visit: using the controls changes the page for good.
 //
@@ -21,7 +21,6 @@
 // `window.__KITVAS_PRESS__` and the walk's `window.__KITVAS_TOOLS__`.
 
 import { type PageFacts, PRESS_CONTROL_CAP, type PressRead } from '../../domain/page/facts.ts';
-import { ancestorsOf, SCROLLS } from '../../domain/rules/geometry.ts';
 import { settle } from '../browser/settle.ts';
 import type { FactsWindow } from './playwright-facts-walk.ts';
 import {
@@ -62,7 +61,7 @@ type Listed = { kind: PressRead['kind']; at: number };
 type Seen = { own: boolean; outside: boolean; moved: boolean; address: boolean; scrolled: boolean };
 /**
  * What the pass keeps across uses: the dialogs seen, the control of the use in progress, and where
- * the text stood at the last read (`last`), as the text blocks `input` name, grouped by layer.
+ * the text stood at the last read (`last`), as the text blocks `input` name, by the layers then.
  */
 type UseState = {
   dialogs: number;
@@ -419,7 +418,7 @@ async function pressOne(
     // Where text stands is read after the layers are closed, and a failed read costs this use's pairs only.
     let overlapping: PressRead['overlapping'] = [];
     if (effect !== 'none') {
-      const now = await page.evaluate(readSpacing, state.input).catch(() => null);
+      const now = await readByLayer(page, state.input).catch(() => null);
       if (now !== null && state.last !== null)
         overlapping = newProblems(state.last, now).overlapping;
       state.last = now;
@@ -431,17 +430,26 @@ async function pressOne(
 }
 
 /**
- * The layer a node scrolls with: the node itself or its nearest ancestor that is fixed, sticky or
- * has its own scroll; -1 for the page.
+ * Runs in the page: each block's `parent` set to its layer as the page stands now, itself or the
+ * nearest ancestor that is fixed, sticky or scrolls; -1 for the page. A number holds for one read.
  */
-function layerOf(facts: PageFacts, index: number): number {
-  const apart = (at: number): boolean => {
-    const style = facts.nodes[at]?.style;
-    if (style === undefined) return false;
-    const pinned = style.position === 'fixed' || style.position === 'sticky';
-    return pinned || SCROLLS.has(style.overflowX) || SCROLLS.has(style.overflowY);
+function byLayer({ blocks, slack }: SpacingInput): SpacingInput {
+  const nodes = (window as unknown as FactsWindow).__KITVAS_NODES__ ?? [];
+  const layers = new Map<Element, number>();
+  const layerOf = (element: Element | null | undefined): number => {
+    if (!element) return -1;
+    const { position, overflowX, overflowY } = getComputedStyle(element);
+    if (!/fixed|sticky/.test(position) && !/auto|scroll/.test(overflowX + overflowY))
+      return layerOf(element.parentElement);
+    return layers.get(element) ?? layers.set(element, layers.size).size - 1;
   };
-  return [index, ...ancestorsOf(facts, index)].find(apart) ?? -1;
+  return { blocks: blocks.map(({ node }) => ({ node, parent: layerOf(nodes[node]) })), slack };
+}
+
+// Reaching a control often scrolls, and text of two layers then moves apart with no use to blame:
+// a block is compared with the blocks of its own layer, whatever their parent, as each stands now.
+async function readByLayer(page: Page, input: SpacingInput): Promise<SpacingRead> {
+  return page.evaluate(readSpacing, await page.evaluate(byLayer, input));
 }
 
 /**
@@ -454,17 +462,12 @@ export async function pressPass(
 ): Promise<Pick<PageFacts, 'press' | 'pressLeft'>> {
   const press: PressRead[] = [];
   let pressLeft: PageFacts['pressLeft'] = null;
-  // Reaching a control often scrolls, and text of two layers then moves apart with no use to blame:
-  // a block is compared with the blocks of its own layer, whatever their parent.
-  const input: SpacingInput = {
-    blocks: textBlocks(facts).map(({ node }) => ({ node, parent: layerOf(facts, node) })),
-    slack: SLACK,
-  };
+  const input: SpacingInput = { blocks: textBlocks(facts), slack: SLACK };
   const state: UseState = {
     dialogs: 0,
     using: null,
     input,
-    last: await page.evaluate(readSpacing, input).catch(() => null),
+    last: await readByLayer(page, input).catch(() => null),
   };
   const onDialog = (dialog: import('playwright-core').Dialog): void => {
     state.dialogs += 1;

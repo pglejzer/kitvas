@@ -230,6 +230,29 @@ test('text that scrolling alone moved apart, or that a closed details no longer 
   );
 });
 
+test('text behind a panel a use made full screen is no new overlap; text pulled over its own layer is', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const seen = await withFixture('press-full.html', async (page, facts) => ({
+    reads: await readsOf(page, facts),
+    upper: indexOf(facts, 'upper'),
+    lower: indexOf(facts, 'lower'),
+  }));
+  if (seen === undefined) return t.skip(NO_BROWSER);
+  // At 390 x 844, in page px: heading 0..20, intro 20..40, upper 40..60, lower 60..80, `Pull up`
+  // 80..110, then the panel: its text 110..130 and `Full screen` 130..160.
+  // - `Pull up` moves the lower paragraph up by 20, to 40..60, onto the upper one.
+  // - `Full screen` puts the panel's text at 0..20, over the heading, and its button at 20..50,
+  //   over the paragraphs, all behind the opaque panel.
+  assert.deepEqual(
+    seen.reads.map((read) => [read.name, read.effect, read.overlapping]),
+    [
+      ['Pull up', 'page', [[seen.upper, seen.lower]]],
+      ['Full screen', 'page', []],
+    ],
+  );
+});
+
 test('a dialog marked by its role is closed before the next use, so a later menu is not covered', {
   timeout: TEST_MS,
 }, async (t) => {

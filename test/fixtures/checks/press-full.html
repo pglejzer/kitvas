@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A panel a use puts over the page</title>
+    <style>
+      body { margin: 0; font: 16px/20px Arial, Helvetica, sans-serif; color: #1a1a1a; }
+      h1, p { margin: 0; font-size: 16px; }
+      button { display: block; height: 30px; margin: 0; padding: 0 8px; font: inherit; }
+      .panel[data-full] { position: fixed; inset: 0; z-index: 1; overflow: auto; background: #ffffff; }
+      .pulled { margin-top: -20px; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <main data-ks="sections/Report:main">
+        <h1 id="head" data-ks="sections/Report:main/head">Monthly report</h1>
+        <p id="intro" data-ks="sections/Report:main/intro">Figures for the last month</p>
+        <p id="upper" data-ks="sections/Report:main/upper">Orders went up in the north</p>
+        <p id="lower" data-ks="sections/Report:main/lower">Returns went down in the south</p>
+        <button id="pull" type="button" data-ks="sections/Report:main/pull">Pull up</button>
+        <div class="panel" id="panel" data-ks="sections/Report:main/panel">
+          <p id="note" data-ks="sections/Report:main/panel/note">Revenue rose by a tenth</p>
+          <button id="full" type="button" data-ks="sections/Report:main/panel/full">Full screen</button>
+        </div>
+      </main>
+    </div>
+    <script>
+      const byId = (id) => document.getElementById(id);
+      byId('pull').addEventListener('click', () => byId('lower').classList.add('pulled'));
+      byId('full').addEventListener('click', () => byId('panel').setAttribute('data-full', 'true'));
+    </script>
+  </body>
+</html>
