@@ -113,7 +113,7 @@ type Filled<S> = S extends (...args: infer A) => unknown
   : ReactElement;
 
 /** The prop of a slot: none for a `.` or a `:` in its name, which is for a value of the page's own data. */
-type SlotName<K> = K extends 'default' | `${string}${'.' | ':'}${string}`
+type SlotName<K> = K extends 'default' | '*' | `${string}${'.' | ':'}${string}`
   ? never
   : string extends K
     ? never
@@ -126,11 +126,35 @@ type Slots<C, Drawn> = Named<SlotsOf<C>> & {
   [K in Exclude<SlotName<Drawn>, keyof Named<SlotsOf<C>>>]?: ReactElement;
 };
 
-type Children<S> = S extends { default?: infer D }
+/** The names the types give the slots, without an index, which stands for any name. */
+type SlotKeys<S> = keyof {
+  [K in keyof S as string extends K ? never : number extends K ? never : K]: unknown;
+};
+/** Whether the types say which slots there are: they name some, or have none and no index. */
+type SaysSlots<S> = [SlotKeys<S>] extends [never]
+  ? unknown extends S
+    ? false
+    : string extends keyof S
+      ? false
+      : true
+  : true;
+/**
+ * The children are the slot `default`: where the types or the code name it, and where the code may
+ * draw any slot and the types do not say which.
+ */
+type Children<S, Drawn> = 'default' extends SlotKeys<S> | Drawn
   ? {
-      children?: ReactNode | Extract<Filled<NonNullable<D>>, (...args: never) => unknown>;
+      children?:
+        | ReactNode
+        | (S extends { default?: infer D }
+            ? Extract<Filled<NonNullable<D>>, (...args: never) => unknown>
+            : never);
     }
-  : { children?: ReactNode };
+  : '*' extends Drawn
+    ? SaysSlots<S> extends true
+      ? unknown
+      : { children?: ReactNode }
+    : unknown;
 
 /**
  * The values the event `E` hands over, by the function `F` that sends it: called with an event's name
@@ -167,25 +191,25 @@ type Events<P, Emitted extends string, Emit> = {
 type Own<C, Drawn, Emitted extends string> = Given<PropsOf<C>, keyof Slots<C, Drawn>> &
   Events<Given<PropsOf<C>, never>, Emitted, EmitOf<C>> &
   Omit<Slots<C, Drawn>, keyof Given<PropsOf<C>, never>> &
-  Children<SlotsOf<C>> &
+  Children<SlotsOf<C>, Drawn> &
   RefAttributes<Instance<C>> & { className?: string; style?: CSSProperties };
 
 /** React's names of a field's state: a Vue component takes one only when it declares it. */
 type FieldState = 'checked' | 'defaultChecked' | 'defaultValue' | 'onChange' | 'value';
 
-export type OnReact<C, Drawn = never, Emitted extends string = never> = FunctionComponent<
+export type OnReact<C, Drawn = '*', Emitted extends string = never> = FunctionComponent<
   Own<C, Drawn, Emitted> &
     Omit<
       AllHTMLAttributes<HTMLElement>,
-      keyof Own<C, Drawn, Emitted> | Exclude<FieldState, keyof PropsOf<C>>
+      keyof Own<C, Drawn, Emitted> | Exclude<FieldState, keyof PropsOf<C>> | 'children'
     >
 >;
 
 /**
- * `Drawn` names the slots the component's code draws and `Emitted` the events it declares, as Vue
- * has them.
+ * `Drawn` names the slots the component's code draws, `*` when it may draw any, and `Emitted` the
+ * events it declares, as Vue has them.
  */
-export declare function onReact<C, Drawn extends string = never, Emitted extends string = never>(
+export declare function onReact<C, Drawn extends string = '*', Emitted extends string = never>(
   component: C,
 ): OnReact<C, Drawn, Emitted>;
 

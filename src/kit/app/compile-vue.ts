@@ -353,7 +353,7 @@ export async function compileVueKit(
 
   const { name, version } = pkg.source;
   const uses = projectAppUses(deps.projectFiles(project), project, name);
-  const own = vueFiles(pkg.source, pkg.facts, uses);
+  const own = vueFiles(pkg.source, pkg.facts, uses, pkg.words);
   const offered = offeredBy(own, pkg.facts);
   const all = [...offered.keys()].map((one) => ({ name: one }));
   if (names !== undefined) assertNames(all, id, names);

@@ -39,6 +39,7 @@ test('each component has a file that makes a React component of the export', () 
       ],
     }),
     [],
+    {},
   );
 
   assert.deepEqual(
@@ -58,7 +59,7 @@ test('each component has a file that makes a React component of the export', () 
       "import { onReact } from 'kitvas-vue';",
       "import './app';",
       '',
-      'export const AcmeTile = onReact(Own);',
+      'export const AcmeTile = onReact<typeof Own, never, never>(Own);',
       '',
     ].join('\n'),
   );
@@ -75,8 +76,29 @@ test('each component has a file that makes a React component of the export', () 
 test('a component whose code draws named slots hands their names to its type', () => {
   const tile = component('AcmeTile', 'acme-widgets', 'AcmeTile', ['menu', 'add-icon']);
   assert.match(
-    textOf(vueFiles(SOURCE, facts({ components: [tile] }), []), 'components/AcmeTile.tsx') ?? '',
+    textOf(vueFiles(SOURCE, facts({ components: [tile] }), [], {}), 'components/AcmeTile.tsx') ??
+      '',
     /^export const AcmeTile = onReact<typeof Own, 'menu' \| 'add-icon', never>\(Own\);$/m,
+  );
+});
+
+test('content the words of the package name is the slot `default`, once', () => {
+  const named = ['default', 'menu'].map((slot) =>
+    component('AcmeTile', 'acme-widgets', 'AcmeTile', [slot]),
+  );
+  const words = { AcmeTile: { description: '', props: { children: 'What a tile holds.' } } };
+  assert.deepEqual(
+    named.map((tile) =>
+      /onReact<typeof Own, (.*), never>/
+        .exec(
+          textOf(
+            vueFiles(SOURCE, facts({ components: [tile] }), [], words),
+            'components/AcmeTile.tsx',
+          ) ?? '',
+        )
+        ?.at(1),
+    ),
+    ["'default'", "'menu' | 'default'"],
   );
 });
 
@@ -84,7 +106,7 @@ test('a component that declares events hands their names to its type after its s
   const events = ['update:open', 'hide'];
   const tile = { ...component('AcmeTile', 'acme-widgets', 'AcmeTile', ['menu']), events };
   const badge = { ...component('AcmeBadge', 'acme-widgets'), events };
-  const files = vueFiles(SOURCE, facts({ components: [tile, badge] }), []);
+  const files = vueFiles(SOURCE, facts({ components: [tile, badge] }), [], {});
   assert.match(
     textOf(files, 'components/AcmeTile.tsx') ?? '',
     /^export const AcmeTile = onReact<typeof Own, 'menu', 'update:open' \| 'hide'>\(Own\);$/m,
@@ -97,7 +119,7 @@ test('a component that declares events hands their names to its type after its s
 
 test('with no plugin the application file holds only its first line', () => {
   assert.equal(
-    textOf(vueFiles(SOURCE, facts({}), []), 'components/app.ts'),
+    textOf(vueFiles(SOURCE, facts({}), [], {}), 'components/app.ts'),
     '// Compiled from acme-widgets 2.1.0: what an application gives the package.\nexport {};\n',
   );
 });
@@ -110,7 +132,7 @@ test('the application uses each plugin, a maker called, each default export unde
   ];
 
   assert.equal(
-    textOf(vueFiles(SOURCE, facts({ plugins }), []), 'components/app.ts'),
+    textOf(vueFiles(SOURCE, facts({ plugins }), [], {}), 'components/app.ts'),
     [
       '// Compiled from acme-widgets 2.1.0: what an application gives the package.',
       "import { createAcme } from 'acme-widgets';",
@@ -136,7 +158,7 @@ test("the project's own uses replace every plugin, each import once", () => {
   const plugins = [{ exported: 'default', from: 'acme-widgets/toasts', make: false }];
 
   assert.equal(
-    textOf(vueFiles(SOURCE, facts({ plugins }), uses), 'components/app.ts'),
+    textOf(vueFiles(SOURCE, facts({ plugins }), uses, {}), 'components/app.ts'),
     [
       '// Compiled from acme-widgets 2.1.0: what an application gives the package.',
       own,

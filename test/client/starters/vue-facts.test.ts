@@ -194,8 +194,8 @@ test('props are every declared one, and defaults the plain values', () => {
 /** A function whose text is `text`, as a bundler left it. */
 const coded = (text: string) => Object.assign(() => null, { toString: () => text });
 
-test('slots are those the code draws by a name written out, each once, in its bases too', () => {
-  const [card, row, tag] = read({
+test('slots are those the code draws by a name written out, each once, in its bases too, and `*` where it hands them on', () => {
+  const [card, row, tag, wrap, field, list, held, item] = read({
     TinyCard: {
       extends: { render: coded('h("p", this.$slots.base())') },
       mixins: [{ setup: coded('() => slots?.mixed?.()') }],
@@ -215,19 +215,28 @@ test('slots are those the code draws by a name written out, each once, in its ba
       ),
     },
     TinyTag: Object.assign(coded('(props, { slots }) => slots.mark()'), { props: [] }),
+    TinyWrap: { setup: coded('(p, { attrs, slots }) => () => h(Inner, attrs, slots)') },
+    TinyField: { setup: coded('(p) => { const slots = useSlots(); return () => h("input") }') },
+    // What it holds is for the parent that reads it.
+    TinyList: { render: coded('function render() { return null; }') },
+    TinyHeld: { setup: coded('function setup(p, ctx) { return own._setup(p, ctx); }') },
+    TinyItem: { name: 'TinyItem', props: { label: String } },
   }).components;
 
   assert.deepEqual(card?.slots.toSorted(), [
     'add-icon',
     'base',
+    'default',
     'foot',
     'head',
     'icon',
     'menu',
     'mixed',
   ]);
-  assert.deepEqual(row?.slots, []);
+  assert.deepEqual(row?.slots, ['*']);
   assert.deepEqual(tag?.slots, ['mark']);
+  assert.deepEqual([wrap?.slots, field?.slots, list?.slots], [['*'], [], ['default']]);
+  assert.deepEqual([held?.slots, item?.slots], [['*'], ['default']]);
 });
 
 test('events are every declared one, a list or an object of them, in its bases too', () => {

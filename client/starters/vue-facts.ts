@@ -93,23 +93,45 @@ const READ_SLOT = /(?<!\w)slots\??\.(?<name>[A-Za-z]\w*)/g;
 /** `slots["name"]`. */
 const KEYED_SLOT = /(?<!\w)slots(?:\?\.)?\[\s*(["'`])(?<name>[A-Za-z][\w-]*)\1\s*\]/g;
 
-/** The text of the code that draws a component, its bases' first. */
-function codeOf(value: unknown): string {
+/** `{ slots }` in what a function is called with or in `const { slots } = …`, and `slots = …`. */
+const DECLARED_SLOTS =
+  /\{[^{}()]*(?<!\w)slots\s*(?:,[^{}()]*)?\}\s*(?:=(?!=)|\)\s*(?:=>|\{))|(?<![\w.$])slots\s*=(?!=)/g;
+/** A render that draws nothing, whatever it holds. */
+const DRAWS_NOTHING = /^[^{]*\{\s*return null;?\s*\}$/;
+
+/** A function `(props, context)` that hands its context, the slots in it, on whole. */
+const HANDS_CONTEXT =
+  /^[^(]*\([^,(){}]+,\s*(?<context>[\w$]+)\s*\)[\s\S]*(?<![\w.$]|\}\s*=\s*)\k<context>(?![\w$]|\s*[.:=[])/;
+
+/** The text of each function that draws a component, its bases' first. */
+function codeOf(value: unknown): string[] {
   const component = fieldsOf(value);
-  if (component === undefined) return '';
+  if (component === undefined) return [];
   return [
-    ...[component.extends, ...mixinsOf(component)].map(codeOf),
-    ...[value, component.setup, component.render].filter((one) => typeof one === 'function'),
-  ].join('\n');
+    ...[component.extends, ...mixinsOf(component)].flatMap(codeOf),
+    ...[value, component.setup, component.render]
+      .filter((one) => typeof one === 'function')
+      .map(String),
+  ];
 }
 
-/** The slots a component's code draws by a name written out, each once, without `default`. */
+/**
+ * The slots a component's code draws by a name written out, each once, and `*` where it hands its
+ * slots on or reads one by a name it works out: any may be drawn. What a component holds that draws
+ * nothing itself is for the parent that reads it.
+ */
 function slotsOf(value: object): string[] {
-  const code = codeOf(value);
-  const names = [RENDERED_SLOT, READ_SLOT, KEYED_SLOT].flatMap((form) =>
-    Array.from(code.matchAll(form), (match) => match.groups?.name ?? ''),
-  );
-  return [...new Set(names)].filter((name) => name !== 'default');
+  const functions = codeOf(value);
+  let code = functions.join('\n');
+  const names = new Set<string>();
+  for (const form of [RENDERED_SLOT, READ_SLOT, KEYED_SLOT]) {
+    for (const match of code.matchAll(form)) names.add(match.groups?.name ?? '');
+    code = code.replaceAll(form, '');
+  }
+  const handsOn = /(?<!\w)slots\b/.test(code.replaceAll(DECLARED_SLOTS, ''));
+  if (handsOn || functions.some((one) => HANDS_CONTEXT.test(one))) names.add('*');
+  if (functions.every((one) => DRAWS_NOTHING.test(one))) names.add('default');
+  return [...names];
 }
 
 const isBoolean = (type: unknown): boolean =>

@@ -11,7 +11,7 @@ export type VueFacts = {
     props: string[];
     /** The defaults that are plain values. */
     defaults: Record<string, string | number | boolean>;
-    /** The slots its code draws by a name written out, its `extends` and `mixins` counted, without `default`. */
+    /** The slots its code draws by a name written out, its `extends` and `mixins` counted; `*` when it may draw any. */
     slots: string[];
     /** Every event it declares (`emits`), its `extends` and `mixins` counted, as declared. */
     events: string[];

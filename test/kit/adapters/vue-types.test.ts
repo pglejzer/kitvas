@@ -52,6 +52,26 @@ const project = tempProject(['vue'], {
     'export const Frame = (props: RefAttributes<HTMLDialogElement>) => null;',
     '',
   ].join('\n'),
+  'kit/Holds.tsx': [
+    "import { onReact } from 'kitvas-vue';",
+    "import type { DefineComponent } from 'vue';",
+    '',
+    'type Plain = DefineComponent<{ at?: number }>;',
+    'declare const Bar: Plain & { new (): { $slots: { start(): unknown } } };',
+    'declare const Box: Plain & { new (): { $slots: { default(): unknown } } };',
+    'declare const Input: { new (): { $props: { at?: number }; $slots: object } };',
+    'declare const Bare: Plain;',
+    // Its types name what it draws, or say nothing of it.
+    "export const NamedBar = onReact<typeof Bar, 'start' | '*'>(Bar);",
+    'export const NamedBox = onReact<typeof Box, never>(Box);',
+    "export const NoneInput = onReact<typeof Input, '*'>(Input);",
+    "export const CodeBar = onReact<typeof Bar, 'start' | 'default'>(Bar);",
+    "export const CodeBare = onReact<typeof Bare, 'default'>(Bare);",
+    'export const CodeNone = onReact<typeof Bare, never>(Bare);',
+    "export const HandsOn = onReact<typeof Bare, '*'>(Bare);",
+    'export const Unread = onReact(Bare);',
+    '',
+  ].join('\n'),
   'kit/Panel.tsx': [
     "import { onReact } from 'kitvas-vue';",
     "import type { Component, DefineComponent } from 'vue';",
@@ -211,6 +231,18 @@ test('a prop of words that a slot shares its name with takes both, and a slot on
   const shelf = typesOf('Shelf');
   assert.equal(shelf.get('heading')?.node, true);
   assert.equal(shelf.get('menu')?.element, true);
+});
+
+test('a component takes children where its types or its code draw them, or neither can say', async () => {
+  const read = createTypeReader({ roots: [PLUGIN_ROOT] })(project, undefined, project);
+  const { exports } = await read({ kind: 'repo', modules: ['kit/Holds.tsx'] });
+  assert.deepEqual(
+    exports
+      .filter((entry) => entry.signatures.at(-1)?.some((prop) => prop.name === 'children'))
+      .map((entry) => entry.name)
+      .sort(),
+    ['CodeBar', 'CodeBare', 'HandsOn', 'NamedBox', 'Unread'],
+  );
 });
 
 test('an event only the code declares is an optional callback under its React name', async () => {

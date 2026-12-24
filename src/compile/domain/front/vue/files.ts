@@ -1,6 +1,7 @@
 // The files of a Vue kit: one for each component, and the plugins an application gives the package.
 
 import type { VueFacts } from './facts.ts';
+import type { VueWords } from './words.ts';
 
 /** A call `app.use(...)` of the project's own code: its imports and constants as `ProviderCall` has them, and the text between the brackets. */
 export type AppUse = { imports: string[]; consts: string[]; given: string };
@@ -59,24 +60,26 @@ export function vueFiles(
   source: Source,
   facts: VueFacts,
   uses: AppUse[],
+  words: VueWords,
 ): { path: string; text: string }[] {
   const files = new Map<string, string>();
   for (const component of facts.components) {
     const name = kitName(component.name);
     const path = `components/${name}.tsx`;
     if (files.has(path)) continue;
-    // The types of a package may name fewer slots than its code draws, and fewer events.
-    const [slots, events] = [component.slots, component.events].map(
-      (names) => names.map((one) => `'${one}'`).join(' | ') || 'never',
+    // The types of a package may name fewer slots than its code draws or its documentation tells
+    // of, and fewer events.
+    const content = words[name]?.props.children === undefined ? [] : ['default'];
+    const [slots, events] = [new Set([...component.slots, ...content]), component.events].map(
+      (names) => Array.from(names, (one) => `'${one}'`).join(' | ') || 'never',
     );
-    const named = component.slots.length + component.events.length > 0;
     const lines = [
       `// Compiled from \`${component.name}\` of ${source.name} ${source.version}.`,
       importOf(component, 'Own'),
       "import { onReact } from 'kitvas-vue';",
       "import './app';",
       '',
-      `export const ${name} = onReact${named ? `<typeof Own, ${slots}, ${events}>` : ''}(Own);`,
+      `export const ${name} = onReact<typeof Own, ${slots}, ${events}>(Own);`,
       '',
     ];
     files.set(path, lines.join('\n'));
