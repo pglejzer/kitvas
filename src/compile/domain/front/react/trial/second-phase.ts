@@ -83,7 +83,10 @@ export function fullerForms(
   chain: DescribedComponent[],
 ): Variant[] {
   const examples = [...(c.full === null ? [] : [c.full]), withFlags(c, alone)];
-  const samples = [withRequiredSamples(c, alone), withSamples(c, alone)];
+  // Words first: a string is a source only where its words draw nothing.
+  const worded = { ...c, props: c.props.filter((p) => p.type !== 'string') };
+  const samples = [worded, c].map((one) => withRequiredSamples(one, alone));
+  samples.push(withSamples(c, alone));
   return [
     ...examples.flatMap((example) => [{ example, chain: [] }, wrapped(chain, example)]),
     ...samples.flatMap((example) => [
