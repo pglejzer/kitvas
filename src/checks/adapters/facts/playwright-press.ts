@@ -167,10 +167,11 @@ export function listPress(cap: number): Listed[] {
   return ordered.map((one, at) => ({ kind: one.kind, at }));
 }
 
-/** Runs in the page: the control at this place in the list, undefined when it is gone. */
+/** Runs in the page: the control at this place in the list, unless a use took or disabled it. */
 export function pressTarget(at: number): Element | undefined {
   const element = (window as unknown as PressWindow).__KITVAS_PRESS__?.targets[at]?.element;
-  return element?.isConnected === true ? element : undefined;
+  if (!element?.isConnected || element.matches(':disabled, [aria-disabled="true"]')) return;
+  return element;
 }
 
 /** Runs in the page: a list is kept, so the page is still the one the controls were listed on. */

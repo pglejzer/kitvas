@@ -130,6 +130,15 @@ test('a control of the current page is not used; its neighbours are', {
   );
 });
 
+test('a control the use before it disabled is not used', { timeout: TEST_MS }, async (t) => {
+  const reads = await withFixture('press-nav.html', readsOf);
+  if (reads === undefined) return t.skip(NO_BROWSER);
+  assert.deepEqual(
+    reads.filter(({ name }) => name.endsWith('page')).map(({ name, effect }) => [name, effect]),
+    [['Last page', 'page']],
+  );
+});
+
 test('a button that scrolls to a section is not dead when the one before it scrolled to the same place', {
   timeout: TEST_MS,
 }, async (t) => {
