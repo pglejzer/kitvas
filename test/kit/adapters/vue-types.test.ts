@@ -73,6 +73,45 @@ const project = tempProject(['vue'], {
     "export const Shelf = onReact<typeof Bare, 'heading' | 'menu'>(Bare);",
     '',
   ].join('\n'),
+  'kit/Drawer.tsx': [
+    "import { onReact } from 'kitvas-vue';",
+    "import type { DefineComponent } from 'vue';",
+    '',
+    'declare const Own: DefineComponent<{',
+    '  visible?: boolean;',
+    '  modelValue?: string | null;',
+    '  onPick?: (at: number) => void;',
+    '}>;',
+    'export const Drawer = onReact<',
+    '  typeof Own,',
+    '  never,',
+    "  'update:visible' | 'update:modelValue' | 'update:page' | 'hide' | 'row-click' | 'pick'",
+    '>(Own);',
+    '',
+  ].join('\n'),
+  'use/src/tsx/index.tsx': [
+    "import { useState } from 'react';",
+    "import { Drawer } from '@kit';",
+    '',
+    'export function Page() {',
+    '  const [open, setOpen] = useState(false);',
+    "  const [name, setName] = useState('');",
+    '  return (',
+    '    <Drawer',
+    '      visible={open}',
+    '      onUpdateVisible={setOpen}',
+    '      modelValue={name}',
+    '      onUpdateModelValue={setName}',
+    '      onUpdatePage={(page) => setName(String(page))}',
+    '      onHide={() => setOpen(false)}',
+    '      onRowClick={(event: MouseEvent) => setName(event.type)}',
+    '      onPick={(at) => setName(at.toFixed())}',
+    '    />',
+    '  );',
+    '}',
+    'export const wrong = <Drawer onUpdateVisible={(value: string) => value} />;',
+    '',
+  ].join('\n'),
   'work/src/tsx/index.tsx': [
     "import { Plate } from '@kit';",
     '',
@@ -134,6 +173,36 @@ test('a prop of words that a slot shares its name with takes both, and a slot on
   const shelf = typesOf('Shelf');
   assert.equal(shelf.get('heading')?.node, true);
   assert.equal(shelf.get('menu')?.element, true);
+});
+
+test('an event only the code declares is an optional callback under its React name', async () => {
+  const read = createTypeReader({ roots: [PLUGIN_ROOT] })(project, undefined, project);
+  const { exports } = await read({ kind: 'repo', modules: ['kit/Drawer.tsx'] });
+  const props = exports[0]?.signatures.at(-1)?.filter((prop) => !prop.fromReact) ?? [];
+  assert.deepEqual(
+    props
+      .filter((prop) => prop.name.startsWith('on'))
+      .map(({ name, optional, type }) => [name, optional, type.kinds])
+      .sort(),
+    ['onHide', 'onPick', 'onRowClick', 'onUpdateModelValue', 'onUpdatePage', 'onUpdateVisible'].map(
+      (name) => [name, true, ['callable']],
+    ),
+  );
+  assert.deepEqual(props.find((prop) => prop.name === 'visible')?.type.kinds, ['boolean']);
+});
+
+test('a handler of such an event takes a setter, a typed parameter or none, and `update:x` the type of `x`', async () => {
+  const workingDir = join(project, 'use');
+  const messages = await createTscChecker({ roots: [PLUGIN_ROOT] }).check({
+    workingDir,
+    entry: join(workingDir, 'src', 'tsx', 'index.tsx'),
+    kitEntry: join(project, 'kit', 'Drawer.tsx'),
+    project,
+  });
+  assert.deepEqual(
+    messages.map((message) => [message.file, message.line]),
+    [['src/tsx/index.tsx', 20]],
+  );
 });
 
 test("a component's own method that shows it is read from what its ref is given: `show` before `toggle`, with an event or nothing; one that takes something else and an element's own are not", async () => {

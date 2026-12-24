@@ -122,7 +122,26 @@ type Children<S> = S extends { default?: infer D }
     }
   : { children?: ReactNode };
 
-type Own<C, Drawn> = Given<PropsOf<C>, keyof Slots<C, Drawn>> &
+/**
+ * The handler of an event whose values no type tells: written as a method, it takes one whose
+ * parameters a person typed, and a parameter without a type is `unknown`.
+ */
+type Handler = { handle(...args: unknown[]): void }['handle'];
+/**
+ * The events of `Emitted` that no prop of `P` (the props, under React's names) is the listener of.
+ * `update:x` hands the new value of the prop `x`: the type leaves out its empty values, so that the
+ * setter of a plain state takes it.
+ */
+type Events<P, Emitted extends string> = {
+  [E in Emitted as Exclude<`on${Capitalize<Name<E>>}`, keyof P>]?: E extends `update:${infer X}`
+    ? Name<X> extends infer K extends keyof P
+      ? (value: NonNullable<P[K]>) => void
+      : Handler
+    : Handler;
+};
+
+type Own<C, Drawn, Emitted extends string> = Given<PropsOf<C>, keyof Slots<C, Drawn>> &
+  Events<Given<PropsOf<C>, never>, Emitted> &
   Omit<Slots<C, Drawn>, keyof Given<PropsOf<C>, never>> &
   Children<SlotsOf<C>> &
   RefAttributes<Instance<C>> & { className?: string; style?: CSSProperties };
@@ -130,16 +149,21 @@ type Own<C, Drawn> = Given<PropsOf<C>, keyof Slots<C, Drawn>> &
 /** React's names of a field's state: a Vue component takes one only when it declares it. */
 type FieldState = 'checked' | 'defaultChecked' | 'defaultValue' | 'onChange' | 'value';
 
-export type OnReact<C, Drawn = never> = FunctionComponent<
-  Own<C, Drawn> &
+export type OnReact<C, Drawn = never, Emitted extends string = never> = FunctionComponent<
+  Own<C, Drawn, Emitted> &
     Omit<
       AllHTMLAttributes<HTMLElement>,
-      keyof Own<C, Drawn> | Exclude<FieldState, keyof PropsOf<C>>
+      keyof Own<C, Drawn, Emitted> | Exclude<FieldState, keyof PropsOf<C>>
     >
 >;
 
-/** `Drawn` names the slots the component's code draws, as Vue has them. */
-export declare function onReact<C, Drawn extends string = never>(component: C): OnReact<C, Drawn>;
+/**
+ * `Drawn` names the slots the component's code draws and `Emitted` the events it declares, as Vue
+ * has them.
+ */
+export declare function onReact<C, Drawn extends string = never, Emitted extends string = never>(
+  component: C,
+): OnReact<C, Drawn, Emitted>;
 
 /** The application of the page: what a package's own application is given. */
 export declare const app: { use(plugin: unknown, ...options: unknown[]): unknown };

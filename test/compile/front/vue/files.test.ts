@@ -13,6 +13,7 @@ const component = (name: string, from: string, exported = name, slots: string[] 
   props: [],
   defaults: {},
   slots,
+  events: [] as string[],
 });
 
 const facts = (part: Partial<VueFacts>): VueFacts => ({
@@ -75,7 +76,22 @@ test('a component whose code draws named slots hands their names to its type', (
   const tile = component('AcmeTile', 'acme-widgets', 'AcmeTile', ['menu', 'add-icon']);
   assert.match(
     textOf(vueFiles(SOURCE, facts({ components: [tile] }), []), 'components/AcmeTile.tsx') ?? '',
-    /^export const AcmeTile = onReact<typeof Own, 'menu' \| 'add-icon'>\(Own\);$/m,
+    /^export const AcmeTile = onReact<typeof Own, 'menu' \| 'add-icon', never>\(Own\);$/m,
+  );
+});
+
+test('a component that declares events hands their names to its type after its slots', () => {
+  const events = ['update:open', 'hide'];
+  const tile = { ...component('AcmeTile', 'acme-widgets', 'AcmeTile', ['menu']), events };
+  const badge = { ...component('AcmeBadge', 'acme-widgets'), events };
+  const files = vueFiles(SOURCE, facts({ components: [tile, badge] }), []);
+  assert.match(
+    textOf(files, 'components/AcmeTile.tsx') ?? '',
+    /^export const AcmeTile = onReact<typeof Own, 'menu', 'update:open' \| 'hide'>\(Own\);$/m,
+  );
+  assert.match(
+    textOf(files, 'components/AcmeBadge.tsx') ?? '',
+    /^export const AcmeBadge = onReact<typeof Own, never, 'update:open' \| 'hide'>\(Own\);$/m,
   );
 });
 

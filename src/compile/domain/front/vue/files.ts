@@ -65,15 +65,18 @@ export function vueFiles(
     const name = kitName(component.name);
     const path = `components/${name}.tsx`;
     if (files.has(path)) continue;
-    // The types of a package may name fewer slots than its code draws.
-    const slots = component.slots.map((slot) => `'${slot}'`).join(' | ');
+    // The types of a package may name fewer slots than its code draws, and fewer events.
+    const [slots, events] = [component.slots, component.events].map(
+      (names) => names.map((one) => `'${one}'`).join(' | ') || 'never',
+    );
+    const named = component.slots.length + component.events.length > 0;
     const lines = [
       `// Compiled from \`${component.name}\` of ${source.name} ${source.version}.`,
       importOf(component, 'Own'),
       "import { onReact } from 'kitvas-vue';",
       "import './app';",
       '',
-      `export const ${name} = onReact${slots && `<typeof Own, ${slots}>`}(Own);`,
+      `export const ${name} = onReact${named ? `<typeof Own, ${slots}, ${events}>` : ''}(Own);`,
       '',
     ];
     files.set(path, lines.join('\n'));

@@ -35,6 +35,7 @@ const ANSWER = {
       props: ['tone'],
       defaults: { tone: 'quiet' },
       slots: ['menu'],
+      events: ['hide'],
     },
   ],
   plugins: [{ from: 'tiny', exported: 'createTiny', make: true }],

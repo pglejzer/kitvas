@@ -230,6 +230,23 @@ test('slots are those the code draws by a name written out, each once, in its ba
   assert.deepEqual(tag?.slots, ['mark']);
 });
 
+test('events are every declared one, a list or an object of them, in its bases too', () => {
+  const [card, row, tag] = read({
+    TinyCard: {
+      extends: { emits: ['hide'] },
+      mixins: [{ emits: { 'row-click': null } }],
+      emits: { 'update:open': (open: unknown) => typeof open === 'boolean', hide: null },
+      setup,
+    },
+    TinyRow: { setup },
+    TinyTag: Object.assign(() => null, { props: [], emits: ['pick'] }),
+  }).components;
+
+  assert.deepEqual(card?.events, ['hide', 'row-click', 'update:open']);
+  assert.deepEqual(row?.events, []);
+  assert.deepEqual(tag?.events, ['pick']);
+});
+
 test('a plugin an application must install provides, sets a global property or adds a mixin', () => {
   const found = read({
     provides: plugin((app) => app.provide('key', 1)),

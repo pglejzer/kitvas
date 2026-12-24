@@ -26,6 +26,7 @@ export const factsOf = (
     props: [],
     defaults,
     slots: [],
+    events: [],
   })),
   plugins: [],
   skipped: [{ name: 'Mixin', why: 'no render' }],

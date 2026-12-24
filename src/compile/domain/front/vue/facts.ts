@@ -13,6 +13,8 @@ export type VueFacts = {
     defaults: Record<string, string | number | boolean>;
     /** The slots its code draws by a name written out, its `extends` and `mixins` counted, without `default`. */
     slots: string[];
+    /** Every event it declares (`emits`), its `extends` and `mixins` counted, as declared. */
+    events: string[];
   }[];
   /** What an application must install: an export with `install`, or a function that makes such (`make`), whose install does more than register components and directives. */
   plugins: { from: string; exported: string; make: boolean }[];

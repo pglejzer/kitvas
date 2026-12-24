@@ -69,19 +69,19 @@ function nameOf(exportName: string, value: object): string {
   return typeof own === 'string' ? pascal(own) : '';
 }
 
-/** Every declared prop with its declaration; a later one replaces an earlier one, as in Vue. */
-function declaredOf(value: unknown): Map<string, unknown> {
+/** Every declared prop or event with its declaration; a later one replaces an earlier one, as in Vue. */
+function declaredOf(value: unknown, field: 'props' | 'emits'): Map<string, unknown> {
   const component = fieldsOf(value);
   const declared = new Map<string, unknown>();
   if (component === undefined) return declared;
   for (const base of [component.extends, ...mixinsOf(component)]) {
-    for (const [name, rule] of declaredOf(base)) declared.set(name, rule);
+    for (const [name, rule] of declaredOf(base, field)) declared.set(name, rule);
   }
-  const { props } = component;
-  if (Array.isArray(props)) {
-    for (const name of props) if (typeof name === 'string') declared.set(name, null);
-  } else if (isRecord(props)) {
-    for (const [name, rule] of Object.entries(props)) declared.set(name, rule);
+  const own = component[field];
+  if (Array.isArray(own)) {
+    for (const name of own) if (typeof name === 'string') declared.set(name, null);
+  } else if (isRecord(own)) {
+    for (const [name, rule] of Object.entries(own)) declared.set(name, rule);
   }
   return declared;
 }
@@ -121,7 +121,7 @@ function componentOf(
   exported: string,
   value: object,
 ): VueFacts['components'][number] {
-  const declared = declaredOf(value);
+  const declared = declaredOf(value, 'props');
   const defaults: VueFacts['components'][number]['defaults'] = {};
   for (const [prop, rule] of declared) {
     if (isRecord(rule) && 'default' in rule) {
@@ -140,6 +140,7 @@ function componentOf(
     props: [...declared.keys()],
     defaults,
     slots: slotsOf(value),
+    events: [...declaredOf(value, 'emits').keys()],
   };
 }
 
