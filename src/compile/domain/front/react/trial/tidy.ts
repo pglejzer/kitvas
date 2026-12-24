@@ -29,9 +29,11 @@ function strangersIn(chain: string[], name: string, names: string[]): string[] {
 }
 
 /** How many optional booleans of `c` its first element in `code` writes. */
-const flagsOn = (c: DescribedComponent, code: string): number =>
-  c.props.filter((p) => p.type === 'boolean' && p.required !== true && writes(c, code, p.name))
+function flagsOn(c: DescribedComponent, code: string): number {
+  const tag = tagOf(c.name, code);
+  return c.props.filter((p) => p.type === 'boolean' && p.required !== true && writes(tag, p.name))
     .length;
+}
 
 /** The kept example with each wrapper that has two or more flags on written as described, in each single state. */
 const withOneFlag = (components: DescribedComponent[], kept: Tried): Variant[] =>

@@ -53,17 +53,16 @@ export const withStrings = (c: DescribedComponent, alone: DescribedExample): Des
 /** HTML's global attributes that hide, block or disable whatever carries them. */
 const HIDES = new Set(['hidden', 'inert', 'disabled']);
 
-/** Whether the tag of `c` in `code` writes the attribute `name`. */
-export const writes = (c: DescribedComponent, code: string, name: string): boolean =>
-  new RegExp(` ${name}(?=[\\s>/=])`).test(tagOf(c.name, code));
+/** Whether the opening tag `tag` writes the attribute `name`. */
+export const writes = (tag: string, name: string): boolean =>
+  new RegExp(` ${name}(?=[\\s>/=])`).test(tag);
 
 /** `code` with every optional boolean prop of `c` it does not write on, as its bare name, but those HTML hides with: code may require a prop its type leaves optional. */
-const flagged = (c: DescribedComponent, code: string): string =>
-  withAttrs(
-    c.name,
-    code,
-    attrsOf(optionalOf(c, 'boolean').filter((n) => !HIDES.has(n) && !writes(c, code, n))),
-  );
+function flagged(c: DescribedComponent, code: string): string {
+  const tag = tagOf(c.name, code);
+  const flags = optionalOf(c, 'boolean').filter((n) => !HIDES.has(n) && !writes(tag, n));
+  return withAttrs(c.name, code, attrsOf(flags));
+}
 
 /** `c` with its optional booleans on in its opening. */
 export const withOwnFlags = (c: DescribedComponent): DescribedComponent =>
@@ -100,16 +99,13 @@ function requiredSampled(c: DescribedComponent, code: string, number = 1): strin
 }
 
 /** `requiredSampled` with each optional number `code` does not write `number` too. */
-const sampled = (c: DescribedComponent, code: string, number = 1): string =>
-  withAttrs(
-    c.name,
-    requiredSampled(c, code, number),
-    attrsOf(
-      optionalOf(c, 'number')
-        .filter((name) => !writes(c, code, name))
-        .map((name) => `${name}={${number}}`),
-    ),
-  );
+function sampled(c: DescribedComponent, code: string, number = 1): string {
+  const tag = tagOf(c.name, code);
+  const numbers = optionalOf(c, 'number')
+    .filter((name) => !writes(tag, name))
+    .map((name) => `${name}={${number}}`);
+  return withAttrs(c.name, requiredSampled(c, code, number), attrsOf(numbers));
+}
 
 /** `alone` with the samples of what it requires: its optional numbers may belong to another shape of its props. */
 export const withRequiredSamples = (
@@ -140,7 +136,7 @@ function zeroed(c: DescribedComponent, code: string): string {
   const added: string[] = [];
   for (const p of c.props) {
     if (p.type !== 'number') continue;
-    if (writes(c, out, p.name)) {
+    if (writes(tagOf(c.name, out), p.name)) {
       out = out.replace(new RegExp(` ${p.name}=\\{\\d+\\}`), () => ` ${p.name}={0}`);
     } else if (p.required !== true) {
       added.push(`${p.name}={0}`);
@@ -176,9 +172,10 @@ function requiredColoured(c: DescribedComponent, code: string): string {
  */
 function coloured(c: DescribedComponent, code: string): string {
   const out = requiredColoured(c, code);
+  const tag = tagOf(c.name, out);
   const defaults = c.pairs.flatMap((pair) => {
     const p = c.props.find((q) => q.name === pair.default);
-    return p !== undefined && (p.type === 'string' || p.type === 'union') && !writes(c, out, p.name)
+    return p !== undefined && (p.type === 'string' || p.type === 'union') && !writes(tag, p.name)
       ? [` ${p.name}="${COLOR_SAMPLE}"`]
       : [];
   });
@@ -274,9 +271,10 @@ export function withOneMore(c: DescribedComponent, alone: DescribedExample): Des
 function listsOf(c: DescribedComponent, code: string): string[] {
   const { fullOpening } = c;
   if (fullOpening === null) return [];
+  const tag = tagOf(c.name, code);
   return c.props
     .filter(({ name }) => !c.pairs.some((pair) => pair.value === name || pair.default === name))
-    .filter(({ name }) => fullOpening.includes(` ${name}={[`) && !writes(c, code, name))
+    .filter(({ name }) => fullOpening.includes(` ${name}={[`) && !writes(tag, name))
     .map(({ name }) => ` ${name}={${braceValue(fullOpening, name).expr}}`);
 }
 
@@ -426,17 +424,15 @@ function initialOf(c: DescribedComponent, p: DescribedProp): string | null {
  * required `value` gets), a `value` that is no state of `c` the same text, and a controlled boolean
  * with no default prop on. Other booleans stay off: one may keep the component closed.
  */
-export const withDefaults = (c: DescribedComponent, code: string): string =>
-  withAttrs(
-    c.name,
-    code,
-    c.props
-      .filter((p) => p.required !== true && !writes(c, code, p.name))
-      .map((p) => initialOf(c, p))
-      .filter((attr) => attr !== null)
-      .map((attr) => ` ${attr}`)
-      .join(''),
-  );
+export function withDefaults(c: DescribedComponent, code: string): string {
+  const tag = tagOf(c.name, code);
+  const initial = c.props
+    .filter((p) => p.required !== true && !writes(tag, p.name))
+    .map((p) => initialOf(c, p))
+    .filter((attr) => attr !== null)
+    .map((attr) => ` ${attr}`);
+  return withAttrs(c.name, code, initial.join(''));
+}
 
 /** `example` opened: the initial state of each of `members` written on it. */
 export const opened = (

@@ -35,8 +35,15 @@ import {
 import { settled } from './verdicts.ts';
 
 /** The first of each distinct chain. */
-const firstOfChains = (tried: Tried[]): Tried[] =>
-  tried.filter((t, i) => tried.findIndex((o) => o.chain.join() === t.chain.join()) === i);
+function firstOfChains(tried: Tried[]): Tried[] {
+  const seen = new Set<string>();
+  return tried.filter(({ chain }) => {
+    const key = chain.join();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 
 /** The last samples of `alone`, each alone and in the name chain: numbers 0, then its samples where no wrapper has a flag on, then those with a colour for each string. */
 function sampledForms(
