@@ -1,6 +1,6 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-24):** 0 open · 23 fixed in code, to confirm in the lab · 0 fixed, not committed · 357 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-24):** 0 open · 20 fixed in code, to confirm in the lab · 0 fixed, not committed · 360 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
@@ -23,14 +23,6 @@ Each entry is fixed in code with a named test and waits only for its case to be 
 - **Fix:** R-COMPOSE-45 (`reference/compose.md:52`) now allows `id`, `aria-*` and `title` on a kit component to name it or tie its label, says the check catches one that drops them, and forbids a wrapper group only to carry a name.
 - **Closed:** by the rule text (no code); `test/guards/rules-budget.test.ts` passes.
 - Confirm: the next compose in kit `mui` or `shadcn-ui`; makers name controls on the component, with no wrapper group.
-
-### KB-333 · Putting a draft into a project was sometimes done by hand, without the hand-off skill
-
-- **Seen:** 2026-12-10, eval `handoff/code-app-b` ("Put the draft "shop" into this project as a page at /shop…", a small Flask project): in 2 of 4 runs no skill was loaded; the model read `.kitvas/drafts/shop` and wrote the template, the route and the styles itself, with no brief, no fitter and no record. Of the runs with the skill, one ran `python3 -c ast.parse` although the person skipped the scripts and said "app.py still parses", one left out the words "not compared", two left out the stack.
-- **Cause:** the hand-off skill's description named the task but not its size, so a small page read as too small for a skill. `skills/handoff/code.md` C6 said nothing about a stand-in for skipped scripts; C8 asked for "not compared" only when no address was given, and put the stack last in a long sentence.
-- **Fix:** the description adds "even one small page or template, never by copying the draft's files by hand". C6: scripts the person skipped get no stand-in (no parse, lint or build of your own) and no claim that the result parses or builds. C8: the report opens with a line naming the stack, and says "not compared" in those words.
-- **Closed:** by the eval, red first: the skill was loaded in 2 of 4 runs before, in 12 of 12 after (two probes of 6, traces read). The case passed in 7 of 12; of the rest, three answers stated every point and failed on judge votes, two left out the stack line.
-- **Confirm:** the next eval run of `handoff/code-app-b`.
 
 ### KB-330 · A code hand-off could not take away the files its result made unneeded
 
@@ -213,18 +205,6 @@ Each entry is fixed in code with a named test and waits only for its case to be 
   - `test/edit/structure/apply-wrap.test.ts`: "replaces an element in an expression too, and is a conflict on another hash".
 - **Seen live (2026-12-08)** on a copy of the lab draft: a bare press on the Drafts row carried the row's layout with its icon (and the icon's import), its count and its label; the selected label carried alone; Put back gave the page's files back byte for byte each time; the message list's avatar still carries. The carry sweep: 82 elements, 56 out (5 more than before, the helper roots that were refused `scope`), 0 failed.
 - **Confirm:** in the lab, in the email client draft: drag a folder row out of the page, with nothing selected; select a row's label and drag it out; Put back each; drag a row up and down inside the list, which still reorders it.
-
-### KB-059 · No rule notices sixty menu buttons all named "Options"
-
-- **Seen:** in `healthcare-management-carbon` v1 (2026-11-30): sixty menu buttons all read as "Options", and a `Button` inside a notification that takes no interactive child blanked the page.
-- **Fix:** part a (plan 36, 2026-12-01): the rule `ux/same-name` reports buttons in one table or list that share one name, as one finding with the name and the count (`src/checks/domain/rules/ux-actions.ts`). Tests: "same-name: sixty buttons named Options in a list are one finding with the name and the count" and its four neighbours (`test/checks/rules/ux-same-name.test.ts`). Parts b and c (2026-12-09): rule L20a of `reference/learn.md` asks the learner for the notes, and now has an eval case, `evals/learn/prop-notes` (graders `button-event`, `name-prop`, `throws-child`, `default-clash`).
-- **Confirm:** the owner runs `bash evals/run.sh --cases learn/prop-notes --ablation none`.
-
-### KB-061 · A form that the browser refuses to send passes every check
-
-- **Seen:** in `healthcare-management-carbon` v1 (2026-11-30): a date field kept a default `pattern` that clashed with `dateFormat`, so Register did nothing but show the browser's bubble, and no check saw it.
-- **Fix:** part a (plan 36, 2026-12-01): a forms pass fills each form with answers that fit its fields and asks the browser; a field it refuses is `ux/form-refused` (`src/checks/adapters/facts/playwright-forms.ts`, `src/checks/domain/rules/ux-uses.ts`). Tests: "a field whose pattern refuses the format its placeholder shows is refused; a matching one is not" and its three neighbours (`test/checks/adapters/facts/playwright-forms.test.ts`); "form-refused: a field the browser refuses is a fix with its constraint, in a kit component too" and "form-refused: a form the browser takes gives nothing" (`test/checks/rules/ux-uses.test.ts`). Part b (2026-12-09): rule L20a (a default that clashes with a sibling prop) has the eval case `evals/learn/prop-notes`.
-- **Confirm:** the owner runs `bash evals/run.sh --cases learn/prop-notes --ablation none`.
 
 ### KB-069 · A `code` kit's original cannot hold a state that only a DOM property sets
 

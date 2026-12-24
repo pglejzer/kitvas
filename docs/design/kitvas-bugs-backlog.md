@@ -1,6 +1,6 @@
 # kitvas bugs: the backlog in 13 groups
 
-Date: 2026-12-02, rows added up to 2026-12-17. Covers the 23 findings of `kitvas-bugs.md` that are not yet fixed and confirmed (count of 2026-12-24): 0 open, and 23 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 15 of them are in the groups below; `KB-296`, `KB-305`, `KB-309`, `KB-310`, `KB-328`, `KB-329`, `KB-330` and `KB-333` have no row yet. Group 00 holds the 3 known from before.
+Date: 2026-12-02, rows added up to 2026-12-17. Covers the 20 findings of `kitvas-bugs.md` that are not yet fixed and confirmed (count of 2026-12-24): 0 open, and 20 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 13 of them are in the groups below; `KB-296`, `KB-305`, `KB-309`, `KB-310`, `KB-328`, `KB-329` and `KB-330` have no row yet. Group 00 holds the 3 known from before.
 
 Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: what was seen, where, the cause, the code and the wanted fix. A finding that is fixed, committed and confirmed is removed from both files (git keeps it; the 200 removed on 2026-12-06 are in `602158b:docs/design/kitvas-bugs.md`, the 12 removed after `0f83428` in `0f83428:docs/design/kitvas-bugs.md`, the 43 removed after `20647ef` in `20647ef:docs/design/kitvas-bugs.md`, the 101 removed after `31074491` in `31074491:docs/design/kitvas-bugs.md`). This file adds what that list lacks: the groups, which findings share a cause, what kind each one is, what depends on what, and what must be true before a group is called done.
 
@@ -173,11 +173,6 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 
 **Scope:** what `check` never sees.
 
-| Id | Finding | Kind | Notes |
-| --- | --- | --- | --- |
-| KB-059 | No rule notices sixty menu buttons all named "Options" | limitation · to confirm | all parts fixed; parts b, c have the eval case `learn/prop-notes`, the owner runs it |
-| KB-061 | A form the browser refuses to send passes every check | limitation · to confirm | part b has the eval case `learn/prop-notes`, the owner runs it; part a fixed in code, not seen in the lab |
-
 **Acceptance.**
 - What a "visit" is, which controls open one and how many are followed is one design. Each new pass has a cap, and the report says what the cap left out.
 - Each new rule has a fixture built from the draft the defect was seen in, and fires on it.
@@ -251,16 +246,10 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 5. The reassessment after the compiler is done, and its outcome is written into each entry.
 6. `CHANGELOG.md` holds each fix under [Unreleased]; the version and the commit wait for the owner's word.
 
-## Families: one symptom or one acceptance rule, different causes
-
-- **A learner's note is missing:** `KB-059b`, `KB-059c`, `KB-061b`.
-
 ## Findings with parts
 
 | Finding | Parts |
 | --- | --- |
-| KB-059 | a: a rule for many controls with one name. b: a note on a name prop that is not the obvious one. c: a note on a component that throws on an interactive child. |
-| KB-061 | a: a pass that fills and sends each form. b: a note on a default that clashes with a sibling prop. |
 | KB-069 | a: a state only a DOM property sets. b: the states a framework sets at run time. |
 
 ## Reassess after the compiler
