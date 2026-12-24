@@ -11,10 +11,13 @@ import { recordOf } from './compile-described.ts';
 import { declaredPackages } from './detect.ts';
 import { fontFiles, packagesOf, styleFiles } from './new-base.ts';
 
+/** The weight a browser gives headings and `strong`: a draft has them where no example does. */
+const BOLD = 700;
+
 /**
  * `runtime` of kit.json with the one sheet that draws the most of the icons `pages` lack, and the
- * sheets of the fonts they lack, imported after its own, and their packages; as it was when the
- * project has none.
+ * sheets of the fonts they lack, bold among them, imported after its own, and their packages; as it
+ * was when the project has none.
  */
 export function withLackingSheets(
   files: ProjectSetup,
@@ -32,7 +35,7 @@ export function withLackingSheets(
   const faces = fontFiles(files, [...fonts.keys()]);
   const found = [
     ...(icons === undefined ? [] : [icons]),
-    ...[...fonts].flatMap(([family, weights]) => fontSheets([family], weights, faces)),
+    ...[...fonts].flatMap(([family, weights]) => fontSheets([family], [...weights, BOLD], faces)),
   ];
   if (found.length === 0) return runtime;
   const styles = recordOf(runtime.styles);

@@ -42,6 +42,7 @@ function projectOf(): string {
     [`node_modules/${FONTS}/400.css`]: face(400),
     [`node_modules/${FONTS}/500.css`]: face(500),
     [`node_modules/${FONTS}/700.css`]: face(700),
+    [`node_modules/${FONTS}/900.css`]: face(900),
   };
   for (const [path, text] of Object.entries(files)) {
     writeText(join(project, ...path.split('/')), text);
@@ -56,7 +57,8 @@ type Runtime = {
 const runtimeOf = (project: string): Runtime =>
   (JSON.parse(kitText(project, 'kit.json')) as { runtime: Runtime }).runtime;
 
-const SHEETS = [`${ICONS}/css/glyphs.css`, `${FONTS}/400.css`, `${FONTS}/500.css`];
+/** Bold too, which no page has: a browser draws a heading in it. */
+const SHEETS = [`${ICONS}/css/glyphs.css`, ...[400, 500, 700].map((one) => `${FONTS}/${one}.css`)];
 const OWN_PACKAGES = [
   { name: PACKAGE_NAME, version: '1.0.0' },
   { name: 'react', version: '19.3.1' },
