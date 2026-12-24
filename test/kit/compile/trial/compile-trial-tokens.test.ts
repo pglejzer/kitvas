@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { createProjectFiles } from '../../../../src/kit/adapters/project-files.ts';
 import { trialKit } from '../../../../src/kit/app/compile-trial.ts';
 import type { ThemeProperty } from '../../../../src/kit/index.ts';
 import { compileDeps, fakeCompiler, KIT_ID, kitDir, kitText, writeKitFile } from '../fixtures.ts';
@@ -142,7 +143,7 @@ test('a kit with tokens of its own, pages with no theme and a compile with names
   const part = npmProject([CARD]);
   const { kits, kitWriter } = compileDeps(part, fakeCompiler());
   const named = { taking: new Set(['Card']), held: new Map<string, unknown>() };
-  const deps = { kits, kitWriter, draw: themed };
+  const deps = { kits, kitWriter, draw: themed, projectFiles: createProjectFiles };
   assert.equal((await trialKit(deps, part, KIT_ID, describedOf([CARD]), named)).tokens, 0);
   assert.equal(kitText(part, 'json/tokens.json'), '{}\n');
 });

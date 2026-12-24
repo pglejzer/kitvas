@@ -120,6 +120,7 @@ export async function drawExamples(
             deprecations: [],
             root: [],
             paints: [],
+            lacking: { classes: [], fonts: [] },
           };
         }
         const act = acts?.get(key);
@@ -134,8 +135,9 @@ export async function drawExamples(
           ...(act === undefined ? {} : { act }),
         };
         const warm = await inspect({ ...look, warm: name });
-        // A draw of every example also reads what the page's root holds and the colours it paints:
-        // the package's theme, or what tells it among the package's exports.
+        // A draw of every example also reads what the page's root holds and the colours it paints
+        // (the package's theme, or what tells it among the package's exports), and the icons and
+        // fonts it lacks.
         const report =
           warm.example === 'failed' || (keys !== undefined && lacks(warm, key))
             ? warm
@@ -179,6 +181,7 @@ export async function drawExamples(
           deprecations,
           root: report.root,
           paints: report.paints,
+          lacking: report.lacking,
         };
       });
     },

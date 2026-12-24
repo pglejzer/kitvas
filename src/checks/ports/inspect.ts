@@ -1,7 +1,7 @@
 // A look at one example page of a kit's catalog (`BrowserSession.inspect`) and what it reports.
 
 import type { Act } from '../../compile/index.ts';
-import type { SwapRole, ThemeProperty } from '../../kit/index.ts';
+import type { Lacking, SwapRole, ThemeProperty } from '../../kit/index.ts';
 import type { StyleCounts } from '../domain/scan/style-counts.ts';
 
 /** A colour the page should paint no more in its role; what stands in `except` (a selector) may. */
@@ -45,7 +45,10 @@ export type Inspect = {
   matches?: readonly string[];
   /** Given, an empty list too: `InspectReport.stays` for these colours, `images` and `lowContrast`. */
   painted?: readonly PaintedColor[];
-  /** Read what tells the page's theme: `InspectReport.root` and `InspectReport.paints`. */
+  /**
+   * Read what tells the page's theme, `InspectReport.root` and `InspectReport.paints`, and what the
+   * page lacks, `InspectReport.lacking`.
+   */
   root?: true;
 };
 
@@ -184,4 +187,6 @@ export type InspectReport = {
    * and with the body that have a box, as the browser writes them; else empty.
    */
   paints: string[];
+  /** With `Inspect.root`, what the page has no style and no font for; else empty lists. */
+  lacking: Lacking;
 };

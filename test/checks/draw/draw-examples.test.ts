@@ -137,6 +137,7 @@ test('each page is read as a drawing: errors, failed requests, shown, tags by na
       deprecations: [],
       root: [],
       paints: [],
+      lacking: { classes: [], fonts: [] },
     },
     {
       key: 'Icon.1',
@@ -165,6 +166,7 @@ test('each page is read as a drawing: errors, failed requests, shown, tags by na
       deprecations: [],
       root: [],
       paints: [],
+      lacking: { classes: [], fonts: [] },
     },
   ]);
   assert.deepEqual([browser.opened, browser.closed], [1, 1]);
@@ -324,17 +326,18 @@ test("every page is opened with the class probe on every kit name's mark of its 
   );
 });
 
-test('a draw of every example reads what the root of each fresh page holds and what it paints; a draw of some keys does not ask', async () => {
+test('a draw of every example reads what the root of each fresh page holds, what it paints and what it lacks; a draw of some keys does not ask', async () => {
   const root = [{ name: '--acme-ink', value: '#111111' }];
   const paints = ['rgb(17, 17, 17)'];
-  const browser = fakeBrowser({ '?example=Button.1': { root, paints } });
+  const lacking = { classes: ['glyph-check'], fonts: [{ family: 'Acme Sans', weights: [400] }] };
+  const browser = fakeBrowser({ '?example=Button.1': { root, paints, lacking } });
   const project = tempDir('kitvas-draw-');
   const drawn = await drawOnce(twoExamples(), browser, project, undefined);
   assert.deepEqual(
-    drawn?.map((one) => [one.root, one.paints]),
+    drawn?.map((one) => [one.root, one.paints, one.lacking]),
     [
-      [root, paints],
-      [[], []],
+      [root, paints, lacking],
+      [[], [], { classes: [], fonts: [] }],
     ],
   );
   await drawOnce(twoExamples(), browser, project, ['Icon.1']);
@@ -401,6 +404,7 @@ test('a clean page is clean; only the keys asked for are opened', async () => {
       deprecations: [],
       root: [],
       paints: [],
+      lacking: { classes: [], fonts: [] },
     },
   ]);
   // Shown on the page kept loaded, so drawn again on a fresh one.
@@ -550,6 +554,7 @@ test('an example the catalog left out because it does not parse is not shown, it
       deprecations: [],
       root: [],
       paints: [],
+      lacking: { classes: [], fonts: [] },
     },
   ]);
   assert.deepEqual(browser.asked, []);

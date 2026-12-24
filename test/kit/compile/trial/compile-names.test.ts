@@ -74,7 +74,8 @@ async function compileNames(
   );
   assert.ok(compiled !== undefined);
   const { report, described: read, named } = compiled;
-  const trial = await trialKit({ ...deps, draw }, project, KIT_ID, read, named);
+  const trying = { ...deps, draw, projectFiles: createProjectFiles };
+  const trial = await trialKit(trying, project, KIT_ID, read, named);
   return { report, trial, written };
 }
 

@@ -94,19 +94,35 @@ export function exportedBase(
   return { files, cssVars: undefined, count };
 }
 
-/**
- * The style files, by import path, of each package the project depends on whose name holds the
- * name of one of `families` (`Open Sans` as `open-sans`).
- */
-function fontFiles(files: ProjectSetup, families: string[]): StyleFile[] {
-  const names = families.map((family) => family.toLowerCase().replace(/\s+/g, '-'));
-  return declaredPackages(files)
-    .filter((name) => names.some((one) => name.includes(one)))
+/** The style files of the installed packages `names`, by import path, that an import can name. */
+export const styleFiles = (files: ProjectSetup, names: string[]): StyleFile[] =>
+  names
     .flatMap((name) =>
       files.packageStyles(name).map(({ path, text }) => ({ path: `${name}/${path}`, text })),
     )
     .filter(({ path }) => isPackageSpecifier(path));
+
+/**
+ * The style files of each package the project depends on whose name holds the name of one of
+ * `families` (`Open Sans` as `open-sans`).
+ */
+export function fontFiles(files: ProjectSetup, families: string[]): StyleFile[] {
+  const names = families.map((family) => family.toLowerCase().replace(/\s+/g, '-'));
+  return styleFiles(
+    files,
+    declaredPackages(files).filter((name) => names.some((one) => name.includes(one))),
+  );
 }
+
+/** The packages the sheets `imports` come from, each once with its installed version. */
+export const packagesOf = (
+  files: ProjectSetup,
+  imports: string[],
+): { name: string; version: string }[] =>
+  [...new Set(imports.map(packageOf))].flatMap((name) => {
+    const version = files.packageVersion(name);
+    return version === undefined ? [] : [{ name, version }];
+  });
 
 /**
  * The base of the installed package `pkg`: its first theme sheet by path (a `.css` file whose every
@@ -121,16 +137,12 @@ export function packageBase(files: ProjectSetup, pkg: string, kitFolder: string)
     const base = themeBase(properties);
     const { families, weights } = base.fonts;
     const fonts = fontSheets(families, weights, fontFiles(files, families));
-    const packages = [...new Set(fonts.map(packageOf))].flatMap((name) => {
-      const version = files.packageVersion(name);
-      return version === undefined ? [] : [{ name, version }];
-    });
     return {
       report: { theme, tokens: base.count },
       ...baseFiles(base),
       sourceStyles: [theme, ...fonts.map((font) => `node_modules/${font}`), `${kitFolder}/${PAGE}`],
       runtimeStyles: { files: [PAGE], imports: [theme, ...fonts] },
-      packages,
+      packages: packagesOf(files, fonts),
     };
   }
   return {

@@ -6,6 +6,14 @@ import type { Act, Drawing } from '../../compile/index.ts';
 import type { ExportedObject } from '../domain/base/exported-theme.ts';
 import type { ThemeProperty } from '../domain/base/theme-sheet.ts';
 
+/** What a page asks for and has no sheet of. */
+export type Lacking = {
+  /** The classes no style rule names, of the elements that draw nothing: an icon without its sheet. */
+  classes: string[];
+  /** The families the page's text asks for first and no sheet of the page has, with the text's weights. */
+  fonts: { family: string; weights: number[] }[];
+};
+
 export type DrawnExample = Drawing & {
   /** The example key, `<Name>.<n>`. */
   key: string;
@@ -21,6 +29,8 @@ export type DrawnExample = Drawing & {
   root: ThemeProperty[];
   /** The colours the page paints, in a draw of every example: `InspectReport.paints`. */
   paints: string[];
+  /** What the page lacks, in a draw of every example: `InspectReport.lacking`. */
+  lacking: Lacking;
 };
 
 /** One browser kept for a whole trial, so the pages it keeps serve every round. */

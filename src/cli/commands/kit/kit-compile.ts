@@ -82,7 +82,7 @@ async function compiledView(
   }
   // The examples read from the types, tried in the catalog.
   const trial = await trialKit(
-    { kits, kitWriter, draw },
+    { kits, kitWriter, draw, projectFiles },
     ctx.cwd,
     id,
     described.described,

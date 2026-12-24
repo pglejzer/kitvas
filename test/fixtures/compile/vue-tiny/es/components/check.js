@@ -37,6 +37,8 @@ export const TinyCheck = /*@__PURE__*/ defineComponent({
           toDisplayString(__props.modelValue ? 'on' : 'off'),
           1,
         ),
+        // The classes of an icon font the package leaves to the application.
+        createElementVNode('i', { class: 'glyph glyph-mark', 'aria-hidden': 'true' }),
       ])
     );
   },

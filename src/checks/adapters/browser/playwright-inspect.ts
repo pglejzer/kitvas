@@ -14,12 +14,14 @@ import {
 } from '../../../shared/index.ts';
 import { sumCounts } from '../../domain/scan/style-counts.ts';
 import type { Inspect, InspectReport } from '../../ports/browser.ts';
+import { readLackingFonts } from '../facts/playwright-facts-fonts.ts';
 import { readCounts } from '../scan/playwright-counts.ts';
 import { consoleLine } from './console-line.ts';
 import { answerFromDisk, buildOf, onMissing, openPage } from './disk-pages.ts';
 import { drawnFonts } from './font-draws.ts';
 import type { KeptPages } from './kept-pages.ts';
 import { watchBase } from './playwright-base.ts';
+import { readLackingClasses } from './playwright-lacking.ts';
 import { readPainted, readPaints } from './playwright-painted.ts';
 import { readRootProperties, readVars } from './playwright-vars.ts';
 import { prepare } from './prepare.ts';
@@ -278,6 +280,7 @@ type ReadAll = Pick<
   | 'paints'
 > & {
   react: ReactRead;
+  lackingClasses: string[];
   vars: ReturnType<typeof readVars> | null;
 };
 
@@ -348,6 +351,7 @@ export async function inspectPage(
     fonts: {},
     root: [],
     paints: [],
+    lacking: { classes: [], fonts: [] },
   };
   return kept.use(
     // Warm pages and fresh pages of one build never mix.
@@ -426,6 +430,7 @@ export async function inspectPage(
           vars: ${vars.length > 0 ? `(${readVars})(${JSON.stringify(vars)})` : 'null'},
           root: ${input.root ? `(${readRootProperties})()` : '[]'},
           paints: ${input.root ? `(${readPaints})()` : '[]'},
+          lackingClasses: ${input.root ? `(${readLackingClasses})()` : '[]'},
         })`);
         report.example = read.example;
         report.tags = read.tags;
@@ -446,6 +451,8 @@ export async function inspectPage(
         report.lightness = read.lightness;
         report.root = read.root;
         report.paints = read.paints;
+        report.lacking.classes = read.lackingClasses;
+        if (input.root) report.lacking.fonts = await readLackingFonts(page);
         report.classes = read.classes;
         report.matched = read.matched;
         if (counts) report.counts = await readCounts(page, '#root');

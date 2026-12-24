@@ -1,8 +1,9 @@
 // Use case: the trial of `kit compile` for an `npm` or `repo` kit. The examples read from the types
 // are drawn in the kit's catalog round after round, by the compiler's rules (`nextRound`), and
 // kit.json is written with what drew: a page provider when the kit has none, each component's
-// example, the package's theme as tokens when the kit has none, and the page sheet when the page of an
-// example kit.json ends with has no font and the kit no base.
+// example, the icon and font sheets the pages lack and a package of the project has, the package's
+// theme as tokens when the kit has none, and the page sheet when the page of an example kit.json ends
+// with has no font and the kit no base.
 // After a compile with names only what takes part is drawn and written, and no provider is tried and
 // no sheet written.
 
@@ -12,7 +13,6 @@ import {
   boxRound,
   chosenExamples,
   type Described,
-  type DescribedComponent,
   type DescribedExample,
   type DescribedProvider,
   type Drawing,
@@ -40,11 +40,14 @@ import { KitvasError } from '../../shared/index.ts';
 import { pageSheet } from '../domain/base/theme-tokens.ts';
 import { drawnFields } from '../domain/compiled-entry.ts';
 import { exampleKey, parseKit } from '../domain/contract.ts';
+import { deprecatedBy } from '../domain/described/deprecated.ts';
 import type { DrawExamples, DrawnExample } from '../ports/draw.ts';
 import type { KitStore } from '../ports/kit-store.ts';
 import type { KitWriter } from '../ports/kit-writer.ts';
+import type { ProjectSetup } from '../ports/project-files.ts';
 import { lifted, type Named, recordOf } from './compile-described.ts';
 import { syncGeneratedEntry } from './generated.ts';
+import { withLackingSheets } from './lacking-sheets.ts';
 import { loadKit } from './load-kit.ts';
 import { type BaseFiles, drawnBase, EMPTY_TOKENS, exportedBase, PAGE } from './new-base.ts';
 
@@ -110,29 +113,6 @@ const drew = (one: Drawing, name: string): boolean => one.shown && one.clean && 
 /** This example's page is shown and keeps no font of its own, which verify's render step fails. */
 const lacksFont = (one: DrawnExample): boolean => one.shown && !one.font;
 
-/** A dotted name as a line of text writes it, whatever quotes or marks stand around it. */
-const NAME = /[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*/g;
-
-/**
- * The names of the components a notice deprecates: a notice names what it deprecates before its
- * first "is deprecated" or "is legacy" (what stands after it is the replacement), so a line whose
- * subject holds the component's import path (`name`, or `name.member`) as a whole name and none of
- * its props is about the component; one that names a prop is about that prop.
- */
-function deprecatedBy(components: DescribedComponent[], lines: string[]): Set<string> {
-  const marked = new Set<string>();
-  for (const line of lines) {
-    const subject = (line.split(/\bis (?:deprecated|legacy)\b/i)[0] ?? '').match(NAME) ?? [];
-    // A name that another one of the subject starts with, after a dot, is that one's owner.
-    const names = new Set(subject.filter((one) => !subject.some((to) => to.startsWith(`${one}.`))));
-    for (const { name, import: from, props } of components) {
-      const path = from.member === undefined ? from.name : `${from.name}.${from.member}`;
-      if (names.has(path) && !props.some((prop) => names.has(prop.name))) marked.add(name);
-    }
-  }
-  return marked;
-}
-
 /** The keys of a round's variants, `<Name>.1…` in order. */
 const keysOf = (round: Map<string, Variant[]>): string[] =>
   [...round].flatMap(([name, variants]) => variants.map((_, index) => exampleKey(name, index)));
@@ -144,7 +124,12 @@ const keysOf = (round: Map<string, Variant[]>): string[] =>
  * did not draw keeps the entry kit.json held before the compile.
  */
 export async function trialKit(
-  deps: { kits: KitStore; kitWriter: KitWriter; draw: DrawExamples },
+  deps: {
+    kits: KitStore;
+    kitWriter: KitWriter;
+    draw: DrawExamples;
+    projectFiles(project: string): ProjectSetup;
+  },
   project: string,
   id: string,
   described: Described,
@@ -155,9 +140,10 @@ export async function trialKit(
   const { components } = described;
   const taking = named?.taking ?? new Set(components.map((one) => one.name));
   const raw = recordOf(files.kitJson);
-  const runtime = recordOf(raw.runtime);
-  const styles = recordOf(runtime.styles);
-  const sheets: unknown[] = Array.isArray(styles.files) ? styles.files : [];
+  /** With the sheets the pages lack, once every example is drawn. */
+  let runtime = recordOf(raw.runtime);
+  const { files: listed } = recordOf(runtime.styles);
+  const sheets: unknown[] = Array.isArray(listed) ? listed : [];
   const own: unknown[] = Array.isArray(runtime.providers) ? runtime.providers : [];
   const entries: unknown[] = Array.isArray(raw.components) ? raw.components : [];
   const helpers: unknown[] = Array.isArray(raw.helpers) ? raw.helpers : [];
@@ -187,7 +173,11 @@ export async function trialKit(
     const next = {
       ...raw,
       ...(offered.length === 0 ? {} : { helpers: [...helpers, ...offered] }),
-      runtime: { ...runtime, providers, styles: { ...styles, files: styleFiles } },
+      runtime: {
+        ...runtime,
+        providers,
+        styles: { ...recordOf(runtime.styles), files: styleFiles },
+      },
       ...(cssVars === undefined ? {} : { tokens: { ...recordOf(raw.tokens), cssVars } }),
       components: entries.map((one) => {
         const name = String(recordOf(one).name);
@@ -320,6 +310,14 @@ export async function trialKit(
       }
     }
     const providers = kept === undefined ? own : [kept];
+    if (named === undefined) {
+      const disk = deps.projectFiles(files.project ?? project);
+      runtime = withLackingSheets(
+        disk,
+        runtime,
+        drawn.map((one) => one.lacking),
+      );
+    }
 
     // The families: each round draws only the variants it tries.
     const trial: Trial = new Map();

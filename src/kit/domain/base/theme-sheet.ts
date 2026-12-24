@@ -7,8 +7,9 @@
  */
 export type ThemeProperty = { name: string; value: string; channels?: true };
 
-const COMMENT = /\/\*[\s\S]*?\*\//g;
-const RULE = /([^{}]*)\{([^{}]*)\}/g;
+export const COMMENT = /\/\*[\s\S]*?\*\//g;
+/** A rule with no block inside it: its selectors and its body. */
+export const RULE = /([^{}]*)\{([^{}]*)\}/g;
 /** `:host` is the root of a shadow tree: a sheet written for both names it beside the page's root. */
 const ROOTS = new Set(['html', ':root', 'body', ':host']);
 const PROPERTY = /^--[A-Za-z0-9_-]+$/;

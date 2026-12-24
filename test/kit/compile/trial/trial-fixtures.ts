@@ -8,6 +8,7 @@ import type {
   DescribedComponent,
   DescribedProvider,
 } from '../../../../src/compile/index.ts';
+import { createProjectFiles } from '../../../../src/kit/adapters/project-files.ts';
 import { trialKit } from '../../../../src/kit/app/compile-trial.ts';
 import type { ExportedObject } from '../../../../src/kit/domain/base/exported-theme.ts';
 import { describedEntry } from '../../../../src/kit/domain/described/entry.ts';
@@ -199,6 +200,7 @@ export function drawing(
             deprecations: [],
             root: [],
             paints: [],
+            lacking: { classes: [], fonts: [] },
             ...given,
           };
         });
@@ -217,5 +219,6 @@ export function drawing(
 
 export const trial = (project: string, described: Described, draw: DrawExamples) => {
   const { kits, kitWriter } = compileDeps(project, fakeCompiler());
-  return trialKit({ kits, kitWriter, draw }, project, KIT_ID, described);
+  const deps = { kits, kitWriter, draw, projectFiles: createProjectFiles };
+  return trialKit(deps, project, KIT_ID, described);
 };

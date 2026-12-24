@@ -75,7 +75,12 @@ test('a Vue package becomes a kit whose examples look as the package draws them'
     const kit = JSON.parse(readFileSync(join(kitDir, 'kit.json'), 'utf8')) as {
       components: { name: string; examples?: unknown[] }[];
       helpers: { name: string; kind: string; import: { from: string } }[];
+      source: { styles: string[] };
     };
+    assert.ok(
+      kit.source.styles.includes('node_modules/@tiny/glyphs/css/glyphs.css'),
+      "the originals' page has the sheet of the project's that draws the check's icon",
+    );
     assert.deepEqual(
       kit.helpers.map((helper) => [helper.name, helper.kind, helper.import.from]),
       [
