@@ -29,7 +29,8 @@ export function isDisclosure(node: FactNode): boolean {
   return node.tag === 'summary';
 }
 
-const SCROLLS = new Set(['auto', 'scroll']);
+/** The `overflow` values that give an element its own scroll. */
+export const SCROLLS: ReadonlySet<string> = new Set(['auto', 'scroll']);
 
 /**
  * The node's box lies partly outside an ancestor that scrolls (`overflow` auto or scroll) on that

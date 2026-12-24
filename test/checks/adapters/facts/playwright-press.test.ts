@@ -208,6 +208,28 @@ test('text a use moved out of a clipping box overlaps nothing', { timeout: TEST_
   assert.deepEqual(reads.find((read) => read.name === 'Move slide')?.overlapping, []);
 });
 
+test('text that scrolling alone moved apart, or that a closed details no longer draws, is no new overlap', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const reads = await withFixture('press-layers.html', readsOf);
+  if (reads === undefined) return t.skip(NO_BROWSER);
+  // At 390 x 844, in page px. The first use closes the details, so all below it moves up by 20.
+  // - `Shipping` closes the details: its text is drawn no more and keeps a box at 60..80, where the
+  //   paragraph after the details now stands.
+  // - `Save for later` (984..1014) scrolls the page to 170: the link of the sticky bar (170..210)
+  //   stands over the paragraph at 180..200.
+  // - `Pick one`, the last in a list 100 high, scrolls that list by 230: the rows scrolled out of its
+  //   view keep boxes over the text above the list and over the button above that.
+  assert.deepEqual(
+    reads.map((read) => [read.name, read.effect, read.overlapping]),
+    [
+      ['Shipping', 'own', []],
+      ['Save for later', 'own', []],
+      ['Pick one', 'own', []],
+    ],
+  );
+});
+
 test('a dialog marked by its role is closed before the next use, so a later menu is not covered', {
   timeout: TEST_MS,
 }, async (t) => {

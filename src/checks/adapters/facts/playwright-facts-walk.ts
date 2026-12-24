@@ -29,8 +29,7 @@ export type PageTools = {
   /** What is painted behind the element: its own and its ancestors' backgrounds over white. */
   ground(element: Element): Colour;
   /**
-   * Visually hidden: a box of 1 px or less, clipped to nothing, inside something that hides, off
-   * the page, or wholly outside an ancestor that cuts its overflow.
+   * Visually hidden: not drawn, 1 px or less, clipped away, off the page or cut by an ancestor.
    */
   hidden(element: Element): boolean;
   /** Page coordinates at scroll 0. */
@@ -250,6 +249,7 @@ export function walkNodes(options: { cap: number; root: FactsRoot }): Walked {
     style: CSSStyleDeclaration,
     seen: Seen,
   ): boolean =>
+    !element.checkVisibility() ||
     rect.width <= 1 ||
     rect.height <= 1 ||
     clippedAway(style, rect.width, rect.height) ||

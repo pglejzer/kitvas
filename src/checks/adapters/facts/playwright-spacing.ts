@@ -10,7 +10,10 @@ import type { FactsWindow } from './playwright-facts-walk.ts';
 export const SLACK = 1;
 
 export type SpacingInput = {
-  /** Text blocks with their parent node: only blocks of one parent are compared for overlap. */
+  /**
+   * Text blocks: only blocks with one `parent` are compared for overlap. It is the parent node, or
+   * in the `press` pass the layer the block scrolls with.
+   */
   blocks: { node: number; parent: number }[];
   slack: number;
 };
@@ -24,7 +27,7 @@ export function textBlocks(facts: PageFacts): SpacingInput['blocks'] {
 }
 
 /**
- * Runs in the page: text blocks whose text is cut off, and pairs of text blocks of one parent that
+ * Runs in the page: text blocks whose text is cut off, and pairs of text blocks of one `parent` that
  * overlap. Cut off: some of its text lies past the padding box of the block, or of an ancestor,
  * that cuts its overflow (hidden or clip) on that axis; or its text runs out of its own box on an
  * axis it does not cut. The block is named, never the box that cuts it. A text block's extent is

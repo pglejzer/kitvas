@@ -299,6 +299,24 @@ test('an item the page shows once an opener is used, such as a link in a closed 
   );
 });
 
+// The walk marks what a closed details holds as hidden, and `reveal` opens only so many openers.
+const hiddenAnswerIn = (tag: string) =>
+  at(390, [
+    node({ tag }),
+    node({ parent: 0, hidden: true }),
+    node({ tag: 'p', parent: 1, hidden: true, text: text('Yes, it is free') }),
+  ]);
+
+test('a hidden item inside a details is on the page: the person opens it', () => {
+  const found = protectedFindings([item('faq', 'text', 'it is free')], [hiddenAnswerIn('details')]);
+  assert.deepEqual(found, []);
+});
+
+test('twin: a hidden item outside any details is missing', () => {
+  const found = protectedFindings([item('faq', 'text', 'it is free')], [hiddenAnswerIn('div')]);
+  assert.equal(found.length, 1);
+});
+
 test('twin: an item neither on the page nor behind an opener is missing', () => {
   const closed = visit(
     page([textNode('kitvas')], { viewport: [390, 800], revealed: ['Features'] }),

@@ -4,6 +4,7 @@
 import type { RawFinding } from '../findings/finding.ts';
 import { guidelineFor } from '../guidelines/index.ts';
 import type { FactNode } from '../page/facts.ts';
+import { ancestorsOf } from '../rules/geometry.ts';
 import { ruleFinding, type VisitInput } from '../rules/types.ts';
 import type { Problems, ProtectedItem } from './before.ts';
 import { normalise, priceValue } from './inventory.ts';
@@ -32,8 +33,9 @@ function numbersIn(text: string): number[] {
 }
 
 /**
- * `all`: every node, as `FactNode.parent` indexes them; `nodes`: those not hidden. `revealed`: what
- * the page shows once an opener is used (a link in a closed menu), as a person finds it there.
+ * `all`: every node, as `FactNode.parent` indexes them; `nodes`: those not hidden, and those inside
+ * a details, which a person opens. `revealed`: what the page shows once an opener is used (a link in
+ * a closed menu), as a person finds it there.
  */
 type Haystack = {
   all: FactNode[];
@@ -45,7 +47,9 @@ type Haystack = {
 
 function haystack(visit: VisitInput): Haystack {
   const all = visit.facts.nodes;
-  const nodes = all.filter((node) => !node.hidden);
+  const folded = (index: number): boolean =>
+    ancestorsOf(visit.facts, index).some((at) => all[at]?.tag === 'details');
+  const nodes = all.filter((node, index) => !node.hidden || folded(index));
   const texts = nodes.flatMap((node) => (node.text ? [normalise(node.text.whole)] : []));
   const revealed = visit.facts.revealed.map(normalise);
   const actionNames = [

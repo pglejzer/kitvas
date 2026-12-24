@@ -12,14 +12,16 @@
 // behind it takes no input. A use that starts to leave the page ends the pass (`pressLeft`): the
 // visit owns its state, and loading the page again would double its time.
 // After each use that changed something it reads where the text stands (`playwright-spacing.ts`,
-// all text blocks as one group) and keeps the pairs that newly overlap (`overlapping`). Text a use
-// creates has no node, so only text present before the use is measured.
+// the text blocks of one layer as one group) and keeps the pairs that newly overlap (`overlapping`).
+// A layer is what scrolls together: a fixed or sticky element, one with its own scroll, or the page.
+// Text a use creates has no node, so only text shown before the uses is measured.
 // It runs last in a visit: using the controls changes the page for good.
 //
 // The functions passed to `page.evaluate` use nothing from this module: they share state through
 // `window.__KITVAS_PRESS__` and the walk's `window.__KITVAS_TOOLS__`.
 
 import { type PageFacts, PRESS_CONTROL_CAP, type PressRead } from '../../domain/page/facts.ts';
+import { ancestorsOf, SCROLLS } from '../../domain/rules/geometry.ts';
 import { settle } from '../browser/settle.ts';
 import type { FactsWindow } from './playwright-facts-walk.ts';
 import {
@@ -60,7 +62,7 @@ type Listed = { kind: PressRead['kind']; at: number };
 type Seen = { own: boolean; outside: boolean; moved: boolean; address: boolean; scrolled: boolean };
 /**
  * What the pass keeps across uses: the dialogs seen, the control of the use in progress, and where
- * the text stood at the last read (`last`), as the text blocks `input` name, all of one group.
+ * the text stood at the last read (`last`), as the text blocks `input` name, grouped by layer.
  */
 type UseState = {
   dialogs: number;
@@ -429,6 +431,20 @@ async function pressOne(
 }
 
 /**
+ * The layer a node scrolls with: the node itself or its nearest ancestor that is fixed, sticky or
+ * has its own scroll; -1 for the page.
+ */
+function layerOf(facts: PageFacts, index: number): number {
+  const apart = (at: number): boolean => {
+    const style = facts.nodes[at]?.style;
+    if (style === undefined) return false;
+    const pinned = style.position === 'fixed' || style.position === 'sticky';
+    return pinned || SCROLLS.has(style.overflowX) || SCROLLS.has(style.overflowY);
+  };
+  return [index, ...ancestorsOf(facts, index)].find(apart) ?? -1;
+}
+
+/**
  * What using each control did, last in a visit; the page stays as the uses left it. A use that
  * left the page ends the pass, with the control and how many after it were not used.
  */
@@ -438,9 +454,10 @@ export async function pressPass(
 ): Promise<Pick<PageFacts, 'press' | 'pressLeft'>> {
   const press: PressRead[] = [];
   let pressLeft: PageFacts['pressLeft'] = null;
-  // One parent for every block, so text of different parents is compared too.
+  // Reaching a control often scrolls, and text of two layers then moves apart with no use to blame:
+  // a block is compared with the blocks of its own layer, whatever their parent.
   const input: SpacingInput = {
-    blocks: textBlocks(facts).map(({ node }) => ({ node, parent: -1 })),
+    blocks: textBlocks(facts).map(({ node }) => ({ node, parent: layerOf(facts, node) })),
     slack: SLACK,
   };
   const state: UseState = {
