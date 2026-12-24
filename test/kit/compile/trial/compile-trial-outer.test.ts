@@ -10,12 +10,13 @@ import { createProjectFiles } from '../../../../src/kit/adapters/project-files.t
 import { compileDescribedKit } from '../../../../src/kit/app/compile-described.ts';
 import type { DrawExamples, DrawnExample } from '../../../../src/kit/ports/draw.ts';
 import { writeText } from '../../helpers/project-kit.ts';
-import { compileDeps, fakeCompiler, KIT_ID, kitText } from '../fixtures.ts';
+import { compileDeps, fakeCompiler, KIT_ID, kitText, writeKitFile } from '../fixtures.ts';
 import {
   describedOf,
   drawing,
   examplesOf,
   npmProject,
+  PACKAGE_NAME,
   type Page,
   piece,
   trial,
@@ -90,6 +91,29 @@ test('a part that draws in no outer component leaves the kit offering none', asy
   const report = await trial(project, DESCRIBED, drawing(() => NOTHING).draw);
   assert.deepEqual(report.open, ['GaugeTip']);
   assert.deepEqual(written(project).helpers, []);
+});
+
+// Kept before, shown or not: a package may have such a function for each component.
+test('a call tried to show a component is offered only when the kept example makes it', async () => {
+  const notices: DescribedComponent = {
+    ...piece('Notices', 'Notices'),
+    pushes: [{ of: '', path: ['notify'], argument: 'words' }],
+  };
+  const helper = {
+    name: 'notify',
+    import: { from: PACKAGE_NAME, name: 'notify' },
+    kind: 'function',
+    description: 'notify',
+  };
+  const offered = async (shows: boolean): Promise<unknown[]> => {
+    const project = npmProject([notices]);
+    writeKitFile(project, 'kit.json', JSON.stringify({ ...written(project), helpers: [helper] }));
+    const draw = ({ code }: Page) => (shows && code.includes('notify(') ? {} : NOTHING);
+    await trial(project, describedOf([notices]), drawing(draw).draw);
+    return written(project).helpers;
+  };
+  assert.deepEqual(await offered(true), [helper]);
+  assert.deepEqual(await offered(false), []);
 });
 
 test('without a browser kit.json stays as the compile wrote it', async () => {

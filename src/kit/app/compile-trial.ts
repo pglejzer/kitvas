@@ -142,6 +142,10 @@ export async function trialKit(
   const own: unknown[] = Array.isArray(runtime.providers) ? runtime.providers : [];
   const entries: unknown[] = Array.isArray(raw.components) ? raw.components : [];
   const helpers: unknown[] = Array.isArray(raw.helpers) ? raw.helpers : [];
+  /** The package's functions the trial calls to show a component. */
+  const calls = new Set<unknown>(
+    components.flatMap((c) => c.pushes ?? []).flatMap(({ of, path }) => (of === '' ? path[0] : [])),
+  );
 
   /** The components the trial found to fail only while carrying the mark; every write flags them. */
   const unmarked = new Set<string>();
@@ -167,7 +171,6 @@ export async function trialKit(
     ).filter(({ name }) => !helpers.some((one) => recordOf(one).name === name));
     const next = {
       ...raw,
-      ...(offered.length === 0 ? {} : { helpers: [...helpers, ...offered] }),
       runtime: {
         ...runtime,
         providers,
@@ -185,8 +188,15 @@ export async function trialKit(
         return unmarked.has(name) ? { ...typed, unmarked: true } : typed;
       }),
     };
-    parseKit(next, id);
-    const text = `${JSON.stringify(next, null, 2)}\n`;
+    // A call that no example makes showed nothing: it is none of what the kit offers.
+    const made = new Set<unknown>(
+      parseKit(next, id).components.flatMap((c) => c.examples.flatMap((one) => one.imports)),
+    );
+    const kept = helpers.filter((one) => {
+      const { name } = recordOf(one);
+      return !calls.has(name) || made.has(name);
+    });
+    const text = `${JSON.stringify({ ...next, helpers: [...kept, ...offered] }, null, 2)}\n`;
     if (deps.kitWriter.readText(id, 'kit.json') !== text) {
       deps.kitWriter.writeText(id, 'kit.json', text);
     }
