@@ -74,8 +74,9 @@ export function childChains(name: string, names: readonly string[]): string[][] 
 
 /**
  * The parents of `name`, outermost first, after the outermost one's `<R>Provider` when it exists
- * (`name`'s own when it has no parent). A `<P>Root` whose `P` is a kit name stands at `P`'s level:
- * `P`'s chain, without `P`.
+ * (`name`'s own when it has no parent); a `<P>RootProvider` is none: it is given from outside what a
+ * `<P>Root` makes itself, and stands in its place. A `<P>Root` whose `P` is a kit name stands at
+ * `P`'s level: `P`'s chain, without `P`.
  */
 export function nameChain(name: string, names: readonly string[]): string[] {
   const level = levelOf(name, names);
@@ -89,5 +90,7 @@ export function nameChain(name: string, names: readonly string[]): string[] {
     chain.unshift(parent);
   }
   const provider = `${chain[0] ?? name}Provider`;
-  return names.includes(provider) ? [provider, ...chain] : chain;
+  return names.includes(provider) && !provider.endsWith('RootProvider')
+    ? [provider, ...chain]
+    : chain;
 }
