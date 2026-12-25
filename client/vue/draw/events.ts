@@ -6,6 +6,9 @@ import type { Values } from '../instance/instance.ts';
 /** A prop Vue takes for a listener: `on`, then anything but a small letter. */
 export const isListener = (name: string): boolean => /^on[^a-z]/.test(name);
 
+/** An element's own handler, `onclick`: a function is set on it as a property, text as an attribute. */
+export const isHandler = (name: string): boolean => /^on[a-z]/.test(name);
+
 const MODIFIER = /(Once|Passive|Capture)$/;
 const MODIFIER_ALONE = /^on:?(?:Once|Passive|Capture)$/;
 

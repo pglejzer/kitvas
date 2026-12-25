@@ -82,6 +82,18 @@ const Hatch = onReact(Vue.defineComponent({
     return () => isOpen.value ? Vue.h('p', null, 'Up') : null;
   },
 }));
+const Swatch = onReact(Vue.defineComponent({
+  setup() {
+    const isOn = Vue.ref(false);
+    return () => Vue.h('button', {
+      type: 'button',
+      onclick: () => { isOn.value = !isOn.value; },
+      style: isOn.value
+        ? { background: 'red', backgroundClip: 'text', height: '30px' }
+        : { background: 'blue', backgroundClip: 'text', width: '90px !important' },
+    }, 'Paint');
+  },
+}));
 const Pair = Vue.defineComponent({
   props: ['none'],
   render() {
@@ -173,6 +185,7 @@ const CASES: Record<string, string> = {
     path: ['toggle'],
     argument: 'nothing',
   }).code,
+  'a listener in small letters, and a style of a whole and its part': '<Swatch />',
   'closed dialog': `<TinyDialog title="Hello" modelValue={s.open}>Inside</TinyDialog>`,
 };
 
@@ -343,6 +356,24 @@ for (const kind of kinds) {
     await same(caseSelector(kind));
   });
 }
+
+test('drawn as Vue draws it: a style that changes, its part after the whole', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const page = used(t);
+  if (page === undefined) return;
+  const said: string[] = [];
+  page.on('console', (message) => said.push(message.text()));
+  const swatch = caseSelector('a listener in small letters, and a style of a whole and its part');
+  // A real press would scroll the longer page.
+  for (const one of [page, pages.vue]) await one?.dispatchEvent(`${swatch} button`, 'click');
+  assert.equal(
+    await page.$eval(`${swatch} button`, (button) => getComputedStyle(button).backgroundClip),
+    'text',
+  );
+  await same(swatch);
+  assert.deepEqual(said, []);
+});
 
 test('a ref gives the methods that show a component, once', { timeout: TEST_MS }, async (t) => {
   if (used(t) === undefined) return;

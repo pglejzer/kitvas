@@ -7,6 +7,7 @@ import {
   type ReactNode,
   useLayoutEffect,
   useRef,
+  useState,
 } from 'react';
 import {
   Comment,
@@ -175,9 +176,12 @@ export function Host({ vnode, owner, from }: Drawing): ReactNode {
   const tag = isDrawing(written) ? written : written.toLowerCase();
   const attributes = attributesOf(tag, vnode.props as Values | null);
   for (const scope of scopesOn(vnode, from) ?? []) attributes[scope] = '';
+  // `patchFields` writes the later ones.
+  const [firstStyle] = useState(attributes.style);
   // Vue says nothing of children in an element a person edits, where React warns.
   const props = {
     ...attributes,
+    style: firstStyle,
     suppressContentEditableWarning: true,
     ref: box,
   } as DOMAttributes<Element> & ClassAttributes<Element>;

@@ -26,16 +26,23 @@ test('a declaration that says `!important` is set on the element with its priori
   ]);
 });
 
-test('one that the next style has no more is taken off, one React now writes is left', () => {
+test('a later style is written whole, without what it has no more and the `display` it keeps', () => {
   const { el, done } = styled();
-  const before = { style: 'color: red !important; width: 1px !important' };
-  patchFields(el, { style: { color: 'blue' } }, before);
-  assert.deepEqual(done, [['remove', 'width']]);
+  const before = { style: 'color: red !important; width: 1px; display: flex' };
+  const style = { background: 'blue', WebkitBoxOrient: 'vertical', display: 'flex', color: 'red' };
+  patchFields(el, { style }, before);
+  assert.deepEqual(done, [
+    ['remove', 'width'],
+    ['set', 'background', 'blue', ''],
+    ['set', '-webkit-box-orient', 'vertical', ''],
+    ['set', 'color', 'red', ''],
+  ]);
   done.length = 0;
   patchFields(el, {}, before);
   assert.deepEqual(done, [
     ['remove', 'color'],
     ['remove', 'width'],
+    ['remove', 'display'],
   ]);
 });
 

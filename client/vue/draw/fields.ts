@@ -4,6 +4,7 @@
 import { normalizeStyle } from 'vue';
 import type { Values } from '../instance/instance.ts';
 import { hyphenate } from '../instance/props.ts';
+import { isHandler } from './events.ts';
 
 /** Properties no attribute stands for: React is not given them. */
 export const PROPERTY_ONLY = new Set(
@@ -18,7 +19,7 @@ const LIVE = new Set(['autofocus', 'checked', 'selected', 'muted', 'multiple', .
 export const isNoAddress = (name: string, value: unknown): boolean =>
   value === '' && (name === 'src' || name === 'href');
 
-/** A priority, which React's style does not take: `patchFields` writes such a declaration. */
+/** A priority, which React's style does not take: `patchStyle` writes such a declaration. */
 export const IMPORTANT = /\s*!important$/;
 
 /** A `style` as its declarations, a name as it is given and its value as text. */
@@ -32,27 +33,32 @@ export function declarationsOf(style: unknown): [string, string][] {
   );
 }
 
+/** As a sheet names them: `WebkitBoxOrient` is `-webkit-box-orient`. */
 const propertiesOf = (style: unknown): Map<string, string> =>
   new Map(
     declarationsOf(style).map(([name, text]) => [
-      name.startsWith('--') ? name : hyphenate(name),
+      name.startsWith('--') ? name : hyphenate(name).replace(/^(?=(?:webkit|moz|ms|o)-)/, '-'),
       text,
     ]),
   );
 
-function patchPriority(el: Element, now: unknown, before: unknown): void {
+/**
+ * React writes the first style, without what has a priority. Each later one is written whole, as Vue
+ * does: a part (`background-clip`) stands after its whole (`background`), which took it back.
+ */
+function patchStyle(el: Element, now: unknown, before: unknown, isFirst: boolean): void {
   const { style } = el as HTMLElement;
   const next = propertiesOf(now);
-  for (const [name, text] of propertiesOf(before)) {
-    // One still there with no priority is React's to write, and it has.
-    if (IMPORTANT.test(text) && !next.has(name)) style.removeProperty(name);
-  }
+  const last = propertiesOf(before);
+  for (const name of last.keys()) if (!next.has(name)) style.removeProperty(name);
   for (const [name, text] of next) {
-    if (!IMPORTANT.test(text)) continue;
+    const isImportant = IMPORTANT.test(text);
+    // `v-show` may hold `display`.
+    if (isFirst ? !isImportant : name === 'display' && last.get(name) === text) continue;
     style.setProperty(
       name,
       text.replace(IMPORTANT, () => ''),
-      'important',
+      isImportant ? 'important' : '',
     );
   }
 }
@@ -87,10 +93,13 @@ export function patchFields(el: Element, now: Values | null, before: Values | nu
     if (key === 'value' || value === before?.[key]) continue;
     if (key === 'true-value') host._trueValue = value;
     else if (key === 'false-value') host._falseValue = value;
-    else if (key === 'style') patchPriority(el, value, before?.style);
+    else if (key === 'style') patchStyle(el, value, before?.style, before === null);
     else if (key.startsWith('.')) setProperty(host, key.slice(1), value);
     else if (isNoAddress(key, value)) host.setAttribute(key, '');
-    else if (LIVE.has(key) && key in host) {
+    else if (isHandler(key)) {
+      if (typeof value === 'string') host.setAttribute(key, value);
+      else host[key] = value;
+    } else if (LIVE.has(key) && key in host) {
       setProperty(host, key, value);
       // React is not given `selected`, so its attribute is written here.
       if (key === 'selected') host.toggleAttribute(key, Boolean(value) || value === '');
