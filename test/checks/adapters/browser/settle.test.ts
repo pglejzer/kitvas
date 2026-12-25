@@ -139,7 +139,7 @@ test('what a press started by a chain of timers is over once timersOver returns,
   assert.match(body, /fading gone/, body);
 });
 
-test('timersOver does not wait for a timer far away, and leaves a page whose timers never end after a second', async (t) => {
+test('timersOver does not wait for a timer far away, and leaves a page whose timers never end after a second or its frames', async (t) => {
   if (session === undefined) return t.skip(NO_BROWSER);
   const waited = (start: string) =>
     read(
@@ -154,7 +154,28 @@ test('timersOver does not wait for a timer far away, and leaves a page whose tim
     );
   assert.ok(Number(await waited('  setTimeout(() => undefined, 5000);')) < 200);
   const endless = Number(await waited('  const tick = () => setTimeout(tick, 50); tick();'));
-  assert.ok(endless >= 1000 && endless < 1500, `left after ${endless} ms`);
+  assert.ok(endless >= 1000, `left after ${endless} ms`);
+});
+
+// Failed while the wait was a second whatever the page drew in it: a slow computer read the move halfway.
+test('what a page moves over thirty slow frames has arrived once timersOver returns', async (t) => {
+  if (session === undefined) return t.skip(NO_BROWSER);
+  const moved = await read(
+    [
+      '  let moved = 0;',
+      '  const move = () => {',
+      '    const end = performance.now() + 50;',
+      '    while (performance.now() < end);',
+      '    moved += 1;',
+      '    if (moved < 30) requestAnimationFrame(move);',
+      '  };',
+      '  requestAnimationFrame(move);',
+      '  await timersOver(600);',
+    ].join('\n'),
+    true,
+    'moved',
+  );
+  assert.equal(moved, '30');
 });
 
 test('with a longer look ahead, what a page asked for as it opened has come', async (t) => {
@@ -182,6 +203,27 @@ test('a state read after a panel came in: what its animation ends with is waited
       early,
     );
     assert.match(body, /class="in"/, body);
+  }
+});
+
+// Failed while the wait ended as soon as the animation did: its page hears of that at the next frame.
+test('on a busy page too, what an animation ends with is waited for', async (t) => {
+  if (session === undefined) return t.skip(NO_BROWSER);
+  for (const duration of [110, 130, 150]) {
+    const body = await read(
+      [
+        "  const box = document.body.appendChild(document.createElement('div'));",
+        `  const entrance = box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ${duration} });`,
+        '  entrance.onfinish = () => box.classList.add("in");',
+        '  const work = () => {',
+        '    const end = performance.now() + 90;',
+        '    while (performance.now() < end);',
+        '    if (end - from < 1000) setTimeout(work, 1);',
+        '  };',
+        '  work();',
+      ].join('\n'),
+    );
+    assert.match(body, /class="in"/, `${duration} ms: ${body}`);
   }
 });
 

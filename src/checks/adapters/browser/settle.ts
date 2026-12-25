@@ -48,7 +48,8 @@ export async function loadLazy(): Promise<void> {
 
 /**
  * Runs in the page once the pointer came to a control, or focus was given or taken back: until no
- * timer the page set is due within `ahead` ms (300), at most 1 s. What it started comes and ends by
+ * timer the page set is due within `ahead` ms (300), at most 1 s, and on a slow computer as many
+ * frames as a second has: what moves frame by frame needs those. What it started comes and ends by
  * timers (a menu that opens, a ripple that goes out, a field that learns it was left), and a state
  * is read after them. Of a pointer held down, none of the timers `holdTimers` keeps back: the button
  * may repeat what it does. A page that has just come in is given the whole second (`ahead` 1000): it
@@ -61,8 +62,10 @@ export async function timersOver(ahead?: unknown): Promise<void> {
   const waits = (window as unknown as { __KITVAS_WAITS__?: { due(ms: number): boolean } })
     .__KITVAS_WAITS__;
   const until = performance.now() + 1000;
-  while (waits?.due(ms) === true && performance.now() < until)
+  for (let frame = 0; waits?.due(ms) === true; frame += 1) {
+    if (frame >= 60 && performance.now() >= until) return;
     await new Promise((done) => window.requestAnimationFrame(done));
+  }
 }
 
 /**
@@ -80,7 +83,7 @@ export function holdTimers(on: boolean): void {
  * Runs in the page: two frames, so the page has laid out and painted what changed, then until the
  * body has had no change for 50 ms and no animation that ends still runs, at most 500 ms: a
  * framework applies what an event sets over several turns (its checks, its hooks, the timers they
- * start, the end of an entrance). With `early` true, on a page `prepare`
+ * start, the end of an entrance, which the page hears of at the next frame). With `early` true, on a page `prepare`
  * watched, it ends after the two frames when nothing changed since the call, no timer is due within
  * 50 ms and nothing moves: only the look changes there, and what an event starts is not waited for.
  */
@@ -104,18 +107,24 @@ export function settle(early?: unknown): Promise<null> {
           window.clearTimeout(cap);
           done(null);
         };
-        const rest = (): void => {
-          const coming = document.getAnimations().some(({ playState, effect }) => {
+        const coming = (): boolean =>
+          document.getAnimations().some(({ playState, effect }) => {
             const last = effect?.getComputedTiming().endTime;
             return playState === 'running' && typeof last === 'number' && Number.isFinite(last);
           });
-          if (coming) idle = window.setTimeout(rest, 50);
-          else end();
-        };
-        const watch = new MutationObserver(() => {
+        let came = coming();
+        const later = (): void => {
           window.clearTimeout(idle);
           idle = window.setTimeout(rest, 50);
-        });
+        };
+        const rest = (): void => {
+          const ended = came;
+          came = coming();
+          if (came) later();
+          else if (ended) window.requestAnimationFrame(later);
+          else end();
+        };
+        const watch = new MutationObserver(later);
         let idle = window.setTimeout(rest, 50);
         const cap = window.setTimeout(end, 500);
         watch.observe(document.body, {
