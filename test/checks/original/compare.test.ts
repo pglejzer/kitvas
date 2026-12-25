@@ -161,6 +161,13 @@ test('a time of day with seconds is compared by its hours and minutes', () => {
   assert.equal(differ('10:30', '10:31'), 1);
 });
 
+test('a picture a script made is compared as one, whatever address its page gave it', () => {
+  const picture = (src: string) => changed(0, { paints: [{ kind: 'image', src, fit: 'none' }] });
+  const page = 'blob:http://kitvas.localhost/';
+  assert.deepEqual(compareLayers(picture(`${page}76f90053`), picture(`${page}cedd8668`)).diffs, []);
+  assert.equal(compareLayers(picture('a.png'), picture(`${page}cedd8668`)).diffs.length, 1);
+});
+
 test('outlines are compared by place', () => {
   const ring = { place: '/0', element: 'button', value: '2px solid rgb(31, 95, 208), offset 2px' };
   assert.deepEqual(compareOutlines([], [ring]), [

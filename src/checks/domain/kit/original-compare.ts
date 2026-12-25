@@ -33,7 +33,8 @@ const paintText = (node: LayerNode): Part[] =>
           const stops = paint.stops.map((stop) => `${stop.colour} ${stop.at}`).join(', ');
           return `linear(${paint.angle}deg, ${stops})`;
         }
-        return `image(${paint.src} ${paint.fit})`;
+        // The address of a picture a script made is another one on each page.
+        return `image(${paint.src.replace(/^blob:.*/, () => 'blob')} ${paint.fit})`;
       });
 
 const shadowText = (node: LayerNode): Part[] =>
