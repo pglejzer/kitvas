@@ -8,7 +8,16 @@ import {
   useLayoutEffect,
   useRef,
 } from 'react';
-import { type DirectiveHook, isRef, type ObjectDirective, type VNode } from 'vue';
+import {
+  Comment,
+  type DirectiveHook,
+  Fragment,
+  isRef,
+  isVNode,
+  type ObjectDirective,
+  Text,
+  type VNode,
+} from 'vue';
 import type { Instance, Values } from '../instance/instance.ts';
 import { afterDraw } from '../instance/schedule.ts';
 import { attributesOf, isDrawing } from './attributes.ts';
@@ -125,6 +134,17 @@ function updated(el: Element, vnode: VNode, before: VNode, owner: Instance | nul
   });
 }
 
+/** The text a tree of texts and lists shows; undefined where more than text stands in it. */
+function textOf(node: unknown): string | undefined {
+  if (Array.isArray(node)) {
+    const texts = node.map(textOf);
+    return texts.includes(undefined) ? undefined : texts.join('');
+  }
+  if (!isVNode(node)) return node === null || typeof node === 'boolean' ? '' : String(node ?? '');
+  if (node.type === Comment) return '';
+  return node.type === Fragment || node.type === Text ? textOf(node.children) : undefined;
+}
+
 export function Host({ vnode, owner, from }: Drawing): ReactNode {
   const box = useRef<Element>(null);
   const last = useRef<VNode>(null);
@@ -165,5 +185,8 @@ export function Host({ vnode, owner, from }: Drawing): ReactNode {
   if (attributes.dangerouslySetInnerHTML || 'children' in attributes) {
     return createElement(tag, props);
   }
+  // React reads an option's value from its text, and takes no list there.
+  const text = tag === 'option' ? textOf(vnode.children) : undefined;
+  if (text !== undefined) return createElement(tag, props, text);
   return createElement(tag, props, ...drawAll(vnode.children, owner, handedOn(from)));
 }

@@ -71,6 +71,17 @@ test('an element a person edits holds children with no warning, as in Vue', (t) 
   assert.equal(warned.mock.callCount(), 0);
 });
 
+test("an option's text may come from a list: React reads its value from the text", (t) => {
+  const warned = t.mock.method(console, 'error', () => {});
+  const given = h(Fragment, null, ['Room ', [2, null], createCommentVNode('none')]);
+  const option = draw(h('option', null, [given]), null);
+  assert.equal(
+    renderToStaticMarkup(React.createElement('select', { defaultValue: 'Room 2' }, option)),
+    '<select><option selected="">Room 2</option></select>',
+  );
+  assert.equal(warned.mock.callCount(), 0);
+});
+
 test("an HTML element's tag is in lower case, a drawing element keeps its own", (t) => {
   const warned = t.mock.method(console, 'error', () => {});
   assert.equal(html(h('BUTTON', 'Go')), '<button>Go</button>');
