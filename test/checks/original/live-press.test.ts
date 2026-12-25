@@ -194,6 +194,30 @@ test('what code opened above the page stands open, at rest, in a kept state and 
   });
 });
 
+// Failed while the kept picture was read by what it holds, and the one the kit's page made by an
+// address of that page: the same picture differed.
+test('a picture a page made itself is read as one in the markup kept of it', async (t) => {
+  await inSession(t, async (session) => {
+    const page = writePage(
+      join(tempDir('kitvas-press-'), 'picture.html'),
+      '',
+      '<div id="root"><p><button type="button">Go</button></p></div>',
+    );
+    const picture = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>')}`;
+    const html = `<p><button type="button">Go</button><img data-kv-blob src="${picture}"></p>`;
+    const { frames } = await measureOf(session, page, [
+      { state: 'hover', control: 0, html, width: 1280 },
+    ]);
+    const paints = frames
+      .find(({ state }) => state === 'hover')
+      ?.facts.nodes.flatMap((node) => node.paints);
+    assert.deepEqual(
+      paints?.flatMap((paint) => (paint.kind === 'image' ? [paint.src] : [])),
+      ['blob:'],
+    );
+  });
+});
+
 test('a list with nothing chosen shows nothing in a kept state', async (t) => {
   await inSession(t, async (session) => {
     const page = writePage(

@@ -107,7 +107,7 @@ const MISSED: Drawing = {
 };
 
 /** How often at most `partRound` is played: each time a part goes one context deeper. */
-const PART_ROUNDS = 5;
+const PART_ROUNDS = 8;
 
 /** This example's page is shown and keeps no font of its own, which verify's render step fails. */
 const lacksFont = (one: DrawnExample): boolean => one.shown && !one.font;

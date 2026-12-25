@@ -25,8 +25,10 @@ export function keepShown(own: Element, copy: Element): void {
   if (own.matches(':popover-open')) copy.setAttribute(LAYER_MARK, 'popover');
   if (own.matches(':modal')) copy.setAttribute(LAYER_MARK, 'modal');
   try {
-    if (own instanceof HTMLImageElement && own.src.startsWith('blob:'))
+    if (own instanceof HTMLImageElement && own.src.startsWith('blob:')) {
       copy.setAttribute('src', dataOf(own.src));
+      copy.setAttribute('data-kv-blob', '');
+    }
     if (own instanceof HTMLCanvasElement) copy.setAttribute(CANVAS_MARK, own.toDataURL());
   } catch {
     // The browser lets nobody read a canvas that holds a picture of another place, nor an address

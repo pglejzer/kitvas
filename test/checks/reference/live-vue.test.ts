@@ -249,7 +249,7 @@ test('a state tells what code opened above the page', async (t) => {
 test('a picture the page made itself and a list with nothing chosen are kept as they show', async (t) => {
   const one = await exampleOf(t, 'TinyShown');
   if (one === undefined) return;
-  assert.match(one.html, /<img src="data:image\/svg\+xml;base64,PHN2Zy[^"]*">/);
+  assert.match(one.html, /<img src="data:image\/svg\+xml;base64,PHN2Zy[^"]*" data-kv-blob="">/);
   assert.match(one.html, /<select [^>]*data-kv-prop-selected-index="-1">/);
 });
 
