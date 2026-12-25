@@ -200,7 +200,8 @@ export function compiledOf(
     files,
     sheets,
     skipped: extra.skipped ?? [],
-    reference: { technology: 'angular', entries: [PACKAGE] },
+    reference: { technology: 'angular', entries: [PACKAGE], free: [] },
+    styles: [],
   };
 }
 
@@ -344,6 +345,8 @@ export function handIr(): Ir {
     source: { package: PACKAGE, version: VERSION },
     technology: 'angular',
     entries: [PACKAGE],
+    styles: [],
+    free: [],
     components: [
       {
         name: 'Badge',

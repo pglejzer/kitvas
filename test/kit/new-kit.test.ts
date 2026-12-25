@@ -503,6 +503,19 @@ test('kit new writes no base for a package that ships no theme sheet, and says s
   assert.equal(existsSync(join(dir, 'styles', 'page.css')), false);
 });
 
+test('kit new takes the sheet a package names for the whole of itself, before its theme', async () => {
+  const project = tempProject(WITH_THEMES, { [PACKAGE]: { version: VERSION }, ...REACT });
+  const compiled = { ...handCompiled(), styles: [`${PACKAGE}/base.css`] };
+  const sheetFile = (_: string, sheet: string): string => `node_modules/${sheet}`;
+  const compiler = { ...fakeCompiler(compiled), sheetFile };
+  await newCompiledKit(compiledDeps(project, compiler), 'ng', NG);
+  const { source, runtime } = baseKit(project);
+  const both = [`${PKG}/base.css`, `${PKG}/themes/a-light.css`];
+  assert.deepEqual(source.styles.slice(0, 2), both);
+  assert.deepEqual(runtime.styles.imports, both);
+  assert.deepEqual(loadKit(layeredStore(project), 'ng').issues, []);
+});
+
 test('kit compile never writes or changes the base', async () => {
   const project = tempProject(WITH_THEMES, { [PACKAGE]: { version: VERSION }, ...REACT });
   const compiled = handCompiled();

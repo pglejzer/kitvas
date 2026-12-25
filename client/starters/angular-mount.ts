@@ -21,6 +21,8 @@ export type Standing = {
   mounted: Core.ComponentRef<object>;
   /** Mounts it anew on its host, as it stood at rest: what was done to it since is gone. */
   again(): void;
+  /** Takes it and its host off the page. */
+  leave(): void;
 };
 
 const WHY_MAX = 200;
@@ -89,6 +91,33 @@ export function importable(
   return type;
 }
 
+/**
+ * The modules, what one offers under the framework's mark of a private name (`ɵName`) also under its
+ * own name, which an example asks for it by.
+ */
+export const named = (modules: Modules): Modules =>
+  Object.fromEntries(
+    Object.entries(modules).map(([from, exported]) => {
+      const kept = Object.entries(exported).filter(([name]) => name.startsWith('ɵ'));
+      return [
+        from,
+        { ...Object.fromEntries(kept.map(([name, one]) => [name.slice(1), one])), ...exported },
+      ];
+    }),
+  );
+
+/**
+ * Takes an example's view away. What the package's own clean-up throws there (it reads an element
+ * that never came) is no reason to end the run of the others.
+ */
+function end(mounted: Core.ComponentRef<object>): void {
+  try {
+    mounted.destroy();
+  } catch {
+    // The view is gone from the application before the package's code runs.
+  }
+}
+
 /** The tag of the component the run makes for an example. */
 const EXAMPLE_TAG = 'kv-example';
 
@@ -148,10 +177,14 @@ export function mount(
       mounted: drawn(),
       again: () => {
         const next = host.nextSibling;
-        stood.mounted.destroy();
+        end(stood.mounted);
         // The framework takes the host off the page with its view: it goes back where it stood.
         document.body.insertBefore(host, next);
         stood.mounted = drawn();
+      },
+      leave: () => {
+        end(stood.mounted);
+        host.remove();
       },
     };
     return stood;

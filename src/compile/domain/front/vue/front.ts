@@ -212,8 +212,11 @@ export const vueStyles = (source: PackageSource, others: PackageSource[]): strin
   ...ownStyles(source),
 ];
 
-/** The specifiers of the package's own sheet or sheets that an application imports. */
-function ownStyles(source: PackageSource): string[] {
+/**
+ * The sheet or sheets a package names for the whole of itself, which an application imports: the
+ * specifier of each by its file.
+ */
+export function namedSheets(source: PackageSource): Map<string, string> {
   const own = source.name.slice(source.name.lastIndexOf('/') + 1);
   const whole = new Set(['index', 'style', 'styles', 'main', own].map((name) => `${name}.css`));
   const isWhole = (path: string): boolean => whole.has(path.slice(path.lastIndexOf('/') + 1));
@@ -224,7 +227,9 @@ function ownStyles(source: PackageSource): string[] {
     if (!found.has(file)) found.set(file, `${source.name}/${path}`);
   };
   const sheets = (subpaths ?? []).flatMap(([key, value]): [string, string][] => {
-    const target = targetOf(value);
+    // A sheet's own key may give its file under the condition a bundler takes for styles.
+    const styled = SHEET.test(key) && isRecord(value) ? value.style : undefined;
+    const target = targetOf(styled ?? value);
     const named = key !== '.' && !key.includes('*');
     return named && target !== undefined && SHEET.test(target) ? [[key, target]] : [];
   });
@@ -237,7 +242,13 @@ function ownStyles(source: PackageSource): string[] {
   if (subpaths === undefined) {
     for (const file of source.list('')) if (isWhole(file)) take(file, file);
   }
-  if (found.size > 0) return [...found.values()];
+  return found;
+}
+
+/** The specifiers of the package's own sheet or sheets that an application imports. */
+function ownStyles(source: PackageSource): string[] {
+  const named = namedSheets(source);
+  if (named.size > 0) return [...named.values()];
   // None named for the package: the sheet its manifest declares, else the one of its build.
   const declared = rootStyles(source);
   return declared.length > 0 ? declared : builtStyle(source);

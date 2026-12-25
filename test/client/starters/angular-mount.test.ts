@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { importable, noRoutes, noZone } from '../../../client/starters/angular-mount.ts';
+import { importable, named, noRoutes, noZone } from '../../../client/starters/angular-mount.ts';
 
 // Failed before the starter asked for this: a framework that runs on a zone library by default
 // refused to start in the run's page, and none of the package's examples was drawn.
@@ -30,6 +30,17 @@ test('the router the project has is given with no routes', () => {
   assert.deepEqual(asked, [[]]);
   // A project without the router gets none.
   assert.deepEqual(noRoutes({}), []);
+});
+
+test('a class a package offers under the mark of a private name is found by its own name', () => {
+  class Mark {}
+  class Badge {}
+  class Old {}
+  const modules = named({ '@tiny/marks': { ɵMark: Mark, Badge, ɵBadge: Old } });
+  // Failed while the run asked for the class by its own name alone: the framework was given none.
+  assert.equal(modules['@tiny/marks']?.Mark, Mark);
+  // What the package offers to all under a name keeps it.
+  assert.equal(modules['@tiny/marks']?.Badge, Badge);
 });
 
 test('a class a module declares is imported through the module that exports it', () => {

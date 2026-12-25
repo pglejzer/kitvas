@@ -95,6 +95,8 @@ export type AngularPackage = {
   types: string[];
   /** The classes others inject that its entry points offer, in the package's order. */
   services: DeclaredService[];
+  /** Its provider functions that take something and ask for nothing, and the entry point of each. */
+  free: { name: string; from: string }[];
   /** The classes of the pipes it and its bases declare, by the name a template uses each by. */
   pipes: ReadonlyMap<string, string>;
 };
@@ -317,6 +319,22 @@ function inherited(
   };
 }
 
+/** A declared provider function with what it takes. */
+const PROVIDER = /\bfunction (provide[A-Z]\w*)\(([^()]+)\)/g;
+
+/** The provider functions a declaration file's text gives each parameter of which may be left out. */
+const freeIn = (
+  text: string,
+  offered: ReadonlyMap<string, string>,
+): { name: string; from: string }[] =>
+  Array.from(text.matchAll(PROVIDER), ([, name = '', takes = '']) => ({ name, takes })).flatMap(
+    ({ name, takes }) => {
+      const from = offered.get(name);
+      const free = takes.split(',').every((one) => /^\s*\w+\?:/.test(one));
+      return free && from !== undefined ? [{ name, from }] : [];
+    },
+  );
+
 /**
  * The classes a module declares as others inject them that the entry points offer (`offered`).
  * One whose factory the compiler declared invalid is an abstract class the framework cannot make:
@@ -414,6 +432,7 @@ export function readPackage(source: PackageSource, bases: PackageSource[]): Angu
     // A class may declare a member in a base package's class: its type is in that package's files.
     types: [source, ...bases].flatMap(typesOf),
     services: ownModules.flatMap((module) => servicesOf(module, offered)),
+    free: typesOf(source).flatMap((text) => freeIn(text, offered)),
     // The package's own pipe wins over a base's of the same name.
     pipes: new Map([...baseModules.flat(), ...ownModules].flatMap(pipesOf)),
   };

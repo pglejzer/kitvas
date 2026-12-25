@@ -689,6 +689,9 @@ class TinyKnob {
     '',
     "\n    host: { styleAttribute: 'position: absolute; width: 4px; height: 100%' },",
   )}
+  ngOnDestroy() {
+    throw Error('the knob was never turned');
+  }
 }
 
 export { TinyBand, TinyBlind, TinyBook, TinyCard, TinyCell, TinyChip, TinyChoices, TinyColumn, TinyDay, TinyDeck, TinyField, TinyFlip, TinyFrame, TinyGrid, TinyKnob, TinyInput, TinyKey, TinyLamp, TinyMonth, TinyNav, TinyNavLink, TinyNavPanel, TinyPage, TinyPicker, TinyPickerField, TinyPickerPanel, TinyRack, TinyRail, TinyShade, TinySlats, TinyStage, TinyStages, TinySteps, TinyStrip, TinyTab, TinyTabLabel, TinyTile, TinyToastShell, TinyToastText, TinyToaster, TinyVeil, TinyVeils, TinyWake };

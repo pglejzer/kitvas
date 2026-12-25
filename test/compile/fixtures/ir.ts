@@ -521,6 +521,8 @@ export const irOf = (components: IrComponent[], sheets: Ir['sheets'] = []): Ir =
   source: { package: ENTRY, version: '1.0.0' },
   technology: 'angular',
   entries: [ENTRY],
+  styles: [],
+  free: [],
   components,
   sheets,
   skipped: [],

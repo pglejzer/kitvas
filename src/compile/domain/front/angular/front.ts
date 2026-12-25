@@ -7,6 +7,7 @@ import type { Ir, IrComponent, IrOpen } from '../../ir.ts';
 import { type Head, headsOf, stylesHost } from '../../owners.ts';
 import { type Alternative, alternatives, fit } from '../../selector.ts';
 import type { AngularParser, PackageSource } from '../../source.ts';
+import { namedSheets } from '../vue/front.ts';
 import { templateSlots, unasked } from './asked.ts';
 import { openedByCode } from './by-code.ts';
 import { carriedOf } from './carry/carry.ts';
@@ -21,7 +22,7 @@ import {
   readPackage,
 } from './read-package.ts';
 import { fedByServices } from './service.ts';
-import { readSheets } from './sheets.ts';
+import { readSheets, type Sheets } from './sheets.ts';
 import { attributesAtRest, placeOf, standOf } from './stand.ts';
 import { type Matchers, readHost, readTemplate } from './template.ts';
 import { callOf, type Declarations, declarationsOf, opened, triggerOf } from './trigger.ts';
@@ -31,8 +32,8 @@ export type FrontInput = { source: PackageSource; bases: PackageSource[] };
 
 type Context = {
   tools: Tools;
-  /** The styles of the package's sheets: every component's look can see them (rule 11). */
-  shared: string[];
+  /** What the package's sheets name: every component's look can see them (rule 11). */
+  shared: Sheets;
   /** The components that draw, each with its sheet's first compounds (`owners.ts`). */
   drawn: { declared: Declared; heads: Head[] }[];
   matchers: Matchers;
@@ -202,11 +203,10 @@ function readOf(context: Context, declared: Declared, tags: string[]): Read {
   const owners = context.drawn.filter(
     (other) => other.declared !== declared && stylesHost(other.heads, host),
   );
-  const sheets = readSheets([
-    ...declared.styles,
-    ...context.shared,
-    ...owners.flatMap((owner) => owner.declared.styles),
-  ]);
+  const sheets = readSheets(
+    [...declared.styles, ...owners.flatMap((owner) => owner.declared.styles)],
+    context.shared,
+  );
   const reading = newReading(context.tools, members, sheets);
   const onHost = readHost(declared.host, tags[0] ?? 'div', reading);
   const read =
@@ -301,6 +301,7 @@ function componentOf(context: Context, declared: Declared): IrComponent {
 function ir(input: FrontInput, parser: AngularParser): Ir {
   const pkg = readPackage(input.source, input.bases);
   const sheets = [...pkg.declared.filter(isSheet), ...pkg.loads];
+  const imported = namedSheets(input.source);
   const drawn = pkg.declared.filter(
     (one) => one.selector !== '' && !isSheet(one) && !unasked(one, pkg.declared),
   );
@@ -315,7 +316,10 @@ function ir(input: FrontInput, parser: AngularParser): Ir {
   const named = new Set<string>();
   const context: Context = {
     tools: { parser, registry: new parser.DomElementSchemaRegistry(), pipes: pkg.pipes },
-    shared: sheets.flatMap((one) => one.styles),
+    shared: readSheets([
+      ...sheets.flatMap((one) => one.styles),
+      ...Array.from(imported.keys(), (file) => input.source.read(file) ?? ''),
+    ]),
     drawn: drawn.map((declared) => ({ declared, heads: headsOf(declared.styles.join('\n')) })),
     matchers: {
       ...matchers,
@@ -354,6 +358,8 @@ function ir(input: FrontInput, parser: AngularParser): Ir {
     source: { package: pkg.name, version: pkg.version },
     technology: 'angular',
     entries: pkg.entries,
+    styles: [...imported.values()],
+    free: pkg.free,
     components: carried.components,
     sheets: sheets.map((one) => ({ name: one.className, css: one.styles.join('\n') })),
     skipped: [

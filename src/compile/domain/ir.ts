@@ -19,10 +19,7 @@ export const OPEN_PROP = 'open';
 /** The name a kept part's computed member reads that part's own members by (`stand.queried`). */
 export const KEPT_ITEM = '$item';
 
-/**
- * The local a template that draws itself reads the context it is drawn with by: each of its
- * variables is that context's member under its key (`draw.context`).
- */
+/** The local a template that draws itself reads its context by, each variable under its key (`draw.context`). */
 export const CONTEXT = '$context';
 
 export type Ir = {
@@ -31,6 +28,10 @@ export type Ir = {
   technology: 'angular';
   /** Every module of the package its users may import (`@tiny/widgets/button`), sorted. */
   entries: string[];
+  /** The specifiers of the sheets the package names for the whole of itself: an application imports them. */
+  styles: string[];
+  /** The provider functions of the package a run of it calls with nothing, each with its module. */
+  free: { name: string; from: string }[];
   components: IrComponent[];
   /** The styles of a declaration with nothing to draw (a style loader): every page loads them. */
   sheets: { name: string; css: string }[];
@@ -123,10 +124,7 @@ export type IrComponent = {
      * selector needs it, without its `>`.
      */
     opens: string[];
-    /**
-     * For each prop, by its name: the markup that gives it a script literal, as the text before the
-     * literal and after it.
-     */
+    /** For each prop, by its name: the markup before and after the script literal it is given. */
     gives: Record<string, [string, string]>;
     /**
      * The declaration of the package it must stand in, by name: one that gives what it takes (a

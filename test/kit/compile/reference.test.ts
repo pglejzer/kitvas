@@ -142,6 +142,23 @@ test("the request holds every example in the kit's order, under its key", () => 
   });
 });
 
+test("a run calls a provider function that asks for nothing, or as the project's own code calls it", () => {
+  const compiled = kit();
+  const from = `${PACKAGE}/dates`;
+  const free = ['provideDates', 'provideInk'].map((name) => ({ name, from }));
+  const asked = { ...compiled, reference: { ...compiled.reference, free } };
+  const own = { name: 'provideInk', imports: [], consts: [], call: "provideInk('red')" };
+  assert.deepEqual(requestOf(asked, PROJECT, [], [own]).providers, [
+    {
+      name: 'provideDates',
+      imports: [`import { provideDates } from '${from}';`],
+      consts: [],
+      call: 'provideDates()',
+    },
+    own,
+  ]);
+});
+
 test('a drawn example becomes its original, inside its frame', () => {
   const { compiled } = withReference(kit(), drawAll(kit()), NOTHING_KEPT);
   const button = exampleIn(compiled, 'Button', 0);

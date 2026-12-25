@@ -104,7 +104,14 @@ export type CompiledComponent = {
 export type Compiled = {
   source: { package: string; version: string };
   /** What a run of the real package starts: its front end's technology and its entry points. */
-  reference: { technology: 'angular'; entries: string[] };
+  reference: {
+    technology: 'angular';
+    entries: string[];
+    /** The provider functions it calls with nothing, each with its module. */
+    free: { name: string; from: string }[];
+  };
+  /** The specifiers of the package's own sheets that an application imports. */
+  styles: string[];
   components: CompiledComponent[];
   /** Sorted by path. */
   files: CompiledFile[];
@@ -443,7 +450,8 @@ export function describeIr(
   });
   return {
     source: ir.source,
-    reference: { technology: ir.technology, entries: ir.entries },
+    reference: { technology: ir.technology, entries: ir.entries, free: ir.free },
+    styles: ir.styles,
     components,
     files: [...files]
       .sort(([a], [b]) => (a < b ? -1 : Number(a > b)))

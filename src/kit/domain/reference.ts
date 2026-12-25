@@ -189,7 +189,18 @@ export function requestOf(
     technology: compiled.reference.technology,
     entries: compiled.reference.entries,
     styles,
-    providers,
+    // A call of the project's own code stands for the one with nothing.
+    providers: [
+      ...compiled.reference.free
+        .filter(({ name }) => !providers.some((one) => one.name === name))
+        .map(({ name, from }) => ({
+          name,
+          imports: [`import { ${name} } from '${from}';`],
+          consts: [],
+          call: `${name}()`,
+        })),
+      ...providers,
+    ],
     examples: keyed(compiled).map(({ key, example: { mount } }) => ({
       key,
       markup: mount.markup,

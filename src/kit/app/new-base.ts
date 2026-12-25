@@ -172,6 +172,17 @@ export function packageBase(files: ProjectSetup, pkg: string, kitFolder: string)
   };
 }
 
+/** The base with the `sheets` the package names for the whole of itself, before its own. */
+export function withSheets(base: PackageBase, sheets: string[]): PackageBase {
+  const { sourceStyles, runtimeStyles } = base;
+  const added = sheets.filter((sheet) => !sourceStyles.includes(sheet));
+  return {
+    ...base,
+    sourceStyles: [...added, ...sourceStyles],
+    runtimeStyles: { ...runtimeStyles, imports: [...added, ...runtimeStyles.imports] },
+  };
+}
+
 /** The skeleton with the base's styles, their packages and its map of tokens to the theme's properties. */
 export const withBase = (kit: Kit, base: PackageBase): Kit => ({
   ...kit,

@@ -27,6 +27,7 @@ import {
   firstLine,
   type Modules,
   mount,
+  named,
   noRoutes,
   noZone,
   packageProviders,
@@ -406,8 +407,7 @@ function heldAgain(
     const root = stood.host.querySelector(`[${SCOPE_MARK}]`);
     const stand = [...stood.host.children].find((child) => root !== null && child.contains(root));
     if (!boxless(stand)) continue;
-    stood.mounted.destroy();
-    stood.host.remove();
+    stood.leave();
     one.stood = mount(core, app, modules, { ...example, ...example.held });
     one.held = true;
   }
@@ -441,7 +441,7 @@ export async function start(
   const app = await platform.createApplication({
     providers: [...noZone(core), ...noRoutes(framework), kept, ...packageProviders(modules, calls)],
   });
-  const imported = { ...framework, ...modules };
+  const imported = { ...framework, ...named(modules) };
   const mounted = input.examples.map((example) => ({
     example,
     stood: example.service === undefined ? mount(core, app, imported, example) : null,
@@ -453,7 +453,7 @@ export async function start(
   const page: Page = {
     core,
     app,
-    modules,
+    modules: imported,
     hosts: mounted.flatMap(({ stood }) => (stood === null || 'why' in stood ? [] : [stood.host])),
   };
 

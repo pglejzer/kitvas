@@ -22,7 +22,7 @@ import {
   compileInstalled,
   compileKit,
 } from './compile-kit.ts';
-import { EMPTY_TOKENS, type NewBase, packageBase, withBase } from './new-base.ts';
+import { EMPTY_TOKENS, type NewBase, packageBase, withBase, withSheets } from './new-base.ts';
 import {
   checkFolder,
   codeFolder,
@@ -260,7 +260,10 @@ export async function newCompiledKit(
   // Compiled once, before the folder exists: a package no front end reads leaves nothing behind.
   const compiled = await compileInstalled(deps.compiler, deps.project, name, () => undefined);
   const kitFolder = relative(deps.project, join(deps.kitsDir, id)).replaceAll('\\', '/');
-  const base = packageBase(deps.files, name, kitFolder);
+  const base = withSheets(
+    packageBase(deps.files, name, kitFolder),
+    compiled.styles.map((sheet) => deps.compiler.sheetFile(deps.project, sheet)),
+  );
   const source: ProjectSource = {
     type: 'code',
     package: name,

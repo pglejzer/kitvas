@@ -15,6 +15,8 @@ import {
   irOfPackage,
   modulesOf,
   packageOf,
+  packageWith,
+  typesOf,
 } from '../../helpers/inline-package.ts';
 import { drawCopy, stopDrawing } from '../../helpers/parity.ts';
 import { named, parser, tinyIr } from '../../helpers/tiny-ir.ts';
@@ -105,6 +107,52 @@ test("a base package's sheet the package's own code names is one of its sheets; 
     ir.components.map((one) => one.name),
     ['WdBadge'],
   );
+});
+
+test('the sheet a package names for the whole of itself is told to its user, and a look it gives is a look', () => {
+  const lines = [
+    declaration(
+      'class WdBell',
+      'Component',
+      drawn('wd-bell', '<i class="wd-bell__mark" [class.wd-bell__mark--loud]="_loud()"></i>', ''),
+      ['_loud() { return this.volume > 3; }'],
+    ),
+  ];
+  const source = packageOf('wd-bells', lines, ['WdBell']);
+  const files: Record<string, string> = {
+    'package.json': JSON.stringify({
+      name: 'wd-bells',
+      version: '1.0.0',
+      exports: {
+        '.': './fesm2022/wd-bells.mjs',
+        './wd-bells.night.css': { style: './wd-bells.night.css' },
+        './wd-bells.css': { style: './wd-bells.min.css' },
+      },
+    }),
+    'wd-bells.min.css': '.wd-bell__mark--loud { color: red; }',
+  };
+  const ir = irOfPackage({ ...source, read: (path) => files[path] ?? source.read(path) });
+  assert.deepEqual(ir.styles, ['wd-bells/wd-bells.css']);
+  assert.equal(stateOf(componentIn(ir, 'WdBell')), 'look');
+  // With no sheet that names the class, what it does is no look.
+  assert.equal(stateOf(componentIn(irOfPackage(source), 'WdBell')), 'behaviour');
+});
+
+test('the provider functions that ask for nothing are the ones a run calls with nothing', () => {
+  const names = ['provideWdDates', 'provideWdInk', 'provideWdPair', 'provideWdPlain'];
+  const lines = names.map((name) => `function ${name}(config, other) { return [config, other]; }`);
+  const types = typesOf(
+    [
+      'declare function provideWdDates(config?: WdDates | WdDatesOf): Provider[];',
+      'declare function provideWdInk(ink: string): Provider[];',
+      'declare function provideWdPair(name: string, config?: WdDates): Provider[];',
+      // One that takes nothing at all is called without the types' word.
+      'declare function provideWdPlain(): Provider[];',
+    ],
+    names,
+  );
+  const ir = irOfPackage(packageWith('wd-dates', 'wd-dates', lines, names, types));
+  assert.deepEqual(ir.free, [{ name: 'provideWdDates', from: 'wd-dates' }]);
 });
 
 test("a minVersion above the parser's major is not compiled and the reason names both", () => {
