@@ -1,6 +1,6 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-25):** 0 open · 0 fixed in code, to confirm in the lab · 0 fixed, not committed · 383 fixed, confirmed and removed (in git) · 2 known from before.
+**Count (2026-12-25):** 0 open · 0 fixed in code, to confirm in the lab · 0 fixed, not committed · 385 fixed, confirmed and removed (in git).
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
@@ -18,7 +18,3 @@ Each entry is fixed in code with a named test and waits only for its case to be 
 
 The 200 entries fixed, checked and committed by `602158b` were removed from this file on 2026-12-06. Another 12, confirmed in the lab on 2026-12-06, were removed after commit `0f83428`, and 43 more, confirmed in the lab on 2026-12-07, after commit `20647ef`. KB-098, committed in `2678743` and confirmed by its eval case on 2026-12-07, was removed on 2026-12-08. Another 101, confirmed in the lab or committed by 2026-12-24, were removed after commit `31074491`, so no entry waits here now. Each stays whole in git history (`git show 602158b:docs/design/kitvas-bugs.md`), with the commit that fixed it. The highest id ever used is the one to count on from: a number is never used twice.
 
-## Known from before (in the memory file `kitvas-next-steps`)
-
-- After the undo of a step that made the selected element, the props panel asks about the gone id: two 404 lines in the console.
-- `playwright-press.test.ts` "the press pass tells what each kind of control did" went red 3 of 3 times beside a running carry sweep; green alone.

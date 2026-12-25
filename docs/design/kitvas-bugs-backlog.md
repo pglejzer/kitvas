@@ -66,8 +66,6 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 
 **Fixed** (committed and confirmed entries are removed from both files; git keeps them). None waits.
 
-**Known from before:** `KP-2` two 404 lines after the undo of a step that made the selected element. `KP-3` the press pass test goes red beside a running carry sweep.
-
 **Benchmarks (kitvas-lab, 2026-12-01).** The saved outputs are in `docs/design/baseline-2026-12-01/`.
 
 | What | Number | Source |
