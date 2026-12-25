@@ -74,6 +74,19 @@ test('one item: a required array holds one item written by its type', () => {
   assert.equal(boxCode([required('range', LIST)]), '<Box range={[]} />');
 });
 
+// Failed as a list of one, which a component that takes several only on demand refuses.
+test('one item: what takes one value or a list of such values gets the one', () => {
+  const oneOrMore = (item: TypeFacts, kinds = item.kinds) =>
+    typeFacts({ kinds: [...kinds, 'array'], item });
+  assert.equal(boxCode([required('day', oneOrMore(TEXT))]), '<Box day="day" />');
+  assert.equal(boxCode([required('count', oneOrMore(COUNT))]), '<Box count={0} />');
+  // A list of something else says more than the value beside it.
+  assert.equal(
+    boxCode([required('names', oneOrMore(TEXT, ['boolean']))]),
+    '<Box names={["names"]} />',
+  );
+});
+
 test('literal: an object with required members holds each of them and no optional one', () => {
   const config = objectOf([
     required('title', TEXT),

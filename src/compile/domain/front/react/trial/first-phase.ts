@@ -246,7 +246,7 @@ function inRefused(round: Round, c: DescribedComponent, t: Tried): Variant[] {
 }
 
 /** What a page says of words where a date belongs: the browser's own words for it. */
-const NO_DATE = /\bInvalid time value\b|\bIntl\.RelativeTimeFormat\b/;
+const NO_DATE = /\bInvalid (?:time value|Date)\b|\bIntl\.RelativeTimeFormat\b/;
 
 /** The first variant that failed for want of a date, with dates in place of its words. */
 function dated(tried: Tried[]): Variant[] {

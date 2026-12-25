@@ -33,10 +33,12 @@ function bills(error: string, needed: string[]): { kept: string | undefined; cod
 test('a component that throws on words where a date belongs is kept with a date in the strings that need one', () => {
   const one = [`today="${DAY}"`];
   const both = [`due: "${DAY}"`, ...one];
-  assert.equal(
-    bills('RangeError: Invalid time value', one).kept,
-    `<Bills bills={[{ id: "a", title: "title", due: "due" }]} today="${DAY}" />`,
-  );
+  for (const said of ['RangeError: Invalid time value', '"today" is an Invalid Date']) {
+    assert.equal(
+      bills(said, one).kept,
+      `<Bills bills={[{ id: "a", title: "title", due: "due" }]} today="${DAY}" />`,
+    );
+  }
   assert.equal(
     bills(
       'RangeError: Value need to be finite number for Intl.RelativeTimeFormat.prototype.format()',

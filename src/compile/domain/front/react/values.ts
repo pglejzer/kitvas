@@ -233,7 +233,11 @@ function plainValue(facts: PropFacts, means: Means): Written | undefined {
   if (type.takesTag) return plain('"div"');
   if (type.takesExotic) return plain('(() => <svg />) as never');
   if (type.takesStyle) return plain(`{ color: "${COLOR_SAMPLE}" }`);
-  const list = listOf(facts, means);
+  // What takes one value or a list of such values takes the one unless it is told otherwise.
+  const isOneOrMore = (['string', 'number'] as const).some(
+    (kind) => type.kinds.includes(kind) && type.item?.kinds.includes(kind),
+  );
+  const list = isOneOrMore ? undefined : listOf(facts, means);
   if (list !== undefined) return list;
   const byKind = kindValue(prop.type, name) ?? firstValue(type.kinds, name);
   if (byKind !== undefined) return plain(byKind);
