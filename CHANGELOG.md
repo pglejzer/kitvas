@@ -51,13 +51,15 @@ All notable changes to this project are documented here. The format follows [Kee
   - **A button that is switched off:** Some buttons switch off after a press, such as "Next" on the last page of a list. Such a button could be called dead.
   - **Its icon:** The icon in a switched-off button was said to be too pale, though a switched-off button is meant to be.
   - **A row of choices:** In a switch with a few choices, the mark of the chosen one could be said to touch the edge of its background. That is how such a switch looks.
-- **Angular kits:** Kits made from an Angular package now look and work more like the package.
-  - **Pressing:** A switch, a tab, a step or a list item did not change when you pressed it in a draft. Now it does.
-  - **A package that keeps its look in one sheet:** The kit now takes the sheet that the package names for itself, so its components have their look. Before, only the styles written in the components counted.
+- **Angular kits:** Kits made from an Angular package now look and work more like the package. We compared two whole packages with their originals, at rest, under the pointer and after a click: all 181 components of Angular Material and 330 of the 332 of NG-ZORRO match.
+  - **What opens:** A menu, a dialog, a side panel or a tip is now compared with the package's own once it is open, not only as the button that opens it. Its animation, its place and the way it closes follow the package.
+  - **Pressing and clicking:** A switch, a tab, a step or a list item did not change when you pressed it in a draft. Now it does. kitvas also clicks each component of the package and its copy and compares what they show, so days of a calendar and other parts that are no buttons count too.
+  - **Forms:** A field of a kit takes and gives the value of a form, and its clear button empties it.
+  - **Tables, lists and date pickers:** Components that show data as it comes in stopped with an error in the kit. Now they draw, and you can sort a column, drag an item, choose rows and type tags in a draft.
+  - **The package's look:** The kit now takes the sheet that the package names for itself, so its components have their look. Styles written as text, and names of SVG attributes such as `viewBox`, reach the page as the package wrote them.
   - **More parts compared with the original:** Parts that a package offers only under a private name, and date parts that need the package's own date adapter, are now drawn by the package too, so the kit can be held against them.
   - **One component no longer stops the rest:** A component that failed while it left the page ended the run of the whole package, and nothing was compared with the original. Now the others go on.
-  - **Tables and date pickers:** Components that show data as it comes in stopped with an error in the kit. Most of them draw now.
-  - **Styles and drawings:** A style written as text, and names of SVG attributes such as `viewBox`, reach the page as the package wrote them.
+  - **Pictures and tips:** A picture that does not load shows the package's spare one, and a tip leaves together with its button.
 - **Learned kits, what was missing or wrong:** A learned kit is now closer to your design system.
   - **The font of the page:** When a component package sets the font of the whole page itself, the kit now keeps it. Before, the system font could stand in its place.
   - **Icons and fonts:** When a component package leaves its icon font or its text font to your project, the kit now takes them from the packages your project has installed. Before, the icons were missing and the text had another font.
