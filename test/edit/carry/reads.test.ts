@@ -305,3 +305,15 @@ test('a global of the browser is carried; a name no global has is scope', () => 
   }
   assert.equal(refusalOf(page('frobnicate'), '<p>{frobnicate}</p>'), 'scope');
 });
+
+// Failed while a function that says what it returns bound no parameter: the copy read `booking`,
+// which nothing in its own file has.
+test('a prop of a component is its own, whatever type the component says it returns', () => {
+  for (const returns of ['', ': ReactNode', ': { a: ReactNode } | null', ': Drawn<{ a: 1 }>']) {
+    const text = `export function Price({ booking }: { booking: Booking })${returns} {
+  return <dl>{lines(booking).map((line) => <dt key={line.label}>{line.label}</dt>)}</dl>;
+}
+`;
+    assert.equal(refusalOf(text, '<dt key={line.label}>', [0], []), 'scope', returns);
+  }
+});
