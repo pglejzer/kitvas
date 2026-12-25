@@ -18,7 +18,7 @@ import { NO_BROWSER } from '../adapters/site.ts';
 /**
  * A field that turns itself on when it is pressed, and a sheet it keeps open over the page; a list
  * that asks for its rows; a sheet that a press on it closes, and a panel that is that sheet in a
- * narrow window.
+ * narrow window; and a pane that draws its own sheet.
  */
 const KIT = `import { defineComponent, h, onMounted, ref, Teleport } from 'vue';
 
@@ -56,6 +56,8 @@ export const TinySwitch = defineComponent({
     return () => (narrow ? h(TinySheet) : h('p', 'Panel'));
   },
 });
+
+export const TinyPane = () => [h('p', { class: 'pane' }, 'Pane'), h('style', '.pane { gap: 3px }')];
 `;
 
 /** What the run says of the example of `name`; undefined, and the test skipped, with no browser. */
@@ -93,7 +95,7 @@ async function exampleOf(t: TestContext, name: string) {
   assert.ok(run.state === 'ran', JSON.stringify(run));
   const [one] = run.examples;
   assert.ok(one?.state === 'drawn', JSON.stringify(one));
-  return one;
+  return { ...one, css: run.css };
 }
 
 // Failed while the sheet was marked as the example's: the pointer pressed it, not the button, and
@@ -104,6 +106,14 @@ test('the walk presses the control an example holds, under what the example drew
   assert.equal(one.html, '<button class="">Pick</button>');
   const pressed = one.states?.find(({ state, width }) => state === 'active' && width === 1280);
   assert.match(pressed?.html ?? '', /^<button class="on"/);
+});
+
+// Failed while the sheet stayed in the markup: no original may hold one, so there was none.
+test('a sheet an example draws beside its elements is one of the sheets, no part of its markup', async (t) => {
+  const one = await exampleOf(t, 'TinyPane');
+  if (one === undefined) return;
+  assert.equal(one.html, '<p class="pane">Pane</p>');
+  assert.match(one.css, /\.pane \{ gap: 3px \}/);
 });
 
 test('an example that asks for its data as it opens is read once the data is there', async (t) => {
