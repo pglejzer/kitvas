@@ -222,8 +222,10 @@ export async function drawExamples(
     async refused() {
       const loaded = requireKit(deps.kits, id);
       const examples = await parseExamples(deps.render.bundler, loaded.kit);
+      // Asked of the examples alone, so no prop's values are read.
+      const components = loaded.kit.components.map((one) => ({ ...one, props: [] }));
       const { issues } = await typesStep({
-        loaded,
+        loaded: { ...loaded, kit: { ...loaded.kit, components } },
         dir: catalogDir(project, id),
         examples,
         types: deps.types,

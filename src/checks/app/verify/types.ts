@@ -8,6 +8,7 @@ import {
   KIT_TYPES_FILE,
   kitTypeIssues,
   kitTypesSource,
+  refusedProps,
   type TypesExample,
   type TypesName,
 } from '../../domain/kit/kit-types.ts';
@@ -89,28 +90,30 @@ export async function typesStep(input: TypesInput): Promise<StepResult> {
     });
   }
 
-  const file = kitTypesSource(
-    kit.components.map((component) => ({
-      name: component.name,
-      exported: importedName(component),
-      from: component.import.from,
-      props: component.props,
-    })),
-    sound,
-    otherNames(kit),
-  );
+  const components = kit.components.map((component) => ({
+    name: component.name,
+    exported: importedName(component),
+    from: component.import.from,
+    props: component.props,
+  }));
+  const names = otherNames(kit);
   const entry = join(dir, ...KIT_TYPES_FILE.split('/'));
-  fs.writeText(entry, file.text);
-  const messages = await types.check({
-    workingDir: dir,
-    entry,
-    kitEntry: entryFile(loaded),
-    project: loaded.project,
-    resolve: loaded.kit.resolve,
-  });
-
-  const own = messages.filter((message) => message.file === KIT_TYPES_FILE);
-  issues.push(...kitTypeIssues(file.targets, own));
+  const read = async (spelled?: ReadonlySet<string>) => {
+    const { text, targets } = kitTypesSource(components, sound, names, spelled);
+    fs.writeText(entry, text);
+    const messages = await types.check({
+      workingDir: dir,
+      entry,
+      kitEntry: entryFile(loaded),
+      project: loaded.project,
+      resolve: loaded.kit.resolve,
+    });
+    return { targets, messages, own: messages.filter((one) => one.file === KIT_TYPES_FILE) };
+  };
+  const first = await read();
+  const refused = refusedProps(first.targets, first.own);
+  const { targets, messages, own } = refused.size === 0 ? first : await read(refused);
+  issues.push(...kitTypeIssues(targets, own));
 
   const reported = new Set(issues.map((issue) => issue.path));
   for (const message of messages) {
