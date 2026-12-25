@@ -92,6 +92,7 @@ export type SyncModule = {
     StringLiteral: number;
     BooleanLiteral: number;
     NumberLike: number;
+    NumberLiteral: number;
     EnumLiteral: number;
     TemplateLiteral: number;
   };

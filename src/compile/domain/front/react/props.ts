@@ -21,6 +21,8 @@ export function propType(type: TypeFacts): Pick<DescribedProp, 'type' | 'values'
   }
   const [only] = kinds;
   if (kinds.length !== 1 || only === undefined || only === 'other') return { type: 'union' };
+  // `number` would say that it takes any.
+  if (type.number !== undefined) return { type: 'union' };
   return { type: only === 'callable' ? 'callback' : only };
 }
 

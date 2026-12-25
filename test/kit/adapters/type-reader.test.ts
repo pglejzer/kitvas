@@ -426,7 +426,7 @@ test("an Omit whose properties are only an index signature has its first argumen
   const shelf = exported(await readShapes(), 'Shelf');
   assert.equal(shelf.component, true);
   const level = prop(shelf, 'level');
-  assert.deepEqual(level.type, { ...NONE, kinds: ['number'] });
+  assert.deepEqual(level.type, { ...NONE, kinds: ['number'], number: 1 });
   assert.equal(level.optional, true);
   assert.equal(
     shelf.signatures[0]?.some((item) => item.name === 'ref'),

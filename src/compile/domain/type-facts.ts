@@ -16,6 +16,8 @@ export type TypeFacts = {
   result?: TypeFacts;
   /** A string a template literal member of it takes, of the first such member: each `${number}` hole `0`, any other hole a short word. */
   sample?: string;
+  /** The first number it takes, of a type that takes some numbers only (`12 | 24`). */
+  number?: number;
   /** It is assignable to React's node type, and a string and React's element type are assignable to it. */
   node: boolean;
   /** It is assignable to React's element type. */

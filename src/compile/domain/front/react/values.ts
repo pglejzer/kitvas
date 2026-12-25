@@ -216,6 +216,7 @@ function plainValue(facts: PropFacts, means: Means): Written | undefined {
   // A type that says nothing takes words; a template literal its sample.
   if (type.unknown) return plain(`"${textOf(name)}"`);
   if (type.sample !== undefined) return plain(`"${type.sample}"`);
+  if (type.number !== undefined) return plain(String(type.number));
   // A string beside a `Date` is what one is made of.
   if (type.constructs?.name === 'Date' && type.kinds.includes('string')) {
     return plain(`"${DATE_SAMPLE}"`);

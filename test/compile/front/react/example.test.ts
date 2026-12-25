@@ -104,6 +104,19 @@ test('example: a template literal prop is a required union, not open, written by
   assert.equal(divider.example?.code, '<Divider id="pane:0" />');
 });
 
+test('example: a prop that takes some numbers only says which, and is written by the first', () => {
+  const clock = prop('clock', {
+    optional: false,
+    type: typeFacts({ kinds: ['number'], number: 12 }),
+    takes: '12 | 24',
+  });
+  const dial = byName([widget('Dial', [clock])], 'Dial');
+  assert.deepEqual(dial.props, [
+    { name: 'clock', type: 'union', required: true, takes: '12 | 24' },
+  ]);
+  assert.equal(dial.example?.code, '<Dial clock={12} />');
+});
+
 test('example: every required prop is listed and written, styling names too; one whose type says nothing by its name in words', () => {
   const nothing = typeFacts({ unknown: true });
   const snippet = byName(

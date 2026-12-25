@@ -205,6 +205,9 @@ export function typeFacts(reading: Reading, raw: TsType): TypeFacts {
       }),
   );
   const template = parts.find((part) => (part.flags & ts.TypeFlags.TemplateLiteral) !== 0);
+  const numbers = parts.filter((part) => (part.flags & ts.TypeFlags.NumberLike) !== 0);
+  const isSome = numbers.every((part) => (part.flags & ts.TypeFlags.NumberLiteral) !== 0);
+  const number = isSome ? numbers[0]?.value : undefined;
   // Every type is assignable to `any` and `unknown`: what they take is not declared. JSX takes no
   // string for an enum's member.
   const anything = ((raw.flags | type.flags) & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0;
@@ -233,6 +236,7 @@ export function typeFacts(reading: Reading, raw: TsType): TypeFacts {
     // `other` is the call signature no plain function fits; a tag's name is no component.
     ...(drawn && !elementType && kinds.has('other') ? { takesExotic: true } : {}),
     ...(template === undefined ? {} : { sample: sampleOf(reading, template) }),
+    ...(typeof number === 'number' ? { number } : {}),
   };
   reading.types.set(raw.id, facts);
   return facts;

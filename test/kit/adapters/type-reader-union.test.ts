@@ -66,6 +66,9 @@ writeFileSync(
     '  props: { value: number; label: string } | { value: string; label: string },',
     '): React.ReactElement;',
     '',
+    '/** A clock of some numbers, and any number. */',
+    'export declare function Dial(props: { clock: 12 | 24; hour: number }): React.ReactElement;',
+    '',
     '/** Both branches require the word that tells them apart. */',
     'export declare function Group(',
     "  props: { mode: 'one'; value?: string } | { mode: 'many'; value?: string[] },",
@@ -143,6 +146,14 @@ test('on a tie of two plain branches the first still wins', async () => {
 });
 
 // Only the first branch's word was read, so a kit offered no other.
+test('a union of numbers says its first, a plain number none', async () => {
+  const dial = exported(await readUnions(), 'Dial');
+  assert.deepEqual(prop(dial, 'clock').type.kinds, ['number']);
+  assert.equal(prop(dial, 'clock').type.number, 12);
+  assert.equal(prop(dial, 'clock').takes, '12 | 24');
+  assert.equal(prop(dial, 'hour').type.number, undefined);
+});
+
 test('a required word that tells the branches apart has the words of them all, its own branch first', async () => {
   const group = exported(await readUnions(), 'Group');
   const mode = prop(group, 'mode');
