@@ -7,7 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 
 - **Vue design systems:** kitvas now learns a component package made for Vue 3, the one your project has installed, and reads its components with no AI. Your drafts run the package's own code, so a button or a dialog works as it does in your app. The package's own messages and confirm dialogs work too: a draft can say "Saved" or ask before it deletes. It needs Vue in the project and a browser on your computer.
-- **Your own Vue components:** kitvas now learns the components in your project's folder with no AI, plain JavaScript too. Your drafts run your own code, with your styles, your app's router, store and translations, and the names your project gives without an import. It needs Vue 3 in the project and a browser.
+- **Your own Vue components:** kitvas now learns the components in your project's folder with no AI, plain JavaScript too. Your drafts run your own code, with your styles, your app's router, store and translations, and the names your project gives without an import. It works in a Nuxt project too. It needs Vue 3 in the project and a browser.
 - **Learned kits, sizes of text:** Some design systems name no sizes of text. kitvas now proposes them from the sizes the components use, as it already did for spacing and rounded corners.
 - **Learned kits, functions:** A kit now says how to call each function of its package, such as the one that shows a message, and what it gives back.
 - **Learned kits, the data a component takes:** A kit now names the fields of that data, for example what a column of a table can hold, so Claude does not have to guess them.
@@ -25,6 +25,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Hand-off, your own components:** When you hand a draft to another project that uses the same Vue or Angular package, the result now uses that package's own components. Before, kitvas could write such a component again from scratch.
 - **Hand-off, a second time:** When you hand the same draft off again, to another project or some days later, kitvas no longer lists your own changes since the first time as files changed outside the agreed folder.
 - **The board, a part of a list row:** When you dragged a part of a list row out of the page, such as a person's picture, and opened the draft again, the board showed a strip of the row beside it. Now it shows the part alone, and Put back returns it to its place.
+- **The board, a part that would not come out:** In some files the editor refused to take a part out of the page, such as the steps of a form. Now it comes out like any other part.
 - **The board, a part keeps its size:** A part you dragged out of the page could come out narrower than it was, with its text broken into more lines. It now keeps the width it had.
 - **Checks, a picture that is there:** When a page stopped loading a picture by itself, a check could say that the picture could not be loaded. Now only a missing picture is reported.
 - **Checks, a label on its field:** The check said that a label stands beside its field when it lay on the field's border or inside the field. It no longer does.

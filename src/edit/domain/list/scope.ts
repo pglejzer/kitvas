@@ -176,9 +176,9 @@ function importEnd(reader: Reader, k: number): number {
 function importBinds(reader: Reader, from: number, to: number, name: string): boolean {
   if (wordAt(reader, from) === 'type') return false;
   for (let k = from; k < to; k += 1) {
-    if (wordAt(reader, k) !== name) continue;
-    if (wordAt(reader, k + 1) === 'as' || wordAt(reader, k - 1) === 'type') continue;
-    return true;
+    if (wordAt(reader, k) !== name || wordAt(reader, k - 1) === 'type') continue;
+    // The name an entry binds is its last word: the `type` and the `Row` of `type Row as Line` are none.
+    if (['', 'from'].includes(wordAt(reader, k + 1))) return true;
   }
   return false;
 }

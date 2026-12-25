@@ -74,6 +74,35 @@ test('the search takes its type imports, the Props type and the props it reads',
   });
 });
 
+test('a type of the file comes beside an import that marks one of its names as a type', () => {
+  const field = "type Field = 'from' | 'to';";
+  const missing = "const missing: Field[] = ['from'];";
+  const text = [
+    "import { Badge } from '@kit';",
+    "import { start, type Booking as Form } from './data.ts';",
+    '',
+    field,
+    '',
+    missing,
+    '',
+    'export function Parcel() {',
+    '  const form: Form = start;',
+    '  return (',
+    '    <section>',
+    '      <Badge label={missing[0]} name={form.name} />',
+    '    </section>',
+    '  );',
+    '}',
+    '',
+  ].join('\n');
+  const needs = needsOf(text, '<Badge label={missing[0]} name={form.name} />');
+  assert.deepEqual(texts(needs.module), [field, missing]);
+  assert.deepEqual(needs.imports, [
+    { source: './data.ts', imported: 'Booking', local: 'Form', type: true },
+    { source: './data.ts', imported: 'start', local: 'start', type: false },
+  ]);
+});
+
 test("a hook's state comes with its statement, and the hook with its import", () => {
   const needs = needsOf(PANEL, OPEN_BUTTON);
   assert.deepEqual(texts(needs.body), ['const [open, setOpen] = useState(false);']);
