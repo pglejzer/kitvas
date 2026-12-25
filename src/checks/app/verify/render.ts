@@ -1,14 +1,16 @@
 // Step `render`: every example of the built catalog shows in the browser without an error, and in
 // a written kit every component puts the element id kitvas hands it on the page (W10). The page
-// draws the first family of each font token: one that is neither loaded nor installed falls back
-// to another font in every draft. Each page is opened with the class probe: a component takes a
-// class when one shown example that writes it shows its class on the page. A few examples are open
-// at once (`Pages`); their reports are read in the catalog's order.
+// draws the first family of each font token, unless an operating system ships it: one that is
+// neither loaded nor installed falls back to another font in every draft. Each page is opened with
+// the class probe: a component takes a class when one shown example that writes it shows its class
+// on the page. A few examples are open at once (`Pages`); their reports are read in the catalog's
+// order.
 
 import type { FlatToken } from '../../../kit/index.ts';
 import { type Bundler, type CatalogReport, exampleMarkOf } from '../../../render/index.ts';
-import type { VerifyIssue } from '../../domain/kit/kit-verify.ts';
+import { isAdvice, type VerifyIssue } from '../../domain/kit/kit-verify.ts';
 import { isNotice } from '../../domain/page/page.ts';
+import { isSystemFont } from '../../domain/page/system-fonts.ts';
 import { type ParsedExample, parseError } from './example-parse.ts';
 import {
   buildErrorText,
@@ -38,6 +40,8 @@ export type RenderInput = Pages & {
    * element of its own where it stands, so no example says anything of the id or class it takes.
    */
   heldWhole: ReadonlySet<string>;
+  /** By example, what the package's own page reported as it drew it: no fault of the copy. */
+  packageErrors: ReadonlyMap<string, readonly string[]>;
   inspect: Inspector;
   bundler: Bundler;
   /**
@@ -46,8 +50,8 @@ export type RenderInput = Pages & {
    */
   forwards: { name: string; path: string }[];
   /**
-   * A kit compiled from the types of an npm or repo source: its `styling` is read from those types,
-   * so a listed `className` the package drops is a wrong claim to take back, not an issue.
+   * A kit that runs its source's own code: its `styling` is read from types, so a listed
+   * `className` the source drops is a wrong claim to take back, not an issue.
    */
   compiled: boolean;
   /**
@@ -69,17 +73,21 @@ export type RenderResult = StepResult & { takesClass?: string[]; dropsClass?: st
 const writes = (code: string, name: string): boolean =>
   new RegExp(`<${name}(?![\\w$.])`).test(code);
 
-/** The first family of each font token, with the token's path. */
-function firstFamilies(tokens: readonly FlatToken[]): { token: string; family: string }[] {
+/**
+ * The first family of each font token, with the token's path. A stack that opens with a system's
+ * font is meant to look like the system it is on, so it is not judged.
+ */
+function judgedFamilies(tokens: readonly FlatToken[]): { token: string; family: string }[] {
   return tokens.flatMap((token) => {
     if (token.type !== 'fontFamily') return [];
     const [family] = [token.value].flat();
-    return family === undefined ? [] : [{ token: token.path.join('.'), family }];
+    if (family === undefined || isSystemFont(family)) return [];
+    return [{ token: token.path.join('.'), family }];
   });
 }
 
 export async function renderStep(input: RenderInput): Promise<RenderResult> {
-  const { build, dir, examples, reported, heldWhole, inspect, bundler } = input;
+  const { build, dir, examples, reported, heldWhole, packageErrors, inspect, bundler } = input;
   const { forwards, compiled, components } = input;
   if (!build.built) {
     const issues = build.errors.map((error) =>
@@ -113,7 +121,7 @@ export async function renderStep(input: RenderInput): Promise<RenderResult> {
   // The base is the page's, so one example that lacks it speaks for the kit.
   const lacks = { margin: false, font: false };
   // The fonts are the page's too: the first example's page is asked about each family once.
-  const fonts = firstFamilies(input.tokens);
+  const fonts = judgedFamilies(input.tokens);
   const pages = await eachPage(build.shown, input, async (key, index) => ({
     key,
     report: await inspect({
@@ -138,7 +146,10 @@ export async function renderStep(input: RenderInput): Promise<RenderResult> {
       lacks.margin ||= !report.base.margin;
       lacks.font ||= !report.base.font;
     } else issues.push({ step: 'render', path, key: 'kitIssue.exampleNotShown', params: { key } });
+    const own = packageErrors.get(key) ?? [];
     for (const detail of [...report.errors.filter((text) => !isNotice(text)), ...report.failed]) {
+      // A file is named from the page's folder, which is another one here.
+      if (own.some((text) => detail === text || detail.endsWith(`/${text}`))) continue;
       issues.push({
         step: 'render',
         path,
@@ -197,7 +208,7 @@ export async function renderStep(input: RenderInput): Promise<RenderResult> {
     }
   }
   return {
-    state: issues.length > 0 ? 'failed' : 'passed',
+    state: issues.some((issue) => !isAdvice(issue.key)) ? 'failed' : 'passed',
     issues,
     ...(takesClass.length > 0 ? { takesClass } : {}),
     ...(dropsClass.length > 0 ? { dropsClass } : {}),

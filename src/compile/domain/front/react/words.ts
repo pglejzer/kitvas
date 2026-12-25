@@ -1,12 +1,18 @@
 // A name as plain words: `ListItem` is `List item`. Used where a text is missing and an example
-// needs one.
+// needs one. And the text of a doc comment.
+
+import type { DocTag } from '../../type-facts.ts';
 
 const isUpper = (c: string | undefined): boolean => c !== undefined && /[A-Z]/.test(c);
 const isLower = (c: string | undefined): boolean => c !== undefined && /[a-z0-9]/.test(c);
 
-/** The first sentence of a doc comment: up to the first `. ` or the end, spaces collapsed. */
-export function firstSentence(doc: string): string {
-  const text = doc.split(/\s+/).filter(Boolean).join(' ');
+/**
+ * The first sentence of a doc comment, or of its `@description`: up to the first `. ` or the end,
+ * spaces collapsed.
+ */
+export function summaryOf({ doc, tags }: { doc: string; tags: DocTag[] }): string {
+  const said = doc || (tags.find((tag) => tag.name === 'description')?.text ?? '');
+  const text = said.split(/\s+/).filter(Boolean).join(' ');
   const end = text.indexOf('. ');
   return end < 0 ? text : text.slice(0, end + 1);
 }

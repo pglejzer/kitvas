@@ -30,7 +30,7 @@ import { surveyPage } from '../scan/playwright-survey.ts';
 import { playScenes } from '../scenes/playwright-scenes.ts';
 import { cardPicture, sectionPictures, writePictures } from './card-picture.ts';
 import { consoleLine } from './console-line.ts';
-import { answerFromDisk, buildOf, onMissing, openPage, serveFrom } from './disk-pages.ts';
+import { answerFromDisk, buildOf, onFailed, onMissing, openPage, serveFrom } from './disk-pages.ts';
 import { keepPages } from './kept-pages.ts';
 import { BROWSER_ARGS, CHROMIUM_SANDBOX, NO_HOSTS } from './launch-args.ts';
 import { PAGE_HOST, startPageServer } from './page-server.ts';
@@ -223,14 +223,11 @@ function createSession(
           }
         });
         page.on('pageerror', (error) => report.pageErrors.push(error.message));
-        page.on('requestfailed', (request) => {
+        onFailed(page, (request, reason) => {
           // A draft brings no font and no sheet: they are its kit's, the studio draws the page
           // without the web's ones too, and nothing in the draft could mend them.
           if (['font', 'stylesheet'].includes(request.resourceType())) return;
-          report.failedRequests.push({
-            url: request.url(),
-            reason: request.failure()?.errorText ?? '',
-          });
+          report.failedRequests.push({ url: request.url(), reason });
         });
         onMissing(page, (url, reason) => report.failedRequests.push({ url, reason }));
 

@@ -32,7 +32,7 @@ import {
   renderTools,
   writeShopSections,
 } from '../helpers/draft/render.ts';
-import { copyKit, FIXTURE_KITS } from '../helpers/kit/kits.ts';
+import { copyKit, FIXTURE_KITS, tinyKitJson } from '../helpers/kit/kits.ts';
 import { fixtureProject, fixtureSourceDir } from '../helpers/kit/projects.ts';
 import { tempDir } from '../helpers/tmp.ts';
 import { at, keysAt, parseJson } from './helpers/json.ts';
@@ -358,6 +358,59 @@ test('an edit of the draft writes its own part; the vendor part stays as it was'
     assert.ok(!shop.written.includes('build/js/vendor.js'));
     assert.ok(shop.read('build', 'js', 'index.js').includes('Shop now'));
     assert.equal(shop.read('build', 'js', 'vendor.js'), vendor);
+  } finally {
+    await shop.close();
+  }
+});
+
+test('a new icon gives a new vendor key; taking it out again keeps that key', async () => {
+  const root = copyKit('tiny');
+  const json = tinyKitJson();
+  json.icons = {
+    source: 'package',
+    package: 'tiny-icons',
+    pattern: 'named-import',
+    importPath: 'tiny-icons',
+    searchable: true,
+  };
+  writeFileSync(join(root, 'tiny', 'kit.json'), JSON.stringify(json));
+  const shop = workshop(createFolderKitStore(root));
+  // Beside the draft's folder, where the draft's imports find it.
+  const icons = join(dirname(shop.dir), 'node_modules', 'tiny-icons');
+  mkdirSync(icons, { recursive: true });
+  writeFileSync(
+    join(icons, 'package.json'),
+    '{ "name": "tiny-icons", "version": "1.0.0", "type": "module", "sideEffects": false, "main": "index.js" }\n',
+  );
+  writeFileSync(
+    join(icons, 'index.js'),
+    "export const Add = () => 'glyph-add';\nexport const Close = () => 'glyph-close';\n",
+  );
+  const hero = join(shop.dir, 'v1', 'src', 'tsx', 'sections', 'Hero.tsx');
+  const draw = (...names: string[]): void => {
+    const tags = names.map((name) => `<${name} />`).join('');
+    const text = HERO_TSX.replace('<h1>Shop</h1>', () => `<h1>Shop</h1>${tags}`);
+    writeFileSync(hero, `import { ${names.join(', ')} } from 'tiny-icons';\n${text}`);
+  };
+  try {
+    draw('Add');
+    assert.deepEqual((await shop.build()).errors, []);
+    const one = shop.vendorKey();
+    assert.ok(shop.read('build', 'js', 'vendor.js').includes('glyph-add'));
+    assert.ok(!shop.read('build', 'js', 'vendor.js').includes('glyph-close'));
+
+    draw('Add', 'Close');
+    await shop.build();
+    const two = shop.vendorKey();
+    assert.notEqual(two, one);
+    assert.ok(shop.read('build', 'js', 'vendor.js').includes('glyph-close'));
+
+    shop.written.length = 0;
+    draw('Add');
+    await shop.build();
+    assert.ok(shop.written.includes('build/js/index.js'));
+    assert.ok(!shop.written.includes('build/js/vendor.js'));
+    assert.equal(shop.vendorKey(), two);
   } finally {
     await shop.close();
   }

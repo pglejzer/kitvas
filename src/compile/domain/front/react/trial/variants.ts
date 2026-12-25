@@ -1,9 +1,10 @@
 // The trial's variants of one component's example: its opening holding a button, its optional
-// strings and booleans written, its values sampled, its initial state, one item pushed.
+// strings and booleans written, its values sampled, its initial state, one item pushed or its own
+// method called.
 
 import type { DescribedComponent, DescribedExample, DescribedProp } from '../../../described.ts';
 import type { Push } from '../../../type-facts.ts';
-import { COLOR_SAMPLE, SRC_SAMPLE } from '../values.ts';
+import { COLOR_SAMPLE, DATE_SAMPLE, SRC_SAMPLE } from '../values.ts';
 import { inWords } from '../words.ts';
 import { tagOf } from './elements.ts';
 
@@ -52,17 +53,16 @@ export const withStrings = (c: DescribedComponent, alone: DescribedExample): Des
 /** HTML's global attributes that hide, block or disable whatever carries them. */
 const HIDES = new Set(['hidden', 'inert', 'disabled']);
 
-/** Whether the tag of `c` in `code` writes the attribute `name`. */
-export const writes = (c: DescribedComponent, code: string, name: string): boolean =>
-  new RegExp(` ${name}(?=[\\s>/=])`).test(tagOf(c.name, code));
+/** Whether the opening tag `tag` writes the attribute `name`. */
+export const writes = (tag: string, name: string): boolean =>
+  new RegExp(` ${name}(?=[\\s>/=])`).test(tag);
 
 /** `code` with every optional boolean prop of `c` it does not write on, as its bare name, but those HTML hides with: code may require a prop its type leaves optional. */
-const flagged = (c: DescribedComponent, code: string): string =>
-  withAttrs(
-    c.name,
-    code,
-    attrsOf(optionalOf(c, 'boolean').filter((n) => !HIDES.has(n) && !writes(c, code, n))),
-  );
+function flagged(c: DescribedComponent, code: string): string {
+  const tag = tagOf(c.name, code);
+  const flags = optionalOf(c, 'boolean').filter((n) => !HIDES.has(n) && !writes(tag, n));
+  return withAttrs(c.name, code, attrsOf(flags));
+}
 
 /** `c` with its optional booleans on in its opening. */
 export const withOwnFlags = (c: DescribedComponent): DescribedComponent =>
@@ -75,17 +75,17 @@ export const withFlags = (c: DescribedComponent, alone: DescribedExample): Descr
 });
 
 /**
- * `code` with each required number of `c` written 1, each required string the sample source and
- * each required boolean true: the last resort for a package that refuses 0, fetches what a string
+ * `code` with each required number of `c` written `number`, each required string the sample source
+ * and each required boolean true: the last resort for a package that refuses 0, fetches what a string
  * names, or draws only once a required flag is on.
  */
-function requiredSampled(c: DescribedComponent, code: string): string {
+function requiredSampled(c: DescribedComponent, code: string, number = 1): string {
   let out = code;
   for (const p of c.props) {
     if (p.required !== true) continue;
     const swap: [string, string] | undefined =
       p.type === 'number'
-        ? ['{0}', '{1}']
+        ? ['{0}', `{${number}}`]
         : p.type === 'string'
           ? [`"${inWords(p.name)}"`, `"${SRC_SAMPLE}"`]
           : p.type === 'boolean'
@@ -98,17 +98,14 @@ function requiredSampled(c: DescribedComponent, code: string): string {
   return out;
 }
 
-/** `requiredSampled` with each optional number `code` does not write 1 too. */
-const sampled = (c: DescribedComponent, code: string): string =>
-  withAttrs(
-    c.name,
-    requiredSampled(c, code),
-    attrsOf(
-      optionalOf(c, 'number')
-        .filter((name) => !writes(c, code, name))
-        .map((name) => `${name}={1}`),
-    ),
-  );
+/** `requiredSampled` with each optional number `code` does not write `number` too. */
+function sampled(c: DescribedComponent, code: string, number = 1): string {
+  const tag = tagOf(c.name, code);
+  const numbers = optionalOf(c, 'number')
+    .filter((name) => !writes(tag, name))
+    .map((name) => `${name}={${number}}`);
+  return withAttrs(c.name, requiredSampled(c, code, number), attrsOf(numbers));
+}
 
 /** `alone` with the samples of what it requires: its optional numbers may belong to another shape of its props. */
 export const withRequiredSamples = (
@@ -119,10 +116,14 @@ export const withRequiredSamples = (
   code: requiredSampled(c, alone.code),
 });
 
-/** `alone` with its samples. */
-export const withSamples = (c: DescribedComponent, alone: DescribedExample): DescribedExample => ({
+/** `alone` with its samples, each number `number`. */
+export const withSamples = (
+  c: DescribedComponent,
+  alone: DescribedExample,
+  number = 1,
+): DescribedExample => ({
   ...alone,
-  code: sampled(c, alone.code),
+  code: sampled(c, alone.code, number),
 });
 
 /** `c` with its samples in its opening. */
@@ -135,7 +136,7 @@ function zeroed(c: DescribedComponent, code: string): string {
   const added: string[] = [];
   for (const p of c.props) {
     if (p.type !== 'number') continue;
-    if (writes(c, out, p.name)) {
+    if (writes(tagOf(c.name, out), p.name)) {
       out = out.replace(new RegExp(` ${p.name}=\\{\\d+\\}`), () => ` ${p.name}={0}`);
     } else if (p.required !== true) {
       added.push(`${p.name}={0}`);
@@ -171,9 +172,10 @@ function requiredColoured(c: DescribedComponent, code: string): string {
  */
 function coloured(c: DescribedComponent, code: string): string {
   const out = requiredColoured(c, code);
+  const tag = tagOf(c.name, out);
   const defaults = c.pairs.flatMap((pair) => {
     const p = c.props.find((q) => q.name === pair.default);
-    return p !== undefined && (p.type === 'string' || p.type === 'union') && !writes(c, out, p.name)
+    return p !== undefined && (p.type === 'string' || p.type === 'union') && !writes(tag, p.name)
       ? [` ${p.name}="${COLOR_SAMPLE}"`]
       : [];
   });
@@ -200,20 +202,38 @@ export const withOwnRequiredColors = (c: DescribedComponent): DescribedComponent
 export const withOwnColors = (c: DescribedComponent): DescribedComponent =>
   c.opening === null ? c : { ...c, opening: coloured(c, c.opening) };
 
+/** A string an attribute or a member of an object holds, with the name it stands under. */
+const NAMED_STRING = /\b(\w+)(="|: ")([^"]*)(?=")/g;
+
+/**
+ * `code` with a date in place of the words of some of its strings, which say no more than their
+ * names: of one string at a time, then of two, then of all, so that the first that draws dates no
+ * string that may keep its words.
+ */
+export function withDates(code: string): string[] {
+  const places = [...code.matchAll(NAMED_STRING)]
+    .filter(([, name = '', , text]) => text === inWords(name))
+    .map(({ 0: whole, 3: text = '', index }) => ({
+      from: index + whole.length - text.length,
+      to: index + whole.length,
+    }));
+  const pairs = places.flatMap((one, i) => places.slice(i + 1).map((other) => [one, other]));
+  const sets = [...places.map((one) => [one]), ...pairs, ...(places.length > 2 ? [places] : [])];
+  return sets.map((set) =>
+    set.reduceRight((out, { from, to }) => out.slice(0, from) + DATE_SAMPLE + out.slice(to), code),
+  );
+}
+
 /** `code` with the enum prop `prop` of `c` written `value`, in place of what its tag writes. */
-export function withValue(
+export const withValue = (
   c: DescribedComponent,
   code: string,
   prop: string,
   value: string,
-): string {
-  const tag = tagOf(c.name, code);
-  const without = tag.replace(new RegExp(` ${prop}="[^"]*"`), () => '');
-  return code.replace(tag, () => withAttrs(c.name, without, ` ${prop}="${value}"`));
-}
+): string => withAttrs(c.name, withoutAttr(c.name, code, prop), ` ${prop}="${value}"`);
 
 /** The `{...}` value of the attribute `name` in `code`: where it starts and ends, and what it holds. */
-export function braceValue(code: string, name: string): { from: number; to: number; expr: string } {
+function braceValue(code: string, name: string): { from: number; to: number; expr: string } {
   const from = code.indexOf(` ${name}={`) + name.length + 2;
   let depth = 0;
   let to = from;
@@ -225,14 +245,127 @@ export function braceValue(code: string, name: string): { from: number; to: numb
   return { from, to, expr: code.slice(from + 1, to - 1) };
 }
 
+/** `code` without the attribute `attr` on the tag of its first element named `name`. */
+export function withoutAttr(name: string, code: string, attr: string): string {
+  const tag = tagOf(name, code);
+  const at = tag.search(new RegExp(` ${attr}(?=[\\s>/=])`));
+  if (at < 0) return code;
+  const after = at + attr.length + 1;
+  const [quoted = ''] = /^="[^"]*"/.exec(tag.slice(after)) ?? [];
+  const to = tag.startsWith('={', after) ? braceValue(tag, attr).to : after + quoted.length;
+  return code.replace(tag, () => `${tag.slice(0, at)}${tag.slice(to)}`);
+}
+
+/** The attributes the tag of the first element named `name` in `code` writes, each by its name, as written after a space; none of an element a value holds. */
+function attributesOf(name: string, code: string): Map<string, string> {
+  const found = new Map<string, string>();
+  let rest = tagOf(name, code).slice(name.length + 1);
+  for (;;) {
+    const [head = '', attr = ''] = /^ ([\w-]+)(?:="[^"]*")?/.exec(rest) ?? [];
+    if (attr === '') return found;
+    const to = rest.startsWith('={', head.length) ? braceValue(rest, attr).to : head.length;
+    found.set(attr, rest.slice(0, to));
+    rest = rest.slice(to);
+  }
+}
+
+/** What an attribute shows, by how it is written, the likeliest first: a list, an element, a picture, a number, then the rest, a string that may name a class among them. */
+const SHOWS: ((attr: string) => boolean)[] = [
+  (attr) => attr.includes('={['),
+  (attr) => attr.includes('={<'),
+  (attr) => attr.includes(SRC_SAMPLE),
+  (attr) => /=\{\d+\}$/.test(attr),
+  () => true,
+];
+
+/** `alone` with one attribute its `full` adds, once for each, what shows first. */
+export function withOneMore(c: DescribedComponent, alone: DescribedExample): DescribedExample[] {
+  if (c.full === null) return [];
+  const own = attributesOf(c.name, alone.code);
+  const more = [...attributesOf(c.name, c.full.code)].flatMap(([name, attr]) =>
+    own.has(name) ? [] : [attr],
+  );
+  const rank = (attr: string): number => SHOWS.findIndex((shows) => shows(attr));
+  return more.sort((a, b) => rank(a) - rank(b)).map((attr) => withMore(c, alone, attr));
+}
+
+/** Each list the full opening of `c` writes and `code` does not, as an attribute; never a state, whose items name others. */
+function listsOf(c: DescribedComponent, code: string): string[] {
+  const { fullOpening } = c;
+  if (fullOpening === null) return [];
+  const tag = tagOf(c.name, code);
+  return c.props
+    .filter(({ name }) => !c.pairs.some((pair) => pair.value === name || pair.default === name))
+    .filter(({ name }) => fullOpening.includes(` ${name}={[`) && !writes(tag, name))
+    .map(({ name }) => ` ${name}={${braceValue(fullOpening, name).expr}}`);
+}
+
+/** `alone` with `attrs` of its `full` written on it, and the names of the package they use. */
+const withMore = (
+  c: DescribedComponent,
+  alone: DescribedExample,
+  attrs: string,
+): DescribedExample => ({
+  ...alone,
+  code: withAttrs(c.name, alone.code, attrs),
+  imports: [
+    ...new Set([
+      ...alone.imports,
+      ...(c.full?.imports ?? []).filter((one) => new RegExp(`\\b${one}\\b`).test(attrs)),
+    ]),
+  ],
+});
+
+/** `alone` with its lists. */
+export const withLists = (c: DescribedComponent, alone: DescribedExample): DescribedExample =>
+  withMore(c, alone, listsOf(c, alone.code).join(''));
+
+/** `c` with one of its lists in its opening, once for each. */
+export function withOwnList(c: DescribedComponent): DescribedComponent[] {
+  const { alone, opening } = c;
+  if (alone === null || opening === null) return [];
+  return listsOf(c, opening).map((list) => ({
+    ...c,
+    alone: withMore(c, alone, list),
+    opening: withAttrs(c.name, opening, list),
+  }));
+}
+
 /**
- * `code` beside a hidden element whose `ref` pushes one item with `push` once mounted (the timer
- * lets the holder subscribe first). A push of a prop's value hoists the value the code writes for
- * that prop into a name both share; one of an export calls it by its path, and its import joins.
+ * `code` beside a hidden element that, once mounted, is clicked once and calls the method `name` of
+ * `c`, as a button of a person's page does. It has no box, so what opens is all the example draws
+ * and is what the comparison reads. Its `ref` makes the click, as a component's own may be given
+ * again each time it draws.
+ */
+function shownByMethod(
+  c: DescribedComponent,
+  code: string,
+  name: string,
+  takesEvent: boolean,
+): DescribedExample {
+  const call = takesEvent ? `(e) => { c.${name}(e); }` : `() => { c.${name}(); }`;
+  const click = 'b.addEventListener("click", at.show, { once: true }); b.click();';
+  const span = `<span hidden ref={(b) => { if (b) setTimeout(() => { ${click} }); }} />`;
+  const held = withAttrs(c.name, code, ` ref={(c) => { if (c) at.show = ${call}; }}`);
+  return {
+    title: 'Default',
+    code: `{((at) => <>${span}${held}</>)({ show: (_: MouseEvent) => {} })}`,
+    imports: c.alone?.imports ?? [c.name],
+  };
+}
+
+/**
+ * `code` with a method of `c` called (`shownByMethod`), or beside a hidden element whose `ref`
+ * pushes one item with `push` once mounted (the timer lets the holder subscribe first). A push of a
+ * prop's value hoists the value the code writes for that prop into a name both share; one of an
+ * export calls it by its path, and its import joins.
  * Every member of an object it takes is the name of `c` in words: whichever it draws, they show.
  * A callee that is no member path of a prop or an export is not covered.
  */
 export function pushed(c: DescribedComponent, code: string, push: Push): DescribedExample {
+  if (push.argument === 'event' || push.argument === 'nothing') {
+    return shownByMethod(c, code, push.path.join('.'), push.argument === 'event');
+  }
   const words = `"${inWords(c.name)}"`;
   const argument =
     push.argument === 'words'
@@ -313,17 +446,15 @@ function initialOf(c: DescribedComponent, p: DescribedProp): string | null {
  * required `value` gets), a `value` that is no state of `c` the same text, and a controlled boolean
  * with no default prop on. Other booleans stay off: one may keep the component closed.
  */
-export const withDefaults = (c: DescribedComponent, code: string): string =>
-  withAttrs(
-    c.name,
-    code,
-    c.props
-      .filter((p) => p.required !== true && !writes(c, code, p.name))
-      .map((p) => initialOf(c, p))
-      .filter((attr) => attr !== null)
-      .map((attr) => ` ${attr}`)
-      .join(''),
-  );
+export function withDefaults(c: DescribedComponent, code: string): string {
+  const tag = tagOf(c.name, code);
+  const initial = c.props
+    .filter((p) => p.required !== true && !writes(tag, p.name))
+    .map((p) => initialOf(c, p))
+    .filter((attr) => attr !== null)
+    .map((attr) => ` ${attr}`);
+  return withAttrs(c.name, code, initial.join(''));
+}
 
 /** `example` opened: the initial state of each of `members` written on it. */
 export const opened = (

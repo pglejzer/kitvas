@@ -20,6 +20,7 @@ import {
   readProjectResolve,
   typesConfig,
   typesDir,
+  vuePaths,
 } from '../../shared/index.ts';
 import { mergedProps, withDefaults } from './js-merge.ts';
 import {
@@ -33,19 +34,16 @@ import type { SyncModule, TsChecker, TsSignature, TsSymbol, TsType } from './typ
 import { rememberingChecker } from './type-reader-checker.ts';
 import { familyKey, propsFamiliesOf } from './type-reader-elements.ts';
 import { addFits, type ExportedValue } from './type-reader-fits.ts';
+import { namedKey, REACT_VALUES, type Reading, tagsOf, typed } from './type-reader-props.ts';
 import {
+  calledAs,
   genericProps,
   isGeneric,
-  namedKey,
   propsOf,
-  REACT_VALUES,
-  type Reading,
   signaturesOf,
-  tagsOf,
   takenBy,
   takesProps,
-  typed,
-} from './type-reader-props.ts';
+} from './type-reader-signatures.ts';
 import { isBase, passedOn, targetOf, valuesOfModule } from './type-reader-values.ts';
 
 type Opened = {
@@ -268,6 +266,7 @@ function exportFacts(
     doc: checker.getDocumentationCommentOfSymbol(symbol),
     tags: tagsOf(checker, symbol),
     valueType: component ? '' : namedKey(type),
+    ...(call === undefined ? {} : { called: calledAs(reading, name, call) }),
     makes,
     ...(maker === undefined ? { params: [], argument: null, rest: [] } : takenBy(reading, maker)),
     ...(maker !== undefined && isGeneric(maker) ? { generic: true as const } : {}),
@@ -364,19 +363,16 @@ export function createTypeReader({
     const probe = probeText(specifiers, []);
     const reactTypes = slashes(realpathSync.native(reactTypesDir(roots, home)));
     writeFileSync(probeFile, probe.text);
+    const found = readProjectResolve(home, resolve);
     const base = typesConfig({
       entry: probeFile,
       reactTypes,
       assets: slashes(realpathSync.native(ASSETS)),
-      project: readProjectResolve(home, resolve),
+      project: { ...found, paths: { ...found.paths, ...vuePaths(home) } },
     });
     // JavaScript modules are read too, a package's own tree and a dependency without types.
-    const compilerOptions = {
-      ...base.compilerOptions,
-      allowJs: true,
-      maxNodeModuleJsDepth: JS_DEPTH,
-    };
-    const config = { ...base, compilerOptions };
+    const scripts = { allowJs: true, maxNodeModuleJsDepth: JS_DEPTH };
+    const config = { ...base, compilerOptions: { ...base.compilerOptions, ...scripts } };
     writeFileSync(configFile, `${JSON.stringify(config, null, 2)}\n`);
 
     /** The reading of one snapshot's project, and the namespaces of the request's modules. */
@@ -444,6 +440,7 @@ export function createTypeReader({
         values: new Map(),
         props: new Map(),
         declared: new Map(),
+        spelled: new Map(),
         js: { kinds: SyntaxKind, load: (file) => opened.program.getSourceFile(file) },
       };
       return { reading, namespaces: symbols.slice(held), opened };
@@ -469,13 +466,8 @@ export function createTypeReader({
       }
       // The probe draws each generic component; its names keep their places, so the reading of
       // the next snapshot finds React's values where the first did.
-      writeFileSync(
-        probeFile,
-        probeText(
-          specifiers,
-          pending.map((one) => one.expression),
-        ).text,
-      );
+      const drawn = pending.map((one) => one.expression);
+      writeFileSync(probeFile, probeText(specifiers, drawn).text);
       const next = open(
         api
           .updateSnapshot({ openProjects: [configFile], fileChanges: { changed: [probeFile] } })

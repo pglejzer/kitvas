@@ -69,17 +69,17 @@ You do not need to open Claude Code in each project. Make an empty folder, open 
 
 ### What you are asked
 
-With no source named, `/kitvas:learn` asks at most two things in one message: the source and the kit id. For `code` of more than 30 components it also asks the scope: the core (about 30 components), which is the default, or everything. An `npm` or `repo` source has no scope: kitvas reads every component, up to five minutes for a large system. If the kit id exists, you are asked for another id, or offered the existing kit for adding components. What you type and what it asks are in [skills.md](skills.md).
+With no source named, `/kitvas:learn` asks at most two things in one message: the source and the kit id. For `code` of more than 30 components (a folder of `.vue` files aside) it also asks the scope: the core (about 30 components), which is the default, or everything. An `npm` or `repo` source has no scope: kitvas reads every component, up to five minutes for a large system. If the kit id exists, you are asked for another id, or offered the existing kit for adding components. What you type and what it asks are in [skills.md](skills.md).
 
 ### An npm package or a folder of your components
 
 Tailwind 3 and 4 are supported; the major version of `tailwindcss` decides the build. Tailwind 2 or older is refused. The package needs React 18 or newer. If `imports` fails for a reason kitvas cannot fix in the kit, `/kitvas:learn` offers a `code` kit instead.
 
-`kitvas kit compile <id>` writes every component of the package or folder with its props, parts, state, one example opened in a browser, the helpers and the shared style props, with no agent. Run it again after the package or folder changed; it replaces the examples. `kitvas kit show <id>` lists the components and gaps, and `kitvas kit exports <id>` says how many the package offers and how many the kit lacks. One agent then writes what compile cannot read: tokens, themes, icons and fonts. A second kind of agent, only when you ask, fills the descriptions and props the types leave open. For a website kit, run `kitvas kit scan <id> --url <address>` first.
+`kitvas kit compile <id>` writes every component of the package or folder with its props, parts, state, one example opened in a browser, the helpers and the shared style props, with no agent. Run it again after the package or folder changed; it replaces the examples. `kitvas kit show <id>` lists the components and gaps, and `kitvas kit exports <id>` says how many the package offers and how many the kit lacks. The compile also reads tokens from the theme its pages show, when the kit has none. One agent then writes what compile cannot read: other themes, icons, fonts, breakpoints and what the compile names as open, and tokens only when it found none. A second kind of agent, only when you ask, fills the descriptions and props the types leave open. For a website kit, run `kitvas kit scan <id> --url <address>` first.
 
 ### A kit from code in any technology
 
-Drafts are written in React. When your components are written in anything else, `/kitvas:learn` reads their code as text and writes each one again in React, with your own names and values. Nothing of your project is built or run.
+Drafts are written in React. When your components are written in anything else (`.vue` files aside, see below), `/kitvas:learn` reads their code as text and writes each one again in React, with your own names and values. Nothing of your project is built or run.
 
 ```bash
 kitvas kit new acme --from code:src/components
@@ -103,7 +103,25 @@ To check each copy of an Angular component, kitvas starts the installed package 
 
 On both versions of Angular Material, all 103 components measured one by one match. The running PrimeNG package draws all 445 of its examples to compare with, and none is refused. Every one of its 302 components matches it.
 
-A compile takes two to three minutes on a laptop and uses no agent, so the compile itself takes nothing from your Claude plan. Building drafts with the kit does run Claude.
+An Angular compile takes two to three minutes on a laptop and uses no agent, so the compile itself takes nothing from your Claude plan. Building drafts with the kit does run Claude.
+
+A draft runs a Vue package's own code, and `kitvas kit verify` draws each component's example with Vue itself and compares the two. These were measured on 24 and 25 December 2026 with no agent.
+
+| Library                    | Compared with Vue, and equal |
+| -------------------------- | ---------------------------- |
+| Vuetify 4.3.5              | 219 of 221                   |
+| Element Plus 2.14.9        | 121 of 121                   |
+| PrimeVue 4.5.5             | 113 of 120                   |
+| Naive UI 2.45.3            | 149 of 152                   |
+| Quasar 2.37.0              | 118 of 122                   |
+| Ant Design Vue 4.2.6       | 130 of 136                   |
+| Vant 4.10.2                | 100 of 100                   |
+| Arco Design Vue 2.59.0     | 129 of 129                   |
+| Varlet 3.20.12             | 89 of 90                     |
+| Vuestic UI 1.10.3          | 105 of 107                   |
+| Headless UI for Vue 1.7.23 | 43 of 44                     |
+
+Every component that was compared matches. The rest were not compared: they draw nothing by themselves or only inside their holder. A compile took from about 3 to 6 minutes for the four measured by the clock (Vuetify 354 s, Naive UI 236 s, Element Plus 215 s, PrimeVue 202 s).
 
 A React package needs no copies, because a draft uses the package itself. There `kitvas kit compile <id>` writes the component part of the kit with no agent: every component, its props with their values, and an example. It opens each example in a browser and keeps one that draws.
 
@@ -119,7 +137,25 @@ A React package needs no copies, because a draft uses the package itself. There 
 | Primer 38.47.0                      | 241 of 241                            |
 | Chakra UI 3.38.0                    | 739 of 739                            |
 
-These are nine of the 18 React systems measured. In all 18, 4,105 of 4,110 components have an example that draws, and `kitvas kit verify` finds no problem in any of these components. The other five are one each in five kits: three draw nothing by themselves (a theme setting and two that only describe an option), one works only on a server, and one needs its page drawn twice. A React compile took from 48 seconds (Headless UI, 66 components) to 9 minutes (HeroUI, 466 components). The compiler does not write a React kit's tokens, themes and icons yet: `/kitvas:learn` does that with an agent.
+These are nine of the 18 React systems measured. In all 18, 4,105 of 4,110 components have an example that draws, and `kitvas kit verify` finds no problem in any of these components. The other five are one each in five kits: three draw nothing by themselves (a theme setting and two that only describe an option), one works only on a server, and one needs its page drawn twice. A React compile took from 48 seconds (Headless UI, 66 components) to 9 minutes (HeroUI, 466 components). The compiler reads a kit's colours, spacing, corners, shadows and type sizes from the theme its pages show, when the kit has no tokens yet. Other themes such as dark, icons and breakpoints are still written by an agent in `/kitvas:learn`.
+
+### Your own Vue components
+
+```bash
+kitvas kit new acme --from code:src/components
+kitvas kit compile acme
+```
+
+- A folder with `.vue` files is compiled by `kit new` itself, with no agent. Its own code runs on React in your drafts, and `kitvas kit verify` compares the kit with what Vue draws. The folder may lie in another project. Run `kit compile` after the files change.
+- It needs Vue 3 installed in that project and a browser. Nothing is installed for you.
+- It reads `<script setup>` and options components, TypeScript and JavaScript, and `<style>` blocks in CSS or SCSS (Less and Stylus when the project has their package). Descriptions come from your comments.
+- Your Sass variables become the kit's tokens, and slots and events say what they hand over.
+- What your application gives its components comes too: the router, the store, the translations and whatever else `createApp` registers, the page-wide styles of the root component, and the names your build gives without an import.
+- In a draft the router starts at `/` and keeps its address in memory, so a link marks its page as the current one and never leaves the draft.
+- In a Nuxt 3 or 4 project (`--from code:app/components`), Nuxt's own functions and components run too, with your plugins and your public runtime configuration. Run `npx nuxt prepare` in the project once before.
+- Your build configuration is read as text, never run, for its aliases and the Sass put before each sheet.
+- Not read: `lang="tsx"` and `lang="jsx"` scripts, and a path with a space. A change to a file outside the folder does not start a new compile by itself.
+- A folder with no `.vue` file, or one of a Vue 2 project, is written by an agent, as above.
 
 ### An installed package of another technology
 
@@ -128,7 +164,8 @@ kitvas kit new acme --from code:npm:<package>
 kitvas kit compile acme
 ```
 
-- kitvas compiles the package's components with no agent. A full compile needs Angular 21 or 22; older versions mostly compile and agents fill the rest.
+- kitvas compiles the components of an Angular or Vue package with no agent. A full compile of an Angular package needs Angular 21 or 22; older versions mostly compile and agents fill the rest.
+- A Vue package needs Vue 3, installed in the project, and a browser. Its own code runs on React in your drafts, and `kitvas kit verify` compares the kit with what Vue itself draws.
 - Before it writes any file, `kit new` refuses a package in no technology kitvas compiles so far. The message names what works. A `code:` folder inside `node_modules` is refused too.
 - `kitvas kit compile <id>` writes the kit again from the installed package and keeps what agents filled in. It reports what is done, what still needs behaviour, what still needs its look, and what was not compiled, with the reasons. `--names A,B` compiles only those components.
 - `kitvas kit compile <id>` on an `npm` or `repo` kit of a React source reads the types of the package or folder and writes the kit's components, hooks as helpers and shared style props into kit.json. A package without types or a folder of `.js` and `.jsx` modules is read from its code: each prop's `propTypes` entry, its `defaultProps`, a destructured default or a JSDoc type. A prop nothing declares a type for is listed as open. A file under the project's `src/` that holds `declare module` for the package adds to its types, as in the project's build. A component the package's types declare and its code does not export is left out. It keeps the rest of the file, and removes a component the source no longer holds. It refuses a package without `react`, a folder without a module, and a source with no component (or whose modules did not resolve), and leaves kit.json as it was.
@@ -225,7 +262,7 @@ Advice needs no fix. A difference says what to change.
 | An example "at <width> px looks <score>/100 like its original" | The picture must match exactly. It catches what numbers do not read, such as an underline, a text shadow or a background picture. |
 | "could not be compared with its original" or "The original of … was not opened" | The comparison did not run. The message gives the detail. |
 | "its original stands in the page … but a file uses the component on a page without it" | A rule of one page among several stays out of the copy. Drop that page from the example. |
-| An example reports an error, is rejected or did not render | Fix the example. |
+| An example reports an error, is rejected or did not render | Fix the example. In a kit that kitvas compiled itself, the component needs data that kitvas could not guess. It stays in the kit with its props, and the rest of the kit works. |
 | A token value differs in the browser, has no value, or a font is not available | Fix the kit's token or the font. A kit page that keeps the browser's own margin or font is reported too. |
 | A component does not pass `...rest` or `className` to its root | The editor cannot pick it, or a draft cannot style it. Pass them on. |
 | A look score is under 90, a reference is missing, or it could not be compared | `look` finds it; a missing reference is advice. |
@@ -257,7 +294,7 @@ A whole `kit verify` compares its issues with the last whole run. kitvas keeps t
 | `kit component <Name> [id]` | Props, defaults, examples and accessibility notes. |
 | `kit css [id]` | The token sheet: the base, then each theme. |
 | `kit build [id]`, `kit previews [id]` | The kit page's catalog, and the pictures the editor's Insert pane shows. |
-| `kit scale <id> [--draft <slug>]` | Measures the spacing, radii and shadows the kit's examples use (and those of a rework's original) and proposes the steps the kit lacks, as tokens to add to the project's additions. A Tailwind kit proposes none. |
+| `kit scale <id> [--draft <slug>]` | Measures the spacing, sizes of type, radii and shadows the kit's examples use (and those of a rework's original) and proposes the steps the kit lacks, as tokens to add to the project's additions. A Tailwind kit proposes none. |
 | `kit new <id> --from <source>` | Writes a skeleton. It does not validate. |
 | `kit compile`, `kit brief` | Compiled kits, above. |
 | `kit scan`, `kit images`, `kit crop` | Website and screenshot sources, above. |
@@ -273,7 +310,7 @@ Questions in the chat, such as "which components does the kit have", go to `/kit
 - `helpers`: what the system's components need in use and is not a component, such as a function, a hook, an imperative API or a date library. A draft imports a helper from `@kit` by its name, as it imports a component (ADR 0111). A helper named like a component or an earlier helper is refused.
 - A component's `import` may name a static member of an export. A part the package exports only as `List.Item` gets `"import": { "from": "fixture-ui", "name": "List", "member": "Item" }` and the kit name `ListItem`. The entry imports `List` once and writes `export const ListItem = List$.Item;`; `member` takes no `default`, and a helper has no `member`.
 - `styleProps`: the props every component takes for styling, written once. A component that takes any of them drops those props and lists `styleProps` in its `styling`.
-- A prop may be an `enum` with `open: true` (the values the system names, and any other value of its kind; its default may lie outside its values), an `array`, or `responsive` (a value per breakpoint). `polymorphic` names the prop that sets the element (`prop`), the prop that hands drawing to the only child (`child`), or both.
+- A prop may be an `enum` with `open: true` (the values the system names, and any other value of its kind; its default may lie outside its values), an `array`, or `responsive` (a value per breakpoint). `takes` is the prop's type as TypeScript writes it, where its kind does not say it, such as the arguments of a function; after it stands what each type of the package or the project it names holds (`Seat[]; Seat = { row: number }`). `polymorphic` names the prop that sets the element (`prop`), the prop that hands drawing to the only child (`child`), or both.
 - Tokens may also be shadows (`shadow`) and easing curves (`cubicBezier`); the editor offers neither, and Figma gets neither as a variable. A kit keeps up to six breakpoints.
 - A component that only its parent uses is a gap with the reason `part`.
 

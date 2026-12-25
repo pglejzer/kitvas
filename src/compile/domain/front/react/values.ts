@@ -19,6 +19,15 @@ export const SRC_SAMPLE =
 /** A neutral grey: the sample of a required `color`, the name of a colour in CSS, HTML and SVG. */
 export const COLOR_SAMPLE = '#ccc';
 
+/** A day, the same in every compile: words make no date, and a formatter may throw on that. */
+export const DATE_SAMPLE = '2026-01-15';
+
+/** A string that names a date: `date`, `startDate`, or a past participle with `At`. */
+const NAMES_DATE = /^date$|Date$|(?:ed|sent|paid|seen)At$/;
+
+/** A string that names a class, or what a package's classes begin with. */
+const NAMES_CLASS = /(?:^class|Class)(?:Name)?$|(?:Cls|Prefix)$/;
+
 /**
  * The sample of the DOM's `File`: a small image with its type, as a part that previews it reads the
  * type. The `\u003c` and `\u003e` stand for the angle brackets in the code it writes, so the written
@@ -34,11 +43,19 @@ export type Takers = Map<string, Taker[]> | null;
 function textOf(name: string): string {
   if (name === 'src' || name.endsWith('Src')) return SRC_SAMPLE;
   if (name === 'color') return COLOR_SAMPLE;
+  if (NAMES_DATE.test(name)) return DATE_SAMPLE;
+  // The page knows no element of another name.
+  if (name === 'tag') return 'div';
+  // Its code may write it into a selector.
+  if (NAMES_CLASS.test(name)) return inWords(name).replaceAll(' ', '-');
   return name === 'id' || name.endsWith('Id') ? 'id' : inWords(name);
 }
 
 /** The value a kind gets as a prop, as an expression; undefined when the kind has none to write. */
-function kindValue(kind: DescribedProp['type'] | TypeKind, name: string): string | undefined {
+export function kindValue(
+  kind: DescribedProp['type'] | TypeKind,
+  name: string,
+): string | undefined {
   switch (kind) {
     case 'string':
     case 'node':
@@ -60,6 +77,10 @@ export const firstValue = (kinds: TypeKind[], name: string): string | undefined 
 
 /** An element holding the name in words. */
 const spanOf = (name: string): string => `<span>${inWords(name)}</span>`;
+
+/** That element with a key, as the full example writes it: a component may put it in a list. */
+export const keyedSpan = (name: string): string =>
+  `<span key="${inWords(name)}">${inWords(name)}</span>`;
 
 /** An expression with the names of the package it uses. */
 export type Written = { code: string; imports: string[] };
@@ -84,17 +105,16 @@ export const draws = (returns: TypeFacts['returns']): returns is 'node' | 'eleme
 
 /**
  * What a callback returns: its name in a span for a node or an element, with a key in the full
- * example, as a list may call it for each item; else by its kinds, else the object it gives.
+ * example; else by its kinds, else the object it gives.
  */
 function returned(facts: PropFacts, means: Means): Written {
   const { returns, result } = facts.type;
-  if (draws(returns)) {
-    const words = inWords(facts.name);
-    return plain(means.full ? `<span key="${words}">${words}</span>` : spanOf(facts.name));
-  }
+  if (draws(returns)) return plain((means.full ? keyedSpan : spanOf)(facts.name));
   const value = firstValue(returns, facts.name);
   if (value !== undefined) return plain(value);
-  if (!returns.includes('object')) return plain('{}');
+  if (!returns.includes('object')) {
+    return plain(returns.includes('callable') ? '() => {}' : '{}');
+  }
   // React takes no hook's call inside a callback.
   const calls = { ...means, makers: means.makers.filter((maker) => !isHook(maker)) };
   const made = result && valueFor({ ...facts, tags: [], type: result }, calls);
@@ -135,15 +155,18 @@ function itemsOf(item: TypeFacts): TypeFacts[] {
 }
 
 /**
- * An array of one item, in the full example of each of `itemsOf` written differently; undefined for
- * a type that is no array, or an item with no value.
+ * An array of one item, in the full example of each of `itemsOf` written differently, a tuple's with
+ * a value in each place; undefined for a type that is no array, or an item with no value.
  */
 export function listOf(facts: PropFacts, means: Means): Written | undefined {
-  const { kinds, item } = facts.type;
+  const { kinds, item, tuple } = facts.type;
+  const written = (type: TypeFacts) => valueFor({ ...facts, tags: [], type }, means);
+  if (tuple !== undefined) {
+    const places = inRow(tuple.map(written));
+    return places && { ...places, code: `[${places.code}]` };
+  }
   if (!kinds.includes('array') || item === undefined) return undefined;
-  const items = (means.full ? itemsOf(item) : [item]).map((type) =>
-    valueFor({ ...facts, tags: [], type }, means),
-  );
+  const items = (means.full ? itemsOf(item) : [item]).map(written);
   const codes = items.map((one) => one?.code);
   const all = inRow(items.filter((one, index) => codes.indexOf(one?.code) === index));
   return all && { ...all, code: `[${all.code}]` };
@@ -178,8 +201,8 @@ export function literalOf(type: TypeFacts, means: Means): Written | undefined {
     type.members ?? [],
     (param) => {
       if (param.nullable) return plain('null');
-      // An object whose members are not read.
-      const unread = param.type.kinds.includes('object') ? plain('{}') : undefined;
+      // An object whose members are not read: some are required, as `{}` is no value of it.
+      const unread = param.type.kinds.includes('object') ? plain('{} as never') : undefined;
       return valueFor(param, means) ?? unread;
     },
     (param) => (adds(param) ? valueFor(param, means) : undefined),
@@ -200,6 +223,11 @@ function plainValue(facts: PropFacts, means: Means): Written | undefined {
   // A type that says nothing takes words; a template literal its sample.
   if (type.unknown) return plain(`"${textOf(name)}"`);
   if (type.sample !== undefined) return plain(`"${type.sample}"`);
+  if (type.number !== undefined) return plain(String(type.number));
+  // A string beside a `Date` is what one is made of.
+  if (type.constructs?.name === 'Date' && type.kinds.includes('string')) {
+    return plain(`"${DATE_SAMPLE}"`);
+  }
   if (prop.type === 'callback') {
     const answer = returned(facts, means);
     return { ...answer, code: `() => ${answer.code}` };
@@ -208,9 +236,15 @@ function plainValue(facts: PropFacts, means: Means): Written | undefined {
   // and the tag's props type the children. A component type gets one that draws an element and
   // hands nothing on, as its own props may not be an element's attributes.
   if (prop.type === 'component') return plain(type.takesTag ? '"svg"' : '() => <svg />');
+  // A string beside a Vue component is a tag too, and a `div` shows whatever slot it is given.
+  if (type.takesTag) return plain('"div"');
   if (type.takesExotic) return plain('(() => <svg />) as never');
   if (type.takesStyle) return plain(`{ color: "${COLOR_SAMPLE}" }`);
-  const list = listOf(facts, means);
+  // What takes one value or a list of such values takes the one unless it is told otherwise.
+  const isOneOrMore = (['string', 'number'] as const).some(
+    (kind) => type.kinds.includes(kind) && type.item?.kinds.includes(kind),
+  );
+  const list = isOneOrMore ? undefined : listOf(facts, means);
   if (list !== undefined) return list;
   const byKind = kindValue(prop.type, name) ?? firstValue(type.kinds, name);
   if (byKind !== undefined) return plain(byKind);

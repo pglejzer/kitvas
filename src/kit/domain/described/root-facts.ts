@@ -17,6 +17,6 @@ export type RootFacts = {
   file: string;
   /** Outermost first, along the child that leads on. */
   elements: RootElement[];
-  /** The side-effect imports of `.css` files, in order; a relative one as a project path. */
+  /** The side-effect imports of style files, in order; one of the project's as a project path. */
   styles: string[];
 };

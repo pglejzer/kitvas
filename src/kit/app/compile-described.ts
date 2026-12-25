@@ -16,6 +16,7 @@ import { describedEntry, filledPlaces } from '../domain/described/entry.ts';
 import { rootBase } from '../domain/described/root-base.ts';
 import { openGaps } from '../domain/fragments.ts';
 import { packageOf, usesProjectTailwind } from '../domain/sources.ts';
+import type { KitFiles } from '../ports/kit-store.ts';
 import type { ProjectSetup } from '../ports/project-files.ts';
 import type { ReadProjectRoot, RootFacts } from '../ports/project-root.ts';
 import { assertNames, type CompileKitDeps } from './compile-kit.ts';
@@ -63,6 +64,27 @@ export type Named = {
   /** The entries kit.json held of those components before this compile, by name. */
   held: ReadonlyMap<string, unknown>;
 };
+
+/** What a compile from types wrote, for the trial of its examples. */
+export type Written = {
+  report: DescribedReport;
+  described: Described;
+  named: Named | undefined;
+};
+
+/** The open places once the trial ended: a category its drawing named (`categorised`) is no longer open. */
+export const openAfter = (
+  open: DescribedReport['open'],
+  categorised: readonly string[],
+): DescribedReport['open'] =>
+  open
+    .map((one) => ({
+      name: one.name,
+      open: categorised.includes(one.name)
+        ? one.open.filter((place) => place !== 'category')
+        : one.open,
+    }))
+    .filter((one) => one.open.length > 0);
 
 /** An example as kit.json holds it: its hook calls as leading lines. */
 export const lifted = (one: DescribedExample): DescribedExample => ({
@@ -183,9 +205,7 @@ export async function compileDescribedKit(
   },
   id: string,
   names: string[] | undefined,
-): Promise<
-  { report: DescribedReport; described: Described; named: Named | undefined } | undefined
-> {
+): Promise<Written | undefined> {
   const files = deps.kits.read(id);
   if (files === undefined) throw new KitvasError('KIT_NOT_FOUND', { id });
   const source = parseKitSource(files.kitJson, id);
@@ -217,6 +237,27 @@ export async function compileDescribedKit(
     source.type === 'npm'
       ? { ...read, ...(await exportedAtRunTime(deps.bundler, project, resolve, read)) }
       : read;
+  return writeDescribed(deps, { ...files, project, workspace }, source, described, names);
+}
+
+/**
+ * Writes kit.json of a kit from the description of its source, as `compileDescribedKit` says;
+ * `persons` names the entries the description does not hold that stay after its own, as a person
+ * or an agent wrote them.
+ */
+export async function writeDescribed(
+  deps: Pick<CompileKitDeps, 'kits' | 'kitWriter'> & {
+    root: ReadProjectRoot;
+    projectFiles(project: string): ProjectSetup;
+  },
+  files: KitFiles & { project: string; workspace: string },
+  source: DescribedReport['source'],
+  described: Described,
+  names: string[] | undefined,
+  persons: ReadonlySet<string> = new Set(),
+): Promise<Written> {
+  const { id, project, workspace } = files;
+  const disk = deps.projectFiles(project);
   const { missing } = described;
   if (described.components.length === 0) {
     throw refuse(
@@ -244,7 +285,7 @@ export async function compileDescribedKit(
         .filter((name): name is string => typeof name === 'string')
     : [];
   // The root gives only what the kit does not hold yet, and nothing with names.
-  const facts = named === undefined ? await deps.root(project, workspace) : undefined;
+  const facts = named === undefined ? await deps.root(project, workspace, 'react') : undefined;
   const tailwindStyled =
     named === undefined &&
     styles.tailwind === undefined &&
@@ -257,6 +298,11 @@ export async function compileDescribedKit(
     },
     source,
     packages: [...packages, ...declaredPackages(disk)],
+    // On every page of the project's own components; a package knows nothing of them.
+    own:
+      source.type === 'repo'
+        ? (facts?.styles ?? []).filter((path) => disk.readBytes(path) !== undefined)
+        : [],
     tailwind: tailwindStyled
       ? tailwindSheets(disk, facts, source.type === 'npm' ? source.package : undefined)
       : undefined,
@@ -271,7 +317,7 @@ export async function compileDescribedKit(
   );
   const components: unknown[] =
     named === undefined
-      ? fresh
+      ? [...fresh, ...entries.filter((one) => persons.has(String(recordOf(one).name)))]
       : [
           ...entries.map((one) => fresh.find((each) => each.name === recordOf(one).name) ?? one),
           ...fresh.filter((one) => !held.has(one.name)),
@@ -280,17 +326,16 @@ export async function compileDescribedKit(
     named === undefined && kept.length === 0
       ? [...new Set([...base.imports, ...described.styles])]
       : kept;
-  // A sheet, a helper or a passed-on component of a package the kit does not list yet brings that
-  // package, as installed;
-  // a project path's first folder is no installed package, and the kit's own package is its source.
+  // The package the components run, and one a sheet, a helper or a passed-on component is of, is
+  // listed as installed; a project path's first folder is no installed package.
   const listed = new Set(packages);
-  const ownPackage = source.type === 'npm' ? source.package : undefined;
   const added = [
     ...new Set([
-      ...described.styles.filter((one) => imports.includes(one)).map(packageOf),
-      ...described.helpers
-        .map((helper) => packageOf(helper.import.from))
-        .filter((name) => name !== ownPackage),
+      ...(source.type === 'npm' ? [source.package] : []),
+      ...[...base.imports, ...described.styles]
+        .filter((one) => imports.includes(one))
+        .map(packageOf),
+      ...described.helpers.map((helper) => packageOf(helper.import.from)),
       // The package a component is passed on from: the trial may offer one of its components.
       ...described.components.flatMap((one) => (one.outer ?? []).map((held) => held.import.from)),
     ]),

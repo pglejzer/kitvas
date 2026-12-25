@@ -2,7 +2,7 @@
 // do not parse left out with every component that draws them, and the kit's style lists with the
 // compiled sheets in place of the older ones.
 
-import type { Compiled, CompiledComponent } from '../../compile/index.ts';
+import type { Compiled, CompiledComponent, DescribedComponent } from '../../compile/index.ts';
 import { isRecord } from '../../shared/index.ts';
 import { exampleKey, type KitComponent } from './contract.ts';
 
@@ -112,6 +112,28 @@ export const drawnCategory = (
   hosts: string[],
 ): Category | undefined =>
   ruleOf(tag === undefined ? [] : [tag], [], role ?? null) ?? ruleOf([], hosts, null);
+
+/**
+ * What the drawing of a component adds to its entry: the category its types left open, and what
+ * every button takes where it is one.
+ */
+export function drawnFields(
+  one: DescribedComponent,
+  entry: Record<string, unknown>,
+  look: { tag: string | undefined; role: string | undefined; hosts: string[] } | undefined,
+): { category?: Category; props?: unknown[] } {
+  if (look === undefined) return {};
+  const isOpen = one.open.includes('category') && entry.category === 'display';
+  const category = isOpen ? drawnCategory(look.tag, look.role, look.hosts) : undefined;
+  const more = look.tag === 'button' ? (one.asButton ?? []) : [];
+  const props = Array.isArray(entry.props) ? entry.props : [];
+  const names = new Set(props.map((prop) => (isRecord(prop) ? prop.name : prop)));
+  const added = more.filter(({ name }) => !names.has(name));
+  return {
+    ...(category === undefined ? {} : { category }),
+    ...(added.length === 0 ? {} : { props: [...props, ...added] }),
+  };
+}
 
 /**
  * The kit.json entry of a compiled component; undefined for one its package does not export, one

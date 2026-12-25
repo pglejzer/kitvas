@@ -8,7 +8,9 @@ import type {
   DescribedComponent,
   DescribedProvider,
 } from '../../../../src/compile/index.ts';
+import { createProjectFiles } from '../../../../src/kit/adapters/project-files.ts';
 import { trialKit } from '../../../../src/kit/app/compile-trial.ts';
+import type { ExportedObject } from '../../../../src/kit/domain/base/exported-theme.ts';
 import { describedEntry } from '../../../../src/kit/domain/described/entry.ts';
 import type { DrawExamples, DrawnExample } from '../../../../src/kit/ports/draw.ts';
 import type { Json } from '../../helpers/project-kit.ts';
@@ -131,12 +133,20 @@ const marksOf = (code: string, unmarked: string[]): Record<string, string> =>
 /**
  * A browser that draws each asked example of kit.json as it stands on disk: shown, clean, with a
  * font and content, the mark of every name the kit does not write unmarked landed, no class and no
- * unresolved name unless `answer` says otherwise. It records the keys and the providers of each
- * draw, and how many drawing sessions were opened and closed.
+ * unresolved name unless `answer` says otherwise. The package exports `objects`, and its types refuse
+ * the codes of `rejects`. It records the keys and the providers of each draw, how many drawing
+ * sessions were opened and closed, how often the exports were read, and each time the types were
+ * asked, the codes kit.json held.
  */
-export function drawing(answer: (page: Page) => Partial<DrawnExample> = () => ({})) {
+export function drawing(
+  answer: (page: Page) => Partial<DrawnExample> = () => ({}),
+  objects: ExportedObject[] = [],
+  rejects: string[] = [],
+) {
+  const typed: string[][] = [];
   const calls: { keys: string[] | undefined; providers: string[] }[] = [];
   const sessions = { opened: 0, closed: 0 };
+  const exports = { read: 0 };
   const draw: DrawExamples = (project) => {
     sessions.opened += 1;
     return Promise.resolve({
@@ -175,6 +185,7 @@ export function drawing(answer: (page: Page) => Partial<DrawnExample> = () => ({
             rendered: {},
             hosts: {},
             silent: [],
+            blank: [],
             roles: {},
             effects: {},
             expands: false,
@@ -186,23 +197,39 @@ export function drawing(answer: (page: Page) => Partial<DrawnExample> = () => ({
             missing: [],
             misses: {},
             provides: {},
+            through: {},
             inner: {},
             unresolved: 0,
             lightness: 1,
             deprecations: [],
+            root: [],
+            paints: [],
+            lacking: { classes: [], fonts: [] },
             ...given,
           };
         });
+      },
+      async exported() {
+        exports.read += 1;
+        return objects;
+      },
+      async refused() {
+        const held = kitOf(project).components.flatMap((one) =>
+          one.examples.map(({ code }, index) => ({ key: `${one.name}.${index + 1}`, code })),
+        );
+        typed.push(held.map((one) => one.code));
+        return held.filter((one) => rejects.includes(one.code)).map((one) => one.key);
       },
       async close() {
         sessions.closed += 1;
       },
     });
   };
-  return { calls, draw, sessions };
+  return { calls, draw, sessions, exports, typed };
 }
 
 export const trial = (project: string, described: Described, draw: DrawExamples) => {
   const { kits, kitWriter } = compileDeps(project, fakeCompiler());
-  return trialKit({ kits, kitWriter, draw }, project, KIT_ID, described);
+  const deps = { kits, kitWriter, draw, projectFiles: createProjectFiles };
+  return trialKit(deps, project, KIT_ID, described);
 };

@@ -122,7 +122,7 @@ const surveyedWith =
           widths: [input.width],
         },
       ],
-      counts: { spacing: [], radii: [], shadows: [] },
+      counts: { spacing: [], radii: [], shadows: [], sizes: [] },
       modules: modulesOf(input.modules),
       viewportMeta: true,
     };

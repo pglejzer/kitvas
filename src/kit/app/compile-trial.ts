@@ -1,31 +1,33 @@
 // Use case: the trial of `kit compile` for an `npm` or `repo` kit. The examples read from the types
 // are drawn in the kit's catalog round after round, by the compiler's rules (`nextRound`), and
 // kit.json is written with what drew: a page provider when the kit has none, each component's
-// example, and the page sheet with the system's fonts when the page of an example kit.json ends with
-// has no font and the kit no base.
+// example, the icon and font sheets the pages lack and a package of the project has, the package's
+// theme as tokens when the kit has none, and the page sheet when the page of an example kit.json ends
+// with has no font and the kit no base.
 // After a compile with names only what takes part is drawn and written, and no provider is tried and
 // no sheet written.
 
 import {
   type Act,
   asWritten,
+  boxRound,
   chosenExamples,
   type Described,
-  type DescribedComponent,
   type DescribedExample,
   type DescribedProvider,
   type Drawing,
+  elementRound,
   endRound,
-  familyOf,
   firstRound,
-  landed,
   lateUnmarked,
   nextRound,
+  openedUnmarked,
   openOf,
   outerHelpers,
-  providerSample,
+  partRound,
   putFirst,
   shownIn,
+  standsLoose,
   type Trial,
   tidyRound,
   unmarkedCandidates,
@@ -34,15 +36,19 @@ import {
 } from '../../compile/index.ts';
 import { KitvasError } from '../../shared/index.ts';
 import { pageSheet } from '../domain/base/theme-tokens.ts';
-import { drawnCategory } from '../domain/compiled-entry.ts';
+import { drawnFields } from '../domain/compiled-entry.ts';
 import { exampleKey, parseKit } from '../domain/contract.ts';
+import { deprecatedBy } from '../domain/described/deprecated.ts';
 import type { DrawExamples, DrawnExample } from '../ports/draw.ts';
 import type { KitStore } from '../ports/kit-store.ts';
 import type { KitWriter } from '../ports/kit-writer.ts';
+import type { ProjectSetup } from '../ports/project-files.ts';
 import { lifted, type Named, recordOf } from './compile-described.ts';
 import { syncGeneratedEntry } from './generated.ts';
+import { withLackingSheets } from './lacking-sheets.ts';
 import { loadKit } from './load-kit.ts';
-import { PAGE } from './new-base.ts';
+import { type BaseFiles, drawnBase, EMPTY_TOKENS, exportedBase, PAGE } from './new-base.ts';
+import { keptProvider } from './trial-provider.ts';
 
 export type TrialReport = {
   /** False when no browser opened: nothing was tried and kit.json is as the compile wrote it. */
@@ -58,10 +64,12 @@ export type TrialReport = {
   /** The components whose category was `display` with the place open, and what they drew now names one. */
   categorised: string[];
   /**
-   * `kept`: the page has a font or the kit a base; `system`: the trial wrote the page sheet with the
-   * system's fonts; `none`: no browser. Always `kept` with names.
+   * `kept`: the page has a font or the kit a base; `system`: the trial wrote the page sheet, with
+   * the font of the theme it read or else the system's; `none`: no browser. Always `kept` with names.
    */
   base: 'kept' | 'system' | 'none';
+  /** How many tokens the kit, which had none, took from the pages or the package's exports. */
+  tokens: number;
 };
 
 const NO_BROWSER: TrialReport = {
@@ -72,6 +80,7 @@ const NO_BROWSER: TrialReport = {
   open: [],
   categorised: [],
   base: 'none',
+  tokens: 0,
 };
 
 /** What an example the catalog did not draw (its code does not parse) counts as. */
@@ -84,6 +93,7 @@ const MISSED: Drawing = {
   rendered: {},
   hosts: {},
   silent: [],
+  blank: [],
   roles: {},
   effects: {},
   expands: false,
@@ -91,39 +101,17 @@ const MISSED: Drawing = {
   missing: [],
   misses: {},
   provides: {},
+  through: {},
   inner: {},
   content: false,
   text: '',
 };
 
-/** Component `name` drew in `one`: shown, clean, and it landed. */
-const drew = (one: Drawing, name: string): boolean => one.shown && one.clean && landed(one, name);
+/** How often at most `partRound` is played: each time a part goes one context deeper. */
+const PART_ROUNDS = 8;
 
 /** This example's page is shown and keeps no font of its own, which verify's render step fails. */
 const lacksFont = (one: DrawnExample): boolean => one.shown && !one.font;
-
-/** A dotted name as a line of text writes it, whatever quotes or marks stand around it. */
-const NAME = /[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*/g;
-
-/**
- * The names of the components a notice deprecates: a notice names what it deprecates before its
- * first "is deprecated" or "is legacy" (what stands after it is the replacement), so a line whose
- * subject holds the component's import path (`name`, or `name.member`) as a whole name and none of
- * its props is about the component; one that names a prop is about that prop.
- */
-function deprecatedBy(components: DescribedComponent[], lines: string[]): Set<string> {
-  const marked = new Set<string>();
-  for (const line of lines) {
-    const subject = (line.split(/\bis (?:deprecated|legacy)\b/i)[0] ?? '').match(NAME) ?? [];
-    // A name that another one of the subject starts with, after a dot, is that one's owner.
-    const names = new Set(subject.filter((one) => !subject.some((to) => to.startsWith(`${one}.`))));
-    for (const { name, import: from, props } of components) {
-      const path = from.member === undefined ? from.name : `${from.name}.${from.member}`;
-      if (names.has(path) && !props.some((prop) => names.has(prop.name))) marked.add(name);
-    }
-  }
-  return marked;
-}
 
 /** The keys of a round's variants, `<Name>.1…` in order. */
 const keysOf = (round: Map<string, Variant[]>): string[] =>
@@ -136,7 +124,12 @@ const keysOf = (round: Map<string, Variant[]>): string[] =>
  * did not draw keeps the entry kit.json held before the compile.
  */
 export async function trialKit(
-  deps: { kits: KitStore; kitWriter: KitWriter; draw: DrawExamples },
+  deps: {
+    kits: KitStore;
+    kitWriter: KitWriter;
+    draw: DrawExamples;
+    projectFiles(project: string): ProjectSetup;
+  },
   project: string,
   id: string,
   described: Described,
@@ -147,19 +140,33 @@ export async function trialKit(
   const { components } = described;
   const taking = named?.taking ?? new Set(components.map((one) => one.name));
   const raw = recordOf(files.kitJson);
-  const runtime = recordOf(raw.runtime);
-  const styles = recordOf(runtime.styles);
-  const sheets: unknown[] = Array.isArray(styles.files) ? styles.files : [];
+  /** With the sheets the pages lack, once every example is drawn. */
+  let runtime = recordOf(raw.runtime);
+  const { files: listed } = recordOf(runtime.styles);
+  const sheets: unknown[] = Array.isArray(listed) ? listed : [];
   const own: unknown[] = Array.isArray(runtime.providers) ? runtime.providers : [];
   const entries: unknown[] = Array.isArray(raw.components) ? raw.components : [];
-  const helpers: unknown[] = Array.isArray(raw.helpers) ? raw.helpers : [];
+  /** The package's functions the trial calls to show a component. */
+  const calls = new Set<unknown>(
+    components.flatMap((c) => c.pushes ?? []).flatMap(({ of, path }) => (of === '' ? path[0] : [])),
+  );
+  const had: unknown[] = Array.isArray(raw.helpers) ? raw.helpers : [];
+  // The compile before one with names took out of the kit each call no example makes.
+  const helpers = [
+    ...had,
+    ...described.helpers.filter(
+      ({ name }) => calls.has(name) && !had.some((one) => recordOf(one).name === name),
+    ),
+  ];
 
   /** The components the trial found to fail only while carrying the mark; every write flags them. */
   const unmarked = new Set<string>();
-  /** The categories the drawings named, set once the rounds end; the last write puts them in. */
-  const categories = new Map<string, string>();
+  /** What the drawings add to the entries, set once the rounds end; the last write puts it in. */
+  const drawnAs = new Map<string, ReturnType<typeof drawnFields>>();
   /** The entries a write puts back as kit.json held them, by name. */
   const restored = new Map<string, unknown>();
+  /** The map of the tokens read from the pages, for the last write. */
+  let cssVars: BaseFiles['cssVars'] | undefined;
 
   /** kit.json with these providers and style files, and each named component's examples replaced. */
   const write = (
@@ -176,8 +183,12 @@ export async function trialKit(
     ).filter(({ name }) => !helpers.some((one) => recordOf(one).name === name));
     const next = {
       ...raw,
-      ...(offered.length === 0 ? {} : { helpers: [...helpers, ...offered] }),
-      runtime: { ...runtime, providers, styles: { ...styles, files: styleFiles } },
+      runtime: {
+        ...runtime,
+        providers,
+        styles: { ...recordOf(runtime.styles), files: styleFiles },
+      },
+      ...(cssVars === undefined ? {} : { tokens: { ...recordOf(raw.tokens), cssVars } }),
       components: entries.map((one) => {
         const name = String(recordOf(one).name);
         if (!taking.has(name)) return one;
@@ -185,13 +196,19 @@ export async function trialKit(
         const set = examples.get(name);
         const next = set === undefined ? one : { ...recordOf(one), examples: set.map(lifted) };
         const noted = marked.has(name) ? { ...recordOf(next), deprecated: true } : next;
-        const category = categories.get(name);
-        const typed = category === undefined ? noted : { ...recordOf(noted), category };
-        return unmarked.has(name) ? { ...recordOf(typed), unmarked: true } : typed;
+        const typed = { ...recordOf(noted), ...drawnAs.get(name) };
+        return unmarked.has(name) ? { ...typed, unmarked: true } : typed;
       }),
     };
-    parseKit(next, id);
-    const text = `${JSON.stringify(next, null, 2)}\n`;
+    // A call that no example makes showed nothing: it is none of what the kit offers.
+    const made = new Set<unknown>(
+      parseKit(next, id).components.flatMap((c) => c.examples.flatMap((one) => one.imports)),
+    );
+    const kept = helpers.filter((one) => {
+      const { name } = recordOf(one);
+      return !calls.has(name) || made.has(name);
+    });
+    const text = `${JSON.stringify({ ...next, helpers: [...kept, ...offered] }, null, 2)}\n`;
     if (deps.kitWriter.readText(id, 'kit.json') !== text) {
       deps.kitWriter.writeText(id, 'kit.json', text);
     }
@@ -216,100 +233,27 @@ export async function trialKit(
     const zero = taken(firstRound(components));
     let drawn = await session.draw(named === undefined ? undefined : keysOf(zero));
 
-    // A page provider, only for a kit with none and never with names, judged on the components
-    // outside its family that failed, or that draw and read custom properties nothing sets
-    // (`unresolved`).
-    const found = new Map(drawn.map((one): [string, DrawnExample] => [one.key, one]));
-    const names = [...zero.keys()];
-    const first = (name: string): DrawnExample | undefined => found.get(exampleKey(name, 0));
-    const shown = names.flatMap((name) => {
-      const one = first(name);
-      return one !== undefined && drew(one, name) ? [one] : [];
-    });
-    const pool = names.filter((name) => {
-      const one = first(name);
-      return one === undefined || !drew(one, name) || one.unresolved > 0;
-    });
+    // A page provider, only for a kit with none and never with names.
     let kept: DescribedProvider | undefined;
-    if (named === undefined && own.length === 0 && pool.length > 0) {
-      let best: { total: number; count: number; light: number } | undefined;
-      for (const candidate of described.providers) {
-        const sample = providerSample(candidate, pool);
-        if (sample.length === 0) continue;
-        // One not named for a provider is a candidate only while none named for one is kept (the
-        // name is the package's own statement that it gives context), and then when its clean
-        // drawing gives a context that examples of at least two families miss (one family's need is
-        // met by its own wrapper), or when its own example, its own mark landed, reads at most half
-        // the unset names most examples do (it sets them); a count read with no marked element says
-        // nothing.
-        const name = candidate.import.name;
-        if (!name.endsWith('Provider')) {
-          if (kept?.import.name.endsWith('Provider')) continue;
-          const home = first(name);
-          const homeDrew = home !== undefined && drew(home, name);
-          const gives = homeDrew ? (home.provides[name] ?? []) : [];
-          const needing = sample.filter((one) =>
-            first(one)?.missing.some((id) => gives.includes(id)),
-          );
-          const lighter =
-            homeDrew &&
-            name in home.tags &&
-            shown.filter((one) => one.unresolved > 0 && one.unresolved >= home.unresolved * 2)
-              .length *
-              2 >
-              shown.length;
-          if (new Set(needing.map((one) => familyOf(one, names))).size < 2 && !lighter) continue;
-        }
+    if (named === undefined && own.length === 0) {
+      kept = await keptProvider(described, [...zero.keys()], drawn, (candidate, keys) => {
         write([candidate], none);
-        const under = new Map(
-          (await session.draw(sample.map((one) => exampleKey(one, 0)))).map(
-            (one): [string, DrawnExample] => [one.key, one],
-          ),
-        );
-        // `count`: examples that drew now, their component landed (a provider that drops its
-        // children shows the page and scores nothing). `fixed`: of those, the ones that failed
-        // before. `before` and `total`: the unset names of the sampled examples that drew before,
-        // and now. A provider must show its children: an example that drew before and does not
-        // now stopped drawing (`regressed`).
-        let count = 0;
-        let fixed = 0;
-        let before = 0;
-        let total = 0;
-        let light = 0;
-        let regressed = false;
-        for (const one of sample) {
-          const was = first(one);
-          const now = under.get(exampleKey(one, 0));
-          const draws = now !== undefined && drew(now, one);
-          if (draws) count += 1;
-          if (was !== undefined && drew(was, one)) {
-            before += was.unresolved;
-            if (now !== undefined && draws) {
-              total += now.unresolved;
-              light += now.lightness;
-            } else regressed = true;
-          } else if (draws) {
-            fixed += 1;
-          }
-        }
-        // A theme sets most of the names the page reads unset: the total falls to at most half.
-        if (regressed || (fixed === 0 && (total >= before || total * 2 > before))) continue;
-        if (
-          best === undefined ||
-          total < best.total ||
-          (total === best.total &&
-            (count > best.count || (count === best.count && light > best.light)))
-        ) {
-          best = { total, count, light };
-          kept = candidate;
-        }
-      }
+        return session.draw(keys);
+      });
       if (kept !== undefined) {
         write([kept], none);
         drawn = await session.draw(undefined);
       }
     }
     const providers = kept === undefined ? own : [kept];
+    if (named === undefined) {
+      const disk = deps.projectFiles(files.project ?? project);
+      runtime = withLackingSheets(
+        disk,
+        runtime,
+        drawn.map((one) => one.lacking),
+      );
+    }
 
     // The families: each round draws only the variants it tries.
     const trial: Trial = new Map();
@@ -327,7 +271,8 @@ export async function trialKit(
           // A page that warns of another component deprecated is no drawing for this one.
           const marked = deprecatedBy(components, seen?.deprecations ?? []);
           const spoiled = [...marked].some((other) => other !== name);
-          const drawing = spoiled ? { ...one, clean: false } : one;
+          const loose = standsLoose(name, variant.example.code, seen?.tags[name]);
+          const drawing = spoiled || loose ? { ...one, clean: false } : one;
           if (seen !== undefined && lacksFont(seen)) fontless.add(drawing);
           tried.push({ ...variant, drawing });
         });
@@ -391,26 +336,69 @@ export async function trialKit(
     let round = nextRound(components, trial, unmarked, taking);
     while (round.size > 0) {
       await play(round);
+      for (const name of openedUnmarked(components, trial, unmarked)) unmarked.add(name);
       await probe();
       round = nextRound(components, trial, unmarked, taking);
     }
     // Once no round is left, the end rounds: the last variants of what is still open, then the
-    // family drawn whole for what is still mounted and empty.
-    for (const last of [endRound, wholeFamily]) {
+    // family drawn whole for what is still mounted and empty, the places left for a part, until there
+    // is none, and more props for what is kept with no box, or with an empty one.
+    const places = Array.from({ length: PART_ROUNDS }, () => partRound);
+    for (const last of [endRound, wholeFamily, ...places, boxRound]) {
       const ending = taken(last(components, trial, unmarked));
       if (ending.size > 0) await play(ending);
     }
-    // Then the tidy rounds: an example kept in a component of another family gives way to a plainer
-    // one. A part follows once its holder is tidy; three passes are enough for it.
+    // Then the tidy rounds, plainer places; a part follows once its holder is tidy, in three passes.
     for (let pass = 0; pass < 3; pass++) {
       const tidier = tidyRound(components, trial, unmarked);
       if (tidier.size === 0) break;
       await play(tidier);
       putFirst(trial, tidier);
     }
-    // Then an open component React rendered something of, or whose words the page shows, is
-    // written unmarked.
+    // Then an open component React rendered some of, or whose words show, is written unmarked.
     for (const name of lateUnmarked(components, trial, unmarked)) unmarked.add(name);
+    // What each one draws itself, read before one that drew only words is given an element to hold.
+    const looks = shownIn(components, trial, unmarked);
+    const held = elementRound(components, trial, unmarked);
+    if (held.size > 0) await play(held);
+
+    /** The example each component keeps now, of those a write replaces. */
+    const keptNow = (): Map<string, DescribedExample[]> =>
+      new Map(
+        [...chosenExamples(components, trial, unmarked)].flatMap(
+          ([name, example]): [string, DescribedExample[]][] =>
+            example === null || !taking.has(name) || restored.has(name) ? [] : [[name, [example]]],
+        ),
+      );
+    // Then the package's types judge what is kept, as verify does: the drawing of a refused example
+    // is not clean, the choice is made again, and what is newly kept is asked too, three times at
+    // most. Where that would leave a component open, the refused one gets its first choice back.
+    const spoiled = new Map<string, Drawing[]>();
+    const standing = new Set<string>();
+    for (let pass = 0; pass < 3; pass++) {
+      const asked = keptNow();
+      write(providers, asked);
+      syncGeneratedEntry(deps.kitWriter, loadKit(deps.kits, id));
+      const refused = await session.refused();
+      const lacking = openOf(components, trial, unmarked);
+      let again = false;
+      for (const [name, [example]] of asked) {
+        if (!refused.includes(exampleKey(name, 0))) continue;
+        if (standing.has(name) || lacking.includes(name)) continue;
+        const drawings = (trial.get(name) ?? [])
+          .filter((t) => t.drawing.clean && t.example.code === example?.code)
+          .map((t) => t.drawing);
+        if (drawings.length === 0) continue;
+        const all = [...(spoiled.get(name) ?? []), ...drawings];
+        spoiled.set(name, all);
+        for (const one of drawings) one.clean = false;
+        if (openOf(components, trial, unmarked).length > lacking.length) {
+          for (const one of all) one.clean = true;
+          standing.add(name);
+        } else again = true;
+      }
+      if (!again) break;
+    }
 
     // The last write: what drew, else the entry held with names, else the first clean variant, else
     // the compiled example; the page sheet when the page needs one.
@@ -418,23 +406,12 @@ export async function trialKit(
     for (const [name, entry] of named?.held ?? []) {
       if (undrawn.includes(name)) restored.set(name, entry);
     }
-    const chosen = chosenExamples(components, trial, unmarked);
-    const examples = new Map<string, DescribedExample[]>();
-    for (const [name, example] of chosen) {
-      if (example === null || !taking.has(name) || restored.has(name)) continue;
-      examples.set(name, [example]);
-    }
+    const examples = keptNow();
     const open = undrawn.filter((name) => zero.has(name));
-    // A component whose category stayed open as `display` takes what its drawing names.
-    const looks = shownIn(components, trial, unmarked);
-    for (const { name, open: places } of components) {
-      if (!taking.has(name)) continue;
-      const look = looks.get(name);
-      const entry = recordOf(entries.find((each) => recordOf(each).name === name));
-      const category = look && drawnCategory(look.tag, look.role, look.hosts);
-      if (category && places.includes('category') && entry.category === 'display') {
-        categories.set(name, category);
-      }
+    for (const one of components) {
+      if (!taking.has(one.name)) continue;
+      const entry = recordOf(entries.find((each) => recordOf(each).name === one.name));
+      drawnAs.set(one.name, drawnFields(one, entry, looks.get(one.name)));
     }
     const based = recordOf(raw.tokens).cssVars !== undefined || sheets.includes(PAGE);
     // As verify draws it: the examples kit.json ends with, a component's written one, else its
@@ -451,7 +428,25 @@ export async function trialKit(
       [...trial.values()].some((all) =>
         all.some((t) => codes.has(t.example.code) && fontless.has(t.drawing)),
       );
-    if (system) deps.kitWriter.writeText(id, PAGE, pageSheet(undefined));
+    // A kit with no token takes those of the theme its pages hold, else its package exports.
+    const pages = drawn.filter((one) => one.shown);
+    const roots = pages.map((one) => one.root);
+    const theme =
+      named === undefined && deps.kitWriter.readText(id, EMPTY_TOKENS.path) === EMPTY_TOKENS.text
+        ? (drawnBase(
+            roots,
+            components.map((one) => one.name),
+          ) ??
+          exportedBase(
+            await session.exported(),
+            roots,
+            pages.flatMap((one) => one.paints),
+          ))
+        : undefined;
+    cssVars = theme?.cssVars;
+    for (const { path, text } of theme?.files ?? [{ path: PAGE, text: pageSheet(undefined) }]) {
+      if (path !== PAGE || system) deps.kitWriter.writeText(id, path, text);
+    }
     write(
       providers,
       examples,
@@ -465,8 +460,9 @@ export async function trialKit(
       rounds,
       drawn: zero.size - open.length,
       open,
-      categorised: [...categories.keys()],
+      categorised: [...drawnAs].filter(([, one]) => one.category).map(([name]) => name),
       base: system ? 'system' : 'kept',
+      tokens: theme?.count ?? 0,
     };
   } finally {
     await session.close();

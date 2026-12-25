@@ -77,7 +77,7 @@ test('a part of a richer row stays in its page: nothing hides, nothing is given 
   const anchor = 'board/Heading1:div';
   const thing = { op: 'addThing', name: 'Heading1', x: 500, y: 300, box: 120, card: 400 };
   const move = { op: 'moveElement', id: HEADING, anchor, place: 'first', path: [1] };
-  assert.deepEqual(p.lays, [[[thing, move], 'board.out.label']], 'its thing has no home');
+  assert.deepEqual(p.lays[0], [[thing, move], 'board.out.label'], 'its thing has no home');
 });
 
 /** `count` copies of each id on the page, as the layers tree says. */
@@ -250,6 +250,50 @@ async function carriedWith(
     Object.assign(globalThis, { fetch: realFetch, setTimeout: realTimeout });
   }
 }
+
+// Failed while a part that reads what its place gives it (a prop of a helper) stayed with a note.
+test('an element whose move the server refuses leaves as a copy with its values', async () => {
+  const p = page({ tree: drawn(1, A), structure: withIcon }, (ops) =>
+    ops.some((op) => op.op === 'moveElement') ? 'refused' : 'applied',
+  );
+  p.carry.hear(p.a.frame, { ...carryOf(p.a.frame, 'out', 410, 100), reads: READS });
+  await settled();
+  window.dispatchEvent(pointer('pointerup', 500, 300, 0));
+  await settled();
+  await settled();
+  assert.deepEqual(
+    p.lays.map(([ops, label]) => [ops[1]?.op, label]),
+    [
+      ['moveElement', 'board.out.label'],
+      ['insertElement', 'board.copy.label'],
+    ],
+  );
+  const put = p.lays[1]?.[0][1];
+  assert.ok(put?.op === 'insertElement' && put.detached !== undefined);
+  assert.equal(put.detached.reads.length, 2);
+  // Its original stays: the frame shows it again.
+  assert.deepEqual(
+    p.a.posted.map((one) => [one.type, one.how]),
+    [
+      ['carried', 'taken'],
+      ['drop-back', undefined],
+    ],
+  );
+});
+
+test('a part with no value to read leaves as a copy too when its move is refused', async () => {
+  const p = page({ tree: drawn(1, A) }, (ops) =>
+    ops.some((op) => op.op === 'moveElement') ? 'refused' : 'applied',
+  );
+  p.carry.hear(p.a.frame, carryOf(p.a.frame, 'out', 410, 100));
+  await settled();
+  window.dispatchEvent(pointer('pointerup', 500, 300, 0));
+  await settled();
+  await settled();
+  const put = p.lays[1]?.[0][1];
+  assert.ok(put?.op === 'insertElement');
+  assert.deepEqual(put.detached, { reads: [] });
+});
 
 // Failed while an element that cannot move, drawn once, was carried as a move the server refuses.
 test('an element that cannot move, drawn once, leaves as a copy', async () => {

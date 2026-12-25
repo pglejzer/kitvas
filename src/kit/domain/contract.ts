@@ -117,6 +117,8 @@ export const PropSchema = z.strictObject({
   responsive: z.boolean().optional(),
   deprecated: z.boolean().optional(),
   description: z.string().optional(),
+  /** Its type as TypeScript writes it, where `type` and `values` do not say what it takes. */
+  takes: z.string().optional(),
   /**
    * Only with `type: 'enum'`: `values` are the choices the system names, and any other value of
    * that kind is valid too (a theme key or any CSS value).
@@ -375,12 +377,14 @@ export const KitSchema = z.strictObject({
      * Written by an agent from the code of a project folder, in any technology (`path`), or
      * compiled from an installed package, with the version installed when it was compiled
      * (`package`, `version`): exactly one of the two (`kitIssue.codeSourceOneOf`). `root` as in a
-     * `repo` source, only beside `path`.
+     * `repo` source, only beside `path`. `runs`, only beside `path` too: the folder's own files of
+     * that framework run in the kit, and no agent writes them.
      */
     z.strictObject({
       type: z.literal('code'),
       root: outsideRoot.optional(),
       path: projectPath.optional(),
+      runs: z.literal('vue').optional(),
       package: packageName.optional(),
       version: text.optional(),
       /** Style files drawn with every original, in order: the project's or an installed package's. */

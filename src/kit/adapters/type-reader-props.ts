@@ -1,10 +1,10 @@
-// The props of a signature and the facts of their types, for the type reader (`type-reader.ts`):
-// the rules that turn a checker's types (`type-reader-api.ts`) into the plain facts of
+// A prop and the facts of its type, for the type reader (`type-reader.ts`): the rules that turn a checker's types (`type-reader-api.ts`) into the plain facts of
 // `src/compile`.
 
-import type { DocTag, ExportFacts, PropFacts, TypeFacts } from '../../compile/index.ts';
+import type { DocTag, PropFacts, TypeFacts } from '../../compile/index.ts';
 import type { JsReading } from './js-props.ts';
-import type { SyncModule, TsChecker, TsSignature, TsSymbol, TsType } from './type-reader-api.ts';
+import { type Spelling, takesOf } from './type-reader/takes.ts';
+import type { SyncModule, TsChecker, TsSymbol, TsType } from './type-reader-api.ts';
 import { typesOf } from './type-reader-checker.ts';
 import { familyKey, withElements } from './type-reader-elements.ts';
 import { type ValueFacts, withValues } from './type-reader-values.ts';
@@ -49,6 +49,8 @@ export type Reading = {
   props: Map<string, PropFacts>;
   /** What a prop's declarations say, by `path:index` of each: one prop reaches us as many symbols. */
   declared: Map<string, Declared>;
+  /** What a named type is spelled out as, by its id (`takesOf`). */
+  spelled: Map<number, Spelling>;
   js: JsReading;
 };
 
@@ -57,7 +59,7 @@ export const branches = (type: TsType): readonly TsType[] =>
   type.isUnionType() ? typesOf(type) : [type];
 
 /** A type parameter types it, alone or as a member of its union (a polymorphic `as`). */
-const byParameter = (type: TsType): boolean =>
+export const byParameter = (type: TsType): boolean =>
   branches(type).some((part) => part.isTypeParameter());
 
 /** The kind of one branch that is no string literal. */
@@ -165,6 +167,11 @@ const takesArray = ({ checker, ts, none }: Reading, part: TsType): boolean =>
     .getPropertiesOfType(part)
     .some((member) => (member.flags & ts.SymbolFlags.Optional) === 0);
 
+/** Vue's type of a function component, by the option only Vue's components have. */
+const isVueComponent = ({ checker }: Reading, part: TsType): boolean =>
+  part.isObjectType() &&
+  checker.getPropertiesOfType(part).some((member) => member.name === 'inheritAttrs');
+
 export function typeFacts(reading: Reading, raw: TsType): TypeFacts {
   const known = reading.types.get(raw.id);
   if (known !== undefined) return known;
@@ -182,30 +189,42 @@ export function typeFacts(reading: Reading, raw: TsType): TypeFacts {
     literals.length > 0 && !parts.some((part) => part.value === true)
       ? (part: TsType): boolean => part.value === false
       : (): boolean => false;
+  // A list is written empty where its item is not read: a tuple with members takes none.
+  const noList = (part: TsType): boolean =>
+    parts.length > 1 &&
+    checker.isTupleType(part) &&
+    !checker.isTypeAssignableTo(reading.none, part);
   const kinds = new Set(
     parts
-      .filter((part) => !isLiteral(part) && !offState(part) && !holdsNone(reading, part))
+      .filter(
+        (part) => !isLiteral(part) && !offState(part) && !noList(part) && !holdsNone(reading, part),
+      )
       .flatMap((part): TypeKind[] => {
         const kind = kindOf(reading, part);
         return kind === 'object' && takesArray(reading, part) ? ['array', kind] : [kind];
       }),
   );
   const template = parts.find((part) => (part.flags & ts.TypeFlags.TemplateLiteral) !== 0);
+  const numbers = parts.filter((part) => (part.flags & ts.TypeFlags.NumberLike) !== 0);
+  const isSome = numbers.every((part) => (part.flags & ts.TypeFlags.NumberLiteral) !== 0);
+  const number = isSome ? numbers[0]?.value : undefined;
   // Every type is assignable to `any` and `unknown`: what they take is not declared. JSX takes no
   // string for an enum's member.
+  const anything = ((raw.flags | type.flags) & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0;
   const enumeration = parts.some((part) => (part.flags & ts.TypeFlags.EnumLiteral) !== 0);
-  const unknown =
-    ((raw.flags | type.flags) & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0 || enumeration;
-  const drawn = checker.isTypeAssignableTo(held, react.elementType);
+  const unknown = anything || enumeration;
+  const drawn = !anything && checker.isTypeAssignableTo(held, react.elementType);
   const elementType = drawn && checker.isTypeAssignableTo(react.plainComponent, held);
   const facts: TypeFacts = {
     literals,
     kinds: [...kinds].sort(),
     returns: kinds.has('callable') ? returnsOf(reading, parts) : [],
-    node: isNode(reading, type),
-    element: isElement(reading, type),
+    node: !anything && isNode(reading, type),
+    element: !anything && isElement(reading, type),
     elementType,
-    takesTag: elementType && checker.isTypeAssignableTo(react.tag, held),
+    takesTag: elementType
+      ? checker.isTypeAssignableTo(react.tag, held)
+      : kinds.has('string') && parts.some((part) => isVueComponent(reading, part)),
     generic: byParameter(type),
     unknown,
     enumeration,
@@ -217,6 +236,7 @@ export function typeFacts(reading: Reading, raw: TsType): TypeFacts {
     // `other` is the call signature no plain function fits; a tag's name is no component.
     ...(drawn && !elementType && kinds.has('other') ? { takesExotic: true } : {}),
     ...(template === undefined ? {} : { sample: sampleOf(reading, template) }),
+    ...(typeof number === 'number' ? { number } : {}),
   };
   reading.types.set(raw.id, facts);
   return facts;
@@ -278,6 +298,12 @@ export function propFacts(reading: Reading, symbol: TsSymbol, type: TsType, leve
     declarations.every((handle) => handle.path.toLowerCase().startsWith(reading.reactDir));
   const own = withElements(reading, symbol.name, typeFacts(reading, type), type);
   const isNullable = (part: TsType): boolean => (part.flags & ts.TypeFlags.Null) !== 0;
+  // A node, an element, a component and a list of values are said by their kind.
+  const told =
+    own.node ||
+    own.element ||
+    own.elementType ||
+    (own.literals.length > 0 && own.kinds.length === 0);
   const facts: PropFacts = {
     name: symbol.name,
     optional,
@@ -289,9 +315,39 @@ export function propFacts(reading: Reading, symbol: TsSymbol, type: TsType, leve
     doc: declared.doc,
     tags: declared.tags,
     ...(level > 0 && branches(type).some(isNullable) ? { nullable: true } : {}),
+    ...(level === 0 && !fromReact && !told ? { takes: takesOf(reading, type) } : {}),
   };
   reading.props.set(`${symbol.id}:${level}`, facts);
   return facts;
+}
+
+/**
+ * The props a type takes by the form of their names, each form as one prop: `cell-*` for every name
+ * that starts with `cell-`. Only a form that takes an element: any other is of plain attributes.
+ */
+export function formFacts(reading: Reading, props: TsType): PropFacts[] {
+  const { checker, ts } = reading;
+  return checker.getIndexInfosOfType(props).flatMap(({ keyType, valueType }): PropFacts[] => {
+    if ((keyType.flags & ts.TypeFlags.TemplateLiteral) === 0) return [];
+    const own = typeFacts(reading, valueType);
+    if (!own.takesElement) return [];
+    const texts = keyType.texts ?? [];
+    const counts = typesOf(keyType).every((hole) => (hole.flags & ts.TypeFlags.NumberLike) !== 0);
+    const facts: PropFacts = {
+      name: texts.join('*'),
+      ...(counts ? { first: texts.join('1') } : {}),
+      optional: true,
+      type: withValues(reading, own, valueType, 0),
+      fromReact: false,
+      declaredBy: [],
+      declaration: '',
+      doc: '',
+      tags: [],
+      // A node is said by its kind.
+      ...(own.node ? {} : { takes: takesOf(reading, valueType) }),
+    };
+    return [facts];
+  });
 }
 
 /** Each symbol with its type, in order; one the checker gives no type is left out. */
@@ -301,184 +357,4 @@ export function typed(checker: TsChecker, symbols: readonly TsSymbol[]): [TsSymb
     const type = types[index];
     return type === undefined ? [] : [[symbol, type]];
   });
-}
-
-/** The call and construct signatures of a type, of each member of a union. */
-export function signaturesOf(reading: Reading, type: TsType): TsSignature[] {
-  const { checker, ts } = reading;
-  return branches(type).flatMap((one) => [
-    ...checker.getSignaturesOfType(one, ts.SignatureKind.Call),
-    ...checker.getSignaturesOfType(one, ts.SignatureKind.Construct),
-  ]);
-}
-
-export const isGeneric = (signature: TsSignature): boolean =>
-  (signature.typeParameters?.length ?? 0) > 0;
-
-/**
- * A type's properties. An `Omit` or `Pick` whose properties are only an index signature (it was
- * taken over a type that holds `any`) has its first argument's, without the keys it names.
- */
-function propertiesOf(reading: Reading, type: TsType): readonly TsSymbol[] {
-  const { checker } = reading;
-  const own = checker.getPropertiesOfType(type);
-  if (own.length > 0) return own;
-  const alias = type.getAliasSymbol()?.name;
-  const [from, keys] = type.getAliasTypeArguments();
-  if ((alias !== 'Omit' && alias !== 'Pick') || from === undefined || keys === undefined)
-    return own;
-  const left = new Set(branches(keys).map((key) => key.value));
-  return checker.getPropertiesOfType(from).filter((property) => !left.has(property.name));
-}
-
-/**
- * A prop of `owner`. Of an intersection whose joined property is `any` or `unknown` (`any` takes
- * the place of every member's type), the facts of the first member that types it otherwise, with
- * the joined property's optional flag: a use is held to each member's type.
- */
-function typedBy(reading: Reading, owner: TsType, symbol: TsSymbol, type: TsType): PropFacts {
-  const facts = propFacts(reading, symbol, type);
-  if (!facts.type.unknown || !owner.isIntersectionType()) return facts;
-  for (const member of typesOf(owner)) {
-    const named = propertiesOf(reading, member).filter((one) => one.name === symbol.name);
-    for (const [own, ownType] of typed(reading.checker, named)) {
-      const found = propFacts(reading, own, ownType);
-      if (!found.type.unknown) return { ...found, optional: facts.optional };
-    }
-  }
-  return facts;
-}
-
-/**
- * The props of a signature's first parameter. Of a union, every branch's: the ones every branch
- * has with the union of their types, then each other one, the other branches' optional. A prop
- * the branch requiring the fewest props requires is that branch's, required and of its type there:
- * the least a use must give is the plainest valid use. On a tie, the first branch whose every
- * required prop takes a string, number, boolean or array, whatever else it takes (a node does), as
- * TypeScript lists the union, else the first. Only the props whose types `keep` takes are read.
- */
-export function propsOf(
-  reading: Reading,
-  signature: TsSignature,
-  keep: (type: TsType) => boolean = () => true,
-): PropFacts[] {
-  const { checker } = reading;
-  const props = checker.getParameterType(signature, 0);
-  if (props === undefined) return [];
-  const read = (owner: TsType, symbols: readonly TsSymbol[]): PropFacts[] =>
-    typed(checker, symbols)
-      .filter(([, type]) => keep(type))
-      .map(([symbol, type]) => typedBy(reading, owner, symbol, type));
-  const all = read(props, propertiesOf(reading, props));
-  if (!props.isUnionType()) return all;
-  const needed = (branch: TsType): PropFacts[] =>
-    typed(checker, propertiesOf(reading, branch))
-      .map(([symbol, type]) => typedBy(reading, branch, symbol, type))
-      .filter((facts) => !facts.optional);
-  const parts = branches(props);
-  const counts = parts.map((branch) => needed(branch).length);
-  const fewest = Math.min(...counts);
-  const plain = (branch: TsType): boolean =>
-    needed(branch).every(({ type }) =>
-      type.kinds.some((kind) => ['array', 'boolean', 'number', 'string'].includes(kind)),
-    );
-  const ties = counts.flatMap((count, at) => (count === fewest ? [at] : []));
-  const index = ties.find((at) => plain(parts[at] as TsType)) ?? ties[0] ?? 0;
-  const first = parts[index];
-  const others = parts.filter((_, at) => at !== index);
-  const own = first === undefined ? [] : read(first, propertiesOf(reading, first));
-  // The union's own prop is optional where a branch has it optional, of every branch's type.
-  const required = new Map(own.filter((prop) => !prop.optional).map((prop) => [prop.name, prop]));
-  const names = new Set(all.map((prop) => prop.name));
-  const merged = [
-    ...all.map((prop) => required.get(prop.name) ?? prop),
-    ...own.filter((prop) => !names.has(prop.name)),
-  ];
-  for (const prop of own) names.add(prop.name);
-  for (const branch of others) {
-    const more = propertiesOf(reading, branch).filter((property) => !names.has(property.name));
-    for (const prop of read(branch, more)) {
-      names.add(prop.name);
-      merged.push({ ...prop, optional: true });
-    }
-  }
-  return merged;
-}
-
-/**
- * The props of a signature that a type parameter types, wherever `propsOf` finds them; no other
- * prop is read (each one of a polymorphic signature is a type of its own).
- */
-export const genericProps = (reading: Reading, signature: TsSignature): PropFacts[] =>
-  propsOf(reading, signature, (type) =>
-    byParameter(reading.checker.getNonNullableType(type) ?? type),
-  );
-
-/**
- * React gives a component its props as an object: a function whose first parameter has only array,
- * tuple or primitive branches (`null` and `undefined` apart) is none, though its return passes
- * for a node. A parameter that is absent, `any`, `unknown`, a type parameter or an object keeps it,
- * and so does a value with no signature (an exotic component).
- */
-export function takesProps(reading: Reading, value: TsType): boolean {
-  const { checker, ts } = reading;
-  const signatures = signaturesOf(reading, value);
-  return (
-    signatures.length === 0 ||
-    signatures.some((signature) => {
-      const raw = checker.getParameterType(signature, 0);
-      if (raw === undefined) return true;
-      const type = checker.getNonNullableType(raw) ?? raw;
-      if (((raw.flags | type.flags) & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0) return true;
-      const kinds = branches(type).map((part) => kindOf(reading, part));
-      return kinds.some((kind) => !['array', 'boolean', 'number', 'string'].includes(kind));
-    })
-  );
-}
-
-/** A parameter marked optional, given a default or a rest: the call may leave it out. */
-export function isOptionalParam(symbol: TsSymbol): boolean {
-  const node = symbol.declarations[0]?.resolve();
-  return (
-    node?.questionToken !== undefined ||
-    node?.initializer !== undefined ||
-    node?.dotDotDotToken !== undefined
-  );
-}
-
-/** The required parameters of a signature from the one at `from` on, in order. */
-export const requiredParams = (
-  reading: Reading,
-  signature: TsSignature,
-  from: number,
-  level: number,
-): PropFacts[] =>
-  signature.getParameters().flatMap((symbol, index): PropFacts[] => {
-    if (index < from || isOptionalParam(symbol)) return [];
-    const type = reading.checker.getParameterType(signature, index);
-    return type === undefined
-      ? []
-      : [{ ...propFacts(reading, symbol, type, level), optional: false }];
-  });
-
-/**
- * What a function that makes a family, or a class's constructor, takes: the props of its first
- * parameter where that is a required plain object (kinds `object` alone), else that parameter,
- * passed whole. The other required parameters, in order, are `rest`.
- */
-export function takenBy(
-  reading: Reading,
-  signature: TsSignature,
-): Pick<ExportFacts, 'params' | 'takesObject' | 'argument' | 'rest'> {
-  const [first] = signature.getParameters();
-  const type = reading.checker.getParameterType(signature, 0);
-  if (first === undefined || type === undefined) return { params: [], argument: null, rest: [] };
-  const rest = requiredParams(reading, signature, 1, 0);
-  const optional = isOptionalParam(first);
-  const facts = propFacts(reading, first, type);
-  const { kinds } = facts.type;
-  if (!optional && kinds.length === 1 && kinds[0] === 'object') {
-    return { params: propsOf(reading, signature), takesObject: true, argument: null, rest };
-  }
-  return { params: [], argument: { ...facts, optional }, rest };
 }

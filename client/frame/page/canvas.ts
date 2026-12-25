@@ -18,6 +18,7 @@
 import {
   type CanvasStudioMessage,
   type FrameBox,
+  type LocatedBox,
   MAX_CANVAS_PX,
   MAX_DELTA,
   MAX_SECTIONS,
@@ -26,6 +27,7 @@ import {
   shellKeyOf,
 } from '../../channel/canvas-protocol.ts';
 import type { FrameMessage } from '../../channel/protocol.ts';
+import { chainOf, idAt } from '../drag/page-read.ts';
 import { elementsWith } from '../edit/tree.ts';
 
 export type CanvasDeps = {
@@ -141,6 +143,30 @@ export function boxOf(rect: RectLike): FrameBox | null {
     width: Math.min(width, MAX_CANVAS_PX),
     height: Math.min(height, MAX_CANVAS_PX),
   };
+}
+
+/**
+ * Which of `ids` (an element's own id, then those of the marked elements around it) is the
+ * outermost its own function draws: the nearest copy of the root the function returns, whose tag
+ * every id of the function starts with; of one that draws no node, the last inside it.
+ */
+export function outermostOf(ids: readonly string[]): number {
+  const root = /^[^:]*:[^/]*/.exec(ids[0] ?? '')?.[0] ?? '';
+  const at = ids.indexOf(root);
+  return at === -1 ? ids.findLastIndex((id) => id.startsWith(`${root}/`)) : at;
+}
+
+/**
+ * How wide the outermost of them stands, its margins counted; the element's width without any. The
+ * carry sweep hands it to a browser as written, with what it calls.
+ */
+export function roomOf(element: Element): number {
+  const chain = chainOf(element);
+  const outer = chain[outermostOf(chain.map(idAt))] ?? element;
+  const { width } = outer.getBoundingClientRect();
+  if (outer === element) return width;
+  const { marginLeft, marginRight } = getComputedStyle(outer);
+  return width + Number.parseFloat(marginLeft) + Number.parseFloat(marginRight);
 }
 
 /** How far down the page is scrolled, 0 to 1; 0 when the page is no taller than the view. */
@@ -388,7 +414,7 @@ export function createCanvas({ channel, post }: CanvasDeps): Canvas {
       if (message.type !== 'locate') return;
       // One copy of a list item when the page names it; the first otherwise.
       const element = elementsWith(new Set([message.id]))[message.item ?? 0];
-      let box: FrameBox | null = null;
+      let box: LocatedBox | null = null;
       if (element) {
         // The tools on the selection only read the box: they must not fight the person's scroll.
         if (message.scroll !== false) {
@@ -400,7 +426,8 @@ export function createCanvas({ channel, post }: CanvasDeps): Canvas {
             behavior: 'instant',
           });
         }
-        box = boxOf(element.getBoundingClientRect());
+        const at = boxOf(element.getBoundingClientRect());
+        box = at && { ...at, room: roomOf(element) };
       }
       post({ ...head, type: 'located', request: message.request, box });
     },

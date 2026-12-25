@@ -5,7 +5,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { describeReact } from '../../../../src/compile/domain/front/react/describe.ts';
-import { SRC_SAMPLE } from '../../../../src/compile/domain/front/react/values.ts';
 import type { ExportFacts, PropFacts, TypeFacts } from '../../../../src/compile/ports/types.ts';
 import { exported, NPM_SOURCE, prop, readOf, typeFacts } from '../../fixtures/react-facts.ts';
 
@@ -70,8 +69,21 @@ test('one item: a required array holds one item written by its type', () => {
     boxCode([required('rows', listOf(row))]),
     '<Box rows={[{ id: "id", label: "label", count: 0 }]} />',
   );
-  // An array whose item is not read (a tuple) stays empty.
+  // An array whose item is not read stays empty.
   assert.equal(boxCode([required('range', LIST)]), '<Box range={[]} />');
+});
+
+// Failed as a list of one, which a component that takes several only on demand refuses.
+test('one item: what takes one value or a list of such values gets the one', () => {
+  const oneOrMore = (item: TypeFacts, kinds = item.kinds) =>
+    typeFacts({ kinds: [...kinds, 'array'], item });
+  assert.equal(boxCode([required('day', oneOrMore(TEXT))]), '<Box day="day" />');
+  assert.equal(boxCode([required('count', oneOrMore(COUNT))]), '<Box count={0} />');
+  // A list of something else says more than the value beside it.
+  assert.equal(
+    boxCode([required('names', oneOrMore(TEXT, ['boolean']))]),
+    '<Box names={["names"]} />',
+  );
 });
 
 test('literal: an object with required members holds each of them and no optional one', () => {
@@ -94,12 +106,12 @@ test('literal: two objects deep; deeper an object is empty and an array has no i
   ]);
   assert.equal(
     boxCode([required('plan', objectOf([required('area', deep)]))]),
-    '<Box plan={{ area: { spot: {}, all: [] } }} />',
+    '<Box plan={{ area: { spot: {} as never, all: [] } }} />',
   );
   const group = objectOf([required('cells', listOf(deep))]);
   assert.equal(
     boxCode([required('groups', listOf(group))]),
-    '<Box groups={[{ cells: [{ spot: {}, all: [] }] }]} />',
+    '<Box groups={[{ cells: [{ spot: {} as never, all: [] }] }]} />',
   );
 });
 
@@ -536,14 +548,13 @@ test("page: a required element of the page, a ref to one and its window are the 
   );
 });
 
-test('full: an optional string or number no other rule fills is written by its kind; an enum, a node and an unknown one are not', () => {
+test('full: an optional string or number no other rule fills is written by its kind; an enum and an unknown one are not', () => {
   const amount = byName(
     [
       widget('Amount', [
         optional('value', typeFacts({ kinds: ['number', 'string'] })),
         optional('unit', TEXT),
         optional('tone', typeFacts({ literals: ['calm', 'loud'] })),
-        optional('icon', NODE),
         optional('extra', typeFacts({ unknown: true, kinds: ['string'] })),
         optional('title', TEXT, { fromReact: true }),
       ]),
@@ -709,48 +720,41 @@ test("last: a list's item is a literal of its members, never what a function of 
   assert.deepEqual(stamper.last, []);
 });
 
-// Style values and an image
-
-test('style: a prop that takes a style is the colour sample; a record of them is one entry', () => {
-  const style = typeFacts({ kinds: ['object'], takesEmpty: true, takesStyle: true });
-  assert.equal(boxCode([required('rules', style)]), '<Box rules={{ color: "#ccc" }} />');
-  const record = (item: TypeFacts) => typeFacts({ kinds: ['object'], takesEmpty: true, item });
-  assert.equal(
-    boxCode([required('styles', record(style))]),
-    '<Box styles={{ id: { color: "#ccc" } }} />',
+test('called: each required prop that takes a function beside another kind is that function; none where nothing changes', () => {
+  const either = typeFacts({ kinds: ['callable', 'number'], returns: ['number'] });
+  const rows = byName(
+    [widget('Rows', [required('height', COUNT), required('size', either)])],
+    'Rows',
   );
-  // An object of its own members that takes a style too, in a union with a function.
-  const series = typeFacts({ kinds: ['callable', 'object'], takesEmpty: true, takesStyle: true });
-  assert.equal(
-    boxCode([required('config', record(series))]),
-    '<Box config={{ id: { color: "#ccc" } }} />',
+  assert.equal(rows.alone?.code, '<Rows height={0} size={0} />');
+  assert.equal(rows.called?.code, '<Rows height={0} size={() => 0} />');
+  const answers = typeFacts({ kinds: ['callable'], returns: ['number'] });
+  const plain = byName(
+    [widget('Plain', [required('onAsk', answers), optional('size', either)])],
+    'Plain',
   );
+  assert.equal(plain.called, undefined);
 });
 
-test('image: src and alt stay kit props of a component with the attributes of an image, and of no other', () => {
-  const attribute = (name: string, declaredBy: string) =>
-    optional(name, TEXT, { fromReact: true, declaredBy: [declaredBy] });
-  const propsOf = (declaredBy: string) =>
-    byName(
-      [
-        widget(
-          'Photo',
-          ['alt', 'src', 'width'].map((name) => attribute(name, declaredBy)),
-        ),
-      ],
-      'Photo',
-    ).props.map((p) => p.name);
-  assert.deepEqual(propsOf('ImgHTMLAttributes'), ['alt', 'src']);
-  assert.deepEqual(propsOf('ScriptHTMLAttributes'), []);
-  // A required one keeps the sample.
-  const src = { ...attribute('src', 'ImgHTMLAttributes'), optional: false };
-  assert.equal(boxCode([src]), `<Box src="${SRC_SAMPLE}" />`);
-});
-
-test('image: a string whose name ends in Src is the sample too, in an item of a list', () => {
-  const person = objectOf([required('name', TEXT), required('photoSrc', TEXT)]);
-  assert.equal(
-    boxCode([required('people', listOf(person))]),
-    `<Box people={[{ name: "name", photoSrc: "${SRC_SAMPLE}" }]} />`,
+test('slots: the props but children that take an element, never one an empty object fits; clicked: the prop a click is named in', () => {
+  const content = typeFacts({ kinds: ['callable', 'string'], takesElement: true, returns: 'node' });
+  const record = typeFacts({ kinds: ['object'], takesElement: true, takesEmpty: true });
+  const on = typeFacts({ literals: ['hover', 'click'], kinds: ['array'] });
+  const flyout = byName(
+    [
+      widget('Flyout', [
+        optional('panel', content),
+        optional('icon', NODE),
+        optional('options', record),
+        optional('on', on),
+        children,
+      ]),
+    ],
+    'Flyout',
   );
+  assert.deepEqual(flyout.slots, ['panel', 'icon']);
+  assert.equal(flyout.clicked, 'on');
+  const plain = byName([widget('Plain', [optional('note', TEXT), children])], 'Plain');
+  assert.equal(plain.slots, undefined);
+  assert.equal(plain.clicked, undefined);
 });

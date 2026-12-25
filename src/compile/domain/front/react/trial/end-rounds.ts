@@ -9,6 +9,7 @@ import { inParentStates, propStates } from './enum-values.ts';
 import { familyOf, nameChain, nameParent } from './family.ts';
 import { asChosen, inDrawn, rewritten } from './holder.ts';
 import { NO_TEXT, PARENT_TAGS } from './html-content.ts';
+import { ownWords } from './shown-words.ts';
 import { providerSample, type Trial, type Tried, type Variant } from './trial.ts';
 import {
   asBase,
@@ -28,7 +29,6 @@ import {
   hostsOf,
   notesOf,
   openOf,
-  ownWords,
   renderedOf,
   settled,
   shownClean,
@@ -254,10 +254,13 @@ function typedOf(c: DescribedComponent, tried: Tried[], kit: Kit): Variant[] {
   return [{ example, chain, act: { type }, shows: ownWords(c.name, example.code) }];
 }
 
+/** How many values at most an enum has that may set a state of the page: a longer one is a list, such as the colours. */
+const STATES = 10;
+
 /**
  * The `alone` of a component with no name parent (a part changes its holder, not the whole page)
- * that made no host element and changed nothing, with each value of each of its enums, and with its
- * flags on, written before each chosen example the provider judge would sample (`providerSample`),
+ * that made no host element and changed nothing, with each value of each enum of `STATES`, and with
+ * its flags on, written before each chosen example the provider judge would sample (`providerSample`),
  * plainly drawn: it counts when one of those pages shows something else than the example's own.
  */
 function beforeOthers(c: DescribedComponent, kit: Kit): Variant[] {
@@ -265,9 +268,9 @@ function beforeOthers(c: DescribedComponent, kit: Kit): Variant[] {
   if (alone === null || !alone.code.startsWith(`<${c.name}`)) return [];
   if (nameParent(c.name, kit.names) !== undefined) return [];
   const codes = [
-    ...c.props.flatMap((p) =>
-      p.type === 'enum'
-        ? (p.values ?? []).map((value) => withValue(c, alone.code, p.name, value))
+    ...c.props.flatMap(({ name, type, values = [] }) =>
+      type === 'enum' && values.length <= STATES
+        ? values.map((value) => withValue(c, alone.code, name, value))
         : [],
     ),
     withFlags(c, alone).code,

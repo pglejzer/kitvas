@@ -122,6 +122,25 @@ test('props come from the last signature; the fields read from the facts', () =>
   ]);
 });
 
+test('a prop whose kind does not say what it takes tells it as its types do', () => {
+  const told = (type: PropFacts['type']) =>
+    describeOne([prop('x', { type, takes: 'the type' })]).props[0]?.takes;
+  assert.equal(told(typeFacts({ kinds: ['callable'] })), 'the type');
+  assert.equal(told(typeFacts({ kinds: ['number', 'string'] })), 'the type');
+  assert.equal(told(typeFacts({ literals: ['sm'], kinds: ['number'] })), 'the type');
+  assert.equal(told(typeFacts({ literals: ['sm', 'lg'] })), undefined);
+  assert.equal(told(TEXT), undefined);
+  assert.equal(told(typeFacts({ kinds: ['object'], unknown: true })), 'the type');
+});
+
+test('@description says a prop whose doc comment holds no other text', () => {
+  const tags = [{ name: 'description', text: 'Size of  the\nbutton. Not this.' }];
+  const said = (doc: string) =>
+    describeOne([prop('size', { type: TEXT, doc, tags })]).props[0]?.description;
+  assert.equal(said(''), 'Size of the button.');
+  assert.equal(said('How large it is.'), 'How large it is.');
+});
+
 test('@default: a quoted text, true and false, a number; anything else is none', () => {
   const defaults = (text: string, type = TEXT) =>
     describeOne([prop('x', { type, tags: [{ name: 'default', text }] })]).props[0]?.default;
@@ -302,6 +321,23 @@ test('state pair: checked takes onChange; another prop takes onXChange; defaultX
 
   const open = describeOne([prop('open', { type: flag }), prop('onOpenChange', { type: call })]);
   assert.deepEqual(open.pairs, [{ value: 'open', onChange: 'onOpenChange' }]);
+});
+
+test('state pair: a prop with the event that updates it, before a plain onChange', () => {
+  const flag = typeFacts({ kinds: ['boolean'] });
+  const call = typeFacts({ kinds: ['callable'] });
+  const sheet = describeOne([
+    prop('modelValue', { type: flag }),
+    prop('onUpdateModelValue', { type: call }),
+  ]);
+  assert.deepEqual(sheet.pairs, [{ value: 'modelValue', onChange: 'onUpdateModelValue' }]);
+
+  const field = describeOne([
+    prop('value', { type: TEXT }),
+    prop('onChange', { type: call }),
+    prop('onUpdateValue', { type: call }),
+  ]);
+  assert.deepEqual(field.pairs, [{ value: 'value', onChange: 'onUpdateValue' }]);
 });
 
 test('state pair: a defaultX with no change handler is no pair, and a plain onChange pairs with no other prop', () => {

@@ -5,6 +5,7 @@
 // the rows a table draws from definitions (`rows.ts`).
 
 import type { IrComponent } from '../ir.ts';
+import { fit } from '../selector.ts';
 import { ATTRIBUTE, label } from './names.ts';
 import { VOID } from './original.ts';
 
@@ -37,9 +38,33 @@ export function headOf(opening: string, more: string): string {
   return `${kept}${more}`;
 }
 
-/** The opening the stand of `one` writes for `tag`: its first when it has no such tag. */
-export const openingOf = (one: IrComponent, tag: string): string =>
-  one.stand.opens[Math.max(0, one.host.tags.indexOf(tag))] ?? `<${tag}`;
+/** The opening the stand of `one` writes for `tag`: its first when it has no such tag, on `tag` when it names none. */
+export function openingOf({ host, stand }: IrComponent, tag: string): string {
+  const opening = stand.opens[Math.max(0, host.tags.indexOf(tag))] ?? `<${tag}`;
+  return host.tags.length === 0 ? opening.replace(/^<[\w-]+/, () => `<${tag}`) : opening;
+}
+
+/**
+ * Whether an attribute an opening of `one` writes (`whole`, of the name `name`) names one of its
+ * inputs and has no value.
+ */
+function bareInput(one: IrComponent): (whole: string, name: string) => boolean {
+  const inputs = new Set(Object.values(one.stand.gives).map(([before]) => before));
+  return (whole, name) => !whole.includes('=') && inputs.has(` [${name}]="`);
+}
+
+/**
+ * That opening for an example given `more`: where the inputs given there answer an alternative of
+ * the selector by themselves, the bare inputs its own alternative asks for are left out, as the
+ * example's user writes the one form and not both.
+ */
+export function formOf(one: IrComponent, tag: string, more: string): string {
+  const opening = openingOf(one, tag);
+  const given = [...more.matchAll(GIVEN)].map(([, name = '']) => name);
+  if (fit(one.selector, tag, given, []) === 0) return opening;
+  const bare = bareInput(one);
+  return opening.replace(ATTRIBUTE, (whole, name: string) => (bare(whole, name) ? '' : whole));
+}
 
 /**
  * A component's element as its stand opens it for `tag` (its first), `more` added to its opening,
@@ -81,6 +106,23 @@ export const bindingsOf = (one: IrComponent, literals: readonly [string, string]
       return around === undefined ? '' : `${around[0]}${literal}${around[1]}`;
     })
     .join('');
+
+/** The directives of the package a tag of `one` alone matches: they stand on its element with it. */
+export const onTag = (
+  one: IrComponent,
+  all: Pick<ReadonlyMap<string, IrComponent>, 'get'>,
+): IrComponent[] =>
+  [
+    ...new Set([
+      ...Object.keys(one.host.directives ?? {}),
+      ...Object.values(one.host.onTag ?? {}).flat(),
+    ]),
+  ]
+    .flatMap((name) => all.get(name) ?? [])
+    .filter(
+      (other) =>
+        other.exported && one.host.tags.some((tag) => fit(other.selector, tag, [], []) > 0),
+    );
 
 /** The element an opening (`stand.forms`) makes, holding nothing. */
 export function emptyOf(opening: string): string {
@@ -131,10 +173,8 @@ export function referred(
  * ahead of what the element holds, whose class may read it as it starts; a binding sets it later.
  */
 export function namesOf(one: IrComponent): string {
-  const bound = new Set(Object.values(one.stand.gives).map(([before]) => before));
+  const bare = bareInput(one);
   return [...(one.stand.opens[0] ?? '').matchAll(ATTRIBUTE)]
-    .flatMap(([whole, name = '']) =>
-      whole.includes('=') || !bound.has(` [${name}]="`) ? [] : [` ${name}="${label(one.name)}"`],
-    )
+    .flatMap(([whole, name = '']) => (bare(whole, name) ? [` ${name}="${label(one.name)}"`] : []))
     .join('');
 }

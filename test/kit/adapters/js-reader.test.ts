@@ -53,8 +53,6 @@ function prop(one: DescribedComponent, name: string): DescribedProp {
   return found;
 }
 
-const names = (one: DescribedComponent): string[] => one.props.map((item) => item.name);
-
 test('a folder of JavaScript modules: its components, its hook, a constant skipped', async () => {
   const described = await readFolder();
   assert.deepEqual(described.components.map((one) => one.name).sort(), [
@@ -108,7 +106,7 @@ test('forwardRef is read through to the function it wraps', async () => {
 
 test('memo is read through, and a prop nothing declares is open', async () => {
   const count = component(await readFolder(), 'Count');
-  assert.ok(!names(count).includes('value'));
+  assert.deepEqual(prop(count, 'value'), { name: 'value', type: 'union' });
   assert.ok(count.open.includes('props.value'));
 });
 
@@ -173,6 +171,6 @@ test('propTypes inside the NODE_ENV conditional, with defaultProps', async () =>
 test('a class component: its propTypes, and a this.props read nothing declares is open', async () => {
   const panel = component(await readPackage(), 'Panel');
   assert.deepEqual(prop(panel, 'open'), { name: 'open', type: 'boolean' });
-  assert.ok(!names(panel).includes('title'));
+  assert.deepEqual(prop(panel, 'title'), { name: 'title', type: 'union' });
   assert.ok(panel.open.includes('props.title'));
 });

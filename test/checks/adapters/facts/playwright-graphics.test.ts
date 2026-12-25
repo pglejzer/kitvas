@@ -39,6 +39,7 @@ test('the graphics pass tells a graphic that vanishes from one that reads, and l
   assert.ok(!read.shares.has('photo'), 'a raster image is never a candidate');
   assert.ok(!read.shares.has('picture'), `a vector picture that fills its box: ${listed}`);
   assert.ok(!read.shares.has('picture-coloured'), `the same with a background colour: ${listed}`);
+  assert.ok(!read.shares.has('switched-off'), `an icon of a disabled button: ${listed}`);
   assert.ok(read.same, 'no mark attribute or style is left on the page');
 });
 

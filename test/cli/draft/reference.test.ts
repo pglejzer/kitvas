@@ -40,7 +40,7 @@ function harness(survey: (input: Survey) => SurveyReport | undefined = () => und
         facts: page([]),
         inventory: [],
         pictures: [],
-        counts: { spacing: [], radii: [], shadows: [] },
+        counts: { spacing: [], radii: [], shadows: [], sizes: [] },
         modules: [],
         viewportMeta: true,
       };

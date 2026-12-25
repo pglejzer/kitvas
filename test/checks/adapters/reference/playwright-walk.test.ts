@@ -14,21 +14,25 @@ afterEach(() => mock.timers.reset());
 /** A page whose examples hold no control; `late` passes the time when the window turns to it. */
 function fakePage(late: number) {
   const dropped: unknown[] = [];
+  const steps: string[] = [];
   const page = {
     viewportSize: () => ({ width: 1280, height: 900 }),
     setViewportSize: async (size: { width: number }) => {
+      steps.push(`${size.width}`);
       if (size.width === late) mock.timers.tick(60_000);
     },
     evaluate: async (script: { name: string }, arg?: unknown) => {
+      steps.push(script.name);
       if (script.name === 'dropExample') dropped.push(arg);
       if (script.name === 'beginExample') return true;
-      if (script.name === 'prepareStates') return 0;
+      if (script.name === 'prepareStates') return [];
+      if (script.name === 'heardIn') return [];
       return script.name === 'openIn' ? null : undefined;
     },
     evaluateHandle: async () => ({ dispose: async () => undefined }),
     mouse: { move: async () => undefined },
   };
-  return { page: page as unknown as WalkPage, dropped };
+  return { page: page as unknown as WalkPage, dropped, steps };
 }
 
 const EXAMPLES = [
@@ -54,4 +58,31 @@ test('an example walked in every window in its time is kept', async () => {
   const { page, dropped } = fakePage(0);
   await walkStates(page, EXAMPLES, WALK);
   assert.deepEqual(dropped, []);
+});
+
+test('a window hears of its new size before an example is mounted anew in it: a panel that closes on a resize stays open', async () => {
+  const { page, steps } = fakePage(0);
+  await walkStates(page, EXAMPLES, WALK);
+  const turned = steps.indexOf('390');
+  // Its listeners may answer by a timer.
+  assert.deepEqual(steps.slice(turned, turned + 5), [
+    '390',
+    'nextFrame',
+    'timersOver',
+    'againIn',
+    'againIn',
+  ]);
+});
+
+// Failed while the first example was walked at once: a dialog that takes focus at the end of its
+// entrance took it under the pointer, and the original held that as its hover.
+test('what the examples mounted anew do as they enter is over before the first of them is walked', async () => {
+  const { page, steps } = fakePage(0);
+  await walkStates(page, EXAMPLES, WALK);
+  const mounted = steps.lastIndexOf('againIn');
+  assert.deepEqual(steps.slice(mounted + 1, mounted + 4), [
+    'finishEntrances',
+    'timersOver',
+    'settle',
+  ]);
 });

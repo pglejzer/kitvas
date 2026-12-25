@@ -25,6 +25,8 @@ export type DescribedProp = {
   default?: string | number | boolean;
   deprecated?: true;
   description?: string;
+  /** Its type as TypeScript writes it, where `type` and `values` do not say what it takes. */
+  takes?: string;
 };
 
 export type DescribedExample = {
@@ -60,13 +62,28 @@ export type DescribedComponent = {
   alone: DescribedExample | null;
   /** `<Name attrs />`: null when its `children` is required, or `alone` writes no content. */
   bare: DescribedExample | null;
-  /** `alone` with each optional render prop, each optional prop a same-module function makes (a hook only with no required argument), each optional array with its items (one, or one for each value of the item's first optional union of string literals), each optional object literal and each optional element of the page written, and the object such a function takes with its optional `default<X>` booleans on; null when that adds nothing. */
+  /** `alone` with each optional render prop, each optional prop that takes an element, each optional prop a same-module function makes (a hook only with no required argument), each optional array with its items (one, or one for each value of the item's first optional union of string literals), each optional object literal and each optional element of the page written, and the object such a function takes with its optional `default<X>` booleans on; null when that adds nothing. */
   full: DescribedExample | null;
+  /** The attributes `full` adds for what the component may show, each after a space, with the names they import: its optional render props, elements, and lists of objects or of words. No plain value, class or object. Omitted when none. */
+  content?: { attrs: string; imports: string[] };
   /** `opening` with the attributes `full` writes; null when there is no opening or `full` is null. */
   fullOpening: string | null;
   /** The component written from its types alone, with no value a function of the module makes, for the trial's last tries: first with its required props, then with the optional ones too (a second equal to the first is left out). Empty when none can be written; a callback's takers hand nothing on. */
   last: DescribedExample[];
-  /** The calls that add an item to what it holds. Omitted when none. */
+  /** `alone` with each required prop that takes a function beside another kind written as that function. Omitted when that changes nothing. */
+  called?: DescribedExample;
+  /** Where `alone` is null for want of a value no example can write: `part`, its example with that value named, and `holder`, the component of its family that hands the value to a function, up to what the function returns and after it. Omitted when none gives every such value. */
+  handed?: {
+    holder: { name: string; opening: string; closing: string; imports: string[] };
+    part: DescribedExample;
+  };
+  /** The props but `children` that take an element, in the order declared. Omitted when none. */
+  slots?: string[];
+  /** What a button takes that React's types give this component and its own do not name: kit props where its drawing is a button. Omitted when none. */
+  asButton?: DescribedProp[];
+  /** The first prop one of whose string values is `click`: how a person opens it. Omitted when none. */
+  clicked?: string;
+  /** The calls that show it or add an item to what it holds. Omitted when none. */
   pushes?: Push[];
   /** React draws only its subclass: a class component with no `render`. */
   base?: true;

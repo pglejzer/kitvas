@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { DescribedComponent } from '../../../../../src/compile/domain/described.ts';
 import { endRound } from '../../../../../src/compile/domain/front/react/trial/end-rounds.ts';
+import { elementRound } from '../../../../../src/compile/domain/front/react/trial/late-rounds.ts';
 import type {
   Drawing,
   Variant,
@@ -95,6 +96,30 @@ test('a component that makes an element HTML renders in one mounted variant is n
     () => mounted('Flicker', [], ['div']),
   );
   assert.deepEqual(openOf(kit, trial, NOTHING), ['Flicker']);
+});
+
+// Failed while it counted as one that only injects: the element it was given then left it open.
+test('a component that shows the words it holds is written unmarked and given an element, whatever style its package puts in the page (Slip)', () => {
+  const kit = [unit('Slip')];
+  const slip = (made: string, hosts: string[] = []): Drawing =>
+    bare({
+      content: true,
+      text: 'Slip',
+      hosts: { Slip: hosts },
+      rendered: { Slip: made },
+      effects: { Slip: ['head:style'] },
+    });
+  const trial = drawn(new Map(), firstRound(kit), () => slip('#text'));
+  assert.deepEqual(lateUnmarked(kit, trial, NOTHING), ['Slip']);
+  const unmarked = new Set(['Slip']);
+  const after = drawn(trial, elementRound(kit, trial, unmarked), (_name, { example }) =>
+    example.code === '<Slip />' ? bare() : slip('button', ['button']),
+  );
+  assert.deepEqual(openOf(kit, after, unmarked), []);
+  assert.equal(
+    chosenExamples(kit, after, unmarked).get('Slip')?.code,
+    '<Slip><button type="button">Slip</button></Slip>',
+  );
 });
 
 // Server only: it renders its script in server markup alone, so the proof is that markup.
@@ -390,11 +415,17 @@ test('a component that holds nothing and changes nothing is written, with each e
   assert.equal(kept.includes('mode="dark"') && kept.includes('<Badge>'), true);
 });
 
-test('a part of another component changes no whole page: it is written before no other example', () => {
+test('a part of another component and a long list of values, such as colours, change no whole page: they are written before no other example', () => {
   const modes: DescribedComponent['props'] = [
     { name: 'mode', type: 'enum', values: ['light', 'dark'] },
   ];
-  const kit = [unit('Board'), config('BoardTone', modes), config('PageTone', modes)];
+  const colours = Array.from({ length: 11 }, (_, i) => `colour-${i}`);
+  const kit = [
+    unit('Board'),
+    config('BoardTone', modes),
+    config('PageTone', modes),
+    config('PageInk', [{ name: 'mode', type: 'enum', values: colours }]),
+  ];
   const draw: Draw = (name) =>
     name === 'Board' ? drawing({ shown: true, clean: true }) : mounted(name, []);
   const { round } = ended(kit, firstRound(kit), draw);
@@ -404,6 +435,7 @@ test('a part of another component changes no whole page: it is written before no
       .filter((code) => code.startsWith(`<><${name} mode=`));
   assert.equal(before('PageTone').length, 2);
   assert.deepEqual(before('BoardTone'), []);
+  assert.deepEqual(before('PageInk'), []);
 });
 
 // A base class: React draws only a subclass that has a `render`.

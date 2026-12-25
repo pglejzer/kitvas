@@ -1,5 +1,5 @@
-// The step `render` and the kit's fonts: the first family of each font token is asked on the page
-// of the first example (`Inspect.fonts`), and a family the page cannot draw is an issue of the
+// The step `render` and the kit's fonts: the first family of each font token that no operating
+// system ships is asked on the page of the first example (`Inspect.fonts`), and a family the page cannot draw is an issue of the
 // token that names it. And the class each component takes (`Inspect.classes`).
 
 import assert from 'node:assert/strict';
@@ -29,6 +29,7 @@ async function render(tokens: FlatToken[], fonts: InspectReport['fonts']) {
     examples: await parseExamples(bundler, kit),
     reported: new Set(),
     heldWhole: new Set(),
+    packageErrors: new Map(),
     inspect: inspector.inspect,
     bundler,
     forwards: [],
@@ -40,7 +41,8 @@ async function render(tokens: FlatToken[], fonts: InspectReport['fonts']) {
   return { result, asked: inspector.asked };
 }
 
-test('a font family the page cannot draw is a render issue', async () => {
+// Failed the kit before: no agent may copy a font, and the package's own page draws without it too.
+test('a font family the page cannot draw is told, and fails nothing', async () => {
   const { result, asked } = await render(
     [
       family('plain', ['Invented Sans']),
@@ -73,7 +75,7 @@ test('a font family the page cannot draw is a render issue', async () => {
   ]);
   // One issue for each token whose family does not draw.
   assert.deepEqual(result, {
-    state: 'failed',
+    state: 'passed',
     issues: [
       {
         step: 'render',
@@ -91,19 +93,21 @@ test('a font family the page cannot draw is a render issue', async () => {
   });
 });
 
-test('a generic family is never one', async () => {
-  // A stack that starts with a generic family is asked by that family alone; the families after
-  // the first are never asked, though the second here would not draw.
-  const { result, asked } = await render(
-    [
-      family('code', 'monospace'),
-      family('ui', ['system-ui', 'Invented Sans']),
-      family('body', ['Inter', 'sans-serif']),
-    ],
-    { monospace: true, 'system-ui': true, Inter: true },
+// Failed while every first family was asked for: a stack that opens with a font of another system
+// failed the kit on this one.
+test('a font stack that opens with a system’s font is not judged', async () => {
+  const stacks = [
+    family('body', ['Invented Sans', 'Helvetica Neue', 'sans-serif']),
+    family('code', ['SFMono-Regular', 'Menlo', 'monospace']),
+    family('ui', 'system-ui'),
+    family('brand', ['-apple-system', 'BlinkMacSystemFont', 'Roboto', 'sans-serif']),
+  ];
+  const missing = await render(stacks, { 'Invented Sans': false });
+  assert.deepEqual(missing.asked[0]?.fonts, ['Invented Sans']);
+  assert.deepEqual(
+    missing.result.issues.map((issue) => [issue.path, issue.params.family]),
+    [['tokens.font.body', 'Invented Sans']],
   );
-  assert.deepEqual(asked[0]?.fonts, ['monospace', 'system-ui', 'Inter']);
-  assert.deepEqual(result, { state: 'passed', issues: [] });
 });
 
 /** `render` over the four shown examples, measuring the class of `components`. */
@@ -123,6 +127,7 @@ async function classes(
     examples: await parseExamples(bundler, kit),
     reported: new Set(),
     heldWhole,
+    packageErrors: new Map(),
     inspect: inspector.inspect,
     bundler,
     forwards,
@@ -333,4 +338,39 @@ test("a written kit's component whose class reaches no page is reported though i
     ],
   );
   assert.deepEqual(result.takesClass, ['TextField']);
+});
+
+// Failed while every error was the copy's: a package that loads a file of its own the project does
+// not serve reports the same on its own page.
+test('an error the package reports on its own page is none of the copy', async () => {
+  const { kit } = acmeLoaded();
+  const bundler = fakeBundler();
+  const missing = `${PAGE}/../assets/editor.js (Not Found)`;
+  const page = { errors: ['cannot load the editor', 'theme is undefined'], failed: [missing] };
+  const result = await renderStep({
+    build: catalog({ shown: ['Button.1', 'Button.2'] }),
+    dir: ACME_CATALOG,
+    examples: await parseExamples(bundler, kit),
+    reported: new Set(),
+    heldWhole: new Set(),
+    packageErrors: new Map([
+      ['Button.1', ['cannot load the editor', 'assets/editor.js (Not Found)']],
+    ]),
+    inspect: fakeInspector({ '?example=Button.1': page, '?example=Button.2': page }).inspect,
+    bundler,
+    forwards: [],
+    compiled: true,
+    components: [],
+    tokens: [],
+    limit: 1,
+  });
+  assert.deepEqual(
+    result.issues.map(({ params }) => [params.key, params.detail]),
+    [
+      ['Button.1', 'theme is undefined'],
+      ['Button.2', 'cannot load the editor'],
+      ['Button.2', 'theme is undefined'],
+      ['Button.2', missing],
+    ],
+  );
 });

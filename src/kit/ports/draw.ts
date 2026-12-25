@@ -3,6 +3,16 @@
 // implements it (`drawExamples`); `src/main.ts` hands it in.
 
 import type { Act, Drawing } from '../../compile/index.ts';
+import type { ExportedObject } from '../domain/base/exported-theme.ts';
+import type { ThemeProperty } from '../domain/base/theme-sheet.ts';
+
+/** What a page asks for and has no sheet of. */
+export type Lacking = {
+  /** The classes no style rule names, of the elements that draw nothing: an icon without its sheet. */
+  classes: string[];
+  /** The families the page's text asks for first and no sheet of the page has, with the text's weights. */
+  fonts: { family: string; weights: number[] }[];
+};
 
 export type DrawnExample = Drawing & {
   /** The example key, `<Name>.<n>`. */
@@ -15,6 +25,12 @@ export type DrawnExample = Drawing & {
   lightness: number;
   /** The console lines that say something is deprecated: notices, which leave `clean` alone. */
   deprecations: string[];
+  /** The custom properties the page's root holds, in a draw of every example: `InspectReport.root`. */
+  root: ThemeProperty[];
+  /** The colours the page paints, in a draw of every example: `InspectReport.paints`. */
+  paints: string[];
+  /** What the page lacks, in a draw of every example: `InspectReport.lacking`. */
+  lacking: Lacking;
 };
 
 /** One browser kept for a whole trial, so the pages it keeps serve every round. */
@@ -27,6 +43,14 @@ export type DrawSession = {
     keys: readonly string[] | undefined,
     acts?: ReadonlyMap<string, Act>,
   ): Promise<DrawnExample[]>;
+  /**
+   * The plain objects the kit's package exports, read by running it once in an offline page; none
+   * for a package that does not bundle or run. A kit of a project folder gives the variables of its
+   * Sass files as one object. None for any other kit.
+   */
+  exported(): Promise<ExportedObject[]>;
+  /** The keys of the examples kit.json holds that the package's types refuse, as `kit verify` reads them. */
+  refused(): Promise<string[]>;
   close(): Promise<void>;
 };
 

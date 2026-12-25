@@ -141,6 +141,7 @@ export type FakePackage = {
   version: string;
   dependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
+  exports?: Record<string, unknown>;
 };
 
 /**

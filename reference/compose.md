@@ -19,7 +19,7 @@ Read by the `maker` agent before it writes a section. Each rule has an id; repor
 
 ## Kit components
 
-- R-COMPOSE-6: Use only components listed in `kit.components` of the context, with the props and values listed there, and the kit's `styleProps` on a component whose `styling` holds `'styleProps'`. Required props are always set. An example's leading `const` lines call hooks: write them at the top of your component's body, before any condition, loop or `return`, and use their names in its JSX.
+- R-COMPOSE-6: Use only components in the context's `kit.components`, with the props and values there (`takes`: its TypeScript type; `sameProps`: listed at the component named), and the kit's `styleProps` on one whose `styling` holds `'styleProps'`. Set each required prop. An example's leading `const` lines call hooks: put them at the top of your component, before any condition, loop or `return`, and use their names in its JSX.
 - R-COMPOSE-7: Use a kit component for every button, input, select and dialog. A plain `<button>`, `<input>`, `<select>`, `<textarea>` or `<dialog>` is a `ds/raw-control` finding.
 - R-COMPOSE-8: Icons come only from the kit: the names in `kit.icons` (its own icon component, from `@kit`), or, when `kit.iconPackage` is set, icons imported by name from that module (`import { SearchIcon } from '<kit.iconPackage>';`), sized and coloured with the kit's classes or tokens. A name the package does not export fails the types check.
 - R-COMPOSE-9: If the design needs a component or prop the kit lacks, use the nearest listed one and say so in the report. Never invent a name.

@@ -6,7 +6,10 @@ import { part, toExpr, type Use } from '../names.ts';
 import { plain, sourced } from '../outlets.ts';
 import type { Walk } from '../template.ts';
 
-/** A bound text: its literal pieces and the values between them. */
+/**
+ * A bound text: its literal pieces and the values between them. A blank piece stays at an end of
+ * the text too, as the framework keeps one: a box the sheet draws after the text shows it.
+ */
 export function textOf(walk: Walk, value: AST, use: Use): IrNode[] {
   const { inner, source } = sourced(walk, value);
   const valueNode = (expr: AST): IrNode =>
@@ -18,7 +21,7 @@ export function textOf(walk: Walk, value: AST, use: Use): IrNode[] {
   return inner.strings.flatMap((piece, index): IrNode[] => {
     const expr = inner.expressions[index];
     return [
-      ...(piece.trim() === '' ? [] : [plain<IrNode>(walk, { kind: 'text', value: piece })]),
+      ...(piece === '' ? [] : [plain<IrNode>(walk, { kind: 'text', value: piece })]),
       ...(expr === undefined ? [] : [valueNode(expr)]),
     ];
   });

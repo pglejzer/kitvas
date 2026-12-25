@@ -304,3 +304,50 @@ test('a component that renders only on the server keeps its example marked for t
   );
   assert.deepEqual(report.open, []);
 });
+
+// Failed while only React's word told that a table part stands outside a table: it says none for a
+// caption, and HTML dropped the tag of the original.
+test('a table caption that draws alone is still shown in its table', async () => {
+  const caption = piece('GridCaption', 'Grid caption');
+  const kit = [caption, piece('GridTable', '')];
+  const project = npmProject(kit);
+  const draw = ({ code }: Page): Partial<DrawnExample> => ({
+    tags: {
+      ...(code.includes('<GridTable') ? { GridTable: 'table' } : {}),
+      ...(code.includes('<GridCaption') ? { GridCaption: 'caption' } : {}),
+    },
+  });
+  await trial(project, describedOf(kit), drawing(draw).draw);
+  assert.deepEqual(codesOf(project, 'GridCaption'), [
+    '<GridTable><GridCaption>Grid caption</GridCaption></GridTable>',
+  ]);
+});
+
+// Failed while it counted as drawn once a try of it was clean: outside an `svg` it has no size.
+test('a part of a drawing that is clean alone is still shown in an `svg`', async () => {
+  const kit = [piece('Cell', '')];
+  const project = npmProject(kit);
+  await trial(project, describedOf(kit), drawing(() => ({ tags: { Cell: 'g' } })).draw);
+  assert.deepEqual(codesOf(project, 'Cell'), ['<svg><Cell></Cell></svg>']);
+});
+
+// Failed while only the last context read was asked for: a Vue component reads each of its own
+// before its render, which threw on the first, and nothing gives the last.
+test('a part that read several contexts before it threw stands in what gives one of them', async () => {
+  const kit = [piece('Rail', 'Rail'), piece('Fold', 'Fold')];
+  const project = npmProject(kit);
+  const draw = ({ code }: Page): Partial<DrawnExample> => {
+    if (code.includes('<Rail')) {
+      const tags = code.includes('<Fold') ? { Rail: 'ul', Fold: 'li' } : { Rail: 'ul' };
+      return { tags, provides: { Rail: [1] } };
+    }
+    return {
+      shown: false,
+      errors: ['Nothing to read.'],
+      missing: [1, 2],
+      misses: { Fold: [1, 2] },
+    };
+  };
+  await trial(project, describedOf(kit), drawing(draw).draw);
+  assert.deepEqual(codesOf(project, 'Fold'), ['<Rail><Fold>Fold</Fold></Rail>']);
+});

@@ -22,7 +22,8 @@ export function dropMarks(): void {
  * Runs in the page: when nothing under the root has a box, what the example's code moved out of it
  * to the end of the page (every element of the body outside the root that is no script or sheet)
  * stands first in it, as the reference run reads an original whose element draws nothing. The
- * element left behind holds no layer.
+ * element left behind holds no layer. The root takes the pointer and focus again: a dialog's code
+ * makes the page behind it inert.
  */
 export function standMoved(): void {
   const root = document.getElementById('root');
@@ -36,57 +37,75 @@ export function standMoved(): void {
   root.prepend(
     ...[...document.body.children].filter((one) => !one.contains(root) && !kept.has(one.tagName)),
   );
+  root.inert = false;
+  // The code that drew such an element there looks for it there to take it away.
+  const { body } = document;
+  body.removeChild = (one) =>
+    Node.prototype.removeChild.call(one.parentNode ?? body, one) as typeof one;
 }
 
 /**
- * Runs in the page: each root of the example (the first elements with a box under the root, through
- * elements of `display: contents` and elements with no size) that is fixed to the window stands in
+ * Runs in the page: the one root of the example (the first elements with a box under the root,
+ * through elements of `display: contents` and elements with no size), fixed to the window, stands in
  * the page instead, as its copy does. A fixed part deeper in a component is fixed on both pages and
- * stays so.
+ * stays so, and so does a root beside others: a script may have put them around it.
  */
 export function standRoots(): void {
   const sized = (one: Element): boolean => {
     const box = one.getBoundingClientRect();
     return box.width > 0 && box.height > 0;
   };
-  const visit = (parent: Element): void => {
-    for (const element of parent.children) {
-      if (getComputedStyle(element).display === 'contents' || !sized(element)) visit(element);
-      else if (element instanceof HTMLElement && getComputedStyle(element).position === 'fixed') {
-        element.style.setProperty('position', 'relative', 'important');
-        element.style.setProperty('inset', 'auto', 'important');
-        // Nothing in flow gives it an area in the page: it keeps its fixed place.
-        if (!sized(element)) {
-          element.style.removeProperty('position');
-          element.style.removeProperty('inset');
-        }
-      }
-    }
-  };
+  const rootsIn = (parent: Element): Element[] =>
+    [...parent.children].flatMap((element) =>
+      getComputedStyle(element).display === 'contents' || !sized(element)
+        ? rootsIn(element)
+        : [element],
+    );
+  // What an action opened outside the example is no root of it.
+  const outside = (one: Element): boolean => one.closest('[data-kv-outside]') !== null;
   const root = document.getElementById('root');
-  if (root !== null) visit(root);
+  const [own, ...others] = root === null ? [] : rootsIn(root).filter((one) => !outside(one));
+  if (!(own instanceof HTMLElement) || others.length > 0) return;
+  if (getComputedStyle(own).position !== 'fixed') return;
+  own.style.setProperty('position', 'relative', 'important');
+  own.style.setProperty('inset', 'auto', 'important');
+  // Nothing in flow gives it an area in the page: it keeps its fixed place.
+  if (!sized(own)) {
+    own.style.removeProperty('position');
+    own.style.removeProperty('inset');
+  }
 }
 
-/** Runs in the page: the markup under the root, held against the markup at rest. */
+/**
+ * Runs in the page: the markup under the root, held against the markup at rest. An empty `style` is
+ * what a style put on for a read leaves behind, a line's end what a kept file ends with, and what a
+ * run marked (a scroll, a control's point) is no markup of the page.
+ */
 export function rootMarkup(): string {
-  return document.getElementById('root')?.innerHTML ?? '';
+  const markup = document.getElementById('root')?.innerHTML ?? '';
+  return markup.replace(/ data-kv-[\w-]+="[^"]*"| style=""/g, '').trim();
 }
 
 /** An element and how far it is scrolled. */
 type Scrolled = { one: Element; top: number; left: number };
-/** The page's own nodes a swap took out, and how far each of their elements was scrolled. */
-type SwapWindow = { __KITVAS_REST__?: { nodes: Node[]; scrolled: Scrolled[] } | undefined };
+/**
+ * The page's own nodes a swap took out, and how far each of their elements was scrolled, with its
+ * path of child indices from the root.
+ */
+type SwapWindow = {
+  __KITVAS_REST__?: { nodes: Node[]; scrolled: (Scrolled & { path: number[] })[] } | undefined;
+};
 
 /**
  * Runs in the page: `html` stands under the root in place of the page's own nodes, which are kept
- * as they are (the controls among them too), with how far each element is scrolled, for `swapOut`.
- * What a `<template data-kv-in-place>` holds is put before it, as the original's page does on load.
+ * as they are (the controls among them too), with how far each element is scrolled, for
+ * `scrollSwapped` and `swapOut`.
+ * What a `<template data-kv-in-place>` holds is put before it, and each canvas is drawn with the
+ * picture it held, as the original's page does on load.
  */
-export function swapIn(html: string): void {
+export async function swapIn(html: string): Promise<void> {
   const root = document.getElementById('root');
   if (root === null) return;
-  // Markup holds no scroll: an element swapped in at the place of one scrolled now (its path of
-  // child indices from the root) stands scrolled as far, as the page's own would.
   const pathOf = (one: Element): number[] => {
     const path: number[] = [];
     for (let at = one; at !== root && at.parentElement !== null; at = at.parentElement)
@@ -101,13 +120,41 @@ export function swapIn(html: string): void {
     scrolled,
   };
   const holder = document.createElement('template');
-  holder.innerHTML = html;
+  // Also makes the trees of the elements that draw in their own.
+  holder.setHTMLUnsafe(html);
   for (const place of holder.content.querySelectorAll('template'))
     if (place.hasAttribute('data-kv-in-place')) place.before(place.content.cloneNode(true));
   root.replaceChildren(holder.content);
-  for (const { path, top, left } of scrolled) {
+  for (const canvas of root.querySelectorAll<HTMLCanvasElement>('canvas[data-kv-canvas]')) {
+    const image = new Image();
+    image.src = canvas.getAttribute('data-kv-canvas') ?? '';
+    canvas.removeAttribute('data-kv-canvas');
+    // A canvas with no size held no picture.
+    if (canvas.width === 0 || canvas.height === 0) continue;
+    await image.decode();
+    canvas.getContext('2d')?.drawImage(image, 0, 0);
+  }
+}
+
+/**
+ * Runs in the page once what `swapIn` put in it stands where it is read. Markup may hold no list
+ * with nothing chosen, which `data-kv-prop-selected-index` tells, and no scroll: an element at the place of one scrolled before stands scrolled as far, as the page's own would.
+ */
+export function scrollSwapped(): void {
+  const root = document.getElementById('root');
+  const rest = (window as unknown as SwapWindow).__KITVAS_REST__;
+  if (root === null || rest === undefined) return;
+  for (const { path, top, left } of rest.scrolled) {
     const one = path.reduce<Element | undefined>((at, index) => at?.children[index], root);
     one?.scrollTo(left, top);
+  }
+  for (const list of root.querySelectorAll<HTMLSelectElement>('[data-kv-prop-selected-index]'))
+    list.selectedIndex = -1;
+  // Where the run kept how far the package had scrolled it, it stands there.
+  for (const side of ['top', 'left'] as const) {
+    const mark = `data-kv-prop-scroll-${side}`;
+    for (const one of root.querySelectorAll(`[${mark}]`))
+      one.scrollTo({ [side]: Number(one.getAttribute(mark)) });
   }
 }
 
@@ -123,13 +170,45 @@ export function swapOut(): void {
   scope.__KITVAS_REST__ = undefined;
 }
 
-/** Runs in the page: focus is on the element under the root that carries `mark`, or nowhere. */
-export function focusMarked(mark: string): void {
+/** Runs in the page: where the pointer was on the element that carries `mark`, in the window; null when none does. */
+export function markedPoint(mark: string): [number, number] | null {
   const marked = document.querySelector(`#root [${mark}]`);
-  const active = document.activeElement;
-  if (marked instanceof HTMLElement || marked instanceof SVGElement) {
-    marked.focus({ preventScroll: true });
-  } else if (active instanceof HTMLElement || active instanceof SVGElement) active.blur();
+  if (marked === null) return null;
+  const { left, top } = marked.getBoundingClientRect();
+  const [x = 0, y = 0] = (marked.getAttribute(mark) ?? '').split(' ').map(Number);
+  return [left + x, top + y];
+}
+
+/**
+ * Runs in the page: focus is on the element under the root that carries `mark`, with a ring where
+ * the mark says so, or nowhere. With `press` it is put there as the pointer goes down next, by the
+ * press itself where that gives it: focus moved once the pointer is down ends the press for the
+ * browser (`:active`).
+ */
+export function focusMarked({ mark, press }: { mark: string; press: boolean }): void {
+  const marked = document.querySelector(`#root [${mark}]`);
+  const ring = marked?.getAttribute(mark) === 'ring';
+  // After a press only a field a person types in shows one of itself, whatever had focus before.
+  const typed = 'input:not([type="radio"], [type="checkbox"]), textarea, [contenteditable="true"]';
+  const quiet = press && !ring && !marked?.matches(typed);
+  const give = (): void => {
+    const active = document.activeElement;
+    if (marked instanceof HTMLElement || marked instanceof SVGElement)
+      marked.focus({ preventScroll: true, ...((ring || quiet) && { focusVisible: ring }) });
+    else if (active instanceof HTMLElement || active instanceof SVGElement) active.blur();
+  };
+  if (!press) {
+    give();
+    return;
+  }
+  const down = (event: MouseEvent): void => {
+    const taking = (one: EventTarget): boolean =>
+      one instanceof HTMLElement && (one.tabIndex >= 0 || one.hasAttribute('tabindex'));
+    if (!ring && event.composedPath().find(taking) === marked) return;
+    event.preventDefault();
+    give();
+  };
+  document.addEventListener('mousedown', down, { capture: true, once: true });
 }
 
 /** Runs in the page: how far each element under the root is scrolled, for `unscroll`. */
@@ -170,7 +249,8 @@ export function rendered(): { count: number; mark: string | null } {
 /**
  * Runs in the page: by place (the child numbers from the root) and tags, every element under the
  * root that paints an outline, and a display: in an original that of each component's root (its
- * `data-kv-scope`, SCOPE_MARK, on the tag a component stands for), in a copy that of every element,
+ * `data-kv-scope`, SCOPE_MARK, on the tag a component stands for, and not on a layer its code opened
+ * above the page, LAYER_MARK, which is none of its own), in a copy that of every element,
  * so the compare reads the copy at the original's places (W37). The layer walk reads neither: a focus
  * ring is an outline, and a tag that is a block where the app leaves it in line can draw the same
  * boxes. With them, the element that has focus.
@@ -194,10 +274,14 @@ export function readPlaced(original: boolean): Pick<MeasuredFrame, 'outlines' | 
         value: `${style.outlineWidth} ${style.outlineStyle} ${style.outlineColor}, offset ${style.outlineOffset}`,
       });
     }
-    if (place !== '' && (!original || element.hasAttribute('data-kv-scope'))) {
+    const own = element.matches('[data-kv-scope]:not([data-kv-layer])');
+    if (place !== '' && (!original || own)) {
       hosts.push({ place, element: path, value: style.display });
     }
-    const children = Array.from(element.children);
+    // The browser's own answer, as `readLayers` asks for it.
+    const children = Array.from(
+      Reflect.get(Element.prototype, 'children', element) as Element['children'],
+    );
     children.forEach((child, index) => {
       const tag = child.tagName.toLowerCase();
       const twins = children.filter((other) => other.tagName === child.tagName);
@@ -272,12 +356,14 @@ export function hasExtent(): boolean {
 }
 
 /**
- * Runs in the page: the root's first element past those clipped to nothing (a focus trap's anchor
- * its code puts beside the example paints nothing), or null.
+ * Runs in the page: the root's first element past those that paint nothing, clipped to nothing (a
+ * focus trap's anchor its code puts beside the example) or with no box (the mark an overlay is
+ * placed by), or null.
  */
 export function firstPainting(): Element | null {
   for (const element of document.querySelectorAll('#root > *')) {
-    const { clip, clipPath } = getComputedStyle(element);
+    const { clip, clipPath, display } = getComputedStyle(element);
+    if (display === 'none') continue;
     if (clip !== 'rect(0px, 0px, 0px, 0px)' && clipPath !== 'inset(50%)') return element;
   }
   return null;

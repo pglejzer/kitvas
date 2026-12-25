@@ -39,6 +39,20 @@ const fail = (
   detail: string,
 ): ProjectStyleResult => ({ ok: false, reason, detail });
 
+/**
+ * The style texts of a file: a style file whole, else its style blocks. `syntax` is undefined for
+ * a language the compiler does not read.
+ */
+export function sheetSources(
+  file: string,
+  text: string,
+): { lang: string; syntax: StyleSyntax | undefined; text: string }[] {
+  const whole = SYNTAX_OF_EXTENSION[extname(file).toLowerCase()];
+  if (whole !== undefined) return [{ lang: whole, syntax: whole, text }];
+  const blocks = /\.[cm]?[jt]s$/i.test(file) ? decoratorStyles(text) : styleBlocks(text);
+  return blocks.map(({ lang, css }) => ({ lang, syntax: SYNTAX_OF_LANG[lang], text: css }));
+}
+
 export function createProjectStyles(deps: ProjectStylesDeps): ProjectStyles {
   return async ({ project, file, resolve, sources: classSources = [] }) => {
     const root = project.split('\\').join('/');
@@ -46,8 +60,8 @@ export function createProjectStyles(deps: ProjectStylesDeps): ProjectStyles {
     const text = deps.read(absolute);
     if (text === undefined) return fail('missing', `${file} is not there.`);
 
-    const whole = SYNTAX_OF_EXTENSION[extname(file).toLowerCase()];
-    if (whole !== undefined && TAILWIND_SHEET.test(text)) {
+    const whole = SYNTAX_OF_EXTENSION[extname(file).toLowerCase()] !== undefined;
+    if (whole && TAILWIND_SHEET.test(text)) {
       // The project's own Tailwind draws the classes of these files, not Sass.
       const built = await deps.utility.build({
         project,
@@ -64,32 +78,24 @@ export function createProjectStyles(deps: ProjectStylesDeps): ProjectStyles {
       };
     }
 
-    let sources: { syntax: StyleSyntax; text: string }[];
-    if (whole !== undefined) {
-      sources = [{ syntax: whole, text }];
-    } else {
-      const blocks = /\.[cm]?[jt]s$/i.test(file) ? decoratorStyles(text) : styleBlocks(text);
-      if (blocks.length === 0) return fail('unsupported', `${file} has no style block.`);
-      const unknown = blocks.find((block) => SYNTAX_OF_LANG[block.lang] === undefined);
-      if (unknown !== undefined) {
-        return fail('unsupported', `${file} has a style block in "${unknown.lang}".`);
-      }
-      sources = blocks.map((block) => ({
-        syntax: SYNTAX_OF_LANG[block.lang] ?? 'css',
-        text: block.css,
-      }));
+    const sources = sheetSources(file, text);
+    if (sources.length === 0) return fail('unsupported', `${file} has no style block.`);
+    const unknown = sources.find((source) => source.syntax === undefined);
+    if (unknown !== undefined) {
+      return fail('unsupported', `${file} has a style block in "${unknown.lang}".`);
     }
 
     const lookup = deps.lookup(root, readProjectResolve(root, resolve));
     const parts: string[] = [];
     for (const source of sources) {
+      const syntax = source.syntax ?? 'css';
       try {
-        const { css } = await deps.compile(source.text, absolute, source.syntax, lookup);
+        const { css } = await deps.compile(source.text, absolute, syntax, lookup);
         parts.push(css);
       } catch (cause) {
         // Plain CSS is already what the browser reads: a rule the compiler cannot parse (an old
         // engine's hack such as `screen\0`) is dropped by the browser, in the app too.
-        if (source.syntax !== 'css') return fail('failed', describe(cause, file));
+        if (syntax !== 'css') return fail('failed', describe(cause, file));
         parts.push(source.text);
       }
     }

@@ -5,7 +5,7 @@
 // iterates that holds nothing at rest (`itemsOf`).
 
 import { CONTEXT, type IrComponent, type IrExpr, type IrNode } from '../ir.ts';
-import { childLists, fragmentNamed } from '../ir-walk.ts';
+import { childLists, drawnLists, fragmentNamed } from '../ir-walk.ts';
 import { stringOf } from '../string-literal.ts';
 import { callKey, callSets, each, label } from './names.ts';
 
@@ -166,6 +166,8 @@ export function valueAtRest(scope: Scope, expr: IrExpr): unknown {
     // A template its user gives: an example at rest gives none.
     if (expr.from === 'slot') return null;
     if (expr.from === 'open') return expr.rest === undefined ? member(scope, expr.name) : expr.rest;
+    // What a template of its own draws where it is handed to stands in no entry.
+    if (expr.from === 'template') throw new NeverCompared('a template of its own handed on');
     // Only a made instance holds what these are: the component's own, a pipe's.
     if (expr.from === 'this' || expr.from === 'pipe') throw new NotCompared('an instance at rest');
     if (expr.name in scope.filled.values) return scope.filled.values[expr.name];
@@ -198,6 +200,7 @@ export function valueAtRest(scope: Scope, expr: IrExpr): unknown {
   if (expr.kind === 'unary') {
     const arg = valueAtRest(scope, expr.arg);
     if (expr.op === '!') return !arg;
+    if (expr.op === 'typeof') return typeof arg;
     return expr.op === '-' ? -Number(arg) : Number(arg);
   }
   if (expr.kind === 'conditional')
@@ -303,7 +306,7 @@ export function itemsOf(component: IrComponent): Record<string, Item[]> {
           node.context.entries ?? {},
           new Set([...drawing, node.fragment]),
         );
-      for (const children of childLists(node)) visit(children, context, drawing);
+      for (const children of drawnLists(node)) visit(children, context, drawing);
     }
   };
   visit(component.template, {}, new Set());

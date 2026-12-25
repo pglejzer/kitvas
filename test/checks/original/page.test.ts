@@ -322,6 +322,8 @@ test('only what the project build would change is reported', () => {
       '.field::-webkit-outer-spin-button',
       'display: -ms-flexbox',
       '-moz-appearance: none',
+      // What one version of Safari called `env()`, before it had the name.
+      'padding-top: constant(safe-area-inset-top)',
       'color: theme("colors.red")',
       '.video-o-matic:deep(.x)',
     ]),
@@ -342,18 +344,30 @@ test('only what the project build would change is reported', () => {
 
 test('a declaration every browser drops is no build step: the app drops it too', () => {
   const scan = scanStyles(
-    '.a { cursor: hand; *zoom: 1; color: v-bind(tone); width: $gap; margin: @gap; composes: b; }',
+    '.a { cursor: hand; *zoom: 1; filter: alpha(opacity=0); scrollbar-color: rgba(0, 0, 0, 0); transform: translateX(50%, -50%); translate: spacing(2); outline-color: rgba(#000, 0.5); color: v-bind(tone); width: $gap; margin: @gap; composes: b; }',
   );
   assert.deepEqual(
     needsBuild(scan, [
       'cursor: hand',
       '*zoom: 1',
+      'filter: alpha(opacity=0)',
+      'scrollbar-color: rgba(0, 0, 0, 0)',
+      'transform: translateX(50%, -50%)',
+      'translate: spacing(2)',
+      'outline-color: rgba(#000, 0.5)',
       'color: v-bind(tone)',
       'width: $gap',
       'margin: @gap',
       'composes: b',
     ]),
-    ['color: v-bind(tone)', 'width: $gap', 'margin: @gap', 'composes: b'],
+    [
+      'translate: spacing(2)',
+      'outline-color: rgba(#000, 0.5)',
+      'color: v-bind(tone)',
+      'width: $gap',
+      'margin: @gap',
+      'composes: b',
+    ],
   );
 });
 
@@ -370,4 +384,12 @@ test('a pseudo-element followed by a pseudo-class is no build step: every browse
   assert.deepEqual(needsBuild(scan, ['.toggle .ripple::after:not(:empty)', '::ng-deep .x']), [
     '::ng-deep .x',
   ]);
+  // A name written onto a closed bracket is a selector no browser and no build step reads.
+  assert.deepEqual(needsBuild(scan, [':where(.css-1p3)-placement-left .inner']), []);
+});
+
+// Failed while it was told as a selector the browser cannot read: it can, and it matches nothing.
+test('a selector with an empty list matches nothing on either side, so no browser is asked', () => {
+  const { selectors } = scanStyles(':is() { color: red; } .a:where( ), .b { color: blue; }');
+  assert.deepEqual(selectors, ['.b']);
 });

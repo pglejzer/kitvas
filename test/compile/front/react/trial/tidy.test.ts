@@ -327,6 +327,31 @@ test('the holder that was kept is tried again only with fewer flags than it has 
   );
 });
 
+const PAD = unit('Pad', { props: flags('show', 'shuffle', 'loading') });
+const PAD_CODE = '<Pad show shuffle loading title="title" />';
+
+test('a component drawn with several flags on keeps the one that draws it (Pad)', () => {
+  const start: [string, Tried[]][] = [['Pad', [drew('Pad', PAD_CODE)]]];
+  const { rounds, kept } = tidied([PAD], start, ['<Pad show title="title" />']);
+  assert.deepEqual(
+    rounds.map((round) => round.get('Pad')),
+    [
+      [
+        '<Pad show title="title" />',
+        '<Pad shuffle title="title" />',
+        '<Pad loading title="title" />',
+      ],
+    ],
+  );
+  assert.equal(kept.get('Pad')?.code, '<Pad show title="title" />');
+});
+
+test('a component no single flag draws keeps its example, asked once (Pad)', () => {
+  const { rounds, kept } = tidied([PAD], [['Pad', [drew('Pad', PAD_CODE)]]], []);
+  assert.equal(rounds.length, 1);
+  assert.equal(kept.get('Pad')?.code, PAD_CODE);
+});
+
 test('an example with no holder, or in its parent, its plural or a provider, is never asked', () => {
   const kit = ['Rack', 'RackItem', 'Slots', 'Slot', 'ThemeProvider', 'Box'].map((name) =>
     unit(name, { props: flags('open') }),

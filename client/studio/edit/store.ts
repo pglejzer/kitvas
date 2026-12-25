@@ -29,6 +29,7 @@ import { settle } from './select/copies.ts';
  * suggestion, "Bring back"): once it is applied a ring flashes on what it touched (ADR 0057).
  * `renames`: what the step's own answer renamed (old id → new id), so its undo turns them round;
  * kept on the step, so the history kept across a reload has them too (ADR 0061).
+ * `created`: the elements the step made, which its undo takes away.
  */
 export type Gesture = {
   ops: EditOp[];
@@ -39,6 +40,7 @@ export type Gesture = {
   /** ADR 0072: the copy a "This item" change is for; its previews go to that copy only. */
   item?: number;
   renames?: Readonly<Record<string, string>>;
+  created?: readonly string[];
   /**
    * The change list's line this step took out. On the redo stack: the one the undo took, which a
    * redo puts back. On the undo stack, for a step that put a message's changes back: the

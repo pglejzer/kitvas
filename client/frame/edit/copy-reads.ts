@@ -41,20 +41,30 @@ export function fiberOf(element: unknown): Fiber | null {
   return key === undefined ? null : ((element as Record<string, unknown>)[key] as Fiber);
 }
 
-/** A fiber's props as an object; `null` when it has none. */
+/**
+ * A fiber's props as an object, those the draft wrote where a Vue component draws the element
+ * (`Drawing` of `client/vue/draw/draw.ts`); `null` when it has none.
+ */
 export function propsOf(fiber: Fiber | null | undefined): Record<string, unknown> | null {
   const props = fiber?.memoizedProps;
-  return typeof props === 'object' && props !== null ? (props as Record<string, unknown>) : null;
+  if (typeof props !== 'object' || props === null) return null;
+  const own = props as Record<string, unknown>;
+  return (own['data-ks-written'] as Record<string, unknown> | undefined) ?? own;
 }
 
 /**
  * The outermost fiber that carries the same element id: a component that hands its id to its root
- * node holds the props the draft wrote.
+ * node holds the props the draft wrote. What the component draws in between may carry none; the
+ * nearest fiber with another id is another element.
  */
 export function outermost(fiber: Fiber): Fiber {
   const id = propsOf(fiber)?.['data-ks'];
   let top = fiber;
-  while (top.return && propsOf(top.return)?.['data-ks'] === id) top = top.return;
+  for (let at = fiber.return; at; at = at.return) {
+    const carried = propsOf(at)?.['data-ks'];
+    if (carried === id) top = at;
+    else if (carried !== undefined) break;
+  }
   return top;
 }
 
@@ -152,7 +162,7 @@ export function readValue(
       at.drawn = found;
     }
     const fiber =
-      at.drawn.find((one) => one.memoizedProps === props) ??
+      at.drawn.find((one) => propsOf(one) === props) ??
       at.drawn.find((one) => !at.taken.has(one) && one.elementType === type);
     if (fiber !== undefined) at.taken.add(fiber);
     return fiber;
@@ -216,8 +226,8 @@ export function addRead(
 
 /**
  * The values of the copy `element` and of everything inside it (`readValue`): each element id
- * once, the outermost fiber first. A prop gives its name, a child its index among the children,
- * at most `reads` of them, whose strings hold at most `text` characters together.
+ * once, the outermost fiber first. A prop gives its name, a child its index among the children
+ * (a list code computes is one child), at most `reads` of them, whose strings hold at most `text` characters together.
  */
 export function readCopy(element: unknown, bounds: ReadBounds): CopyRead[] {
   const start = fiberOf(element);
@@ -237,7 +247,8 @@ export function readCopy(element: unknown, bounds: ReadBounds): CopyRead[] {
     seen.add(id);
     for (const [slot, value] of Object.entries(props)) {
       if (slot === 'children') {
-        const items: unknown[] = Array.isArray(value) ? value : [value];
+        // The renderer freezes the children code writes one by one; a list it is handed is one child.
+        const items = Array.isArray(value) && Object.isFrozen(value) ? value : [value];
         items.forEach((item, index) => {
           if (index <= bounds.child) addRead(reads, id, index, item, at);
         });

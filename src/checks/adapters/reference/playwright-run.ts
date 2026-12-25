@@ -7,9 +7,12 @@
 import { join, parse, sep } from 'node:path';
 import { pageAddress } from '../../../shared/index.ts';
 import type { PageRun, PageRunReport, PageStarted } from '../../ports/browser.ts';
-import { routeFromDisk } from '../browser/disk-pages.ts';
+import { onMissing, routeFromDisk } from '../browser/disk-pages.ts';
+import { fixedClock, prepare, releaseOnBody, stayOnPage } from '../browser/prepare.ts';
 import { firstLine } from '../images/playwright-images.ts';
-import { type Called, endIn, type WalkWindow, walkStates } from './playwright-walk.ts';
+import { noteHeard } from './playwright-heard.ts';
+import { type Called, endIn, walkStates } from './playwright-walk.ts';
+import type { WalkWindow } from './playwright-walk-page.ts';
 
 type PlaywrightBrowser = import('playwright-core').Browser;
 
@@ -38,6 +41,7 @@ async function callIn({
     (window as unknown as WalkWindow).__KITVAS_WALK__ = {
       run,
       states: new Map(),
+      heard: new Map(),
       rest: '',
       pressed: null,
       hold: (event: Event) => event.stopImmediatePropagation(),
@@ -56,10 +60,17 @@ export async function runScript(
 ): Promise<PageRunReport> {
   // Nothing of a package may reach the network. Motion is asked to be reduced, as on the judge's
   // page: a package whose code reads that draws there as it draws in the copy the judge holds it to.
-  const context = await browser.newContext({ offline: true, reducedMotion: 'reduce' });
+  // A walked page opens in the first window of its walk, so an example that closes on a resize
+  // still stands there.
+  const { walk } = input;
+  const context = await browser.newContext({
+    offline: true,
+    reducedMotion: 'reduce',
+    ...(walk && { viewport: walk.windows[0] }),
+  });
   // What the page threw by itself: a script that failed while it loaded leaves no function.
   const thrown: string[] = [];
-  const { walk } = input;
+  const missing: string[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   let within: (ms: number) => void = () => undefined;
   const late = new Promise<PageRunReport>((resolve) => {
@@ -72,13 +83,23 @@ export async function runScript(
   // Never rejects: a page that is late fails when its context closes, after the answer has left.
   const answered = (async (): Promise<PageRunReport> => {
     // Offline, so the page may be answered from the whole disk, as the judge's pages are.
+    await prepare(context);
+    await context.addInitScript(fixedClock);
     await routeFromDisk(context, parse(input.dir).root);
     const page = await context.newPage();
     page.on('pageerror', (error) => thrown.push(error.message));
+    // Heard here, a file field that is clicked opens no window of the system.
+    page.on('filechooser', () => undefined);
     // At its folder's page address (a folder answers 404) the page loads the files the styles
     // name and reads the sheets it links, as the judge's pages do.
-    await page.goto(pageAddress(join(input.dir, sep)));
+    const address = pageAddress(join(input.dir, sep));
+    await page.goto(address);
+    onMissing(page, (url, reason) => missing.push(`${url.slice(address.length)} (${reason})`));
     await page.setContent(BLANK);
+    // Written anew, the page keeps no listener it was given before.
+    await page.evaluate(releaseOnBody);
+    await page.evaluate(stayOnPage);
+    await page.evaluate(noteHeard);
     for (const content of input.css) await page.addStyleTag({ content });
     await page.addScriptTag({ content: input.script });
     const failed = (called: Extract<Called, { ok: false }>): PageRunReport => ({
@@ -91,12 +112,17 @@ export async function runScript(
       walked: walk !== undefined,
     });
     if (!called.ok) return failed(called);
-    if (walk === undefined) return { state: 'returned', value: called.value };
+    const returned = (value: unknown): PageRunReport => ({
+      state: 'returned',
+      value,
+      errors: [...new Set([...thrown, ...missing])],
+    });
+    if (walk === undefined) return returned(called.value);
     // The start had its time; the walk has its own, and the openings and the end the start's again.
     within(walk.ms + input.timeoutMs);
     await walkStates(page, called.value, walk);
     const ended = await page.evaluate(endIn);
-    return ended.ok ? { state: 'returned', value: ended.value } : failed(ended);
+    return ended.ok ? returned(ended.value) : failed(ended);
   })().catch((cause): PageRunReport => ({ state: 'failed', error: firstLine(cause) }));
   try {
     return await Promise.race([answered, late]);

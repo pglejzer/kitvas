@@ -5,6 +5,7 @@
 // text).
 
 import type { PackageSource } from '../../source.ts';
+import { writtenOn } from './carry/rewrite.ts';
 import { callsOf, isMarker, isRecord, signalTransform, typeOf } from './literal.ts';
 import {
   balancedAt,
@@ -16,7 +17,7 @@ import {
 } from './members.ts';
 import { entriesOf, type Module, modulesOf, offeredBy, typesOf } from './package/entries.ts';
 import { displayWritersOf, throwersOf } from './package/functions.ts';
-import { declaredMembers, firstTemplateOf, queriesOf } from './queries.ts';
+import { declaredMembers, firstTemplateOf, hostedBy, namedBy, queriesOf } from './queries.ts';
 
 export type DeclaredInput = {
   /** The class member a template reads. */
@@ -24,6 +25,10 @@ export type DeclaredInput = {
   /** The name a parent writes. */
   source: string;
   kind: 'boolean' | 'number' | 'string' | 'unknown';
+  /** Its transform makes a boolean of what it is given: a plain attribute is true, but `false`. */
+  asBoolean: boolean;
+  /** It has a transform: its class holds what that makes of the value it is given. */
+  transformed: boolean;
   /** A signal input is read by a call with no argument. */
   signal: boolean;
   /** The declaration says a parent must give it. */
@@ -56,8 +61,11 @@ export type Declared = ClassMembers & {
   from: string;
   /** The tokens and classes its own providers give, by name. */
   provides: string[];
-  /** The classes the framework makes on its host with it (its host directives), by name. */
-  hostDirectives: string[];
+  /**
+   * The classes the framework makes on its host with it (its host directives), by name, each with
+   * the inputs it hands on: the public name of each, then the name its host gives it.
+   */
+  hostDirectives: { name: string; inputs: string[] }[];
   /**
    * Its content queries, its bases' too: the field each fills, whether it keeps only its first
    * match, and the class or token it asks for, by name; null for one that asks for a template's
@@ -66,6 +74,8 @@ export type Declared = ClassMembers & {
   queries: { name: string; first: boolean; predicate: string | null; ref: string | null }[];
   /** The field a view query fills with the first template of its own, its base's too; or null. */
   firstTemplate: string | null;
+  /** The reference names its view queries ask for, its base's too. */
+  viewRefs: string[];
   /** The class's body, then each base class's: where an open member's definition is read. */
   bodies: string[];
   /** The functions of its module that throw (`throwersOf`), its bases' modules' too. */
@@ -76,6 +86,10 @@ export type Declared = ClassMembers & {
   provided: ReadonlySet<string>;
   /** The class draws views where its element stands (`drawsInPlace`). */
   viewContainer: boolean;
+  /** The class hands its template on to be drawn somewhere else (`handsOn`). */
+  handsOn: boolean;
+  /** The names a template names it by (`#name="exportName"`). */
+  exportAs: string[];
 };
 
 export type AngularPackage = {
@@ -95,6 +109,8 @@ export type AngularPackage = {
   types: string[];
   /** The classes others inject that its entry points offer, in the package's order. */
   services: DeclaredService[];
+  /** Its provider functions that take something and ask for nothing, and the entry point of each. */
+  free: { name: string; from: string }[];
   /** The classes of the pipes it and its bases declare, by the name a template uses each by. */
   pipes: ReadonlyMap<string, string>;
 };
@@ -118,13 +134,15 @@ const VIEW_CONTAINER = /\b(?:inject\(|token: )(?:[\w$]+\.)?ViewContainerRef\b/;
 export const TAKES_TEMPLATE = /\b(?:inject\(|token: )(?:[\w$]+\.)?TemplateRef\b/;
 
 /**
- * True when a class draws views where its element stands: it takes the view container there. One
- * that takes its template too makes the view of it there itself, else it hands the template on to
- * be drawn somewhere else (a portal attached elsewhere once open).
+ * True when a class that takes the view container where its element stands takes its template too,
+ * and makes no view of it itself: it hands the template on to be drawn somewhere else (a portal
+ * attached elsewhere once open).
  */
-const drawsInPlace = (body: string): boolean =>
-  VIEW_CONTAINER.test(body) &&
-  (!TAKES_TEMPLATE.test(body) || body.includes('.createEmbeddedView('));
+const handsOn = (body: string): boolean =>
+  VIEW_CONTAINER.test(body) && TAKES_TEMPLATE.test(body) && !body.includes('.createEmbeddedView(');
+
+/** True when a class draws views where its element stands: it takes the view container there. */
+const drawsInPlace = (body: string): boolean => VIEW_CONTAINER.test(body) && !handsOn(body);
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 
@@ -185,7 +203,9 @@ function inputsOf(
       const text = isMarker(transform) ? transform.$ref : signalTransform(body, name);
       const byTransform = transformKind(text);
       const kind = byTransform === 'unknown' ? kindOfLiteral(initial) : byTransform;
-      return { name, source, kind, signal, required, initial };
+      const asBoolean = byTransform === 'boolean';
+      const transformed = text !== '';
+      return { name, source, kind, asBoolean, transformed, signal, required, initial };
     })
     .filter(nameable);
 }
@@ -195,18 +215,6 @@ function scopingOf(value: unknown): Declared['scoping'] {
   if (text.endsWith('.None')) return 'none';
   return text.includes('Shadow') ? 'shadow' : 'emulated';
 }
-
-/**
- * The names a list of a declaration names, by the last part of each: an entry's `key` (`{ provide:
- * TOKEN, … }` of `providers`, `{ directive: Class, … }` of `hostDirectives`), or a bare name.
- */
-const namedBy = (value: unknown, key: string): string[] =>
-  Array.isArray(value)
-    ? value.flatMap((item) => {
-        const named = isRecord(item) ? item[key] : item;
-        return isMarker(named) ? [named.$ref.split('.').at(-1) ?? named.$ref] : [];
-      })
-    : [];
 
 /** The body of the class `className` a module's text declares, and the class it extends. */
 function classOf(text: string, className: string): { body: string; base: string | null } {
@@ -228,7 +236,7 @@ function declarationsOf(
   home: string,
 ): Declared[] {
   const found: Declared[] = [];
-  const scope = { constants: constantsOf(text), provided };
+  const scope = { constants: constantsOf(text), provided, written: new Set(writtenOn(text)) };
   const throwers = throwersOf(text);
   const writers = displayWritersOf(text);
   for (const kind of ['component', 'directive'] as const)
@@ -268,29 +276,58 @@ function declarationsOf(
         exported: offered.has(className),
         from: offered.get(className) ?? home,
         provides: namedBy(data.providers, 'provide'),
-        hostDirectives: namedBy(data.hostDirectives, 'directive'),
+        hostDirectives: hostedBy(data.hostDirectives),
         queries: queriesOf(data.queries),
         firstTemplate: firstTemplateOf(data.viewQueries, String(data.template)),
+        viewRefs: queriesOf(data.viewQueries).flatMap(({ ref }) => ref ?? []),
         bodies: [body],
         throwers,
         writers,
         provided,
         viewContainer: drawsInPlace(body),
+        handsOn: handsOn(body),
+        exportAs: Array.isArray(data.exportAs) ? data.exportAs.map(stringOf) : [],
       });
     }
   return found;
 }
 
-/** What a class inherits is added under what it declares itself: the base first, then its own. */
+/** A class with no declaration between a declared one and its base: the class it extends, its body. */
+type Between = { base: string; body: string };
+
+/** A class that extends another, by its own name or the one that holds it (`Name = class …`). */
+const EXTENDS = /(?:\bclass ([\w$]+)|(?<![\w$.])([\w$]+) = class(?: [\w$]+)?) extends ([\w$]+) \{/g;
+
+/** Each class of a module's text that extends another and has no declaration (`byName`), by name. */
+const betweenIn = (text: string, byName: ReadonlyMap<string, Declared>): [string, Between][] =>
+  [...text.matchAll(EXTENDS)].flatMap((head): [string, Between][] => {
+    const [whole, named, held, base = ''] = head;
+    const name = named ?? held ?? '';
+    if (byName.has(name)) return [];
+    return [[name, { base, body: balancedAt(text, (head.index ?? 0) + whole.length - 1) }]];
+  });
+
+/**
+ * What a class inherits is added under what it declares itself: the base first, then its own. Its
+ * base is the nearest declared one: a class with no declaration on the way (`between`) adds its body.
+ */
 function inherited(
   own: Declared,
   byName: ReadonlyMap<string, Declared>,
+  between: ReadonlyMap<string, Between>,
   seen: Set<string>,
 ): Declared {
-  const base = own.base === null || seen.has(own.base) ? undefined : byName.get(own.base);
+  const passed: string[] = [];
+  let above = own.base ?? '';
+  for (let one = between.get(above); one && !seen.has(above); one = between.get(above)) {
+    seen.add(above);
+    passed.push(one.body);
+    above = one.base;
+  }
+  const base = seen.has(above) ? undefined : byName.get(above);
   if (base === undefined) return own;
   seen.add(base.className);
-  const up = inherited(base, byName, seen);
+  const up = inherited(base, byName, between, seen);
   const merge = <T extends { name: string }>(above: T[], below: T[]): T[] => [
     ...above.filter((each) => !below.some((mine) => mine.name === each.name)),
     ...below,
@@ -310,12 +347,30 @@ function inherited(
     returns: { ...up.returns, ...own.returns },
     queries: merge(up.queries, own.queries),
     firstTemplate: own.firstTemplate ?? up.firstTemplate,
-    bodies: [...own.bodies, ...up.bodies],
+    viewRefs: [...up.viewRefs, ...own.viewRefs],
+    bodies: [...own.bodies, ...passed, ...up.bodies],
     throwers: [...own.throwers, ...up.throwers],
     writers: [...own.writers, ...up.writers],
     viewContainer: own.viewContainer || up.viewContainer,
+    handsOn: own.handsOn || up.handsOn,
   };
 }
+
+/** A declared provider function with what it takes. */
+const PROVIDER = /\bfunction (provide[A-Z]\w*)\(([^()]+)\)/g;
+
+/** The provider functions a declaration file's text gives each parameter of which may be left out. */
+const freeIn = (
+  text: string,
+  offered: ReadonlyMap<string, string>,
+): { name: string; from: string }[] =>
+  Array.from(text.matchAll(PROVIDER), ([, name = '', takes = '']) => ({ name, takes })).flatMap(
+    ({ name, takes }) => {
+      const from = offered.get(name);
+      const free = takes.split(',').every((one) => /^\s*\w+\?:/.test(one));
+      return free && from !== undefined ? [{ name, from }] : [];
+    },
+  );
 
 /**
  * The classes a module declares as others inject them that the entry points offer (`offered`).
@@ -349,16 +404,20 @@ const pipesOf = ({ text }: Module): [string, string][] =>
 
 const byText = (a: string, b: string): number => (a < b ? -1 : Number(a > b));
 
+/** True for a declaration with styles and nothing to draw, whatever stands on its host. */
+const onlyStyles = ({ template, styles, inputs }: Declared): boolean =>
+  (template === null || template.trim() === '') && styles.length > 0 && inputs.length === 0;
+
 /**
  * A declaration with styles and nothing to draw: a sheet every page loads. One with something on
  * its host or an input draws its own element, so it is a component.
  */
-export const isSheet = ({ template, styles, host, inputs }: Declared): boolean =>
-  (template === null || template.trim() === '') &&
-  styles.length > 0 &&
-  inputs.length === 0 &&
-  host.classes.length === 0 &&
-  [host.attributes, host.properties, host.listeners].every((one) => Object.keys(one).length === 0);
+export const isSheet = (one: Declared): boolean =>
+  onlyStyles(one) &&
+  one.host.classes.length === 0 &&
+  [one.host.attributes, one.host.properties, one.host.listeners].every(
+    (each) => Object.keys(each).length === 0,
+  );
 
 function declaredIn(
   source: PackageSource,
@@ -388,8 +447,11 @@ export function readPackage(source: PackageSource, bases: PackageSource[]): Angu
   const own = declaredIn(source, ownModules, provided);
   const based = bases.flatMap((base, at) => declaredIn(base, baseModules[at] ?? [], provided));
   const byName = new Map([...based, ...own].map((each) => [each.className, each] as const));
+  const between = new Map(
+    [...baseModules.flat(), ...ownModules].flatMap(({ text }) => betweenIn(text, byName)),
+  );
   const whole = (each: Declared): Declared => {
-    const merged = inherited(each, byName, new Set([each.className]));
+    const merged = inherited(each, byName, between, new Set([each.className]));
     const { classes, properties } = merged.host;
     // A host class binding decides its class over the static list, a base's binding too.
     const kept = classes.filter((name) => !(`class.${name}` in properties));
@@ -400,6 +462,7 @@ export function readPackage(source: PackageSource, bases: PackageSource[]): Angu
     const named = new RegExp(`(?<![\\w$])${pattern(name)}(?![\\w$])`);
     return ownModules.some(({ text }) => named.test(text));
   };
+  const hands = fromBases.filter((one) => one.handsOn && namedByOwn(one.className));
   // A package whose manifest names no entry point is its own one.
   const entries = [...new Set(entriesOf(source).values())];
   const offered = offeredBy(ownModules, entriesOf(source), source.name);
@@ -408,12 +471,19 @@ export function readPackage(source: PackageSource, bases: PackageSource[]): Angu
     version: source.version,
     declared: own.map(whole),
     based: fromBases,
-    // A base's sheet the package's code names is one its code loads, as its own sheets.
-    loads: fromBases.filter((one) => isSheet(one) && namedByOwn(one.className)),
+    // A base's sheet the package's code names is one its code loads, as its own sheets; so are the
+    // styles in the module of a directive it names that hands a template on: what the base's code
+    // loads to place it.
+    loads: fromBases.filter(
+      (one) =>
+        (isSheet(one) && namedByOwn(one.className)) ||
+        (onlyStyles(one) && hands.some(({ file }) => file === one.file)),
+    ),
     entries: entries.length === 0 ? [source.name] : entries.sort(byText),
     // A class may declare a member in a base package's class: its type is in that package's files.
     types: [source, ...bases].flatMap(typesOf),
     services: ownModules.flatMap((module) => servicesOf(module, offered)),
+    free: typesOf(source).flatMap((text) => freeIn(text, offered)),
     // The package's own pipe wins over a base's of the same name.
     pipes: new Map([...baseModules.flat(), ...ownModules].flatMap(pipesOf)),
   };

@@ -93,6 +93,9 @@ export function joinSteps(top: Gesture, next: Gesture): Gesture {
   if (first !== null && second !== null) step.undoOps = [...second, ...first];
   const renames = thenRenames(top.renames ?? {}, next.renames ?? {});
   if (Object.keys(renames).length > 0) step.renames = renames;
+  const made = (top.created ?? []).map((id) => renamed(next.renames ?? {}, id));
+  const created = [...made, ...(next.created ?? [])];
+  if (created.length > 0) step.created = created;
   if (next.message) step.message = next.message;
   return step;
 }

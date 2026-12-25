@@ -338,6 +338,28 @@ test('classes a build writes as `var A = class A …` are carried: a part that i
   assert.match(text, /^class TinySheet \{$/m);
 });
 
+test('a component that extends a class a build writes with no name, `var A = class {`, is carried with it', () => {
+  const lines = [
+    "import * as i0 from '@tiny/core';",
+    'var TinyBase = class {',
+    '  _word() {',
+    "    const word = 'base';",
+    '    return word;',
+    '  }',
+    '};',
+    declaration(
+      'class TinyLeaf extends TinyBase',
+      'Component',
+      drawn('wd-leaf', '<span class="wd-leaf">{{ _word() }}</span>'),
+    ),
+  ];
+  const ir = irOfPackage(packageOf('wd-leaf', lines, ['TinyBase', 'TinyLeaf']));
+  // Failed while the base was read as a value: the class was not whole, and carried no member.
+  assert.deepEqual(componentIn(ir, 'TinyLeaf').carried?.members, ['_word']);
+  const text = ir.carried?.find((file) => file.path.endsWith('/wd-leaf.js'))?.text ?? '';
+  assert.match(text, /^class TinyBase \{$/m);
+});
+
 test('a field a content query of its class fills is carried, and the class keeps its queries and providers', () => {
   const ir = irOfPackage(RAIL);
   assert.deepEqual(componentIn(ir, 'TinyRail').carried?.members, ['_count']);

@@ -171,11 +171,12 @@ const labelPosition: VisitRule = {
     for (const { index, node, field } of fieldsOf(input)) {
       const label = field.labelBox;
       if (!isTextLike(field) || field.label !== 'visible' || label === null) continue;
-      const [, fieldTop, , fieldHeight] = node.box;
-      const labelTop = label[1];
-      const labelBottom = label[1] + label[3];
-      // A label that wraps the field and reaches past it is not beside it.
-      if (labelTop <= fieldTop && labelBottom >= fieldTop + fieldHeight) continue;
+      const [fieldLeft, fieldTop, fieldWidth, fieldHeight] = node.box;
+      const [labelLeft, labelTop, labelWidth, labelHeight] = label;
+      const labelBottom = labelTop + labelHeight;
+      // A label that wraps the field, lies on its top border or stands in it is not beside it.
+      const over = labelLeft < fieldLeft + fieldWidth && labelLeft + labelWidth > fieldLeft;
+      if (over && labelTop < fieldTop + fieldHeight) continue;
       if (labelBottom <= fieldTop + UX_LABEL_POSITION.thresholds.aboveTolerance) continue;
       found.push(
         ruleFinding(input, {

@@ -15,6 +15,8 @@ import { alternatives } from '../../selector.ts';
 import {
   asColumnOf,
   askedOf,
+  askedParts,
+  asksOf,
   attributeOf,
   columnOf,
   drawsItsTemplate,
@@ -28,9 +30,20 @@ import { pattern } from './members.ts';
 import type { Tools } from './names.ts';
 import { drawnIn, drawsTemplatesOf, FORM_CONTROL, holderOf, providesOf, takenBy } from './needs.ts';
 import type { Declared, DeclaredService } from './read-package.ts';
-import { holdsList, objectsOf, requiredOf, startsOf, thrownWithout } from './starts.ts';
-import { type Declarations, memberType, namesIn, typed, unaliased } from './trigger.ts';
+import {
+  changedOf,
+  holdsList,
+  objectsOf,
+  requiredOf,
+  requiresOf,
+  startsOf,
+  thrownWithout,
+} from './starts.ts';
+import { callOf, type Declarations, memberType, namesIn, typed, unaliased } from './trigger.ts';
 import { heldIn, nearest } from './words.ts';
+
+/** The selector the framework gives a component declared with none. */
+export const UNNAMED = 'ng-component';
 
 /** The selector's alternatives, as written, without what each must not be (`:not(…)`). */
 const formsIn = (selector: string): string[] =>
@@ -54,13 +67,18 @@ function ownOf(selector: string, tag: string): string {
 const shownTags = (tags: string[]): string[] => (tags.length === 0 ? ['div'] : tags);
 
 /**
- * The opening tag of `tag` with what the selector's alternative `own` asks, as written (the
- * source's attribute names keep their case): a class, an attribute and its value.
+ * The opening tag of `tag` with what the alternative `own` of the selector of `declared` asks, as
+ * written (the source's attribute names keep their case): a class, an attribute and its value. One
+ * asked with no value that is an input with a default text has that text: with none, the framework
+ * gives the input an empty one.
  */
-function opening(own: string, tag: string): string {
+function opening({ inputs }: Declared, own: string, tag: string): string {
+  const atRest = (name: string): string | undefined =>
+    /^(["'])([^"'\\]+)\1$/.exec(inputs.find(({ source }) => source === name)?.initial ?? '')?.[2];
   const classes = [...own.matchAll(/\.([\w-]+)/g)].map(([, name = '']) => name);
   const attributes = [...own.matchAll(/\[([\w-]+)(?:=["']?([^\]"']*)["']?)?\]/g)].map(
-    ([, name = '', value]) => (value === undefined ? ` ${name}` : ` ${name}="${value}"`),
+    ([, name = '', value = atRest(name)]) =>
+      value === undefined ? ` ${name}` : ` ${name}="${value}"`,
   );
   const marked = classes.length === 0 ? '' : ` class="${classes.join(' ')}"`;
   return `<${tag}${marked}${attributes.join('')}`;
@@ -82,22 +100,28 @@ export function attributesAtRest(declared: Declared, tags: string[]): Map<string
   );
 }
 
+const SHUT = /^\s*<ng-template\b/;
+
 /**
  * The declaration of the package `declared` must stand in (null when none), and the others it must
  * stand in too. One that takes its template stands in the first whose content query asks for what
  * it gives. Any other stands in what it takes: for each token, the component of that class, else
  * the first that gives it and draws what its element holds (a directive, a component that takes
- * content, or one that draws it from a named template, `namedOf`); of those, the one none of the
- * others stands in, as each of the others gives what it holds what it needs. The rest of them that
- * one does not stand in itself are `around`: it takes what each gives, so it stands in each.
- * Failing those, the first component that gives a token it takes, which draws it only once opened:
- * or, when another part that takes content takes that token too, that part, which it draws.
+ * content, or one that draws it from a named template, `namedOf`), one that draws it at rest before
+ * one whose view is a template something else opens (`SHUT`); of those, the one none of the others
+ * stands in, as each of the others gives what it holds what it needs. The rest of them that one
+ * does not stand in itself are `around`: it takes what each gives, so it stands in each. Failing
+ * those, the first component that gives a token it takes, which draws it only once opened: or, when
+ * another part that takes content takes that token too, that part, which it draws. One declared
+ * with no selector of its own (`UNNAMED`) is no parent: no markup can write it.
  */
 function insideOf(
   declared: Declared,
   all: readonly Declared[],
 ): { inside: string | null; around: string[] } {
-  const others = all.filter((one) => one.className !== declared.className);
+  const others = all.filter(
+    (one) => one.className !== declared.className && one.selector !== UNNAMED,
+  );
   if (onTemplate(declared)) {
     const asks = others.find((one) =>
       one.queries.some(({ predicate }) => predicate !== null && gives(declared, predicate)),
@@ -110,6 +134,7 @@ function insideOf(
   const givers = tokens.flatMap((token) => {
     const found =
       others.find((one) => one.kind === 'component' && one.className === token) ??
+      others.find((one) => gives(one, token) && holds(one) && !SHUT.test(one.template ?? '')) ??
       others.find((one) => gives(one, token) && holds(one));
     return found === undefined ? [] : [found];
   });
@@ -231,8 +256,9 @@ function rowsOf(
 }
 
 /**
- * A component whose content query asks for a definition draws a part from it for each item of a
- * list, given by its first input it reads as a list (`listInput`). One that asks for a column too
+ * A component whose content query asks for a definition, and whose class's code reads what it finds
+ * (one only its template reads is handed on, not drawn from), draws a part from it for each item of
+ * a list, given by its first input it reads as a list (`listInput`). One that asks for a column too
  * draws rows of cells (`rowsOf`): the row drawn for each item is the definition, the cell it draws
  * the part, else that row's own part. Any other: the package's own definition (the directive asked
  * for, or one that extends or gives it, whose class takes its element's template), and the first
@@ -255,7 +281,12 @@ function definesOf(
     if (each === undefined || part === null) return null;
     return { definition: each.definition, part, data: data.name, rows, column: column.className };
   }
-  const asked = new Set(declared.queries.flatMap(({ predicate }) => predicate ?? []));
+  const code = declared.bodies.join('\n');
+  const reads = (name: string): boolean =>
+    new RegExp(`\\bthis\\.${pattern(name)}(?![\\w$])`).test(code);
+  const asked = new Set(
+    declared.queries.flatMap(({ name, predicate }) => (reads(name) ? (predicate ?? []) : [])),
+  );
   const definition = all.find(
     (one) => onTemplate(one) && [...asked].some((name) => gives(one, name)),
   );
@@ -268,43 +299,6 @@ function definesOf(
   );
   if (definition === undefined || part === undefined) return null;
   return { definition: definition.className, part: part.className, data: data.name };
-}
-
-/** An assignment of the class's code, `this.member = value;`, as the members are read. */
-const ASSIGNED = /\bthis\.([\w$]+) = ([^;]+);/g;
-
-/** Each content query of `declared` that asks for another component of the package, in order. */
-function askedParts(
-  declared: Declared,
-  all: readonly Declared[],
-): { query: string; first: boolean; part: Declared }[] {
-  return declared.queries.flatMap(({ name, first, predicate }) => {
-    const part = all.find(
-      (one) =>
-        one.kind === 'component' &&
-        one.className !== declared.className &&
-        one.className === predicate,
-    );
-    return part === undefined ? [] : [{ query: name, first, part }];
-  });
-}
-
-/**
- * The first component of the package a content query of `declared` asks for, whose class sets a
- * member its drawing reads (`read`) from what that query holds: the parts then change how it
- * draws. Null when none.
- */
-function asksOf(
-  declared: Declared,
-  all: readonly Declared[],
-  read: ReadonlySet<string>,
-): string | null {
-  const assigned = [...declared.bodies.join('\n').matchAll(ASSIGNED)];
-  const found = askedParts(declared, all).find(({ query }) => {
-    const from = new RegExp(`\\bthis\\.${pattern(query)}(?![\\w$])`);
-    return assigned.some(([, member = '', value = '']) => read.has(member) && from.test(value));
-  });
-  return found?.part.className ?? null;
 }
 
 /** A template that opens with the component's content: `<ng-template><ng-content>`. */
@@ -344,30 +338,6 @@ function queriedOf(
       index: index ?? null,
       ...(Object.keys(computed).length === 0 ? {} : { computed }),
     };
-  }
-  return null;
-}
-
-/**
- * The directive of the package that gives the first match of a content query the class of
- * `declared` throws without when it starts (`thrown`): the first, not itself, that gives what that
- * query asks for. A directive stands on a plain element and needs nothing of its own. Null when
- * there is none.
- */
-function requiresOf(
-  declared: Declared,
-  all: readonly Declared[],
-  thrown: readonly string[],
-): string | null {
-  for (const member of thrown) {
-    const query = declared.queries.find(({ name, first }) => first && name === member);
-    const asked = query?.predicate ?? null;
-    if (asked === null) continue;
-    const found = all.find(
-      (one) =>
-        one.kind === 'directive' && one.className !== declared.className && gives(one, asked),
-    );
-    if (found !== undefined) return found.className;
   }
   return null;
 }
@@ -417,7 +387,7 @@ function formsOf(
   const own = ownOf(declared.selector, tag);
   return formsIn(declared.selector)
     .filter((form) => form !== own)
-    .map((form) => opening(form, /^[A-Za-z][\w-]*/.exec(form)?.[0] ?? 'div'));
+    .map((form) => opening(declared, form, /^[A-Za-z][\w-]*/.exec(form)?.[0] ?? 'div'));
 }
 
 /**
@@ -425,10 +395,11 @@ function formsOf(
  * with the types the package's declaration files give its members, the members its drawing reads
  * (`read`), the parser that reads a part's expressions (`tools`) and its template's slots. What a
  * parent of the package gives it, and what it needs beside it, are there only when there is some;
- * so is the input its parent draws it by, for one on a template (`shownWhenOf`). One whose content
- * a parent draws from its template stands in that parent (`drawnIn`). It starts with a
- * value in each input its declaration requires, then the one its start throws without; `services`
- * are the package's, of which it names those the run must give (`providesOf`).
+ * so is the input its parent draws it by, for one on a template (`shownWhenOf`), or, with none, the
+ * method that opens the parent (`callOf`). One whose content a parent draws from its template
+ * stands in that parent (`drawnIn`). It starts with a value in each input its declaration requires,
+ * then the one its start throws without, and in one its hook of changes needs bound to run
+ * (`changedOf`). Of `services` it names those the run must give (`providesOf`).
  */
 export function standOf(
   declared: Declared,
@@ -443,7 +414,8 @@ export function standOf(
   const thrown = thrownWithout(declared, all);
   const defines = definesOf(declared, all, declarations, slots);
   const starts = {
-    ...objectsOf(declared),
+    ...changedOf(declared, all),
+    ...objectsOf(declared, all),
     ...requiredOf(declared, declarations),
     ...startsOf(declared, declarations, thrown),
   };
@@ -460,11 +432,13 @@ export function standOf(
   const container = all.find((one) => one.className === inside);
   const parent = onTemplate(declared) ? container : undefined;
   const shownWhen = parent === undefined ? null : shownWhenOf(declared, parent);
+  const openedBy =
+    parent === undefined || shownWhen !== null ? undefined : callOf(parent.className, declarations);
   const forms = formsOf(declared, shownTags(tags)[0] ?? 'div', container, all);
   const asColumn = asColumnOf(declared, container, all);
   return {
     from: declared.from,
-    opens: shownTags(tags).map((tag) => opening(ownOf(declared.selector, tag), tag)),
+    opens: shownTags(tags).map((tag) => opening(declared, ownOf(declared.selector, tag), tag)),
     gives: Object.fromEntries(
       declared.inputs.map((input): [string, [string, string]] => [
         input.name,
@@ -479,6 +453,7 @@ export function standOf(
     ...(holder === null ? {} : { holder }),
     ...(onTemplate(declared) ? { template: true as const } : {}),
     ...(shownWhen === null ? {} : { shownWhen }),
+    ...(openedBy === undefined ? {} : { openedBy }),
     ...(within === null ? {} : { within }),
     ...(defines === null ? {} : { defines }),
     ...(Object.keys(starts).length === 0 ? {} : { starts }),

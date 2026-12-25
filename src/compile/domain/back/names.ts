@@ -16,7 +16,7 @@ export type Catalog = {
 
 /** The helpers of the kit's `compiled` module a view may import, by the names it calls them. */
 export const HELPERS =
-  'el beside part frag cx when attrs props styles text get call send list partsIn add loose math held moving'.split(
+  'el beside part frag cx when attrs props styles text get call send list written partsIn add loose math held moving thenGiven keyed'.split(
     ' ',
   );
 
@@ -72,24 +72,58 @@ export const attributeValue = (
 export const label = (name: string): string =>
   name.replace(/([a-z0-9])([A-Z])/g, (_all, a: string, b: string) => `${a} ${b.toLowerCase()}`);
 
-const SVG = new Set([
-  'svg',
-  'g',
-  'path',
-  'circle',
-  'rect',
-  'line',
-  'polyline',
-  'polygon',
-  'ellipse',
-  'defs',
-  'use',
-  'text',
-  'mask',
-  'clipPath',
-  'linearGradient',
-  'stop',
-]);
+/** The text each example gives each input made for one (`stand.texts`): the input's name. */
+export const wordsOf = ({ stand }: IrComponent): Record<string, string> =>
+  Object.fromEntries((stand.texts ?? []).map((name) => [name, label(name)]));
+
+/**
+ * Each SVG attribute React spells otherwise than lower case, by its lower-case name: React takes a
+ * capital as SVG has it, and one after each dash or colon.
+ */
+const SVG = new Map(
+  `
+  allowReorder attributeName attributeType autoReverse baseFrequency baseProfile calcMode
+  clipPathUnits contentScriptType contentStyleType diffuseConstant edgeMode
+  externalResourcesRequired filterRes filterUnits glyphRef gradientTransform gradientUnits
+  kernelMatrix kernelUnitLength keyPoints keySplines keyTimes lengthAdjust limitingConeAngle
+  markerHeight markerUnits markerWidth maskContentUnits maskUnits numOctaves pathLength
+  patternContentUnits patternTransform patternUnits pointsAtX pointsAtY pointsAtZ preserveAlpha
+  preserveAspectRatio primitiveUnits refX refY repeatCount repeatDur requiredExtensions
+  requiredFeatures requiredFonts requiredFormats specularConstant specularExponent spreadMethod
+  startOffset stdDeviation stitchTiles surfaceScale systemLanguage tableValues targetX targetY
+  textLength viewBox viewTarget xChannelSelector yChannelSelector zoomAndPan
+  accent-height alignment-baseline arabic-form baseline-shift cap-height clip-path clip-rule
+  color-interpolation color-interpolation-filters color-profile color-rendering dominant-baseline
+  enable-background fill-opacity fill-rule flood-color flood-opacity font-family font-size
+  font-size-adjust font-stretch font-style font-variant font-weight glyph-name
+  glyph-orientation-horizontal glyph-orientation-vertical horiz-adv-x horiz-origin-x
+  image-rendering letter-spacing lighting-color marker-end marker-mid marker-start
+  overline-position overline-thickness paint-order panose-1 pointer-events rendering-intent
+  shape-rendering stop-color stop-opacity strikethrough-position strikethrough-thickness
+  stroke-dasharray stroke-dashoffset stroke-linecap stroke-linejoin stroke-miterlimit
+  stroke-opacity stroke-width text-anchor text-decoration text-rendering transform-origin
+  underline-position underline-thickness unicode-bidi unicode-range units-per-em v-alphabetic
+  v-hanging v-ideographic v-mathematical vector-effect vert-adv-y vert-origin-x vert-origin-y
+  word-spacing writing-mode x-height xlink:actuate xlink:arcrole xlink:href xlink:role xlink:show
+  xlink:title xlink:type xml:base xml:lang xml:space xmlns:xlink
+  `
+    .trim()
+    .split(/\s+/)
+    .map((name) => [name.toLowerCase(), camel(name, /[-:](\w)/g)]),
+);
+
+/** The names of `SVG` that have a dash or a colon, written without it, in lower case. */
+const UNDASHED = new Set(
+  [...SVG.values()].map((name) => name.toLowerCase()).filter((name) => !SVG.has(name)),
+);
+
+/**
+ * True for an attribute a template writes in React's spelling (`strokeWidth`) where SVG has a dash
+ * (`stroke-width`): the source sets it as written, so the page ignores it, and React takes no
+ * spelling of it but the one that would work.
+ */
+export const ignored = (name: string): boolean => UNDASHED.has(name.toLowerCase());
+
 /** Each HTML attribute React spells otherwise than lower case, by its lower-case name. */
 const HTML: Record<string, string> = {
   'accept-charset': 'acceptCharset',
@@ -156,13 +190,13 @@ const HTML: Record<string, string> = {
   usemap: 'useMap',
 };
 
-/** An attribute's name as React takes it on that tag. */
-export function reactAttribute(tag: string, name: string): string {
-  if (name.startsWith('aria-') || name.startsWith('data-')) return name;
+/**
+ * An attribute's name as React takes it. One React has no name for, such as the mark of a directive,
+ * is in lower case: React refuses a capital in it, on an element of SVG too.
+ */
+export function reactAttribute(name: string): string {
   const lower = name.toLowerCase();
-  if (HTML[lower] !== undefined) return HTML[lower];
-  if (SVG.has(tag)) return camel(name, /[-:](\w)/g);
-  return lower;
+  return HTML[lower] ?? SVG.get(lower) ?? lower;
 }
 
 /** An attribute of an opening, ` name` or ` name="value"`: its name, and its value when it has one. */
@@ -180,7 +214,7 @@ export const otherForms = (
   (component.stand.forms ?? []).map((opening) => {
     const tag = /^<([\w-]+)/.exec(opening)?.[1] ?? 'div';
     const attributes = [...opening.matchAll(ATTRIBUTE)].map(
-      ([, name = '', value = '']): [string, string] => [reactAttribute(tag, name), value],
+      ([, name = '', value = '']): [string, string] => [reactAttribute(name), value],
     );
     return { tag, attributes };
   });
@@ -212,44 +246,55 @@ export function cellParts(
 /** The prop a part that stands for a column is asked for one of its cells by (`cellParts`). */
 export const CELL = 'cell';
 
+/** React's handler of each event of an element, by the event's name: `mouseover` is `onMouseOver`. */
 const EVENTS: Record<string, string> = {
-  click: 'onClick',
+  ...Object.fromEntries(
+    [
+      'Click AuxClick ContextMenu Wheel Scroll ScrollEnd KeyDown KeyUp KeyPress Focus Blur Input',
+      'BeforeInput Change Submit Reset Invalid Select Copy Cut Paste Load Error Toggle',
+      'CompositionStart CompositionUpdate CompositionEnd MouseDown MouseUp MouseEnter MouseLeave',
+      'MouseMove MouseOver MouseOut PointerDown PointerUp PointerMove PointerEnter PointerLeave',
+      'PointerOver PointerOut PointerCancel TouchStart TouchMove TouchEnd TouchCancel Drag DragStart',
+      'DragEnter DragOver DragLeave DragEnd Drop AnimationStart AnimationIteration AnimationEnd',
+      'TransitionRun TransitionStart TransitionEnd TransitionCancel',
+    ]
+      .join(' ')
+      .split(' ')
+      .map((name) => [name.toLowerCase(), `on${name}`]),
+  ),
   dblclick: 'onDoubleClick',
-  keydown: 'onKeyDown',
-  keyup: 'onKeyUp',
-  focus: 'onFocus',
-  blur: 'onBlur',
   focusin: 'onFocus',
   focusout: 'onBlur',
-  input: 'onInput',
-  change: 'onChange',
-  mousedown: 'onMouseDown',
-  mouseup: 'onMouseUp',
-  mouseenter: 'onMouseEnter',
-  mouseleave: 'onMouseLeave',
-  mousemove: 'onMouseMove',
-  pointerdown: 'onPointerDown',
-  pointerup: 'onPointerUp',
-  touchstart: 'onTouchStart',
-  animationstart: 'onAnimationStart',
-  animationend: 'onAnimationEnd',
-  transitionend: 'onTransitionEnd',
-  scroll: 'onScroll',
-  submit: 'onSubmit',
-  paste: 'onPaste',
-  contextmenu: 'onContextMenu',
 };
 
-/** The React handler of a DOM event; null for one React has no prop for (a key filter, a window). */
+/** The events that stay on their element on a page, and climb to its parents in React. */
+export const STAYS = new Set(['focus', 'blur', 'load', 'error']);
+
+/**
+ * The event a listener hears, and the keys it runs for when its name filters them (`keyed`):
+ * `keydown.shift.tab` is `keydown` for `shift.tab`.
+ */
+export function heardAs(name: string): { event: string; keys?: string } {
+  const [, event = name, keys] = /^((?:\w+:)?key(?:down|up))\.(.+)$/.exec(name) ?? [];
+  return keys === undefined ? { event } : { event, keys };
+}
+
+/** The React handler of a DOM event; null for one React has no prop for (one of the window). */
 export const reactEvent = (event: string): string | null => EVENTS[event] ?? null;
 
 /** A loop of a template: each item of its list drawn by its children. */
 export type Loop = Extract<IrNode, { kind: 'for' }>;
 
-/** An expression of a component, how it is read, and the loops it stands in, the outermost first. */
-export type Expression = { expr: IrExpr; look: boolean; loops: readonly Loop[] };
+/**
+ * An expression of a component, how it is read, and the loops it stands in, the outermost first.
+ * `given`: only for one a directive on an element is given.
+ */
+export type Expression = { expr: IrExpr; look: boolean; loops: readonly Loop[]; given?: true };
 
-/** Every expression of a component with how it is read: `look` is false inside a listener. */
+/**
+ * Every expression of a component with how it is read: `look` is false inside a listener, for what a
+ * directive is given, and in a template shown elsewhere.
+ */
 export function expressions(component: IrComponent): Expression[] {
   const found: Expression[] = [];
   const bound = (
@@ -269,7 +314,8 @@ export function expressions(component: IrComponent): Expression[] {
     for (const expr of [enter, leave]) if (expr) found.push({ expr, look: true, loops });
     for (const expr of [onEnter, onLeave]) if (expr) found.push({ expr, look: false, loops });
     for (const inputs of Object.values(item.directives ?? {}))
-      for (const expr of Object.values(inputs)) found.push({ expr, look: false, loops });
+      for (const expr of Object.values(inputs))
+        found.push({ expr, look: false, loops, given: true });
   };
   const walk = (nodes: IrNode[], loops: readonly Loop[]): void => {
     const read = (expr: IrExpr): void => {
@@ -302,6 +348,16 @@ export function expressions(component: IrComponent): Expression[] {
         walk(node.empty, loops);
       } else if (node.kind === 'slot') walk(node.fallback, loops);
       else if (node.kind === 'fragment') walk(node.children, loops);
+      else if (node.kind === 'views') {
+        const before = found.length;
+        const { beside = {}, listeners = [] } = node.elsewhere ?? {};
+        for (const inputs of [node.inputs, ...Object.values(beside)])
+          for (const expr of Object.values(inputs)) read(expr);
+        for (const { handler } of listeners) read(handler);
+        walk(node.children, loops);
+        // Nothing of a template shown elsewhere shows at rest.
+        if (node.elsewhere !== undefined) for (const one of found.slice(before)) one.look = false;
+      }
     }
   };
   bound(component.host, []);

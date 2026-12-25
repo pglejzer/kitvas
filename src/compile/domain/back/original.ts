@@ -2,6 +2,7 @@
 // marks of W54. A second reading of the IR, apart from the view's: where the two disagree, the
 // judge's step `original` says so.
 
+import { MODEL } from '../form-model.ts';
 import type { IrBinding, IrComponent, IrExpr, IrNode } from '../ir.ts';
 import { CONTEXT, OPEN_PROP } from '../ir.ts';
 import { fragmentNamed, placesOf } from '../ir-walk.ts';
@@ -243,6 +244,8 @@ function nestedHtml(
     if (prop !== undefined) values[prop.name] = attributeValue(prop, text);
   }
   for (const binding of node.bound) {
+    // A form's value is written once the nested one is drawn: its drawing at rest reads none.
+    if (binding.name === MODEL) continue;
     const prop = binding.target === 'property' ? input(binding.name) : undefined;
     if (prop !== undefined) values[prop.name] = valueAtRest(env, binding.value);
   }
@@ -309,10 +312,13 @@ function nodes(env: Env, list: IrNode[], mark: string | null): string {
     .map((node): string => {
       if (node.kind === 'text') return escapeText(node.value);
       if (node.kind === 'value') return escapeText(shown(valueAtRest(env, node.expr)));
-      // A template its user gives is none at rest. Any other node a member holds is built by the
-      // class: no value of the values file draws it.
-      if (node.kind === 'outlet') {
-        if (node.expr.kind === 'read' && node.expr.from === 'slot') return '';
+      // A template its user gives, or one shown elsewhere once open, is none at rest. Any other node
+      // a member holds is built by the class, a directive's views by the directive's: no value of
+      // the values file draws them.
+      if (node.kind === 'outlet' || node.kind === 'views') {
+        if (node.kind === 'views' && node.elsewhere !== undefined) return '';
+        if (node.kind === 'outlet' && node.expr.kind === 'read' && node.expr.from === 'slot')
+          return '';
         throw new NeverCompared('content the class builds');
       }
       if (node.kind === 'slot') {

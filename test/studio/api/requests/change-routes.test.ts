@@ -303,7 +303,7 @@ test('the kit comes in short or by component; a message that is not taken gets n
     const kit = json<RequestKit>((await one.get(`${path}/kit`)).text);
     assert.ok('components' in kit);
     assert.ok(kit.components.some((component) => component.name === 'Stack'));
-    assert.ok(kit.tokens.some((token) => token.name.startsWith('--kit-')));
+    assert.match(Object.keys(kit.tokens.color ?? {}).join(), /^--kit-color-/);
     const stack = json<RequestKit>((await one.get(`${path}/kit?name=Stack`)).text);
     assert.ok('component' in stack);
     assert.equal(stack.component.name, 'Stack');

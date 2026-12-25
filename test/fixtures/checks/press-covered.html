@@ -33,6 +33,10 @@
         <div class="field" data-ks="sections/Employee:main/notes">
           <label>Notes <input type="text" data-ks="sections/Employee:main/notes/input" /></label>
         </div>
+        <div class="field" data-ks="sections/Employee:main/city">
+          <button id="city" type="button" aria-haspopup="listbox" aria-expanded="false" data-ks="sections/Employee:main/city/button">City</button>
+        </div>
+        <div class="field"></div>
       </main>
     </div>
     <!-- Drawn on body, as a portal draws it: nothing of the page paints over it. -->
@@ -40,11 +44,17 @@
       <div role="option" aria-selected="false" tabindex="-1">Norway</div>
       <div role="option" aria-selected="false" tabindex="-1">Peru</div>
     </div>
+    <!-- Lets the pointer through, as a list may while it comes in. -->
+    <div id="city-list" class="panel" role="listbox" tabindex="-1" style="pointer-events: none" hidden>
+      <div role="option" aria-selected="false" tabindex="-1">Oslo</div>
+      <div role="option" aria-selected="false" tabindex="-1">Lima</div>
+    </div>
     <script>
       const byId = (id) => document.getElementById(id);
       const pairs = [
         ['department', 'department-list'],
         ['country', 'country-list'],
+        ['city', 'city-list'],
       ];
       const close = () => {
         for (const [trigger, list] of pairs) {
@@ -55,7 +65,7 @@
       for (const [trigger, list] of pairs) {
         byId(trigger).addEventListener('click', () => {
           const panel = byId(list);
-          if (list === 'country-list') {
+          if (panel.parentElement === document.body) {
             const box = byId(trigger).parentElement.getBoundingClientRect();
             panel.style.top = `${box.bottom + window.scrollY}px`;
             panel.style.left = `${box.left + window.scrollX}px`;

@@ -1,6 +1,8 @@
 // What the root of every copy gives, read from the package's code (`carry.ts`): a class the root
-// provides, and a provider function that takes no argument.
+// provides, and a provider function whose code needs no argument.
 
+import type { Read } from './found.ts';
+import type { Declaration, Module } from './module.ts';
 import type { Shaped } from './rewrite.ts';
 import { closing, listed } from './script.ts';
 
@@ -21,8 +23,32 @@ export const rootDeclared = (declared: string): boolean =>
   /providedIn:\s*['"]root['"]/.test(declared) ||
   (declared.includes('ɵɵngDeclareService(') && !/autoProvided:\s*false/.test(declared));
 
-/** Whether the class `text` (`shaped` its shape) says the root provides it. */
-export function rootProvided(text: string, shaped: Shaped): boolean {
-  const own = shaped.members.find((one) => one.isStatic && one.name === 'ɵprov');
-  return own !== undefined && rootDeclared(text.slice(own.span.start, own.span.end));
+const INJECTOR = 'ɵɵngDeclareInjector(';
+const PROVIDERS = /\bproviders\s*:\s*\[/u;
+
+/** Whether an injector the module of the package's file declares lists the class `name` by its bare name. */
+const listedByModule = ({ declared }: Module, name: string): boolean =>
+  [...declared.values()].some(({ code }) => {
+    const at = code.indexOf(INJECTOR);
+    if (at < 0) return false;
+    const given = code.slice(at, closing(code, at + INJECTOR.length - 1));
+    const list = PROVIDERS.exec(given);
+    if (list === null) return false;
+    const open = list.index + list[0].length;
+    return listed(given, open, closing(given, open - 1)).some(
+      ({ start, end }) => given.slice(start, end) === name,
+    );
+  });
+
+/**
+ * Whether the root gives the class `one` (`shaped` its shape): it says so itself, or a module of
+ * its file (`read`) lists it among its providers, which a page that imports the module gives.
+ */
+export function rootProvided(one: Declaration, shaped: Shaped, read: Read | undefined): boolean {
+  const own = shaped.members.find((member) => member.isStatic && member.name === 'ɵprov');
+  if (own === undefined) return false;
+  return (
+    rootDeclared(one.text.slice(own.span.start, own.span.end)) ||
+    (read !== undefined && listedByModule(read.module, one.name))
+  );
 }

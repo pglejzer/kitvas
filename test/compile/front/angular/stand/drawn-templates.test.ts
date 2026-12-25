@@ -13,6 +13,7 @@ import type { CompiledExample } from '../../../../../src/compile/domain/back/des
 import type { IrComponent } from '../../../../../src/compile/domain/ir.ts';
 import { describeIr } from '../../../../../src/compile/index.ts';
 import { componentOf, noValues } from '../../../fixtures/ir.ts';
+import { LEAVES } from '../../../helpers/carried-package.ts';
 import {
   componentIn,
   declaration,
@@ -178,6 +179,94 @@ test('a content query the view of a parent that draws its parts templates reads 
   }
   // A parent that only counts the parts it finds keeps the empty list.
   assert.equal(componentIn(IR, 'TinyRows').carried?.members.includes('rows') ?? false, false);
+});
+
+// Failed while the directive on the parent's element that takes the part opened it: the part drew its
+// template only once opened, and the parent drew nothing of it.
+test("a part whose template a parent draws by a getter of the part's class is opened by no directive that takes it", () => {
+  const leaves = irOfPackage(LEAVES);
+  const leaf = componentIn(leaves, 'TinyLeaf');
+  assert.equal(leaf.stand.trigger, null);
+  assert.deepEqual(leaf.props, []);
+  assert.equal(leaf.stand.inside, 'TinyLeaves');
+  assert.equal(componentIn(leaves, 'TinyLeaves').stand.drawsTemplatesOf, 'TinyLeaf');
+});
+
+/**
+ * A remark that draws, for each reply its content holds, what the reply's class built around its
+ * template as it started; a board that does so with its notes, each of which may also be held by it.
+ */
+const REMARKS = packageOf(
+  '@tiny/remarks',
+  [
+    "import * as i0 from '@tiny/core';",
+    "import { Portal, inject, InjectionToken } from '@tiny/core';",
+    "const TINY_BOARD = new InjectionToken('TINY_BOARD');",
+    ...Object.entries({
+      Reply: [],
+      Note: ['board = inject(TINY_BOARD, { optional: true });'],
+    }).map(([name, fields]) =>
+      declaration(
+        `class Tiny${name}`,
+        'Component',
+        [
+          ...drawn(
+            `wd-${name.toLowerCase()}`,
+            '<ng-template #body><ng-content></ng-content></ng-template>',
+          ),
+          'viewQueries: [{ propertyName: "body", first: true, predicate: ["body"], descendants: true, static: true }]',
+        ],
+        [
+          ...fields,
+          'body;',
+          'portal = null;',
+          'get content() {',
+          '  return this.portal;',
+          '}',
+          'ngOnInit() {',
+          '  this.portal = new Portal(this.body);',
+          '}',
+        ],
+      ),
+    ),
+    declaration(
+      'class TinyRemark',
+      'Component',
+      [
+        ...drawn(
+          'wd-remark',
+          '@for (reply of replies; track reply) {<li><ng-container *ngTemplateOutlet="reply.content"></ng-container></li>}<ng-content></ng-content>',
+        ),
+        'queries: [{ propertyName: "replies", predicate: TinyReply }]',
+      ],
+      ['replies;'],
+    ),
+    declaration(
+      'class TinyBoard',
+      'Component',
+      [
+        ...drawn(
+          'wd-board',
+          '@for (note of notes; track note) {<li><ng-container *ngTemplateOutlet="note.content"></ng-container></li>}<ng-content></ng-content>',
+        ),
+        'providers: [{ provide: TINY_BOARD, useExisting: TinyBoard }]',
+        'queries: [{ propertyName: "notes", predicate: TinyNote }]',
+      ],
+      ['notes;'],
+    ),
+  ],
+  ['TinyBoard', 'TinyNote', 'TinyRemark', 'TinyReply'],
+);
+
+test("a part whose parent draws what the part's class made of its template stands in that parent", () => {
+  const ir = irOfPackage(REMARKS);
+  // Failed while only the template itself was looked for: the reply stood alone, where it draws
+  // nothing, and the remark was given none.
+  assert.equal(componentIn(ir, 'TinyReply').stand.inside, 'TinyRemark');
+  assert.equal(componentIn(ir, 'TinyRemark').stand.drawsTemplatesOf, 'TinyReply');
+  // One a part may hold keeps its own stand, and stands there when alone it draws nothing.
+  assert.equal(componentIn(ir, 'TinyNote').stand.inside, null);
+  assert.equal(componentIn(ir, 'TinyNote').stand.holder, 'TinyBoard');
 });
 
 test("the member a part's view query keeps its own view's template in is named for the class runtime", () => {

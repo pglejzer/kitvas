@@ -20,7 +20,8 @@ const TEST_MS = 120_000;
  * head, `Quiet` nothing, `Words` text alone, `Folded` a hidden element, `Late` a hidden element and
  * then a shown one, `Teller` and `Bulletin` a live region, empty with no children. `Tray` reads the
  * shelf and draws without one, `Tag` draws a `Swatch`, and `Dab`, exported as `Daub` too, reads the
- * tint.
+ * tint. `Slab`, exported as `Slate` too, is a box with a size of its own, and `Frame` draws words
+ * before what it holds.
  */
 const PARTS = [
   '',
@@ -48,6 +49,10 @@ const PARTS = [
   "  return createElement('section', rest, createElement(Lining, null, children));",
   '}',
   '',
+  'export function Chest({ children, ...rest }: Holds) {',
+  '  return createElement(Drawer, rest, children);',
+  '}',
+  '',
   'export function Matte({ children, ...rest }: Holds) {',
   "  return createElement(TintContext.Provider, { value: 'plain' }, createElement('div', rest, children));",
   '}',
@@ -71,6 +76,11 @@ const PARTS = [
   '',
   'export function Quiet(_props: Holds) {',
   '  return null;',
+  '}',
+  '',
+  // What it holds stands before its own element.
+  'export function Lead({ children }: Holds) {',
+  "  return [children, createElement('i', { key: 'a' }, 'lead')];",
   '}',
   '',
   'export function Words({ children }: Holds) {',
@@ -114,6 +124,16 @@ const PARTS = [
   '',
   'export { Dab, Dab as Daub };',
   '',
+  'function Slab({ children }: Holds) {',
+  "  return createElement('div', { style: { padding: 8 } }, children);",
+  '}',
+  '',
+  'export { Slab, Slab as Slate };',
+  '',
+  'export function Frame({ children }: Holds) {',
+  "  return createElement('div', null, 'Framed', children);",
+  '}',
+  '',
 ].join('\n');
 
 const look = partsPage(PARTS, [
@@ -136,12 +156,14 @@ const look = partsPage(PARTS, [
       imports: ['Shelf', 'Drawer', 'Swatch'],
     },
   ),
+  part('Chest', { code: '<Chest><Swatch /></Chest>', imports: ['Chest', 'Swatch'] }),
   part('Matte', { code: '<Matte><Swatch /></Matte>', imports: ['Matte', 'Swatch'] }),
   part('Swatch', { code: '<Swatch />', imports: ['Swatch'] }),
   part('Ledger', { code: '<Ledger />', imports: ['Ledger'] }),
   part('Heading', { code: '<table><Heading>Total</Heading></table>', imports: ['Heading'] }),
   part('Quiet', { code: '<Quiet />', imports: ['Quiet'] }),
   part('Words', { code: '<Words>Plain words</Words>', imports: ['Words'] }),
+  part('Lead', { code: '<Lead>Plain words</Lead>', imports: ['Lead'] }),
   part('Folded', { code: '<Folded>Kept</Folded>', imports: ['Folded'] }),
   part('Late', { code: '<Late>Shown</Late>', imports: ['Late'] }),
   part(
@@ -164,6 +186,15 @@ const look = partsPage(PARTS, [
     { code: '<Swatch />\n<Tag />', imports: ['Swatch', 'Tag'] },
   ),
   part('Dab', { code: '<Dab />', imports: ['Dab'] }),
+  part(
+    'Slab',
+    { code: '<Slab />', imports: ['Slab'] },
+    { code: '<Slab><svg width="16" height="16" /></Slab>', imports: ['Slab'] },
+    { code: '<Slab><button type="button" /></Slab>', imports: ['Slab'] },
+    { code: '<Slab>Said</Slab>', imports: ['Slab'] },
+    { code: '<Slab><span hidden>Kept</span></Slab>', imports: ['Slab'] },
+  ),
+  part('Frame', { code: '<Frame><Slab /></Frame>', imports: ['Frame', 'Slab'] }),
 ]);
 
 /** What the page read of React's contexts alone. */
@@ -214,8 +245,19 @@ test('a provider inside an inner component the kit does not export is listed und
   const deep = await look('Drawer.1');
   if (deep === undefined) return t.skip(NO_BROWSER);
   assert.deepEqual(deep.contexts.provides, { Drawer: [1] });
+  assert.deepEqual(deep.contexts.through, {});
   // Under two holders, each context goes to the kit component nearest above its provider.
   assert.deepEqual((await look('Drawer.2'))?.contexts.provides, { Shelf: [0], Drawer: [1] });
+});
+
+// Failed while the drawer alone was listed: nothing said that a chest gives what its drawer does.
+test('what a kit component another one draws provides is listed under the one the example writes too', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const chest = await look('Chest.1');
+  if (chest === undefined) return t.skip(NO_BROWSER);
+  assert.deepEqual(chest.contexts.provides, { Drawer: [1] });
+  assert.deepEqual(chest.contexts.through, { Chest: [1] });
 });
 
 test('a context with a provider above is not missing, even when the provider gives the default', {
@@ -293,12 +335,13 @@ test('each kit component is read as the tag of its first element in layout, its 
   assert.deepEqual((await look('Late.1'))?.contexts.rendered, { Late: 'b' });
 });
 
-test('a kit component with text alone reads #text, one with nothing in layout the empty text', {
+test('a kit component whose text stands first reads #text, one with nothing in layout the empty text', {
   timeout: TEST_MS,
 }, async (t) => {
   const words = await look('Words.1');
   if (words === undefined) return t.skip(NO_BROWSER);
   assert.deepEqual(words.contexts.rendered, { Words: '#text' });
+  assert.deepEqual((await look('Lead.1'))?.contexts.rendered, { Lead: '#text' });
   assert.deepEqual((await look('Quiet.1'))?.contexts.rendered, { Quiet: '' });
   assert.deepEqual((await look('Folded.1'))?.contexts.rendered, { Folded: '' });
   // The shelf item threw: React mounted no kit component.
@@ -330,6 +373,26 @@ test('a kit component whose first element is a live region that shows nothing is
   assert.deepEqual((await look('Teller.3'))?.silent, []);
   assert.deepEqual((await look('Bulletin.2'))?.silent, []);
   assert.deepEqual((await look('Folded.1'))?.silent, []);
+});
+
+test('a kit component in layout that shows no text, no graphic and no control is blank, whatever its holder shows', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const slab = await look('Slab.1');
+  if (slab === undefined) return t.skip(NO_BROWSER);
+  // One function under two names is blank under both.
+  assert.deepEqual([...slab.blank].sort(), ['Slab', 'Slate']);
+  // A graphic, a button with no words, and words; hidden words show nothing.
+  assert.deepEqual((await look('Slab.2'))?.blank, []);
+  assert.deepEqual((await look('Slab.3'))?.blank, []);
+  assert.deepEqual((await look('Slab.4'))?.blank, []);
+  assert.deepEqual([...((await look('Slab.5'))?.blank ?? [])].sort(), ['Slab', 'Slate']);
+  // The words are the frame's.
+  assert.deepEqual([...((await look('Frame.1'))?.blank ?? [])].sort(), ['Slab', 'Slate']);
+  // An empty live region is blank too; text alone, and nothing in layout, are not.
+  assert.deepEqual((await look('Teller.1'))?.blank, ['Teller']);
+  assert.deepEqual((await look('Words.1'))?.blank, []);
+  assert.deepEqual((await look('Folded.1'))?.blank, []);
 });
 
 test("a kit component's role is the role attribute of its first element in layout, for the names whose first element has one", {

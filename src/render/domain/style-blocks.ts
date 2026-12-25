@@ -3,6 +3,9 @@
 import { extname, join } from 'node:path';
 import { pageAddress } from '../../shared/index.ts';
 
+/** Where sheets stand that are not the project's own: a package's, and what kitvas keeps. */
+export const NOT_OWN = /[\\/](?:node_modules|\.kitvas)[\\/]/;
+
 const BLOCK = /<style\b([^>]*)>([\s\S]*?)<\/style\s*>/gi;
 const LANG = /\blang\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i;
 

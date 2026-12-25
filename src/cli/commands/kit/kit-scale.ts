@@ -1,5 +1,5 @@
-// `kitvas kit scale <kit> [--draft <slug>]`: what a kit's drawn examples use of spacing, radii and
-// shadows, and the tokens the kit lacks of them. `kit.ts` routes here.
+// `kitvas kit scale <kit> [--draft <slug>]`: what a kit's drawn examples use of spacing, sizes of
+// type, radii and shadows, and the tokens the kit lacks of them. `kit.ts` routes here.
 
 import type { KitScale } from '../../../checks/index.ts';
 import { isRecord, type Translate } from '../../../shared/index.ts';

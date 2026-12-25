@@ -1,4 +1,4 @@
-// The Angular front end's reading of an expression: what an optional inject folds to (rules 1 and
+// The Angular front end's reading of an expression: what an optional inject reads as (rules 1 and
 // 7), what a member that reads a constant of the module or Math folds to, a literal's escapes, and
 // when a binding of a class or an attribute changes the look (rule 11: the component's own sheets,
 // the package's shared ones and another component's that styles its host can see it; any other
@@ -26,14 +26,27 @@ after(stopDrawing);
 /** A substitution of a backtick string, built in parts so this file holds none. */
 const hole = (expression: string): string => ['$', '{', expression, '}'].join('');
 
-test('an optional inject is null and folds', () => {
+/** The member `name` of a class: `value` where the class stands alone. */
+const alone = (name: string, value: boolean | null): IrExpr => ({
+  kind: 'literal',
+  value,
+  member: name,
+});
+/** `!!` of an expression. */
+const truth = (arg: IrExpr): IrExpr => ({
+  kind: 'unary',
+  op: '!',
+  arg: { kind: 'unary', op: '!', arg },
+});
+
+test('an optional inject is null at rest and is read at each drawing', () => {
   // A field set to an optional inject, and a field the constructor sets from a local that is one.
   const item = named('TinyGroupItem');
   const bound = item.host.bound.map(({ name, value }) => ({ name, value }));
   assert.deepEqual(item.open, []);
   assert.deepEqual(bound, [
-    { name: 'tiny-group-item-inert', value: { kind: 'literal', value: false } },
-    { name: 'tiny-group-item-grouped', value: { kind: 'literal', value: false } },
+    { name: 'tiny-group-item-inert', value: alone('_inert', false) },
+    { name: 'tiny-group-item-grouped', value: truth(alone('_group', null)) },
   ]);
 });
 
@@ -271,13 +284,13 @@ test('an optional inject of a token no root provider gives is null at rest, besi
   assert.deepEqual(
     lone.host.bound.map(({ name, value }) => ({ name, value })),
     [
-      { name: 'wd-lone-grouped', value: { kind: 'literal', value: false } },
-      { name: 'wd-lone-inert', value: { kind: 'literal', value: false } },
+      { name: 'wd-lone-grouped', value: truth(alone('_group', null)) },
+      { name: 'wd-lone-inert', value: alone('_inert', false) },
     ],
   );
 });
 
-test('the null of an optional inject keeps its member where it is called on, and a null worked out from it does not', () => {
+test('the null of an optional inject keeps its member where it is called on, read from and tested', () => {
   const asks = packageOf(
     'wd-asks',
     [
@@ -299,7 +312,7 @@ test('the null of an optional inject keeps its member where it is called on, and
   assert.deepEqual(ask.open, []);
   const [inner] = ask.template;
   assert.ok(inner?.kind === 'element', 'the inner part is an element');
-  const nothing: IrExpr = { kind: 'literal', value: null };
+  const clock = alone('_clock', null);
   assert.deepEqual(
     inner.bound.map(({ name, value }) => ({ name, value })),
     [
@@ -307,16 +320,15 @@ test('the null of an optional inject keeps its member where it is called on, and
         name: 'data-at',
         value: {
           kind: 'call',
-          callee: {
-            kind: 'member',
-            object: { kind: 'literal', value: null, member: '_clock' },
-            name: 'tick',
-          },
+          callee: { kind: 'member', object: clock, name: 'tick' },
           args: [{ kind: 'literal', value: 2 }],
         },
       },
-      { name: 'data-zone', value: nothing },
-      { name: 'data-on', value: nothing },
+      { name: 'data-zone', value: { kind: 'member', object: clock, name: 'zone' } },
+      {
+        name: 'data-on',
+        value: { kind: 'binary', op: '&&', left: clock, right: { kind: 'literal', value: 1 } },
+      },
     ],
   );
 });

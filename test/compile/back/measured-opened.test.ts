@@ -89,9 +89,9 @@ const DRAWER_OPENED = [
 ].join('');
 
 test("opened by its trigger, the copy's parts hold what the package's code adds to them once open", async () => {
-  // The run drew only the open example: the press is what draws the panel.
+  // The open example is its only one: the press is what draws the panel.
   const pressed = (name: string, index: number): Drawn | undefined =>
-    name === 'Drawer' && index === 1 ? { html: `${DRAWER_OPENED}\n`, values: {} } : undefined;
+    name === 'Drawer' && index === 0 ? { html: `${DRAWER_OPENED}\n`, values: {} } : undefined;
   const compiled = describeIr(irOf([DRAWER]), noValues, pressed);
   const open = componentOf(compiled, 'Drawer').examples.find((one) => one.title === 'open');
   assert.ok(open, 'Drawer has an open example');

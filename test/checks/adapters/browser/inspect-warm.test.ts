@@ -41,7 +41,8 @@ after(async () => {
 
 /**
  * A catalog page of an invented kit that draws in place: `Card.1` draws a div, notes a context read
- * and logs an error; `Card.2` draws a section; `Boom.1` throws; any other key fails. `Find.1` and
+ * and logs an error; `Card.2` draws a section; `Boom.1` throws; `Loop.1` logs an error and never
+ * ends; any other key fails. `Find.1` and
  * `Note.1` draw a text field that shows what is typed into it, `Fold.1` a closed button and
  * `Fold.2` an open one, with closed ones that are no button of the root. The page keeps the effects
  * of its one component, and fires them when asked.
@@ -50,7 +51,7 @@ const DRAWING_PAGE = `<!doctype html>
 <html><body><div id="root"></div><script>
 window.__READS__ = [];
 window.__KITVAS_CONTEXTS__ = () => ({
-  missing: window.__READS__, misses: {}, provides: {}, rendered: {}, hosts: {}, silent: [], roles: {},
+  missing: window.__READS__, misses: {}, provides: {}, through: {}, rendered: {}, hosts: {}, silent: [], blank: [], roles: {},
 });
 window.__NOTES__ = ['listens:resize'];
 window.__KITVAS_EFFECTS__ = () => ({ Card: window.__NOTES__ });
@@ -77,6 +78,9 @@ window.__KITVAS_DRAW__ = (key) => {
     root.innerHTML = '<section data-ks="Card.2:Card">Two</section>';
   } else if (key === 'Boom.1') {
     throw new Error('The draw broke');
+  } else if (key === 'Loop.1') {
+    console.error('Loop.1 begins', { at: 0 });
+    for (;;);
   } else if (key in pages) {
     root.innerHTML = pages[key];
   } else {
@@ -257,4 +261,19 @@ test('a page that cannot draw in place, or whose draw throws, has no mark and is
     String(broke.errors),
   );
   assert.deepEqual(verdicts, [false, false]);
+});
+
+test('an example whose draw never ends has no mark, and the next one is drawn on a page of its own', {
+  timeout: 40_000,
+}, async (t) => {
+  if (browser === undefined) return t.skip(NO_BROWSER);
+  const page = buildPage(DRAWING_PAGE);
+  const { kept, verdicts, loads } = recording();
+  const endless = await warmLook(kept, page, 'Loop.1');
+  assert.equal(endless.example, null);
+  assert.ok(endless.errors.length > 0);
+  const next = await warmLook(kept, page, 'Card.2');
+  assert.equal(next.example, 'shown');
+  assert.equal(loads(), 2);
+  assert.deepEqual(verdicts, [false, true]);
 });

@@ -66,6 +66,21 @@ writeFileSync(
     '  props: { value: number; label: string } | { value: string; label: string },',
     '): React.ReactElement;',
     '',
+    '/** A clock of some numbers, and any number. */',
+    'export declare function Dial(props: { clock: 12 | 24; hour: number }): React.ReactElement;',
+    '',
+    '/** Both branches require the word that tells them apart. */',
+    'export declare function Group(',
+    "  props: { mode: 'one'; value?: string } | { mode: 'many'; value?: string[] },",
+    '): React.ReactElement;',
+    '',
+    '/** Each prop takes a tuple, `range` nothing else. */',
+    'export declare function Drawn(props: {',
+    '  icon: string | [path: string, opacity: number];',
+    '  range: [from: number, to: number];',
+    '  spans: readonly (readonly [string, number])[];',
+    '}): React.ReactElement;',
+    '',
   ].join('\n'),
 );
 mkdirSync(join(project, 'src'), { recursive: true });
@@ -130,9 +145,43 @@ test('on a tie of two plain branches the first still wins', async () => {
   assert.deepEqual(plain.type.kinds, ['number']);
 });
 
+// Only the first branch's word was read, so a kit offered no other.
+test('a union of numbers says its first, a plain number none', async () => {
+  const dial = exported(await readUnions(), 'Dial');
+  assert.deepEqual(prop(dial, 'clock').type.kinds, ['number']);
+  assert.equal(prop(dial, 'clock').type.number, 12);
+  assert.equal(prop(dial, 'clock').takes, '12 | 24');
+  assert.equal(prop(dial, 'hour').type.number, undefined);
+});
+
+test('a required word that tells the branches apart has the words of them all, its own branch first', async () => {
+  const group = exported(await readUnions(), 'Group');
+  const mode = prop(group, 'mode');
+  assert.equal(mode.optional, false);
+  assert.deepEqual(mode.type.literals, ['one', 'many']);
+});
+
 test("a union whose branches each require one prop keeps the first branch's required one", async () => {
   const pair = exported(await readUnions(), 'Pair');
   assert.equal(prop(pair, 'one').optional, false);
   assert.equal(prop(pair, 'other').optional, true);
   assert.equal(prop(pair, 'extra').optional, true);
+});
+
+test('a tuple that takes no empty array is no kind beside another branch', async () => {
+  const drawn = exported(await readUnions(), 'Drawn');
+  assert.deepEqual(prop(drawn, 'icon').type.kinds, ['string']);
+  assert.deepEqual(prop(drawn, 'range').type.kinds, ['array']);
+});
+
+test('a tuple says what each of its places holds, in a list too', async () => {
+  const drawn = exported(await readUnions(), 'Drawn');
+  assert.deepEqual(
+    prop(drawn, 'range').type.tuple?.map((one) => one.kinds),
+    [['number'], ['number']],
+  );
+  assert.deepEqual(
+    prop(drawn, 'spans').type.item?.tuple?.map((one) => one.kinds),
+    [['string'], ['number']],
+  );
 });

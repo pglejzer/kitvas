@@ -93,6 +93,34 @@ const drawn = (type: unknown, props: Record<string, unknown> = {}) => ({
   props,
 });
 
+test('readCopy: a component that hands its id on through others of its own reads as the draft wrote it', () => {
+  const { li, badge, span } = badgeCopy({ text: 'Ada' });
+  // As a component drawn by another framework's code stands: layers with no id between the two.
+  const inner = fiber({ instance: 7 }, { type: Row });
+  const outer = fiber({ setup: true }, { type: Row });
+  link(inner, span);
+  link(outer, inner);
+  link(badge, outer);
+  assert.deepEqual(readCopy(node(span), READ_BOUNDS)[0], { id: BADGE, slot: 'text', value: 'Ada' });
+  // Never past another element: the row around it has the class of its own.
+  assert.ok(readCopy(node(span), READ_BOUNDS).every((read) => read.id !== LI));
+  assert.equal(readCopy(node(li), READ_BOUNDS)[0]?.id, LI);
+});
+
+test('readCopy: a component another framework draws reads as the draft wrote it, not as it is drawn', () => {
+  const span = fiber({ 'data-ks': BADGE, class: 'badge' }, { type: 'span' });
+  const written = { 'data-ks': BADGE, text: 'Ada', icon: drawn(SparkIcon) };
+  const badge = fiber({ vnode: { type: {} }, 'data-ks-written': written }, { type: Badge });
+  const row = fiber({ vnode: {}, 'data-ks-written': { 'data-ks': LI, wide: true } }, { type: Row });
+  link(badge, span);
+  link(row, badge);
+  assert.deepEqual(readCopy(node(span), READ_BOUNDS), [
+    { id: BADGE, slot: 'text', value: 'Ada' },
+    { id: BADGE, slot: 'icon', value: { element: 'SparkIcon', props: {}, children: [] } },
+  ]);
+  assert.deepEqual(readAround(node(span), READ_BOUNDS), [{ id: LI, slot: 'wide', value: true }]);
+});
+
 function SparkIcon(): null {
   return null;
 }
@@ -104,7 +132,7 @@ test('readCopy: an element prop and an element child read as their name, props a
   const { span } = badgeCopy({
     icon: drawn(SparkIcon, { size: 16, 'data-ks': 'x', onPick: () => undefined, gone: undefined }),
     aside: drawn(Tally, { children: 'three' }),
-    children: [drawn('b', { className: 'name', children: ['In', 'box'] }), 'and'],
+    children: Object.freeze([drawn('b', { className: 'name', children: ['In', 'box'] }), 'and']),
   });
   assert.deepEqual(readCopy(node(span), READ_BOUNDS), [
     { id: BADGE, slot: 'icon', value: { element: 'SparkIcon', props: { size: 16 }, children: [] } },
@@ -117,6 +145,20 @@ test('readCopy: an element prop and an element child read as their name, props a
     { id: BADGE, slot: 1, value: 'and' },
     { id: ICON, slot: 'name', value: 'star' },
   ]);
+});
+
+// Failed while the first row of the list was read as the whole child: a copy lost the others.
+test('readCopy: a list that is an only child reads as one child; the renderer freezes the children code writes one by one', () => {
+  const rows = [drawn('li', { children: 'Oslo' }), drawn('li', { children: 'Bergen' })];
+  const { span } = badgeCopy({ children: rows });
+  assert.deepEqual(readCopy(node(span), READ_BOUNDS)[0], {
+    id: BADGE,
+    slot: 0,
+    value: [
+      { element: 'li', props: {}, children: ['Oslo'] },
+      { element: 'li', props: {}, children: ['Bergen'] },
+    ],
+  });
 });
 
 // Failed while a plain object and an array were left out.
@@ -136,7 +178,7 @@ test('readCopy: a plain object and an array are read; what no code can write is 
     '9lives': 'no',
     key: 'k',
     ref: 'r',
-    children: [drawn(() => null), 'and', Number.NaN, 7],
+    children: Object.freeze([drawn(() => null), 'and', Number.NaN, 7]),
   });
   assert.deepEqual(readCopy(node(span), READ_BOUNDS), [
     { id: BADGE, slot: 'style', value: { fields: { color: 'red' } } },
@@ -378,7 +420,7 @@ test('readCopy: never above the copy, nor beside it', () => {
 });
 
 test('readCopy: the caps on the reads and on a child index', () => {
-  const { span } = badgeCopy({ a: 1, b: 2, c: 3, children: ['p', 'q', 'r'] });
+  const { span } = badgeCopy({ a: 1, b: 2, c: 3, children: Object.freeze(['p', 'q', 'r']) });
   assert.deepEqual(readCopy(node(span), { ...READ_BOUNDS, reads: 2 }), [
     { id: BADGE, slot: 'a', value: 1 },
     { id: BADGE, slot: 'b', value: 2 },

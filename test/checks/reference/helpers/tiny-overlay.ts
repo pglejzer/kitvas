@@ -2,7 +2,8 @@
 // each draws its template's one part in a pane of its own when its trigger opens it, and its own
 // sheet hides its element, so the part shows only where the trigger puts it. A menu's trigger opens
 // it on a click, in a pane at the end of the page; a clock's field on focus, in a pane right after
-// the field, inside the example; a tip's trigger only on a double click, which no press gives. A
+// the field, inside the example; a tip's trigger only on a double click, which no press gives; a
+// hint's trigger a moment after the pointer came over it, and on no press. A
 // list's trigger opens it on a click, in a pane in a layer above the page over a backdrop, both
 // closed on a click outside it, and its panel holds two options: the package's own code marks an
 // option from a press until it loses focus, writes on it where it lies then and how wide its list
@@ -13,7 +14,8 @@
 // to the end of the page as its view starts. A flyout and a notice open in their own element by their
 // own method, and close by themselves: the flyout on a resize of the window after it opened, the
 // notice on a timer.
-// A lock, at rest, takes the page's frame as it starts.
+// A lock, at rest, takes the page's frame as it starts. A crate draws the template its content is
+// on at the end of the page once its own method opens it.
 // Built as `tiny-package.ts` builds its package: the framework's own declarations, the framework
 // linked from kitvas's node_modules.
 
@@ -201,6 +203,11 @@ ${opened('TinyTip', 'wd-tip', '<div class="wd-tip__bubble"><ng-content></ng-cont
 
 ${trigger('TinyTipTrigger', '[wdTipFor]', ['wdTipFor', 'tip'], ['dblclick', false], version)}
 
+${opened('TinyHint', 'wd-hint', '<div class="wd-hint__bubble"><ng-content></ng-content></div>', version)}
+
+// Opens once the pointer has been over it for a moment, counted in an interval.
+${trigger('TinyHintTrigger', '[wdHintFor]', ['wdHintFor', 'hint'], ['mouseenter', false], version).replace('open() {', () => 'open() {\n    const wait = setInterval(() => { clearInterval(wait); this.draw(); }, 150);\n  }\n  draw() {')}
+
 ${opened('TinyList', 'wd-list', '<div class="wd-list__panel"><button type="button" class="wd-list__option">One</button><button type="button" class="wd-list__option">Two</button></div>', version)}
 
 ${trigger('TinyListTrigger', '[wdListFor]', ['wdListFor', 'list'], ['click', false], version)}
@@ -208,6 +215,41 @@ ${trigger('TinyListTrigger', '[wdListFor]', ['wdListFor', 'list'], ['click', fal
 ${opened('TinyHolder', 'wd-holder', '<div class="wd-holder__panel" role="dialog" tabindex="-1"><ng-content></ng-content></div>', version)}
 
 ${trigger('TinyHolderTrigger', '[wdHolderFor]', ['wdHolderFor', 'holder'], ['click', false], version)}
+
+class TinyCrateContent {
+  parts = inject(TemplateRef);
+  ${factory('TinyCrateContent', version, 'Directive')}
+  static ɵdir = i0.ɵɵngDeclareDirective({
+    minVersion: '14.0.0',
+    version: '${version}',
+    type: TinyCrateContent,
+    isStandalone: true,
+    selector: '[wdCrateContent]',
+    ngImport: i0,
+  });
+}
+
+class TinyCrate {
+  content;
+  app = inject(ApplicationRef);
+  injector = inject(Injector);
+  open() {
+    drawInPane(this.content, this.app, this.injector, null);
+  }
+  ${factory('TinyCrate', version, 'Component')}
+  static ɵcmp = i0.ɵɵngDeclareComponent({
+    minVersion: '14.0.0',
+    version: '${version}',
+    type: TinyCrate,
+    isStandalone: true,
+    selector: 'wd-crate',
+    queries: [{ propertyName: 'content', first: true, predicate: TinyCrateContent, descendants: true }],
+    ngImport: i0,
+    template: '',
+    isInline: true,
+    encapsulation: i0.ViewEncapsulation.None,
+  });
+}
 
 class TinyNote {
   ${factory('TinyNote', version, 'Component')}
@@ -313,7 +355,7 @@ class TinyLock {
   });
 }
 
-export { TinyClock, TinyClockField, TinyDrawer, TinyFlyout, TinyHolder, TinyHolderTrigger, TinyList, TinyLock, TinyNote, TinyNotice, TinyListTrigger, TinyMenu, TinyMenuTrigger, TinySheet, TinyTip, TinyTipTrigger };
+export { TinyClock, TinyClockField, TinyCrate, TinyCrateContent, TinyDrawer, TinyFlyout, TinyHint, TinyHintTrigger, TinyHolder, TinyHolderTrigger, TinyList, TinyLock, TinyNote, TinyNotice, TinyListTrigger, TinyMenu, TinyMenuTrigger, TinySheet, TinyTip, TinyTipTrigger };
 `;
 
 /** The package's files by their path in the project, forward slashes. */

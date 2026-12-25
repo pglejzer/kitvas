@@ -33,9 +33,21 @@ export const FEED_MARK = 'data-kv-feed';
 export const SLOT_MARK = 'data-kv-slot';
 /**
  * The attribute on the element that has focus, in the markup of a state a run of the package kept
- * (ADR 0129): the page that draws the state puts focus there.
+ * (ADR 0129): the page that draws the state puts focus there. `ring` where it shows a ring a press
+ * alone does not give.
  */
 export const FOCUS_MARK = 'data-kv-focus';
+/**
+ * The attribute on the element under the pointer, in the markup of such a state; its value is how
+ * far the pointer is from the left and the top of its box, `<x> <y>`. The state may have moved the
+ * control from where it stands at rest: the page that draws the state puts the pointer there.
+ */
+export const POINT_MARK = 'data-kv-point';
+/**
+ * On a canvas a package drew on, the picture it held as a data URL: no markup holds it, and the
+ * page of the original draws it.
+ */
+export const CANVAS_MARK = 'data-kv-canvas';
 /**
  * On the host of each example of a run of the package, its key: how the walk finds the example's
  * elements in the page, and stands it alone there (ADR 0129).
@@ -47,6 +59,12 @@ export const EXAMPLE_MARK = 'data-kv-example';
  * page: no original and no state holds it.
  */
 export const OPENED_MARK = 'data-kv-opened';
+/** How the id of each style sheet the walk itself puts in the run's page begins. */
+export const WALK_SHEET = 'kitvas-walk-';
+/** On each element of the body that holds what an action opened outside the example (ADR 0187). */
+export const OUTSIDE_MARK = 'data-kv-outside';
+/** In such an element, on each part the action did not open: only while it is read. */
+export const APART_MARK = 'data-kv-apart';
 
 /**
  * The frame an original and its copy stand in, whatever a project's styles or a package's code put
@@ -159,9 +177,11 @@ export const sheetCss = ({ css, scope }: OriginalStyle): string =>
   scope === undefined ? css : scopedCss(css, scope);
 
 /**
- * The loader of the page, once it has loaded. First each `<template data-kv-in-place>` (an element
+ * The loader of the page. Once it is parsed, each `<template data-kv-in-place>` (an element
  * HTML moves out of the table part its source draws it in) has what it holds put before it, as the
- * copy's runtime makes that element beside its own template. Then `data-kv-prop-<name>="<JSON
+ * copy's runtime makes that element beside its own template, and each canvas is drawn with the
+ * picture it held (`CANVAS_MARK`): the page has loaded only once those pictures have, so none is
+ * shot before it is drawn. Once it has loaded, `data-kv-prop-<name>="<JSON
  * primitive>"` (a property the app sets from script, such as `indeterminate`) sets
  * `element[<camelCase name>]` and the attribute goes. A value that is no JSON string, number or
  * boolean is skipped. `data-kv-focus-class="<class> …"` (a class the app's script adds while focus
@@ -172,9 +192,12 @@ export const sheetCss = ({ css, scope }: OriginalStyle): string =>
 const PROPERTY_LOADER = `<script>
 (function () {
   var prefix = 'data-kv-prop-';
-  function apply() {
+  document.addEventListener('DOMContentLoaded', function () {
     var places = document.querySelectorAll('template[data-kv-in-place]');
     for (var k = 0; k < places.length; k += 1) places[k].before(places[k].content.cloneNode(true));
+    document.querySelectorAll('canvas[${CANVAS_MARK}]').forEach(paint);
+  });
+  function apply() {
     var all = document.querySelectorAll('*');
     for (var i = 0; i < all.length; i += 1) {
       var element = all[i];
@@ -197,6 +220,12 @@ const PROPERTY_LOADER = `<script>
       element.removeAttribute('data-kv-focus-class');
       watchFocus(element, focusClasses.split(/\\s+/).filter(Boolean));
     }
+  }
+  function paint(canvas) {
+    var image = new Image();
+    image.onload = function () { canvas.getContext('2d').drawImage(image, 0, 0); };
+    image.src = canvas.getAttribute('${CANVAS_MARK}');
+    canvas.removeAttribute('${CANVAS_MARK}');
   }
   function watchFocus(element, classes) {
     function sync() {
@@ -382,6 +411,8 @@ export function scanStyles(css: string): StyleScan {
     } else {
       // A rule nested in a rule may start with a combinator: it then continues its parent.
       for (const part of splitList(prelude)) {
+        // An empty list matches nothing, though a browser asked for it alone says it cannot read it.
+        if (/:(?:is|where)\(\s*\)/.test(part)) continue;
         selectors.add(parent === 'style' && /^[>+~]/.test(part) ? `& ${part}` : part);
       }
       stack.push('style');
@@ -418,23 +449,32 @@ export function scanStyles(css: string): StyleScan {
 }
 
 /**
- * A name of one browser engine: no build step writes it, and the browser reads or drops it as the
- * app's does. Chromium even reads `::-webkit-*` in a sheet while `CSS.supports(selector())` says no.
+ * A name of one browser engine, the filters of the old Internet Explorer and the first name Safari
+ * gave `env()` too: no build step writes it, and the browser reads or drops it as the app's does. Chromium even reads `::-webkit-*` in a
+ * sheet while `CSS.supports(selector())` says no.
  */
-const ENGINE_NAME = /(?:^|[\s:(,@])-(?:webkit|moz|ms|o|khtml)-/i;
+const ENGINE_NAME =
+  /(?:^|[\s:(,@])-(?:webkit|moz|ms|o|khtml)-|:\s*(?:alpha\(opacity|progid:)|\bconstant\(safe-area-/i;
 
 /** A mark of a build step in a value: a function, a Sass or Less variable, an interpolation. */
 const BUILD_MARK = /[($@~]|#\{/;
 
-/** A pseudo-class after a pseudo-element (`::after:not(:empty)`): a selector browsers drop. */
-const AFTER_PSEUDO_ELEMENT = /::[\w-]+(?:\([^)]*\))?:(?!:)/;
+/** A colour or a move written out in numbers: plain CSS, though a function. */
+const IN_NUMBERS =
+  /\b(?:(?:rgb|hsl)a?|(?:translate|scale|rotate)(?:[XYZ]|3d)?|skew[XY]?)\((?:[\d\s.,%/-]|deg|turn|px|r?em)*\)/gi;
+
+/**
+ * A selector browsers drop: a pseudo-class after a pseudo-element (`::after:not(:empty)`), a name
+ * written onto a closed bracket (`:where(.x)-left`).
+ */
+const NO_SELECTOR = /::[\w-]+(?:\([^)]*\))?:(?!:)|\)[\w-]/;
 
 /**
  * What of the styles only the project's own build would make readable: at-rules that are not CSS,
  * an `@import` left in the text, and each selector or declaration (`property: value`) the page did
  * not read (`unread`), unless it is the name of one engine or is one every browser drops, the
  * app's too: a declaration with no build mark in its value that is not `composes` (`cursor: hand`),
- * or a selector with a pseudo-class after a pseudo-element. [] when the page shows the styles as
+ * or a selector that is none (`NO_SELECTOR`). [] when the page shows the styles as
  * the app does.
  */
 export function needsBuild(scan: StyleScan, unread: string[]): string[] {
@@ -444,8 +484,8 @@ export function needsBuild(scan: StyleScan, unread: string[]): string[] {
   const declared = new Map(scan.declarations.map((pair) => [`${pair[0]}: ${pair[1]}`, pair]));
   const droppedEverywhere = (item: string): boolean => {
     const pair = declared.get(item);
-    if (pair === undefined) return AFTER_PSEUDO_ELEMENT.test(item);
-    return pair[0] !== 'composes' && !BUILD_MARK.test(pair[1]);
+    if (pair === undefined) return NO_SELECTOR.test(item);
+    return pair[0] !== 'composes' && !BUILD_MARK.test(pair[1].replace(IN_NUMBERS, ''));
   };
   return [...found, ...unread].filter(
     (item) => !ENGINE_NAME.test(item) && !droppedEverywhere(item),

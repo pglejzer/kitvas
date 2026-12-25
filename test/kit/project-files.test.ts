@@ -102,6 +102,27 @@ test('packageStyles gives the .css files of an installed package, sorted, with t
   assert.deepEqual(files.packageStyles('../themes'), []);
 });
 
+test('packageStyles leaves out a file the package lets nobody import', () => {
+  const sheets = Object.fromEntries(
+    ['index.css', 'themes/a.css', 'inner/hidden.css'].map((path) => [
+      `node_modules/acme-icons/${path}`,
+      '.a {}',
+    ]),
+  );
+  const dir = tempProject(sheets, {
+    'acme-icons': {
+      version: '1.0.0',
+      exports: { './index.css': { style: './index.css' }, './themes/*': './themes/*' },
+    },
+  });
+  assert.deepEqual(
+    createProjectFiles(dir)
+      .packageStyles('acme-icons')
+      .map(({ path }) => path),
+    ['index.css', 'themes/a.css'],
+  );
+});
+
 test('listFiles, size and readBytes stay inside the project', () => {
   const dir = tempProject({
     'shots/b.png': 'bb',

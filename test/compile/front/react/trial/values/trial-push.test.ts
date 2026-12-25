@@ -157,6 +157,25 @@ test('push: in the end round, a part whose missed context nobody provides is tri
   assert.deepEqual(chosen.get('Bubbler'), alone);
 });
 
+test('push: a component only its own method shows is kept with that method called, and a part lands inside it so opened', () => {
+  const show: Push = { of: 'ref', path: ['show'], argument: 'event' };
+  const flyout = unit('Flyout', { pushes: [show] });
+  const kit = [flyout, unit('FlyoutRow')];
+  const draw: Draw = (name, variant) => {
+    const shown = variant.example.code.includes('c.show(e)');
+    if (name === 'Flyout') {
+      return shown ? { ...EMPTY, text: 'Open Flyout', provides: { Flyout: [3] } } : EMPTY;
+    }
+    return shown ? CLEAN : drawing({ missing: [3] });
+  };
+  const chosen = chosenExamples(kit, untilDone(kit, draw), new Set());
+  assert.deepEqual(chosen.get('Flyout'), pushed(flyout, '<Flyout>Flyout</Flyout>', show));
+  assert.deepEqual(chosen.get('FlyoutRow'), {
+    ...pushed(flyout, '<Flyout><FlyoutRow>Flyout row</FlyoutRow></Flyout>', show),
+    imports: ['Flyout', 'FlyoutRow'],
+  });
+});
+
 test('push: a name child lands inside a holder of an exported push, whose import comes with it', () => {
   const say: Push = { of: '', path: ['announce'], argument: 'words' };
   const board = unit('Board', { pushes: [say] });

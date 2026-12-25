@@ -199,6 +199,16 @@ test('`kit compile` of an unstyled kit says a second thing only when sheets read
   assert.ok(!styledLines.some((one) => one.includes('custom properties')), styledLines.join('\n'));
 });
 
+test('`kit compile` counts the tokens it read from the pages, and then says nothing of a missing base', async () => {
+  const { draw } = drawing(() => ({ root: [{ name: '--acme-ink', value: '#111111' }] }));
+  const compiler = compilerOf(described({ components: [piece('Badge', 'New')], unset: 3 }));
+  const h = kitCli(npmProject(), compiler, undefined, draw);
+  assert.equal(await h.run('compile', KIT_ID), 0);
+  const lines = (h.out.at(-1) ?? '').split('\n');
+  assert.ok(lines.includes("1 design token(s) read from the package's theme."), lines.join('\n'));
+  assert.ok(!lines.some((one) => one.includes('runtime.styles.imports')), lines.join('\n'));
+});
+
 test('`kit compile` of a source with Tailwind and no entry names the entry too', async () => {
   const project = packageProject(
     packageKitJson({ source: { type: 'repo', path: 'src/ds' }, components: [] }),

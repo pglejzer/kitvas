@@ -1,0 +1,19 @@
+{
+  "name": "@tiny/vue-widgets",
+  "version": "1.0.0",
+  "type": "module",
+  "peerDependencies": {
+    "vue": "^3.4.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./es/index.d.ts",
+      "import": "./es/index.js"
+    },
+    "./components": {
+      "types": "./es/components/index.d.ts",
+      "import": "./es/components/index.js"
+    },
+    "./style.css": "./style.css"
+  }
+}

@@ -7,10 +7,11 @@ import type { ExportFacts, ReadTypes } from '../../type-facts.ts';
 import { nests } from './children.ts';
 import { describeComponent, type Entry, isHook, lastProps, sharedStyleProps } from './component.ts';
 import { exampleOf, piecesOf } from './example.ts';
+import { handedExamples } from './handed.ts';
 import { itemExamples } from './items.ts';
 import { providerCandidates } from './providers.ts';
 import { takersOf } from './takers.ts';
-import { firstSentence, inWords } from './words.ts';
+import { inWords, summaryOf } from './words.ts';
 
 /** A name the kit can hold; React reads a lower-case JSX tag as an HTML element, so one is no component. */
 const KIT_NAME = /^[A-Z][A-Za-z0-9]*$/;
@@ -40,7 +41,7 @@ export function describeReact(
     name: facts.name,
     import: { from: from(facts.module), name: facts.name },
     kind,
-    description: firstSentence(facts.doc) || inWords(facts.name),
+    description: [summaryOf(facts), facts.called].filter(Boolean).join(' ') || inWords(facts.name),
   });
 
   const flat: Entry[] = [];
@@ -140,10 +141,11 @@ export function describeReact(
     if (own !== undefined)
       pieces.set(name, { ...own, alone, full: null, fullOpening: null, last: [] });
   }
+  const handed = handedExamples(entries, described, propsOf, makersOf, takers);
   // A deprecated part is left out of its parent's whole, and keeps its own example.
   const deprecated = new Set(described.filter((c) => c.deprecated).map((c) => c.name));
   const shown = (c: DescribedComponent): string[] => c.parts.filter((p) => !deprecated.has(p));
-  // A parent whose children is no node (a render function, deprecated, or none) nests no part.
+  // A parent whose children take no node (a render function alone, deprecated, or none) nests no part.
   const nesting = described.filter((c) => c.parts.length > 0 && nests(propsOf.get(c.name) ?? []));
   const wholes = new Map(
     nesting.map((c) => [
@@ -173,9 +175,11 @@ export function describeReact(
     };
     const holder = parentOf.get(component.name) ?? component.name;
     const example = wholes.has(holder) ? (wholes.get(holder) ?? null) : own.alone;
+    const inHolder = handed.get(component.name);
     return {
       ...component,
       ...own,
+      ...(inHolder === undefined ? {} : { handed: inHolder }),
       example,
       open: example === null ? [...component.open, 'example'] : component.open,
     };
@@ -190,6 +194,10 @@ export function describeReact(
       ...(c.example?.imports ?? []),
       ...(c.alone?.imports ?? []),
       ...(c.full?.imports ?? []),
+      ...(c.called?.imports ?? []),
+      ...(c.handed === undefined ? [] : [c.handed.holder, c.handed.part]).flatMap(
+        (one) => one.imports,
+      ),
       ...c.last.flatMap((one) => one.imports),
     ]),
   );

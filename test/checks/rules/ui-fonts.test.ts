@@ -38,6 +38,11 @@ test('each missing family is one review finding', () => {
   );
 });
 
+// Reported before: a stack that opens with a font of another system draws this system's own.
+test('a font an operating system ships is none', () => {
+  assert.deepEqual(run(['Helvetica Neue', 'sfmono-regular']), []);
+});
+
 test('a page whose fonts all draw has none', () => {
   assert.deepEqual(run([]), []);
 });

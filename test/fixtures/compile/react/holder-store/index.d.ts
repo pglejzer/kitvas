@@ -14,6 +14,8 @@ export interface Store {
   remove(id: string): void;
   move(from: string, to: string): void;
   clear(): void;
+  /** Draws an item where it is called, and holds none. */
+  draw(item: Item): React.ReactElement;
   subscribe(listener: () => void): () => void;
 }
 

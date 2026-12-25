@@ -20,9 +20,11 @@
 // focus its own element is given to the action inside it, and a key marks itself from a press until
 // it loses focus, and writes on a press what the page shows of its frame, of the face of its text
 // and where it lies. A flip keeps what a press does until the next press. A knob stands out of flow,
-// as high as the frame it stands in, which is only as high as the text it holds.
-// Built as `tiny-package.ts` builds its package: the framework's own declarations, the framework
-// linked from kitvas's node_modules.
+// as high as the frame it stands in, which is only as high as the text it holds. A latch takes the
+// token its ward gives, so alone it throws; a frame later the ward draws it, a warden (a service) the ward.
+// Slats draw nothing alone, a blind's template draws them, and an awning's code draws some at the
+// end of the page as it starts.
+// Built as `tiny-package.ts` builds its package, the framework linked from kitvas's node_modules.
 
 import { copyFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -185,6 +187,9 @@ class TinyToaster {
   showFrom(component, settings) {
     return this.attach(component, settings.message ?? null);
   }
+  showWith(options) {
+    return this.attach(options.body, null);
+  }
   attach(component, message) {
     // One toast at a time: the one before is gone, and the framework drops its sheet with it.
     this.last?.content.destroy();
@@ -284,6 +289,60 @@ class TinyBlind {
     '<div wdSlats [marks]="marks"></div>',
     "\n    dependencies: [{ kind: 'component', type: TinySlats, selector: '[wdSlats]', inputs: ['marks'] }],",
   )}
+}
+
+class TinyAwning {
+  app = inject(ApplicationRef);
+  injector = inject(EnvironmentInjector);
+  slats = null;
+  ngOnInit() {
+    // As a package whose panel stands open from the start, at the end of the page.
+    this.slats = createComponent(TinySlats, { environmentInjector: this.injector, hostElement: document.createElement('div') });
+    this.slats.instance.marks = ['Stray'];
+    inPane(this.slats.location.nativeElement);
+    drawn(this.app, this.slats);
+  }
+  ngOnDestroy() {
+    this.slats.destroy();
+  }
+  ${declared('TinyAwning', version, 'wd-awning', '<span class="wd-awning__text">Awning</span>')}
+}
+
+const TINY_WARD = new InjectionToken('TINY_WARD');
+
+class TinyLatch {
+  ward = inject(TINY_WARD);
+  ${declared('TinyLatch', version, 'wd-latch', '<b class="wd-latch__bar">Shut</b>')}
+}
+
+class TinyWard {
+  shown = signal(false);
+  // As a package that draws its parts once it measured itself.
+  frame = requestAnimationFrame(() => this.shown.set(true));
+  ${declared(
+    'TinyWard',
+    version,
+    'wd-ward',
+    '@if (shown()) {<wd-latch></wd-latch>}',
+    "\n    providers: [{ provide: TINY_WARD, useExisting: TinyWard }],\n    dependencies: [{ kind: 'component', type: TinyLatch, selector: 'wd-latch' }],",
+  )}
+}
+
+class TinyWarden {
+  app = inject(ApplicationRef);
+  injector = inject(EnvironmentInjector);
+  show() {
+    const ward = createComponent(TinyWard, { environmentInjector: this.injector });
+    inPane(ward.location.nativeElement);
+    drawn(this.app, ward);
+  }
+  ${factory('TinyWarden', version, 'Injectable')}
+  static ɵprov = i0.ɵɵngDeclareInjectable({
+    minVersion: '12.0.0',
+    version: '${version}',
+    ngImport: i0,
+    type: TinyWarden,
+  });
 }
 
 class TinyTabLabel {
@@ -689,9 +748,12 @@ class TinyKnob {
     '',
     "\n    host: { styleAttribute: 'position: absolute; width: 4px; height: 100%' },",
   )}
+  ngOnDestroy() {
+    throw Error('the knob was never turned');
+  }
 }
 
-export { TinyBand, TinyBlind, TinyBook, TinyCard, TinyCell, TinyChip, TinyChoices, TinyColumn, TinyDay, TinyDeck, TinyField, TinyFlip, TinyFrame, TinyGrid, TinyKnob, TinyInput, TinyKey, TinyLamp, TinyMonth, TinyNav, TinyNavLink, TinyNavPanel, TinyPage, TinyPicker, TinyPickerField, TinyPickerPanel, TinyRack, TinyRail, TinyShade, TinySlats, TinyStage, TinyStages, TinySteps, TinyStrip, TinyTab, TinyTabLabel, TinyTile, TinyToastShell, TinyToastText, TinyToaster, TinyVeil, TinyVeils, TinyWake };
+export { TinyAwning, TinyBand,TinyBlind, TinyBook, TinyCard, TinyCell, TinyChip, TinyChoices, TinyColumn, TinyDay, TinyDeck, TinyField, TinyFlip, TinyFrame, TinyGrid, TinyKnob, TinyInput, TinyKey, TinyLamp, TinyLatch, TinyMonth, TinyNav, TinyNavLink, TinyNavPanel, TinyPage, TinyPicker, TinyPickerField, TinyPickerPanel, TinyRack, TinyRail, TinyShade, TinySlats, TinyStage, TinyStages, TinySteps, TinyStrip, TinyTab, TinyTabLabel, TinyTile, TinyToastShell, TinyToastText, TinyToaster, TinyVeil, TinyVeils, TinyWake, TinyWard, TinyWarden };
 `;
 
 /** The package's files by their path in the project, forward slashes. */

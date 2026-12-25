@@ -1,8 +1,31 @@
-// A declaration's queries, read as data: what each fills and asks for, the members a content query
-// makes state, and the member a view query fills with the first template of the class's own.
+// What a declaration lists, read as data: the names it gives and the directives made on its host;
+// its queries, what each fills and asks for, the members a content query makes state, and the
+// member a view query fills with the first template of the class's own.
 
 import { isMarker, isRecord } from './literal.ts';
 import { type ClassMembers, type ModuleScope, membersOf, pattern } from './members.ts';
+
+/**
+ * The names a list of a declaration names, by the last part of each: an entry's `key` (`{ provide:
+ * TOKEN, … }` of `providers`, `{ directive: Class, … }` of `hostDirectives`), or a bare name.
+ */
+export const namedBy = (value: unknown, key: string): string[] =>
+  Array.isArray(value)
+    ? value.flatMap((item) => {
+        const named = isRecord(item) ? item[key] : item;
+        return isMarker(named) ? [named.$ref.split('.').at(-1) ?? named.$ref] : [];
+      })
+    : [];
+
+/** The host directives a declaration names, each with the names of the inputs it hands on. */
+export const hostedBy = (value: unknown): { name: string; inputs: string[] }[] =>
+  Array.isArray(value)
+    ? value.flatMap((item: unknown) => {
+        const given = isRecord(item) && Array.isArray(item.inputs) ? item.inputs : [];
+        const inputs = given.filter((each): each is string => typeof each === 'string');
+        return namedBy([item], 'directive').map((name) => ({ name, inputs }));
+      })
+    : [];
 
 /** The last name of an expression's text: `i1.Item` and `forwardRef(() => Item)` are `Item`. */
 const lastName = (text: string): string | null => /[\w$]+(?=[^\w$]*$)/.exec(text)?.[0] ?? null;
@@ -38,8 +61,8 @@ export const queriesOf = (
 
 /**
  * The field a view query fills with the first template of the class's own: one that asks for the
- * framework's template class, or for a reference name an `<ng-template>` of its `template` carries.
- * Null when none.
+ * framework's template class, or for a reference name an `<ng-template>` of its `template` carries
+ * (one with an export name reads a directive on it). Null when none.
  */
 export const firstTemplateOf = (viewQueries: unknown, template: string): string | null =>
   queriesOf(viewQueries).find(
@@ -47,7 +70,7 @@ export const firstTemplateOf = (viewQueries: unknown, template: string): string 
       first &&
       (predicate === 'TemplateRef' ||
         (ref !== null &&
-          new RegExp(`<ng-template\\b[^>]*\\s#${pattern(ref)}(?![\\w-])`).test(template))),
+          new RegExp(`<ng-template\\b[^>]*\\s#${pattern(ref)}(?![\\w=-])`).test(template))),
   )?.name ?? null;
 
 /**

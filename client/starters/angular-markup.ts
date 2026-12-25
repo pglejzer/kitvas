@@ -3,12 +3,14 @@
 // opens an example by and puts on what it opened.
 
 import {
+  APART_MARK,
   EVENT_MARK,
   FEED_MARK,
   OPEN_MARK,
   OPENED_MARK,
   SCOPE_MARK,
 } from '../../src/checks/domain/kit/original-page.ts';
+import { keepShown } from './kept.ts';
 
 /** The attributes the framework writes only for a person who debugs. */
 const DEBUG = 'ng-reflect-';
@@ -17,9 +19,7 @@ const RUN_MARKS = new Set([OPEN_MARK, EVENT_MARK, FEED_MARK, OPENED_MARK]);
 
 /**
  * The root's markup without the attributes written only for debugging and without the run's marks
- * (`RUN_MARKS`). Each input and option holds its live state as its attribute (`checked`,
- * `selected`): a property binding sets only the property, and the markup is written from the
- * attributes. `unwrapped`, an element inside the root, stands as what it holds.
+ * (`RUN_MARKS`), nor the parts of it marked apart; each element holds what it shows (`keepShown`). `unwrapped`, an element inside the root, stands as what it holds.
  */
 export function markupOf(root: Element, unwrapped?: Element): string {
   const copy = root.cloneNode(true) as Element;
@@ -31,9 +31,9 @@ export function markupOf(root: Element, unwrapped?: Element): string {
       if (name.startsWith(DEBUG) || RUN_MARKS.has(name)) element.removeAttribute(name);
     }
     const own = live[at];
-    if (own instanceof HTMLInputElement) element.toggleAttribute('checked', own.checked);
-    else if (own instanceof HTMLOptionElement) element.toggleAttribute('selected', own.selected);
+    if (own !== undefined) keepShown(own, element);
   }
+  for (const one of copy.querySelectorAll(`[${APART_MARK}]`)) one.remove();
   const inner = unwrapped === undefined ? undefined : copied[live.indexOf(unwrapped)];
   if (inner !== undefined && inner !== copy) inner.replaceWith(...inner.childNodes);
   return copy.outerHTML;

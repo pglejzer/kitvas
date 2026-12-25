@@ -170,7 +170,7 @@ test('two compiles with the same drawings give the same kit.json, byte for byte'
 
 /** The page sheet with the system's fonts (ADR 0142). */
 const SYSTEM_PAGE = [
-  'body {',
+  ':where(body) {',
   '  margin: 0;',
   '  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;',
   '}',

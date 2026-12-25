@@ -10,6 +10,8 @@ const TOKENS = new Set(['--kit-color-ink', '--kit-space-sm', '--kit-space-none']
 const SIZES: SizeToken[] = [
   { name: '--kit-space-sm', value: 8, unit: 'px' },
   { name: '--kit-space-none', value: 0, unit: 'px' },
+  { name: '--kit-space-lg', value: 24, unit: 'px' },
+  { name: '--kit-space-xl', value: 48, unit: 'px' },
 ];
 const FILE = 'src/scss/sections/hero.scss';
 
@@ -129,4 +131,22 @@ test('without size tokens of a kind there is nothing to compare sizes with', () 
   const text = '.a {\n  margin: 10px;\n  font-size: 13px;\n}\n';
   assert.deepEqual(styleFindings({ file: FILE, text, tokens: TOKENS, sizes: [] }), []);
   assert.deepEqual(styleFindings({ file: FILE, text, tokens: TOKENS, sizes: SIZES }).length, 1);
+});
+
+test('the space between letters is no step of the spacing', () => {
+  const text = '.a {\n  margin: 10px;\n}\n';
+  const sizes = SIZES.map((size) => ({
+    ...size,
+    name: size.name.replace('space', 'letter-spacing'),
+  }));
+  assert.deepEqual(styleFindings({ file: FILE, text, tokens: TOKENS, sizes }), []);
+});
+
+test('one or two steps are no scale: only a value the kit has is found', () => {
+  const text = '.a {\n  margin: 10px;\n  padding: 8px;\n}\n';
+  const found = styleFindings({ file: FILE, text, tokens: TOKENS, sizes: SIZES.slice(0, 2) });
+  assert.deepEqual(
+    found.map((one) => [one.severity, one.line]),
+    [['fix', 3]],
+  );
 });

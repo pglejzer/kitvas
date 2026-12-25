@@ -102,6 +102,10 @@ function covers(key: string, path: string): boolean {
   return new RegExp(`^${pattern.join('.*')}$`).test(path);
 }
 
+/** Whether an import can name the file `path` (`./…`) of the package of `manifest`: it has no exports, or a key of them covers it. */
+export const importable = (manifest: Record<string, unknown>, path: string): boolean =>
+  manifest.exports === undefined || exportsOf(manifest).some(([key]) => covers(key, path));
+
 /**
  * The style sheet an import can name: the manifest's first root-level css key of exports, else its
  * top-level `style` css file when the package has no exports or an exports key covers it. One or none.
@@ -109,12 +113,10 @@ function covers(key: string, path: string): boolean {
 export function rootStyles(source: PackageSource): string[] {
   const manifest = manifestOf(source);
   if (manifest === undefined) return [];
-  const entries = exportsOf(manifest);
-  const sheet = entries.find(([key]) => /^\.\/[^/]+\.css$/.test(key));
+  const sheet = exportsOf(manifest).find(([key]) => /^\.\/[^/]+\.css$/.test(key));
   if (sheet !== undefined) return [`${source.name}/${sheet[0].slice(2)}`];
   const { style } = manifest;
   if (typeof style !== 'string' || !style.endsWith('.css')) return [];
   const path = `./${style.replace(/^\.\//, () => '')}`;
-  const named = manifest.exports === undefined || entries.some(([key]) => covers(key, path));
-  return named ? [`${source.name}/${path.slice(2)}`] : [];
+  return importable(manifest, path) ? [`${source.name}/${path.slice(2)}`] : [];
 }

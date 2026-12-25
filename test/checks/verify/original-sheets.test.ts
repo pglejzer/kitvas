@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { test } from 'node:test';
 import { parseExamples } from '../../../src/checks/app/verify/example-parse.ts';
 import { originalStep } from '../../../src/checks/app/verify/original.ts';
@@ -19,9 +19,13 @@ const SHELL = 'src/styles/shell.css';
 const PACKAGE = 'node_modules/some-icons/font/filled.css';
 const PAGE = join(ACME_CATALOG, 'originals', 'Button.1.html');
 
-async function run(answers: Record<string, ProjectStyleResult>) {
+const SOURCE = { type: 'code', path: 'src/components', styles: [SHELL, PACKAGE], urls: [] };
+
+async function run(answers: Record<string, ProjectStyleResult>, source: object = SOURCE) {
   const loaded = codeLoaded((json) => {
-    json.source = { type: 'code', path: 'src/components', styles: [SHELL, PACKAGE], urls: [] };
+    json.source = source;
+    const runtime = json.runtime as { styles: { files: string[] } };
+    runtime.styles.files = ['styles/page.css'];
     const [button] = json.components as { examples: { original?: string }[] }[];
     button?.examples.push({ ...button.examples[0], original: 'originals/Button.2.html' });
   });
@@ -40,7 +44,7 @@ async function run(answers: Record<string, ProjectStyleResult>) {
     fs,
     limit: 1,
   });
-  return { result, fs, styles };
+  return { result, fs, styles, loaded };
 }
 
 test("the page loads the shell's sheet and a package's sheet", async () => {
@@ -60,6 +64,19 @@ test("the page loads the shell's sheet and a package's sheet", async () => {
   assert.ok(shell >= 0, 'the shell sheet is in the page');
   assert.ok(pack > shell, 'the package sheet follows the shell sheet');
   assert.equal(page.includes('@scope'), false);
+});
+
+test("a kit that runs a folder outside the project's workspace gives its originals its own sheets", async () => {
+  const outside = { type: 'code', path: 'src/components', root: '../shop', runs: 'vue' };
+  const { styles, loaded } = await run({}, { ...outside, styles: [SHELL], urls: [] });
+  const own = loaded.kit.runtime.styles.files.map((file) =>
+    relative(loaded.project ?? '', join(loaded.dir, file)).replaceAll('\\', '/'),
+  );
+  assert.deepEqual([...new Set(styles.asked.map((input) => input.file))].slice(0, 1 + own.length), [
+    SHELL,
+    ...own,
+  ]);
+  assert.ok(own.length > 0);
 });
 
 const shellCompiles = async (shell: ProjectStyleResult): Promise<number> => {

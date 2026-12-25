@@ -1,7 +1,8 @@
 // An invented published package for the reference run, with parts whose drawing depends on the
 // page the run stands them in: parts that fill a parent that takes no area, a component that adds a
 // style to the page for one instance and removes it when that instance is gone, and panels that
-// place themselves by the room around the element that opens them. Built as `tiny-package.ts`
+// place themselves by the room around the element that opens them, and a component that loads a file
+// the project does not serve. Built as `tiny-package.ts`
 // builds its package: the framework's own declarations, the framework linked from kitvas's
 // node_modules.
 
@@ -105,7 +106,21 @@ ${component(
   }`,
 )}
 
-export { TinyBox, TinyDrop, TinyFrame, TinyLeaf, TinyLid, TinyPane, TinyReel, TinySlide, TinyTall };
+${component(
+  'TinyEditor',
+  version,
+  ['wd-editor', 'Editor'],
+  `ngOnInit() {
+    const loader = document.createElement('script');
+    loader.src = 'assets/editor.js';
+    loader.addEventListener('error', () => {
+      throw new Error('cannot load the editor');
+    });
+    document.head.appendChild(loader);
+  }`,
+)}
+
+export { TinyBox, TinyDrop, TinyEditor, TinyFrame, TinyLeaf, TinyLid, TinyPane, TinyReel, TinySlide, TinyTall };
 `;
 
 /** The package's files by their path in the project, forward slashes. */

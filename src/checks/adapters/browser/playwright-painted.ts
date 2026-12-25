@@ -1,7 +1,23 @@
-// `Inspect.painted`: what a page still paints of the colours a theme replaces, the images it draws
-// and the text whose contrast is too low (by axe, which is on the page before this runs).
+// The colours a page paints: all of them (`InspectReport.paints`), or, for `Inspect.painted`, what it
+// still paints of the colours a theme replaces, the images it draws and the text whose contrast is
+// too low (by axe, which is on the page before this runs).
 
 import type { InspectReport, PaintedColor } from '../../ports/inspect.ts';
+
+/** Runs in the page: the distinct text, ground and border colours of the elements with a box. */
+export function readPaints(): string[] {
+  const paints = new Set<string>();
+  for (const element of document.querySelectorAll('body, body *')) {
+    if (element.getClientRects().length === 0) continue;
+    const style = getComputedStyle(element);
+    paints.add(style.color);
+    paints.add(style.backgroundColor);
+    for (const edge of ['top', 'right', 'bottom', 'left']) {
+      paints.add(style.getPropertyValue(`border-${edge}-color`));
+    }
+  }
+  return [...paints];
+}
 
 /** Runs in the page. */
 export async function readPainted(

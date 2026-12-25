@@ -5,7 +5,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { IrComponent } from '../../../../src/compile/domain/ir.ts';
+import { describeIr } from '../../../../src/compile/index.ts';
 import type { PackageSource } from '../../../../src/compile/ports/source.ts';
+import { componentOf, noValues } from '../../fixtures/ir.ts';
 import {
   componentIn,
   declaration,
@@ -52,6 +54,38 @@ const alone = (...opens: string[]): IrComponent['stand'] => ({
 const factory = (type: string, deps: string): string =>
   `static ɵfac = i0.ɵɵngDeclareFactory({ minVersion: "12.0.0", version: "22.0.0", ngImport: i0, type: ${type}, deps: [${deps}], target: i0.ɵɵFactoryTarget.Component });`;
 
+// Failed while a component's element had only what its own class declares: the run stood it without
+// the directive its tag matches, and neither side wore that directive's classes.
+test('a directive the tag of a component alone matches stands on its element, in the copy and in the run; one that asks for more of it does not', () => {
+  const lines = [
+    "import * as i0 from '@tiny/core';",
+    declaration('class TinyGhost', 'Directive', [
+      'selector: "wd-ghost"',
+      'inputs: { lively: "lively" }',
+      'host: { classAttribute: "wd-ghost-in", properties: { "class.wd-ghost-lively": "lively" } }',
+    ]),
+    declaration('class TinyGhostEdge', 'Directive', [
+      'selector: "wd-ghost[wdEdge]"',
+      'host: { classAttribute: "wd-ghost-edge" }',
+    ]),
+    declaration(
+      'class TinyGhostKey',
+      'Component',
+      drawn('wd-ghost[kind="key"]', '<span class="wd-ghost-key"></span>'),
+    ),
+  ];
+  const ir = irOfPackage(mainOnly(lines, ['TinyGhost', 'TinyGhostEdge', 'TinyGhostKey']));
+  const { host } = componentIn(ir, 'TinyGhostKey');
+  assert.deepEqual(host.classes, ['wd-ghost-in']);
+  assert.deepEqual(host.directives, { TinyGhost: {} });
+  const [first] = componentOf(describeIr(ir, noValues), 'TinyGhostKey').examples;
+  assert.deepEqual(
+    first?.mount.imports.map((one) => one.name),
+    ['TinyGhostKey', 'TinyGhost'],
+  );
+  assert.match(first?.original ?? '', /^<wd-ghost [^>]*class="wd-ghost-in"/);
+});
+
 /** A component of its own tag that takes content, with a class of its own. */
 const takesContent = (type: string, tag: string, more: string[] = []): string =>
   declaration(`class ${type}`, 'Component', [
@@ -71,6 +105,23 @@ test('a selector with a tag and an attribute opens as its tag with the attribute
     ['TinyPress'],
   );
   assert.deepEqual(standIn(source, 'TinyPress'), alone('<button wdPress'));
+});
+
+test('an attribute that is an input with a default text opens with that text, one with no text with none', () => {
+  const directive = declaration(
+    'class TinyExtra',
+    'Directive',
+    [
+      'selector: "[wdExtra][wdMark]"',
+      'inputs: { side: "wdExtra", mark: "wdMark", plain: "plain" }',
+    ],
+    ['side = "end";', 'mark = "";', 'plain = "none";'],
+  );
+  // Failed while the attribute stood alone: the framework gives the input an empty text for it, and
+  // the package drew nothing at the side it names, where a copy at rest stands at the default one.
+  assert.deepEqual(standIn(mainOnly([directive], ['TinyExtra']), 'TinyExtra').opens, [
+    '<div wdExtra="end" wdMark',
+  ]);
 });
 
 test('a selector with two tags has one opening for each', () => {

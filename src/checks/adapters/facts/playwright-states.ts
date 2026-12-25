@@ -17,14 +17,15 @@ import {
   type StateRead,
   type StateText,
 } from '../../domain/page/facts.ts';
+import type { Heard } from '../../ports/browser.ts';
 import { settle } from '../browser/settle.ts';
 import type { FactsWindow } from './playwright-facts-walk.ts';
 
 type Page = import('playwright-core').Page;
 
-/** What a person can point at or focus. */
+/** What a person can point at or focus. A blank page in a part only hears its size. */
 export const CONTROLS =
-  'a[href], button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="link"], [role="menuitem"], [role="option"], [role="switch"], [role="checkbox"], [role="radio"]';
+  'a[href], button, input, select, textarea, summary, [tabindex]:not(object[data="about:blank"]), [role="button"], [role="tab"], [role="link"], [role="menuitem"], [role="option"], [role="switch"], [role="checkbox"], [role="radio"]';
 const STYLE_ID = 'kitvas-states-style';
 
 type StatesStore = { controls: Element[]; style: HTMLStyleElement };
@@ -99,19 +100,25 @@ export const MOTION_OFF = [
 
 /**
  * Runs in the page: transitions and animations off (`motion`, MOTION_OFF), and the controls kept: in
- * the walk, not hidden, not disabled, with a box, in document order, at most `cap`. Gives how many.
+ * the walk, not hidden, not disabled, with a box, in document order, at most `cap`; then each such
+ * element `heard` names by its place in what `within` holds, by its own number. Gives the numbers a
+ * control stands under, in order: none between the last control and the first heard.
  */
 export function prepareStates({
   selector,
   cap,
   id,
   motion,
+  heard = [],
+  within = '',
 }: {
   selector: string;
   cap: number;
   id: string;
   motion: string;
-}): number {
+  heard?: Heard[] | undefined;
+  within?: string;
+}): number[] {
   const scope = window as unknown as StatesWindow;
   const tools = scope.__KITVAS_TOOLS__;
   if (tools === undefined) throw new Error('the states pass needs the facts walk');
@@ -119,16 +126,21 @@ export function prepareStates({
   style.id = id;
   style.textContent = motion;
   document.head.append(style);
-  const controls = Array.from(document.querySelectorAll(selector))
-    .filter((element) => {
-      if (tools.index(element) === -1 || tools.hidden(element)) return false;
-      if (element.matches(':disabled, [aria-disabled="true"]')) return false;
-      const rect = element.getBoundingClientRect();
-      return rect.width > 0 && rect.height > 0;
-    })
-    .slice(0, cap);
+  const usable = (element: Element): boolean => {
+    if (tools.index(element) === -1 || tools.hidden(element)) return false;
+    if (element.matches(':disabled, [aria-disabled="true"]')) return false;
+    const rect = element.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  };
+  const controls = Array.from(document.querySelectorAll(selector)).filter(usable).slice(0, cap);
+  for (const { control, on } of heard) {
+    const [tag = '', at = ''] = on.split(' ');
+    const alike = document.querySelectorAll(`:is(${within}):is(${tag}), :is(${within}) ${tag}`);
+    const element = alike[Number(at)];
+    if (element !== undefined && usable(element)) controls[control] = element;
+  }
   scope.__KITVAS_STATES__ = { controls, style };
-  return controls.length;
+  return Object.keys(controls).map(Number);
 }
 
 /** Runs in the page: the control at this place in the kept list, undefined when it is gone. */
@@ -347,13 +359,13 @@ async function readControl(page: Page, at: number, reads: StateRead[]): Promise<
 export async function statesPass(page: Page): Promise<StateRead[]> {
   const reads: StateRead[] = [];
   try {
-    const count = await page.evaluate(prepareStates, {
+    const controls = await page.evaluate(prepareStates, {
       selector: CONTROLS,
       cap: STATE_CONTROL_CAP,
       id: STYLE_ID,
       motion: MOTION_OFF,
     });
-    for (let at = 0; at < count; at += 1) {
+    for (const at of controls) {
       try {
         await readControl(page, at, reads);
       } catch {

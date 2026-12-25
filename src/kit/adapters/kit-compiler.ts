@@ -10,17 +10,29 @@ import {
   type Compiled,
   compilePackage,
   describeSource,
+  importedFile,
   type PackageSource,
   type Parsers,
+  readsVue,
+  readVueFolder,
+  sheetPackages,
+  vueModules,
+  vueStyles,
+  vueWords,
 } from '../../compile/index.ts';
 import {
   defaultDepRoots,
   isRecord,
   KitvasError,
   loadDep,
+  loadVueCompiler,
   packageDirFrom,
+  pathTargets,
+  readGlobalNames,
+  readProjectResolve,
 } from '../../shared/index.ts';
 import { dropFailed } from '../domain/compiled-entry.ts';
+import { majorVersion, packageOf } from '../domain/sources.ts';
 import type { KitCompiler } from '../ports/kit-compiler.ts';
 import type { ProjectSetup } from '../ports/project-files.ts';
 import { createProjectFiles } from './project-files.ts';
@@ -34,6 +46,9 @@ const PARSERS: Parsers = {
 
 /** A compiled view: `components/<Name>.tsx`. */
 const VIEW = /^components\/([^./]+)\.tsx$/;
+
+/** A `.vue` file that is no test and no story. */
+const OWN_VUE = /(?<!\.(?:spec|test|stories))\.vue$/;
 
 /** One installed package as text; nothing outside its folder is read. */
 function folderSource(dir: string, name: string, version: string): PackageSource {
@@ -176,6 +191,54 @@ export function createKitCompiler(): KitCompiler {
         throw new KitvasError('KIT_PACKAGE_MISSING', { name: source.package });
       const beside = neighbours.flatMap((name) => installed(project, files, name)?.source ?? []);
       return describeSource({ source: main.source, kind: 'npm', read, neighbours: beside });
+    },
+    vue(project, pkg) {
+      const files = createProjectFiles(project);
+      const source = installed(project, files, pkg)?.source;
+      if (source === undefined || !readsVue(source)) return undefined;
+      const { name, version } = source;
+      const others = sheetPackages(source).flatMap(
+        (name) => installed(project, files, name)?.source ?? [],
+      );
+      return {
+        source: { name, version },
+        modules: vueModules(source),
+        styles: vueStyles(source, others),
+        words: vueWords(source),
+      };
+    },
+    async vueFolder(project, folder, kitFolder) {
+      const files = createProjectFiles(project);
+      const paths = files
+        .walk(folder, { skip: ['node_modules', '.*'], cap: Infinity })
+        .filter((path) => OWN_VUE.test(path))
+        .map((path) => posix.join(folder, path));
+      if (paths.length === 0) return undefined;
+      const version = files.packageVersion('vue');
+      if (version === undefined) throw new KitvasError('KIT_PACKAGE_MISSING', { name: 'vue' });
+      // Code of another major does not run here: an agent writes that folder's kit.
+      if (majorVersion(version) !== 3) return undefined;
+      const compiler = await loadVueCompiler(project);
+      const { paths: patterns } = readProjectResolve(resolve(project), undefined);
+      return readVueFolder({
+        compiler,
+        project: resolve(project).split(sep).join('/'),
+        kitFolder,
+        paths,
+        read: (path) => {
+          const bytes = files.readBytes(path);
+          return bytes && new TextDecoder().decode(bytes);
+        },
+        aliased: (specifier) => pathTargets(patterns, specifier),
+        names: readGlobalNames(resolve(project)),
+      });
+    },
+    sheetFile(project, specifier) {
+      const name = packageOf(specifier);
+      const source = installed(project, createProjectFiles(project), name)?.source;
+      if (source === undefined) return specifier;
+      const file = importedFile(source, specifier);
+      return `node_modules/${file === undefined ? specifier : `${name}/${file}`}`;
     },
   };
 }

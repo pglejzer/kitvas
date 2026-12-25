@@ -283,6 +283,42 @@ test('the copy of a component that cannot start without a part holds one, given 
   assert.match(field.original ?? '', /^<wd-field\b[\s\S]*<input\b/);
 });
 
+/** An entry that stands on two tags, and a tally whose one slot asks for it on its second. */
+const ENTRY_BOX = component('EntryBox', {
+  selector: 'input[wdEntry], textarea[wdEntry]',
+  origin: { file: 'dist/widgets.mjs', kind: 'directive' },
+  host: { tags: ['input', 'textarea'] },
+  stand: {
+    from: ENTRY,
+    opens: ['<input wdEntry', '<textarea wdEntry'],
+    gives: {},
+    inside: null,
+  },
+});
+const TALLY = standing(
+  component('Tally', {
+    selector: 'wd-tally',
+    host: { tags: ['wd-tally'], classes: ['wd-tally'] },
+    slots: [{ name: 'area', select: 'textarea[wdEntry]' }],
+    template: [slot('area')],
+  }),
+  { requires: 'EntryBox' },
+);
+
+// Failed while the part stood on its first tag on both sides: no slot of the run's tally took the
+// input, so the package drew nothing in it, and the copy drew the input in the slot.
+test('a part given to a component whose slot asks for another of its tags stands on that tag, in the run and in the copy', () => {
+  const described = componentOf(describeIr(irOf([TALLY, ENTRY_BOX]), noValues), 'Tally');
+  const tally = described.examples.find((example) => example.title === 'At rest');
+  assert.ok(tally, 'Tally has an example at rest');
+  assert.equal(
+    tally.mount.markup,
+    '<wd-tally data-kv-scope="Tally"><textarea wdEntry></textarea></wd-tally>',
+  );
+  assert.equal(tally.code, '<Tally area={<><EntryBox tag="textarea"></EntryBox></>} />');
+  assert.match(tally.original ?? '', /<textarea\b/);
+});
+
 /** The example at rest of `name`, which the run held whole, among `parts`. */
 function heldWhole(parts: IrComponent[], name: string): CompiledExample {
   const html = `<div><div data-kv-scope="${name}"></div></div>`;
@@ -350,6 +386,38 @@ test('the copy of a part a definition draws, held whole, stands once for each it
   const node = '<TreeNode><TreeToggle>Tree toggle</TreeToggle></TreeNode>';
   assert.equal(toggle.code, `<Tree ${fed}>${node.repeat(3)}</Tree>`);
   assert.deepEqual(toggle.imports, ['TreeToggle', 'TreeNode', 'Tree']);
+});
+
+/** A head cell its selector takes by either of two inputs. */
+const HEAD_CELL = component('HeadCell', {
+  selector: 'th[wdChoices], th[wdPicked]',
+  origin: { file: 'dist/widgets.mjs', kind: 'directive' },
+  host: { tags: ['th'] },
+  props: [input('wdChoices', 'unknown'), input('wdPicked', 'boolean'), input('wdWide', 'boolean')],
+  stand: {
+    from: ENTRY,
+    opens: ['<th wdChoices'],
+    gives: {
+      wdChoices: [' [wdChoices]="', '"'],
+      wdPicked: [' [wdPicked]="', '"'],
+      wdWide: [' [wdWide]="', '"'],
+    },
+    inside: null,
+  },
+});
+
+// Failed while the opening kept the attribute of its first form beside the input of the other: the
+// run's class was given the empty text of an input the example never sets, and its copy was not.
+test('an example whose inputs answer another form of the selector leaves out the bare input of the first', () => {
+  const mounted = (values: Record<string, boolean>): string =>
+    mountOf(HEAD_CELL, { tag: null, values, text: '' }, ALL).markup;
+  assert.match(mounted({ wdPicked: true }), /<th \[wdPicked\]="true" data-kv-scope="HeadCell">/);
+  // At rest, and given an input no form asks for, it is the first form.
+  assert.match(mounted({}), /<th wdChoices data-kv-scope="HeadCell">/);
+  assert.match(
+    mounted({ wdWide: true }),
+    /<th wdChoices \[wdWide\]="true" data-kv-scope="HeadCell">/,
+  );
 });
 
 /** A period made of its two parts, each in the slot that asks for it; it takes no other content. */

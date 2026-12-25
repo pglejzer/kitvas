@@ -91,7 +91,8 @@ export const RequestKitSchema = z.union([
       z.strictObject({ name: z.string(), category: z.string(), description: z.string() }),
     ),
     icons: z.array(z.string()),
-    tokens: z.array(z.strictObject({ name: z.string(), value: z.string() })),
+    /** By group: the name with its value. */
+    tokens: z.record(z.string(), z.record(z.string(), z.string())),
   }),
   z.strictObject({ component: ComponentSchema }),
 ]);

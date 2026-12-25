@@ -121,15 +121,36 @@ test('a shadow is a list of layers, each with its colour, an optional inset and 
   }
 });
 
-test('a weight is an integer from 1 to 1000 in a name that holds weight', () => {
+test('a colour as the browser writes one it mixed: color() in srgb, alone and in a shadow', () => {
+  const mixed = { colorSpace: 'srgb', components: [0.1, 0.2, 0.3], alpha: 0.5 };
+  const text = 'color(srgb 0.1 0.2 0.3 / 0.5)';
+  assert.deepEqual(typedValue('--a-ink', text), { type: 'color', value: mixed });
+  const px = (value: number): unknown => ({ value, unit: 'px' });
+  assert.deepEqual(typedValue('--a-lift', `${text} 0px 1px 2px 0px`), {
+    type: 'shadow',
+    value: [{ color: mixed, offsetX: px(0), offsetY: px(1), blur: px(2), spread: px(0) }],
+  });
+  assert.equal(typedValue('--a-ink', 'color(display-p3 0.1 0.2 0.3)'), undefined);
+});
+
+test('a weight is an integer from 1 to 1000 in a name that holds weight or weights', () => {
   assert.deepEqual(typedValue('--a-body-weight', '500'), { type: 'fontWeight', value: 500 });
   assert.equal(typedValue('--a-opacity', '500'), undefined);
+  assert.equal(typedValue('--a-weights-bold', '700')?.type, 'fontWeight');
   assert.equal(typedValue('--a-body-weight', '1500'), undefined);
   assert.equal(typedValue('--a-body-weight', '0.5'), undefined);
   assert.equal(typedValue('--a-body-weight', 'bold'), undefined);
 });
 
-test('a font family is a list of names in a name that ends in font or family', () => {
+// Left out before: most themes write a line height as a plain number.
+test('a line height is a number up to 4 in a name that holds line-height or line-heights', () => {
+  assert.deepEqual(typedValue('--a-line-height-lg', '1.5'), { type: 'number', value: 1.5 });
+  assert.equal(typedValue('--a-line-heights-short', '1.375')?.type, 'number');
+  assert.equal(typedValue('--a-line-height', '24'), undefined);
+  assert.equal(typedValue('--a-opacity', '0.5'), undefined);
+});
+
+test('a font family is a list of names in a name that ends in font or holds family or fonts', () => {
   assert.deepEqual(typedValue('--a-body-font', 'Inter, "Helvetica Neue", sans-serif'), {
     type: 'fontFamily',
     value: ['Inter', 'Helvetica Neue', 'sans-serif'],
@@ -138,6 +159,11 @@ test('a font family is a list of names in a name that ends in font or family', (
     type: 'fontFamily',
     value: ['Roboto'],
   });
+  assert.deepEqual(typedValue('--a-font-family-headings', '-apple-system, Segoe UI,\n    serif'), {
+    type: 'fontFamily',
+    value: ['-apple-system', 'Segoe UI', 'serif'],
+  });
+  assert.equal(typedValue('--a-fonts-body', 'Inter, serif')?.type, 'fontFamily');
   assert.equal(typedValue('--a-body-style', 'Inter, sans-serif'), undefined);
   for (const text of ['500 1rem/1.5 Inter', 'var(--a-x), serif', 'Inter, calc(1)']) {
     assert.equal(typedValue('--a-body-font', text), undefined, text);

@@ -20,13 +20,7 @@ import { formsPass } from './playwright-forms.ts';
 import { graphicsPass } from './playwright-graphics.ts';
 import { pressPass } from './playwright-press.ts';
 import { revealPass } from './playwright-reveal.ts';
-import {
-  newProblems,
-  readSpacing,
-  SLACK,
-  type SpacingInput,
-  textBlocks,
-} from './playwright-spacing.ts';
+import { newProblems, readSpacing, SLACK, spacingInput } from './playwright-spacing.ts';
 import { statesPass } from './playwright-states.ts';
 import { viewsPass } from './playwright-views.ts';
 
@@ -133,7 +127,7 @@ export async function reflowPass(
 
 /** WCAG 1.4.12: what is cut off or overlaps with SPACING_OVERRIDE and was not before it. */
 export async function spacingPass(page: Page, facts: PageFacts): Promise<PageFacts['spacing']> {
-  const input: SpacingInput = { blocks: textBlocks(facts), slack: SLACK };
+  const input = spacingInput(facts);
   const before = await page.evaluate(readSpacing, input);
   await page.evaluate(addOverride, { id: OVERRIDE_ID, css: SPACING_OVERRIDE });
   try {

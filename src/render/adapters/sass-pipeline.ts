@@ -3,10 +3,12 @@
 // which the esbuild adapter's Sass plugin calls).
 
 import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadDep, pathTargets } from '../../shared/index.ts';
 import type { BuildError } from '../domain/report.ts';
-import type { CompileStyleText } from '../ports/project-styles.ts';
+import { NOT_OWN } from '../domain/style-blocks.ts';
+import type { CompileStyleText, StyleLookup } from '../ports/project-styles.ts';
 import type { StylePipeline } from '../ports/style-pipeline.ts';
 import { ownSheets } from './own-sheets.ts';
 import { realPath, relativeFile } from './real-path.ts';
@@ -18,12 +20,12 @@ type CompileResult = import('sass-embedded').CompileResult;
 /** The CSS of one file and the files Sass read for it. */
 export type ScssResult = { css: string; loaded: string[] };
 
-/** Where a load that is not beside its file is looked up. */
-export type ScssLookup = {
-  /** The project's import patterns (`ProjectResolve.paths`), tried first, as in its scripts. */
-  paths: Record<string, string[]>;
-  /** Then these folders: the project's `node_modules`, for `@use "pkg/..."`. */
-  loadPaths: string[];
+/**
+ * Where a load that is not beside its file is looked up: the project's import patterns
+ * (`ProjectResolve.paths`) first, as in its scripts, then the folders of `loadPaths`, its
+ * `node_modules`, for `@use "pkg/..."`.
+ */
+export type ScssLookup = StyleLookup & {
   /** A draft's `src/`: its sheets load files of this folder and nothing else (ADR 0175). */
   own?: string | undefined;
 };
@@ -35,7 +37,7 @@ export type ScssCompile = (file: string, lookup: ScssLookup) => Promise<ScssResu
 export type ScssFailure = Error & { file: string; line: number; column: number };
 
 /** Compiles a text as the file `file` (absolute): its relative loads start from that folder. */
-export type ScssTextCompile = CompileStyleText;
+export type ScssTextCompile = (...given: Parameters<CompileStyleText>) => Promise<ScssResult>;
 
 export type SassPipeline = StylePipeline & {
   compileFile: ScssCompile;
@@ -58,12 +60,15 @@ type SassFailure = {
   span?: { url?: URL; start?: { line: number; column: number } };
 };
 
-function toFailure(cause: unknown, file: string): ScssFailure {
+/** `before`: the lines put before the text of `file`; an error in them has no line in the file. */
+function toFailure(cause: unknown, file: string, before = ''): ScssFailure {
   const failure = cause as SassFailure;
   const url = failure.span?.url;
+  const at = url?.protocol === 'file:' ? fileURLToPath(url) : file;
+  const added = resolve(at) === resolve(file) ? before.split('\n').length - 1 : 0;
   return Object.assign(new Error(failure.sassMessage ?? failure.message ?? String(cause)), {
-    file: url?.protocol === 'file:' ? fileURLToPath(url) : file,
-    line: (failure.span?.start?.line ?? -1) + 1,
+    file: at,
+    line: Math.max((failure.span?.start?.line ?? -1) + 1 - added, 0),
     column: (failure.span?.start?.column ?? -1) + 1,
   });
 }
@@ -117,11 +122,40 @@ async function compileSheet(
   });
 }
 
+/** The lines the project's build puts before the sheet `file`; none before one not its own. */
+const linesBefore = (file: string, { before }: StyleLookup): string =>
+  before && !NOT_OWN.test(file) ? `${before}\n` : '';
+
+/** What Sass gave, with the files it read. */
+const resultOf = ({ css, loadedUrls }: CompileResult): ScssResult => ({
+  css,
+  loaded: loadedUrls.filter((url) => url.protocol === 'file:').map((url) => fileURLToPath(url)),
+});
+
 export function createSassPipeline({ roots }: { roots: string[] }): SassPipeline {
   let started: Promise<Compiler> | undefined;
   const compiler = (): Promise<Compiler> => {
     started ??= loadDep<Sass>('sass-embedded', roots).then((sass) => sass.initAsyncCompiler());
     return started;
+  };
+
+  const compileText: ScssTextCompile = async (text, file, syntax, lookup) => {
+    const sass = await compiler();
+    const before = syntax === 'css' ? '' : linesBefore(file, lookup);
+    try {
+      const result = await withTimeout(
+        sass.compileStringAsync(before + text, {
+          style: 'expanded',
+          syntax,
+          url: pathToFileURL(file),
+          importers: pathImporters(lookup.paths),
+          loadPaths: lookup.loadPaths,
+        }),
+      );
+      return resultOf(result);
+    } catch (cause) {
+      throw toFailure(cause, file, before);
+    }
   };
 
   return {
@@ -142,35 +176,18 @@ export function createSassPipeline({ roots }: { roots: string[] }): SassPipeline
     },
 
     async compileFile(file, lookup) {
+      if (linesBefore(file, lookup) !== '') {
+        return compileText(await readFile(file, 'utf8'), file, 'scss', lookup);
+      }
       const sass = await compiler();
       try {
-        const result = await withTimeout(compileSheet(sass, file, lookup));
-        const loaded = result.loadedUrls
-          .filter((url) => url.protocol === 'file:')
-          .map((url) => fileURLToPath(url));
-        return { css: result.css, loaded };
+        return resultOf(await withTimeout(compileSheet(sass, file, lookup)));
       } catch (cause) {
         throw toFailure(cause, file);
       }
     },
 
-    async compileText(text, file, syntax, { paths, loadPaths }) {
-      const sass = await compiler();
-      try {
-        const result = await withTimeout(
-          sass.compileStringAsync(text, {
-            style: 'expanded',
-            syntax,
-            url: pathToFileURL(file),
-            importers: pathImporters(paths),
-            loadPaths,
-          }),
-        );
-        return { css: result.css };
-      } catch (cause) {
-        throw toFailure(cause, file);
-      }
-    },
+    compileText,
 
     async dispose() {
       if (started) await (await started).dispose();

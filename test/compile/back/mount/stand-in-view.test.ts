@@ -2,12 +2,13 @@
 // mounted alone, with the first example of the first such component beside, no root marked there,
 // for a run in which it draws nothing alone, with the services an application gives that component.
 // Held whole there by the run, its copy is that
-// component's example, as that component's copy draws it; drawn alone, its copy stays alone. A part
+// component's example, as that component's copy draws it; drawn alone, its copy stays alone. A later
+// example stands there too when the template binds what it sets from inputs of that component. A part
 // that stands in another, may be held by one, or that another's code draws keeps its own stand.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { IrComponent, IrNode } from '../../../../src/compile/domain/ir.ts';
+import type { IrComponent, IrExpr, IrNode } from '../../../../src/compile/domain/ir.ts';
 import { type Drawn, describeIr } from '../../../../src/compile/index.ts';
 import {
   CHILDREN,
@@ -17,8 +18,12 @@ import {
   ENTRY,
   input,
   irOf,
+  literal,
+  member,
   noValues,
+  open,
   prop,
+  property,
   slot,
 } from '../../fixtures/ir.ts';
 
@@ -29,7 +34,7 @@ const SLATS = component('Slats', {
 });
 
 /** The node that draws the slats in a view. */
-const SLATS_DRAWN: IrNode = {
+const SLATS_DRAWN: Extract<IrNode, { kind: 'component' }> = {
   kind: 'component',
   name: 'Slats',
   tag: 'div',
@@ -90,7 +95,94 @@ test('a part another component draws is mounted alone, with the first such compo
   });
 });
 
-test('only its first example has that stand, and the component that draws it has none', () => {
+test('drawn by a component a service draws, it is held with that service', () => {
+  const service = { name: 'Shades', from: ENTRY, method: 'show', gives: 'text' as const };
+  const served = {
+    ...BLIND,
+    props: [input('open', 'boolean', 'false')],
+    stand: { ...BLIND.stand, service },
+  };
+  const [atRest] = examplesOf('Slats', undefined, [SLATS, served, SHUTTER]);
+  // Failed while the stand kept only the text the service is given: the run mounted that text, and
+  // the blind that draws the slats stood nowhere.
+  assert.deepEqual(atRest?.mount.held?.service, service);
+});
+
+test('drawn by a component a service draws from an object, it is held with a text in each member of it the part shows', () => {
+  const service = {
+    name: 'Shades',
+    from: ENTRY,
+    method: 'show',
+    gives: 'content' as const,
+    member: 'body',
+    set: { kind: 'blind' },
+    texts: ['title', 'foot', 'mark'],
+  };
+  const served = {
+    ...BLIND,
+    props: [input('open', 'boolean', 'false')],
+    stand: { ...BLIND.stand, service },
+  };
+  const title: IrExpr = { kind: 'member', object: open('options'), name: 'title' };
+  const mark: IrExpr = { kind: 'member', object: open('options'), name: 'mark' };
+  const slats = {
+    ...SLATS,
+    // The title is shown as it is; the mark only names a class.
+    host: { ...SLATS.host, bound: [classOn('wd-slats--marked', mark)] },
+    template: [{ kind: 'value' as const, expr: title }],
+    open: [member('options', 'text', true)],
+  };
+  const [atRest] = examplesOf('Slats', undefined, [slats, served]);
+  // Failed while the object held no title: the service drew the blind without its slats.
+  assert.deepEqual(atRest?.mount.held?.service, {
+    ...service,
+    set: { kind: 'blind', title: 'Slats' },
+  });
+});
+
+test('drawn by a cell, it is held with the table a page needs around that cell', () => {
+  const cell = component('HeadCell', {
+    selector: 'th[wdHeadCell]',
+    host: { tags: ['th'], classes: ['wd-head-cell'] },
+    template: [SLATS_DRAWN],
+  });
+  const [atRest] = examplesOf('Slats', undefined, [SLATS, cell]);
+  // Failed while the stand said nothing of it: the original was the cell alone, and a page that
+  // reads a cell in no table keeps only what it holds.
+  assert.deepEqual(atRest?.mount.held?.frame, ['<table><tbody><tr>', '</tr></tbody></table>']);
+});
+
+/** A blind that binds the slats' `dense` from `value`, with an input `tight` of its own. */
+const binding = (value: IrExpr): IrComponent =>
+  component('Blind', {
+    selector: 'wd-blind',
+    host: { tags: ['wd-blind'], classes: ['wd-blind'] },
+    props: [input('tight', 'boolean', 'false')],
+    slots: CHILDREN,
+    template: [slot(), { ...SLATS_DRAWN, bound: [property('dense', value)] }],
+  });
+
+test('a later example is held there too, the component given what the example sets by the input its template passes on', () => {
+  const passing = [SLATS, binding(prop('tight'))];
+  const dense = examplesOf('Slats', undefined, passing)[1];
+  assert.equal(dense?.title, 'dense');
+  // Failed while only the first example had that stand: the dense slats drew nothing alone, and the
+  // run had nowhere else to stand them.
+  assert.equal(dense?.mount.held?.markup, '<wd-blind [tight]="true">Blind</wd-blind>');
+  const whole = (name: string, index: number): Drawn | undefined =>
+    name === 'Slats' && index === 1 ? { html: IN_BLIND, values: {}, whole: true } : undefined;
+  const held = examplesOf('Slats', whole, passing)[1];
+  assert.equal(held?.code, '<Blind tight>Blind</Blind>');
+  assert.deepEqual(held?.imports, ['Blind']);
+});
+
+test('one whose value the template binds from no input of that component keeps its own stand only', () => {
+  const [atRest, dense] = examplesOf('Slats', undefined, [SLATS, binding(literal(false))]);
+  assert.notEqual(atRest?.mount.held, undefined);
+  assert.equal(dense?.mount.held, undefined);
+});
+
+test('one whose value the template does not bind has no such stand, nor has the component that draws it', () => {
   const [, dense] = examplesOf('Slats');
   assert.equal(dense?.title, 'dense');
   assert.equal(dense?.mount.held, undefined);
@@ -103,6 +195,15 @@ test('held whole there by the run, its copy is the example of the component that
   const [atRest] = examplesOf('Slats', drawnBy(true));
   assert.equal(atRest?.code, '<Blind>Blind</Blind>');
   assert.deepEqual(atRest?.imports, ['Blind']);
+});
+
+// Failed while the component's code stood alone: its original held it in the parts it stands in.
+test('held whole in a component that stands in another part, its copy stands in that part too', () => {
+  const standing = { ...BLIND, stand: { ...BLIND.stand, inside: 'Shutter' } };
+  const shutter = { ...SHUTTER, slots: CHILDREN, template: [slot()] };
+  const [atRest] = examplesOf('Slats', drawnBy(true), [SLATS, standing, shutter]);
+  assert.equal(atRest?.code, '<Shutter><Blind>Blind</Blind></Shutter>');
+  assert.deepEqual(atRest?.imports, ['Blind', 'Shutter']);
 });
 
 test('drawn alone by the run, its copy stays alone', () => {

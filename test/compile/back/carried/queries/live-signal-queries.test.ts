@@ -1,7 +1,8 @@
 // A query a class declares as a signal (the framework's query functions) is read by calling it: the
 // class runtime gives such a query what it finds as a signal of it, a view query and a content query
-// alike, the first one and a list, in a real page. Needs Chrome, Edge or Chromium; skips when none
-// starts. The packages, the classes and their names are invented.
+// alike, the first one and a list, in a real page; a first one of a copy given nothing finds
+// nothing. Needs Chrome, Edge or Chromium; skips when none starts. The packages, the classes and
+// their names are invented.
 
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -188,6 +189,121 @@ test('a list content query declared as a signal is read by calling it: the class
   assert.match(shelf, /<wd-shelf[^>]* data-faces="one,two"/, shelf);
 });
 
+/** A post that looks bare while the content it is given holds no face. */
+const POST = declaration(
+  'class TinyPost',
+  'Component',
+  [
+    ...drawn(
+      'wd-post',
+      '<div class="wd-post-in" [class]="_looks()"><ng-content select="wd-face"></ng-content></div>',
+    ),
+    'queries: [{ propertyName: "_face", first: true, predicate: TinyFace, descendants: true, isSignal: true }]',
+  ],
+  [
+    '_face = contentChild(TinyFace);',
+    '_looks() {',
+    '  const bare = this._face() === undefined;',
+    "  return { 'wd-post-bare': bare, 'wd-post-held': !bare };",
+    '}',
+  ],
+);
+
+test('a first content query declared as a signal finds nothing in a copy given nothing, and the part in one given it', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const lines = ["import { contentChild } from '@tiny/core';", FACE, POST];
+  const exported = ['TinyFace', 'TinyPost'];
+  const bare = await drawnOf(page, lines, exported, 'TinyPost', '<TinyPost />');
+  // Failed while the query stayed unfound in a copy given nothing: what the class answers from it
+  // was lost for good. And failed while a class bound to an object of names gave none.
+  assert.match(bare, /<div class="wd-post-in wd-post-bare"/, bare);
+  const held = await drawnOf(
+    page,
+    [
+      ...lines,
+      declaration(
+        'class TinyFence',
+        'Component',
+        drawn(
+          'wd-fence',
+          '<div class="wd-fence-row" [attr.data-at]="_at()"><wd-post><wd-face label="one"></wd-face></wd-post></div>',
+        ),
+        AT,
+      ),
+    ],
+    [...exported, 'TinyFence'],
+    'TinyFence',
+    '<TinyFence />',
+  );
+  assert.match(held, /<div class="wd-post-in wd-post-held"/, held);
+});
+
+/** A query of the box below, a first one read as a signal. */
+const asked = (member: string, type: string, more = ''): string =>
+  `{ propertyName: "${member}", first: true, predicate: ${type}, descendants: true, isSignal: true${more} }`;
+
+// Failed while a part that stood off the page, for no slot drew it yet, was not found, and a query
+// that found none stayed lost beside one that found its part: the box drew its bare form. And failed
+// while a query that reads the element held the directive itself, or the element its slot left.
+test('a box that draws its slots by what its signal queries find is drawn round the parts it is given, and holds the element that stands on the page', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const form = await drawnOf(
+    page,
+    [
+      "import { contentChild } from '@tiny/core';",
+      declaration('class TinyLead', 'Directive', ['selector: "[wdLead]"']),
+      declaration('class TinyTail', 'Directive', ['selector: "[wdTail]"']),
+      declaration('class TinyEntry', 'Directive', ['selector: "[wdEntry]"']),
+      declaration(
+        'class TinyBox',
+        'Component',
+        [
+          ...drawn(
+            'wd-box',
+            '@if (_ends()) {<span class="wd-box-in" [attr.data-entry]="_held()"><ng-content select="[wdLead]"></ng-content><ng-content select="[wdEntry]"></ng-content></span>} @else {<ng-content select="[wdEntry]"></ng-content>}',
+          ),
+          `queries: [${[
+            asked('_lead', 'TinyLead'),
+            asked('_tail', 'TinyTail'),
+            asked('_field', 'TinyEntry', ', read: ElementRef'),
+          ].join(', ')}]`,
+        ],
+        [
+          '_lead = contentChild(TinyLead);',
+          '_tail = contentChild(TinyTail);',
+          '_field = contentChild(TinyEntry, { read: ElementRef });',
+          '_ends() {',
+          '  const tail = this._tail();',
+          '  return !!tail || !!this._lead();',
+          '}',
+          '_held() {',
+          '  const field = this._field();',
+          '  return String(field.nativeElement.isConnected);',
+          '}',
+        ],
+      ),
+      declaration(
+        'class TinyForm',
+        'Component',
+        drawn(
+          'wd-form',
+          '<div class="wd-form-row" [attr.data-at]="_at()"><wd-box><i wdLead></i><input wdEntry /></wd-box></div>',
+        ),
+        AT,
+      ),
+    ],
+    ['TinyLead', 'TinyTail', 'TinyEntry', 'TinyBox', 'TinyForm'],
+    'TinyForm',
+    '<TinyForm />',
+  );
+  const box =
+    /<span class="wd-box-in"[^>]* data-entry="true"[^>]*><i[^>]*><\/i><input[^>]*><\/span>/;
+  assert.match(form, box, form);
+  assert.equal(form.match(/<input/g)?.length, 1, form);
+});
+
 // Failed while a signal list query was a reader no effect noted, filled in place: the effect ran
 // once, before the parts it is given started, saw none, and never ran again (as panes that size
 // themselves from the parts they are given stayed unsized).
@@ -234,6 +350,55 @@ test('an effect that reads a list content query declared as a signal runs again 
     '<TinyStand />',
   );
   assert.match(rack, /<wd-rack[^>]* data-faces="3"/, rack);
+});
+
+// Failed while a required query was not carried, and while a query for one part was filled with
+// another signal than the one the effect had read: the effect saw no part, and never ran again.
+test('an effect that reads a required content query for one part runs again once that part starts', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const dial = await drawnOf(
+    page,
+    [
+      "import { contentChild } from '@tiny/core';",
+      FACE,
+      declaration(
+        'class TinyKnob',
+        'Component',
+        [
+          ...drawn(
+            'wd-knob',
+            '<div class="wd-knob-in" [attr.data-at]="_at()"><ng-content></ng-content></div>',
+          ),
+          `queries: [${asked('_face', 'TinyFace')}]`,
+        ],
+        [
+          '_host = inject(ElementRef).nativeElement;',
+          '_face = contentChild.required(TinyFace);',
+          'constructor() {',
+          '  effect(() => {',
+          '    const face = this._face();',
+          "    if (face) this._host.setAttribute('data-face', face.label);",
+          '  });',
+          '}',
+          ...AT,
+        ],
+      ),
+      declaration(
+        'class TinyDial',
+        'Component',
+        drawn(
+          'wd-dial',
+          '<div class="wd-dial-row" [attr.data-at]="_at()"><wd-knob><wd-face label="one"></wd-face></wd-knob></div>',
+        ),
+        AT,
+      ),
+    ],
+    ['TinyFace', 'TinyKnob', 'TinyDial'],
+    'TinyDial',
+    '<TinyDial />',
+  );
+  assert.match(dial, /<wd-knob[^>]* data-face="one"/, dial);
 });
 
 // Failed while a signal list view query was filled in place with no change an effect could see:

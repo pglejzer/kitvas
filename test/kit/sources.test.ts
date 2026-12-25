@@ -10,6 +10,7 @@ import {
   moduleKind,
   packageOf,
   parseSourceFlag,
+  runsItsSource,
   sourceIssues,
 } from '../../src/kit/domain/sources.ts';
 import { tinyKitJson } from '../helpers/kit/kits.ts';
@@ -396,6 +397,22 @@ test("an original's path", () => {
   const raw = codeKitJson();
   at(at(componentsOf(raw), 0).examples, 0).original = 'originals/../x.html';
   assert.throws(() => kitOf(raw));
+});
+
+test('a kit runs its source when its components are the source itself', () => {
+  const code = webKitJson() as Json & {
+    runtime: { packages: { name: string; version: string }[] };
+  };
+  code.source = { type: 'code', package: '@acme/ui', styles: [], urls: [] };
+  assert.equal(runsItsSource(kitOf(npmKitJson())), true);
+  assert.equal(runsItsSource(kitOf(repoKitJson())), true);
+  assert.equal(runsItsSource(kitOf(code)), false, 'its components are written from the package');
+  code.runtime.packages.push({ name: '@acme/ui', version: '1.0.0' });
+  assert.equal(runsItsSource(kitOf(code)), true);
+  assert.equal(runsItsSource(kitOf(webKitJson())), false);
+  assert.equal(runsItsSource(kitOf(codeKitJson())), false, 'an agent writes its components');
+  const runs = { ...codeKitJson(), source: { type: 'code', path: 'src/app/ui', runs: 'vue' } };
+  assert.equal(runsItsSource(kitOf(runs)), true);
 });
 
 test('code:<folder> is a source flag', () => {

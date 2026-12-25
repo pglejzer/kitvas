@@ -42,7 +42,7 @@ export function apiDeps(overrides: Partial<ApiDeps> = {}): ApiDeps {
       onError: () => undefined,
     }),
     kits: builtinKits(),
-    version: '1.8.0',
+    version: '1.9.0',
     startedAt: NOW.toISOString(),
     port: 5000,
     framePort: 5001,

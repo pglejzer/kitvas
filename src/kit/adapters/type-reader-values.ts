@@ -8,20 +8,18 @@ import { eachUnder, type JsNode } from './js-props.ts';
 import type { TsSignature, TsSymbol, TsType } from './type-reader-api.ts';
 import {
   branches,
-  isOptionalParam,
   kindOf,
   namedKey,
   propFacts,
   type Reading,
-  requiredParams,
-  signaturesOf,
   typed,
   typeFacts,
 } from './type-reader-props.ts';
+import { isOptionalParam, requiredParams, signaturesOf } from './type-reader-signatures.ts';
 
 export type ValueFacts = Pick<
   TypeFacts,
-  'members' | 'item' | 'constructs' | 'global' | 'takesStyle' | 'handed' | 'result'
+  'members' | 'item' | 'tuple' | 'constructs' | 'global' | 'takesStyle' | 'handed' | 'result'
 >;
 
 /** How many objects deep members and items are read: deeper an example writes `[]` and `{}`. */
@@ -33,7 +31,7 @@ const INITIAL = /^default[A-Z]/;
 const isUnder = (path: string, start: string): boolean => path.toLowerCase().startsWith(start);
 
 /** A named declaration of the type sits under `path`; an anonymous or mapped type has none. */
-function declaredUnder(part: TsType, path: string): boolean {
+export function declaredUnder(part: TsType, path: string): boolean {
   const symbol = part.getSymbol();
   return (
     symbol !== undefined &&
@@ -42,7 +40,7 @@ function declaredUnder(part: TsType, path: string): boolean {
   );
 }
 
-const ofPage = (reading: Reading, part: TsType): boolean =>
+export const ofPage = (reading: Reading, part: TsType): boolean =>
   declaredUnder(part, `${reading.libDir}lib.dom`);
 
 /** A branch TypeScript's DOM lib declares that the page's body is assignable to, or one tag's element. */
@@ -135,10 +133,24 @@ function itemOf(
   return undefined;
 }
 
+/** What each place of a tuple holds, one level down; undefined beside another branch. */
+function tupleOf(
+  reading: Reading,
+  parts: readonly TsType[],
+  level: number,
+): TypeFacts[] | undefined {
+  const { checker } = reading;
+  const [part] = parts;
+  if (part === undefined || parts.length > 1 || !checker.isTupleType(part)) return undefined;
+  return checker
+    .getTypeArguments(part)
+    .map((held) => withValues(reading, typeFacts(reading, held), held, level + 1));
+}
+
 /**
  * An optional member an example may write: a flag of an initial state, an array, a plain string, a
- * union of string literals or of string and number, or a function that returns a node or an element,
- * the last four never one of React's attributes.
+ * union that holds a string or holds only string literals and numbers, or a function that returns a
+ * node or an element, all but the flag never one of React's attributes.
  */
 function isWritable(reading: Reading, member: TsSymbol, raw: TsType): boolean {
   const { checker, ts } = reading;
@@ -151,9 +163,14 @@ function isWritable(reading: Reading, member: TsSymbol, raw: TsType): boolean {
     (part.flags & (StringLiteral | EnumLiteral)) === StringLiteral;
   // A function that returns a node or an element is a render prop, which code calls.
   if (draws(typeFacts(reading, raw))) return true;
-  const isText = (part: TsType): boolean =>
-    (part.flags & (ts.TypeFlags.String | ts.TypeFlags.Number)) !== 0;
-  if (type.isUnionType()) return branches(type).every((part) => isLiteral(part) || isText(part));
+  const is = (part: TsType, flag: number): boolean => (part.flags & flag) !== 0;
+  if (type.isUnionType()) {
+    const parts = branches(type);
+    return (
+      parts.some((part) => is(part, ts.TypeFlags.String)) ||
+      parts.every((part) => isLiteral(part) || is(part, ts.TypeFlags.Number))
+    );
+  }
   return type.id === reading.string.id || checker.isArrayType(type);
 }
 
@@ -186,7 +203,7 @@ function membersOf(reading: Reading, objects: TsType[], level: number): PropFact
 }
 
 /** The first call signature of the first callable branch. */
-function callOf({ checker, ts }: Reading, type: TsType): TsSignature | undefined {
+export function callOf({ checker, ts }: Reading, type: TsType): TsSignature | undefined {
   for (const part of branches(type)) {
     const [signature] = checker.getSignaturesOfType(part, ts.SignatureKind.Call);
     if (signature !== undefined) return signature;
@@ -227,12 +244,14 @@ function valuesOf(reading: Reading, facts: TypeFacts, raw: TsType, level: number
   const constructs =
     global === undefined && level <= LEVELS ? constructsOf(reading, objects, level) : undefined;
   const item = level < LEVELS ? itemOf(reading, parts, objects, level) : undefined;
+  const tuple = level < LEVELS ? tupleOf(reading, parts, level) : undefined;
   const members =
     global === undefined && level < LEVELS ? membersOf(reading, objects, level) : undefined;
   const result = givesObject(facts) ? resultOf(reading, type, level) : undefined;
   return {
     ...(members === undefined ? {} : { members }),
     ...(item === undefined ? {} : { item }),
+    ...(tuple === undefined ? {} : { tuple }),
     ...(constructs === undefined ? {} : { constructs }),
     ...(global === undefined ? {} : { global }),
     ...(objects.some((part) => takesStyle(reading, part)) ? { takesStyle: true } : {}),
@@ -327,13 +346,17 @@ type Call = Pick<Push, 'path' | 'argument'>;
 /** React's names for a component and a hook: an example calls neither. */
 const REACT_NAME = /^(?:use)?[A-Z]/;
 
-/** What a function that adds an item is given; undefined for any other value. */
+/**
+ * What a function that adds an item is given; undefined for any other value, one that draws what it
+ * is given (a component, a render function) among them.
+ */
 function argumentOf(reading: Reading, name: string, type: TsType): Push['argument'] | undefined {
   const { checker, ts } = reading;
   if (REACT_NAME.test(name)) return undefined;
   const [signature] = checker.getSignaturesOfType(type, ts.SignatureKind.Call);
   const required = signature?.getParameters().filter((param) => !isOptionalParam(param));
   if (signature === undefined || required?.length !== 1) return undefined;
+  if (draws(typeFacts(reading, type))) return undefined;
   const raw = checker.getParameterType(signature, 0);
   const facts = raw === undefined ? undefined : typeFacts(reading, raw);
   if (raw === undefined || facts === undefined || facts.unknown) return undefined;

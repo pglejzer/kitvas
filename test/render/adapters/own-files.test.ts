@@ -14,7 +14,7 @@ import { tempProject, writeFile } from '../helpers/temp-project.ts';
 
 const roots = [PLUGIN_ROOT];
 const styles = createSassPipeline({ roots });
-const bundler = createEsbuildBundler({ roots, jsxRuntime: JSX_RUNTIME, scss: styles.compileFile });
+const bundler = createEsbuildBundler({ roots, jsxRuntime: JSX_RUNTIME, sass: styles });
 after(async () => {
   await bundler.dispose();
   await styles.dispose();

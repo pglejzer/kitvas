@@ -208,7 +208,7 @@ test('request kit prints the kit in short, or one component', async () => {
   const kit = {
     components: [{ name: 'Button', category: 'action', description: 'Starts an action.' }],
     icons: [],
-    tokens: [{ name: '--kit-space-4', value: '4px' }],
+    tokens: { space: { '--kit-space-4': '4px' } },
   };
   const component = {
     name: 'Button',

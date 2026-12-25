@@ -98,7 +98,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0089](0089-no-forbidden-name-guard.md) | No guard searches the repo for forbidden names | 2026-11-27 | accepted |
 | [0090](0090-one-built-in-kit.md) | One built-in kit, made from the studio's look | 2026-11-27 | accepted, changed in part by ADR 0167 |
 | [0091](0091-kit-product-icons.md) | The built-in kit has product icons of its own | 2026-11-27 | accepted |
-| [0092](0092-one-record-of-how-a-project-finds-its-files.md) | One record of how a project finds its files and types | 2026-11-27 | accepted |
+| [0092](0092-one-record-of-how-a-project-finds-its-files.md) | One record of how a project finds its files and types | 2026-11-27 | accepted, changed in part by ADR 0183 |
 | [0093](0093-a-kit-from-code-in-any-technology.md) | A kit from a project's code in any technology, compared with its drawn original | 2026-11-27 | accepted, changed in part by ADR 0119 |
 | [0094](0094-tailwind-3-from-the-project.md) | Tailwind 3 from the project | 2026-11-27 | accepted |
 | [0095](0095-public-env-from-the-project.md) | Public environment variables from the project | 2026-11-28 | accepted |
@@ -106,7 +106,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0097](0097-handoff-into-a-new-project.md) | A hand-off into a new project: the stack's own generator, found at run time | 2026-11-28 | accepted, changed in part by ADR 0152 |
 | [0098](0098-the-board-around-the-page.md) | The board around the page: each thing a frame of its own | 2026-11-28 | accepted, changed in part by ADR 0104 |
 | [0099](0099-moving-around-and-arranging-the-board.md) | Moving around and arranging the board | 2026-11-28 | accepted |
-| [0102](0102-a-draft-builds-into-a-vendor-part-and-its-own-part.md) | A draft builds into a vendor part and its own part | 2026-11-28 | accepted, changed in part by ADR 0103 |
+| [0102](0102-a-draft-builds-into-a-vendor-part-and-its-own-part.md) | A draft builds into a vendor part and its own part | 2026-11-28 | accepted, changed in part by ADR 0186 |
 | [0103](0103-fast-refresh-of-a-draft-s-own-code-in-the-frame.md) | Fast Refresh of a draft's own code in the frame | 2026-11-29 | accepted |
 | [0104](0104-a-file-s-roots-are-what-its-component-returns.md) | A file's roots are what its component returns | 2026-11-29 | accepted |
 | [0105](0105-the-studio-at-phone-width.md) | The studio at phone width | 2026-11-29 | accepted |
@@ -116,7 +116,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0109](0109-a-check-uses-forms-and-follows-links.md) | A check uses forms and follows the links a page handles | 2026-12-01 | accepted |
 | [0110](0110-kitvas-learns-from-its-own-fixes.md) | kitvas learns from its own fixes | 2026-12-01 | accepted |
 | [0111](0111-a-kit-holds-its-systems-helpers-and-style-props.md) | A kit holds its system's helpers and style props | 2026-12-01 | accepted |
-| [0112](0112-a-code-kit-compiled-from-its-source.md) | A `code` kit compiled from its source | 2026-12-02 | accepted, changed in part by ADR 0124 |
+| [0112](0112-a-code-kit-compiled-from-its-source.md) | A `code` kit compiled from its source | 2026-12-02 | accepted, changed in part by ADR 0180 |
 | [0113](0113-a-draft-frames-its-prototype-origins-files.md) | A draft frames its prototype origin's files, and the key guards who frames | 2026-12-02 | accepted |
 | [0114](0114-a-themes-attributes-go-on-the-root-and-the-body.md) | A theme's attributes go on the root and the body | 2026-12-02 | accepted |
 | [0115](0115-a-compiled-part-stands-on-the-sheets-that-style-it.md) | A compiled part stands on the sheets that style it | 2026-12-02 | accepted, changed in part by ADR 0118 |
@@ -130,10 +130,10 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0123](0123-a-copy-draws-what-the-package-s-code-changes-once-drawn.md) | A copy draws what the package's code changes once drawn: a moved element, and a mark on a part's inner element inside its parent | 2026-12-03 | accepted |
 | [0124](0124-a-compiled-copy-carries-its-package-s-own-class-code.md) | A compiled copy carries its package's own class code | 2026-12-03 | accepted, changed in part by ADR 0141 |
 | [0125](0125-carried-copies-find-their-parent-their-parts-and-their-element.md) | Carried copies find their parent, their parts and their element as the framework links them | 2026-12-03 | accepted, changed in part by ADR 0133 |
-| [0126](0126-a-compiled-kits-base-comes-from-the-packages-theme-sheet.md) | A compiled kit's base comes from the package's theme sheet | 2026-12-04 | accepted, changed in part by ADR 0142 |
+| [0126](0126-a-compiled-kits-base-comes-from-the-packages-theme-sheet.md) | A compiled kit's base comes from the package's theme sheet | 2026-12-04 | accepted, changed in part by ADR 0181 |
 | [0127](0127-kit-verify-measures-whether-a-component-takes-a-class.md) | `kit verify` measures whether a component takes a class | 2026-12-04 | accepted |
 | [0128](0128-a-tables-rows-are-compiled-from-its-definitions.md) | A table's rows are compiled from its definitions | 2026-12-04 | accepted |
-| [0129](0129-the-package-run-keeps-the-states-its-code-sets.md) | The package run keeps the states its code sets, and the judge reads an original in them | 2026-12-04 | accepted, changed in part by ADR 0140 |
+| [0129](0129-the-package-run-keeps-the-states-its-code-sets.md) | The package run keeps the states its code sets, and the judge reads an original in them | 2026-12-04 | accepted, changed in part by ADR 0185 |
 | [0130](0130-a-carried-class-is-made-on-the-element-its-copy-draws.md) | A carried class is made on the element its copy draws | 2026-12-04 | accepted |
 | [0131](0131-a-content-query-asks-for-a-class-as-the-framework-matches-it.md) | A content query asks for a class as the framework matches it | 2026-12-04 | accepted |
 | [0132](0132-an-examples-copy-stands-as-the-run-stood-it.md) | An example's copy stands as the run stood it | 2026-12-05 | accepted |
@@ -146,7 +146,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0139](0139-one-compiler-for-each-framework-never-one-for-each-library.md) | One compiler for each framework, never one for each library | 2026-12-06 | accepted |
 | [0140](0140-the-runs-walk-has-time-for-each-example-in-each-window.md) | The run's walk has time for each example in each window | 2026-12-07 | accepted |
 | [0141](0141-an-events-handler-is-carried-though-it-reads-a-field-nothing-fills.md) | An event's handler is carried though it reads a field nothing fills | 2026-12-07 | accepted |
-| [0142](0142-a-compiled-kits-page-takes-the-systems-fonts-when-the-theme-names-none.md) | A compiled kit's page takes the system's fonts when the theme names none | 2026-12-07 | accepted |
+| [0142](0142-a-compiled-kits-page-takes-the-systems-fonts-when-the-theme-names-none.md) | A compiled kit's page takes the system's fonts when the theme names none | 2026-12-07 | accepted, changed in part by ADR 0181 |
 | [0143](0143-the-clis-entry-is-in-scripts-not-bin.md) | The CLI's entry is in scripts/, not bin/ | 2026-12-07 | accepted |
 | [0144](0144-init-chooses-no-kit.md) | init chooses no kit | 2026-12-07 | accepted |
 | [0145](0145-a-list-row-part-leaves-as-a-detached-copy.md) | A part of a list row leaves as a detached copy, and its row comes from the page | 2026-12-08 | accepted |
@@ -164,7 +164,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0157](0157-a-react-kits-examples-are-tried-in-a-browser-by-kit-compile.md) | A React kit's examples are tried in a browser by `kit compile` | 2026-12-19 | accepted, changed in part by ADR 0159 |
 | [0158](0158-a-browser-kitvas-launches-gets-its-pages-from-a-local-server.md) | A browser kitvas launches gets its pages from a local server | 2026-12-20 | accepted, changed in part by ADR 0160 |
 | [0159](0159-the-trial-reads-what-react-and-html-do-never-a-name.md) | The trial reads what React and HTML do, never a name | 2026-12-20 | accepted |
-| [0160](0160-a-kept-page-draws-the-examples-and-one-browser-serves-the-whole-trial.md) | A kept page draws the examples, and one browser serves the whole trial | 2026-12-20 | accepted |
+| [0160](0160-a-kept-page-draws-the-examples-and-one-browser-serves-the-whole-trial.md) | A kept page draws the examples, and one browser serves the whole trial | 2026-12-20 | accepted, changed in part by ADR 0182 |
 | [0161](0161-a-compiled-example-may-hold-hook-lines-open-itself-and-render-on-the-server.md) | A compiled example may hold hook lines, open itself at mount, render on the server, and the page gives back `findDOMNode` | 2026-12-21 | accepted |
 | [0162](0162-a-kit-may-be-made-from-a-project-outside-the-working-folder.md) | A kit may be made from a project outside the folder kitvas runs in | 2026-12-21 | accepted |
 | [0163](0163-a-rework-sees-its-original-and-is-judged-against-it.md) | A rework sees its original, keeps its pictures with a yes, and is judged against it | 2026-12-21 | accepted |
@@ -184,3 +184,11 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0177](0177-a-comment-is-a-number-on-the-page.md) | A comment is a number on the page | 2026-12-23 | accepted (owner decision) |
 | [0178](0178-a-written-kit-of-a-tailwind-source-keeps-its-classes.md) | A written kit of a Tailwind source keeps its classes | 2026-12-24 | accepted |
 | [0179](0179-a-part-knows-the-group-it-stands-in.md) | A part knows the group it stands in | 2026-12-24 | accepted |
+| [0180](0180-a-vue-package-runs-its-own-code-on-react.md) | A Vue package runs its own code on React | 2026-12-24 | accepted |
+| [0181](0181-a-kits-tokens-are-read-from-its-drawn-pages.md) | A kit's tokens are read from its drawn pages | 2026-12-24 | accepted |
+| [0182](0182-a-kept-page-with-nothing-of-the-component-is-final.md) | A kept page with nothing of the component is final | 2026-12-24 | accepted |
+| [0183](0183-a-build-configuration-is-read-as-text.md) | A build configuration is read as text | 2026-12-24 | accepted |
+| [0184](0184-nuxts-own-code-runs-in-the-page.md) | Nuxt's own code runs in the page | 2026-12-25 | accepted |
+| [0185](0185-an-input-that-closes-an-example-ends-its-walk.md) | An input that closes an example ends its walk | 2026-12-25 | accepted |
+| [0186](0186-the-vendor-part-holds-the-icons-a-draft-names.md) | The vendor part holds the icons a draft names | 2026-12-25 | accepted |
+| [0187](0187-the-run-and-its-judge-also-click.md) | The package's run and its judge also click | 2026-12-25 | accepted |

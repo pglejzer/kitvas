@@ -14,14 +14,16 @@ import {
 } from '../../../shared/index.ts';
 import { sumCounts } from '../../domain/scan/style-counts.ts';
 import type { Inspect, InspectReport } from '../../ports/browser.ts';
+import { readLackingFonts } from '../facts/playwright-facts-fonts.ts';
 import { readCounts } from '../scan/playwright-counts.ts';
 import { consoleLine } from './console-line.ts';
-import { answerFromDisk, buildOf, onMissing, openPage } from './disk-pages.ts';
+import { answerFromDisk, buildOf, onFailed, onMissing, openPage } from './disk-pages.ts';
 import { drawnFonts } from './font-draws.ts';
 import type { KeptPages } from './kept-pages.ts';
 import { watchBase } from './playwright-base.ts';
-import { readPainted } from './playwright-painted.ts';
-import { readVars } from './playwright-vars.ts';
+import { readLackingClasses } from './playwright-lacking.ts';
+import { readPainted, readPaints } from './playwright-painted.ts';
+import { readRootProperties, readVars } from './playwright-vars.ts';
 import { prepare } from './prepare.ts';
 import { settle } from './settle.ts';
 
@@ -56,14 +58,25 @@ function readInner(): Record<string, string[]> {
 }
 
 /** What the catalog's context reader says of React's tree (`client/frame/page/react/contexts.ts`). */
-type ReactRead = InspectReport['contexts'] & Pick<InspectReport, 'hosts' | 'silent' | 'roles'>;
+type ReactRead = InspectReport['contexts'] &
+  Pick<InspectReport, 'hosts' | 'silent' | 'blank' | 'roles'>;
 
 /** Runs in the page: what the catalog's context reader saw; nothing on a page without it. */
 function readContexts(): ReactRead {
   const read = (globalThis as { __KITVAS_CONTEXTS__?: unknown }).__KITVAS_CONTEXTS__;
   return typeof read === 'function'
     ? (read as () => ReactRead)()
-    : { missing: [], misses: {}, provides: {}, rendered: {}, hosts: {}, silent: [], roles: {} };
+    : {
+        missing: [],
+        misses: {},
+        provides: {},
+        through: {},
+        rendered: {},
+        hosts: {},
+        silent: [],
+        blank: [],
+        roles: {},
+      };
 }
 
 /** Runs in the page: what the catalog's effects reader noted; nothing on a page without it. */
@@ -197,10 +210,13 @@ function readMatched(selectors: string[]): string[] {
   });
 }
 
-/** Runs in the page: whether an element or a text under the body has a box (a portal's words have no element). */
+/**
+ * Runs in the page: whether an element or a text under the body has a box (a portal's words have no
+ * element). The root the example is drawn in is none: an empty element in a line gives it a height.
+ */
 function readContent(): boolean {
   const boxed = (box: DOMRect): boolean => box.width > 0 && box.height > 0;
-  for (const element of document.body.querySelectorAll('*')) {
+  for (const element of document.body.querySelectorAll(':not(#root)')) {
     if (boxed(element.getBoundingClientRect())) return true;
   }
   const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -246,6 +262,28 @@ function drawInPlace(key: string): void {
   (globalThis as unknown as { __KITVAS_DRAW__: (key: string) => unknown }).__KITVAS_DRAW__(key);
 }
 
+/**
+ * `work` in the page, where an example's own code runs. Code that never ends holds the page, or
+ * ends its process with the memory it takes, and Playwright waits for the answer for good: after
+ * PAGE_TIMEOUT_MS the page is closed, and what was asked of it fails.
+ */
+async function withinTime(
+  page: import('playwright-core').Page,
+  work: () => Promise<void>,
+): Promise<void> {
+  const late = setTimeout(() => {
+    page
+      .context()
+      .close()
+      .catch(() => undefined);
+  }, PAGE_TIMEOUT_MS);
+  try {
+    await work();
+  } finally {
+    clearTimeout(late);
+  }
+}
+
 /** What the one read in the page brings back. */
 type ReadAll = Pick<
   InspectReport,
@@ -261,8 +299,11 @@ type ReadAll = Pick<
   | 'text'
   | 'unresolved'
   | 'lightness'
+  | 'root'
+  | 'paints'
 > & {
   react: ReactRead;
+  lackingClasses: string[];
   vars: ReturnType<typeof readVars> | null;
 };
 
@@ -307,9 +348,10 @@ export async function inspectPage(
     drawn: [],
     tags: {},
     inner: {},
-    contexts: { missing: [], misses: {}, provides: {}, rendered: {} },
+    contexts: { missing: [], misses: {}, provides: {}, through: {}, rendered: {} },
     hosts: {},
     silent: [],
+    blank: [],
     roles: {},
     effects: {},
     expands: false,
@@ -330,6 +372,9 @@ export async function inspectPage(
     easings: Object.fromEntries(vars.map((name) => [name, null])),
     base: { margin: true, font: true },
     fonts: {},
+    root: [],
+    paints: [],
+    lacking: { classes: [], fonts: [] },
   };
   return kept.use(
     // Warm pages and fresh pages of one build never mix.
@@ -348,10 +393,10 @@ export async function inspectPage(
           }
         });
         page.on('pageerror', (error) => report.errors.push(error.message));
-        page.on('requestfailed', (request) => {
+        onFailed(page, (request, reason) => {
           // The web is not reached from here: what lies on it is no failure of the page.
           if (new URL(request.url()).origin !== PAGE_ORIGIN) return;
-          report.failed.push(`${request.url()} (${request.failure()?.errorText ?? ''})`);
+          report.failed.push(`${request.url()} (${reason})`);
         });
         onMissing(page, (url, reason) => report.failed.push(`${url} (${reason})`));
         // A warm report's base keeps its default.
@@ -375,20 +420,21 @@ export async function inspectPage(
               await page.evaluate(settle, true);
             }
           }
-          if (warm !== undefined) {
-            await page.evaluate(drawInPlace, new URLSearchParams(search).get('example') ?? '');
-          }
+          await withinTime(page, async () => {
+            if (warm !== undefined) {
+              await page.evaluate(drawInPlace, new URLSearchParams(search).get('example') ?? '');
+            }
+            await page.evaluate(settle, true);
+            if (act === undefined) return;
+            if (act.type !== undefined && (await page.evaluate(focusField))) {
+              await page.keyboard.type(act.type);
+            }
+            if (act.fire) await page.evaluate(fireEffects);
+            await page.evaluate(settle, true);
+          });
         } catch (cause) {
           report.errors.push(cause instanceof Error ? cause.message : String(cause));
           return report;
-        }
-        await page.evaluate(settle, true);
-        if (act !== undefined) {
-          if (act.type !== undefined && (await page.evaluate(focusField))) {
-            await page.keyboard.type(act.type);
-          }
-          if (act.fire) await page.evaluate(fireEffects);
-          await page.evaluate(settle, true);
         }
         // One round trip: an expression made of the readers' own sources, each using nothing outside.
         const read = await page.evaluate<ReadAll>(`({
@@ -406,15 +452,19 @@ export async function inspectPage(
           classes: ${classes === undefined ? '[]' : `(${readClasses})(${JSON.stringify(classes)})`},
           matched: ${matches === undefined ? '[]' : `(${readMatched})(${JSON.stringify(matches)})`},
           vars: ${vars.length > 0 ? `(${readVars})(${JSON.stringify(vars)})` : 'null'},
+          root: ${input.root ? `(${readRootProperties})()` : '[]'},
+          paints: ${input.root ? `(${readPaints})()` : '[]'},
+          lackingClasses: ${input.root ? `(${readLackingClasses})()` : '[]'},
         })`);
         report.example = read.example;
         report.tags = read.tags;
         report.marks = Object.keys(read.tags);
         report.inner = read.inner;
-        const { hosts, silent, roles, ...contexts } = read.react;
+        const { hosts, silent, blank, roles, ...contexts } = read.react;
         report.contexts = contexts;
         report.hosts = hosts;
         report.silent = silent;
+        report.blank = blank;
         report.roles = roles;
         report.effects = read.effects;
         report.expands = read.expands;
@@ -423,6 +473,10 @@ export async function inspectPage(
         report.text = read.text;
         report.unresolved = read.unresolved;
         report.lightness = read.lightness;
+        report.root = read.root;
+        report.paints = read.paints;
+        report.lacking.classes = read.lackingClasses;
+        if (input.root) report.lacking.fonts = await readLackingFonts(page);
         report.classes = read.classes;
         report.matched = read.matched;
         if (counts) report.counts = await readCounts(page, '#root');

@@ -111,11 +111,30 @@ writeFileSync(
     '    level?: Level;',
     '    onSort?: () => void;',
     '    render?: () => React.ReactNode;',
+    '    label?: string | ((at: number) => string);',
+    '    note?: React.ReactNode;',
+    '    pick?: number | (() => void);',
     '  };',
     '  frame: { size: number } & React.HTMLAttributes<HTMLElement>;',
     '}): React.ReactElement;',
     '',
-    '// Without it a declaration file exports the class above too.',
+    'declare class Stamp {',
+    '  private readonly at: number;',
+    '  readonly year: number;',
+    '}',
+    'type Scope = { loose: Loose; year: number; stamp: Stamp };',
+    'export declare function Month(props: {',
+    '  children?: React.ReactNode | ((scope: Scope) => React.ReactNode);',
+    '  renderFoot?: (scope: { last: Stamp }) => React.ReactElement;',
+    '  onPick?: (scope: Scope) => void;',
+    '}): React.ReactElement;',
+    'export declare function MonthDay(props: {',
+    '  stamp: Stamp;',
+    '  spare?: Stamp;',
+    '  place: { row: number };',
+    '}): React.ReactElement;',
+    '',
+    '// Without it a declaration file exports the classes above too.',
     'export {};',
     '',
   ].join('\n'),
@@ -358,6 +377,14 @@ test("of several arrays, the item is the first one's that says what it holds", a
   assert.equal((await givenProp('SlotList', 'loose')).type.item?.unknown, true);
 });
 
+test('a type that takes everything is unknown, and no node, element or component', async () => {
+  const { item } = (await givenProp('SlotList', 'loose')).type;
+  assert.deepEqual(
+    [item?.unknown, item?.node, item?.element, item?.elementType],
+    [true, false, false, false],
+  );
+});
+
 test('a prop that takes only a component React made says so; its kind stays', async () => {
   const slot = (await givenProp('Badge', 'slot')).type;
   assert.equal(slot.takesExotic, true);
@@ -386,6 +413,17 @@ test('a required object prop lists the values that fit it, then the members of t
   assert.equal((await givenProp('Loader', 'spare')).fits, undefined);
 });
 
+test('a required prop only a class fills names the render functions handed one, by the member that fits, never a loose one', async () => {
+  const { key } = exported(await readPackage('given-ui'), 'Month');
+  assert.deepEqual((await givenProp('MonthDay', 'stamp')).handedBy, [
+    { key, prop: 'children', member: 'stamp' },
+    { key, prop: 'renderFoot', member: 'last' },
+  ]);
+  assert.equal((await givenProp('MonthDay', 'spare')).handedBy, undefined);
+  // A literal of its members is written.
+  assert.equal((await givenProp('MonthDay', 'place')).handedBy, undefined);
+});
+
 test('a function that returns an object has the facts of that object; one that returns itself ends', async () => {
   const helper = (await givenProp('Grip', 'helper')).type;
   assert.deepEqual(names(member(helper, 'subscribe')?.type.result), ['key', 'dispose']);
@@ -393,7 +431,7 @@ test('a function that returns an object has the facts of that object; one that r
   assert.deepEqual((await givenProp('Grip', 'loop')).type.result?.kinds, ['array', 'object']);
 });
 
-test("an object's optional arrays, plain strings, unions of string literals or of string and number, and functions that return a node are members marked optional; a lone number, an enum, a function that returns nothing and React's attributes are not", async () => {
+test("an object's optional arrays, plain strings, unions of string literals or that hold a string, and functions that return a node are members marked optional; a lone number, an enum, a function that returns nothing, a union of neither and React's attributes are not", async () => {
   const data = (await givenProp('Sheet', 'data')).type;
   assert.deepEqual(
     data.members?.map((one) => [one.name, one.optional]),
@@ -403,6 +441,8 @@ test("an object's optional arrays, plain strings, unions of string literals or o
       ['width', true],
       ['status', true],
       ['render', true],
+      ['label', true],
+      ['note', true],
     ],
   );
   const frame = names((await givenProp('Sheet', 'frame')).type);
@@ -410,7 +450,7 @@ test("an object's optional arrays, plain strings, unions of string literals or o
   assert.equal(frame?.includes('className'), false);
 });
 
-test("a holder's pushes are its required store's functions that take one item", async () => {
+test("a holder's pushes are its required store's functions that take one item, none that draws it", async () => {
   const read = await readPackage('holder-store');
   assert.deepEqual(exported(read, 'Holder').pushes, [
     { of: 'store', path: ['add'], argument: ['title', 'body'] },

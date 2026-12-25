@@ -1,10 +1,9 @@
-// `settle` in a real page: a state an event sets over several turns (a frame, a timer, another timer)
+// `settle` and `timersOver` in a real page: a state an event sets over several turns (a frame, a timer, another timer)
 // is read once it is done, not after the two frames. Skips when this machine has no browser.
 
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { watchWaits } from '../../../../src/checks/adapters/browser/prepare.ts';
-import { settle } from '../../../../src/checks/adapters/browser/settle.ts';
+import { holdTimers, settle, timersOver } from '../../../../src/checks/adapters/browser/settle.ts';
 import type { BrowserSession } from '../../../../src/checks/ports/browser.ts';
 import { PLUGIN_ROOT } from '../../../../src/shared/index.ts';
 import { NO_BROWSER, openSession } from '../site.ts';
@@ -19,8 +18,7 @@ after(async () => {
 
 /**
  * The body (or `result`, an expression read after the wait) once `start` ran in the page and
- * `settle` returned. With `early` the page is watched first, as `prepare` does, and settle is asked
- * to end early.
+ * `settle` returned, asked to end early with `early`.
  */
 async function read(
   start: string,
@@ -29,9 +27,9 @@ async function read(
 ): Promise<string> {
   const script = [
     `const settle = ${settle.toString()};`,
-    `const watchWaits = ${watchWaits.toString()};`,
+    `const timersOver = ${timersOver.toString()};`,
+    `const holdTimers = ${holdTimers.toString()};`,
     'globalThis.probe = async () => {',
-    early ? '  watchWaits();' : '',
     '  const from = performance.now();',
     start,
     `  await settle(${early});`,
@@ -123,4 +121,95 @@ test('with early, a running animation keeps the full wait', async (t) => {
     'performance.now() - from',
   );
   assert.ok(Number(took) >= 50, `left after ${took} ms`);
+});
+
+test('what a press started by a chain of timers is over once timersOver returns, however long one waits', async (t) => {
+  if (session === undefined) return t.skip(NO_BROWSER);
+  const body = await read(
+    [
+      "  const box = document.body.appendChild(document.createElement('div'));",
+      '  setTimeout(() => {',
+      '    box.classList.add("fading");',
+      '    setTimeout(() => box.classList.add("gone"), 280);',
+      '  }, 250);',
+      '  await timersOver();',
+    ].join('\n'),
+    true,
+  );
+  assert.match(body, /fading gone/, body);
+});
+
+test('timersOver does not wait for a timer far away, and leaves a page whose timers never end after a second', async (t) => {
+  if (session === undefined) return t.skip(NO_BROWSER);
+  const waited = (start: string) =>
+    read(
+      [
+        start,
+        '  const asked = performance.now();',
+        '  await timersOver();',
+        '  const took = performance.now() - asked;',
+      ].join('\n'),
+      true,
+      'took',
+    );
+  assert.ok(Number(await waited('  setTimeout(() => undefined, 5000);')) < 200);
+  const endless = Number(await waited('  const tick = () => setTimeout(tick, 50); tick();'));
+  assert.ok(endless >= 1000 && endless < 1500, `left after ${endless} ms`);
+});
+
+test('with a longer look ahead, what a page asked for as it opened has come', async (t) => {
+  if (session === undefined) return t.skip(NO_BROWSER);
+  const body = await read(
+    [
+      "  const box = document.body.appendChild(document.createElement('div'));",
+      '  setTimeout(() => box.classList.add("filled"), 700);',
+      '  await timersOver(1000);',
+    ].join('\n'),
+    true,
+  );
+  assert.match(body, /filled/, body);
+});
+
+test('a state read after a panel came in: what its animation ends with is waited for', async (t) => {
+  if (session === undefined) return t.skip(NO_BROWSER);
+  for (const early of [false, true]) {
+    const body = await read(
+      [
+        "  const box = document.body.appendChild(document.createElement('div'));",
+        '  const entrance = box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220 });',
+        '  entrance.onfinish = () => box.classList.add("in");',
+      ].join('\n'),
+      early,
+    );
+    assert.match(body, /class="in"/, body);
+  }
+});
+
+test('a long timer set while the pointer is held down, and a step it repeats, waits until it is let go, and none runs that was cleared', async (t) => {
+  if (session === undefined) return t.skip(NO_BROWSER);
+  const ran = await read(
+    [
+      '  const ran = [];',
+      '  const frames = async (ms) => {',
+      '    const end = performance.now() + ms;',
+      '    while (performance.now() < end) await new Promise((done) => requestAnimationFrame(done));',
+      '  };',
+      "  setTimeout(() => ran.push('set before'), 300);",
+      '  holdTimers(true);',
+      "  setTimeout(() => ran.push('short'), 100);",
+      "  setTimeout(() => ran.push('long'), 300);",
+      "  const repeat = setTimeout(() => ran.push('repeat'), 300);",
+      "  const step = () => { ran.push('step'); steps = setTimeout(step, 200); };",
+      '  let steps = setTimeout(step, 200);',
+      '  await frames(450);',
+      "  ran.push('up');",
+      '  clearTimeout(repeat);',
+      '  clearTimeout(steps);',
+      '  holdTimers(false);',
+      '  await frames(60);',
+    ].join('\n'),
+    false,
+    'ran',
+  );
+  assert.equal(ran, 'short,step,set before,up,long');
 });

@@ -297,7 +297,7 @@ test('code:npm: naming a package no front end reads is refused before any file i
     async () => newCompiledKit(compiledDeps(project, fakeCompiler(undefined)), 'ng', NG),
     fails('KIT_SOURCE_INVALID', {
       detail:
-        'kitvas compiles Angular packages so far. A folder of your project still works: code:<folder>.',
+        'kitvas compiles Angular and Vue packages so far. A folder of your project still works: code:<folder>.',
     }),
   );
   assert.equal(existsSync(join(projectKitsDir(project), 'ng')), false);
@@ -428,7 +428,7 @@ test('kit new writes the base of a package that ships theme sheets: the first on
   });
   assert.equal(
     readKitFile(project, 'styles/page.css'),
-    'body {\n  margin: 0;\n  font-family: var(--acme-sys-body-font);\n}\n',
+    ':where(body) {\n  margin: 0;\n  font-family: var(--acme-sys-body-font);\n}\n',
   );
 
   // The kit loads whole, its tokens follow the theme, and the package's run draws on the same page.
@@ -501,6 +501,19 @@ test('kit new writes no base for a package that ships no theme sheet, and says s
   const dir = join(projectKitsDir(project), 'ng');
   assert.equal(existsSync(join(dir, 'json', 'css-var-map.json')), false);
   assert.equal(existsSync(join(dir, 'styles', 'page.css')), false);
+});
+
+test('kit new takes the sheet a package names for the whole of itself, before its theme', async () => {
+  const project = tempProject(WITH_THEMES, { [PACKAGE]: { version: VERSION }, ...REACT });
+  const compiled = { ...handCompiled(), styles: [`${PACKAGE}/base.css`] };
+  const sheetFile = (_: string, sheet: string): string => `node_modules/${sheet}`;
+  const compiler = { ...fakeCompiler(compiled), sheetFile };
+  await newCompiledKit(compiledDeps(project, compiler), 'ng', NG);
+  const { source, runtime } = baseKit(project);
+  const both = [`${PKG}/base.css`, `${PKG}/themes/a-light.css`];
+  assert.deepEqual(source.styles.slice(0, 2), both);
+  assert.deepEqual(runtime.styles.imports, both);
+  assert.deepEqual(loadKit(layeredStore(project), 'ng').issues, []);
 });
 
 test('kit compile never writes or changes the base', async () => {

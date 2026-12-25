@@ -1,0 +1,6 @@
+.glyph {
+  font: 14px/20px monospace;
+}
+.glyph-mark::before {
+  content: "\2A";
+}

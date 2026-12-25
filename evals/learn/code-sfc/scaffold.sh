@@ -30,4 +30,10 @@ for pkg in react react-dom scheduler; do
   fi
 done
 
+# Vue 2: kitvas compiles the .vue files of a Vue 3 project itself, and here an agent writes the kit.
+mkdir -p node_modules/vue
+cat > node_modules/vue/package.json <<'JSON'
+{ "name": "vue", "version": "2.7.16" }
+JSON
+
 node "$ROOT/scripts/kitvas.ts" init --json

@@ -49,7 +49,7 @@ test('export kinds: components, a context, hooks, others, and a value exported t
   const kit = describeAll([
     widget('Button'),
     exported('ThemeContext', { context: true }),
-    exported('useThing', { component: false, doc: 'Reads the thing. More text.' }),
+    exported('useThing', { component: false, doc: 'Reads the thing.', called: 'useThing(): 1' }),
     exported('useOther', { component: false }),
     exported('formatDate', { component: false }),
     exported('lowerThing'),
@@ -65,7 +65,7 @@ test('export kinds: components, a context, hooks, others, and a value exported t
       name: 'useThing',
       import: { from: 'fixture-ui', name: 'useThing' },
       kind: 'hook',
-      description: 'Reads the thing.',
+      description: 'Reads the thing. useThing(): 1',
     },
     {
       name: 'useOther',
@@ -117,7 +117,7 @@ test('helpers: a maker an example uses is a function helper after the hooks; one
   const kit = describeAll([
     exported('makeBag', { component: false, makes: 'family:Bag', doc: 'Makes a bag. Of items.' }),
     exported('makeTray', { component: false, makes: 'family:Tray' }),
-    exported('useThing', { component: false }),
+    exported('useThing', { component: false, called: 'useThing(): { open, close }' }),
     widget('Box', [bag]),
   ]);
   assert.deepEqual(kit.helpers, [
@@ -125,7 +125,7 @@ test('helpers: a maker an example uses is a function helper after the hooks; one
       name: 'useThing',
       import: { from: 'fixture-ui', name: 'useThing' },
       kind: 'hook',
-      description: 'use thing',
+      description: 'useThing(): { open, close }',
     },
     {
       name: 'makeBag',
@@ -710,12 +710,12 @@ test('describeSource, repo: the folder is the path, the version is ignored, no s
   assert.deepEqual(described?.missing, []);
 });
 
-test('a prop whose type nothing declares is left out and named open; a required one stays as a union', () => {
+test('a prop whose type nothing declares is a union that says so, and is named open', () => {
   const component = byName(
     [
       widget('Count', [
-        prop('value', { optional: false, type: typeFacts({ unknown: true }) }),
-        prop('step', { type: typeFacts({ unknown: true }) }),
+        prop('value', { optional: false, type: typeFacts({ unknown: true, kinds: ['object'] }) }),
+        prop('step', { type: typeFacts({ unknown: true, kinds: ['string'] }), takes: 'any' }),
         prop('label', { type: TEXT }),
       ]),
     ],
@@ -723,6 +723,7 @@ test('a prop whose type nothing declares is left out and named open; a required 
   );
   assert.deepEqual(component.props, [
     { name: 'value', type: 'union', required: true },
+    { name: 'step', type: 'union', takes: 'any' },
     { name: 'label', type: 'string' },
   ]);
   assert.deepEqual(

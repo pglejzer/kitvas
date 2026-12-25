@@ -1,7 +1,8 @@
 // The reference run of parts whose drawing depends on the page the run stands them in, with the real
 // bundler and a real browser: a part in a parent that takes no area is held whole in it; a style a
 // class adds to the page for one instance and removes with it is kept when the run mounts the
-// example anew; a panel opened by a call is placed with its opener in view. Needs Chrome, Edge or
+// example anew; a panel opened by a call is placed with its opener in view; what the page reported
+// by itself comes back. Needs Chrome, Edge or
 // Chromium; skips when none starts.
 
 import assert from 'node:assert/strict';
@@ -58,6 +59,7 @@ const EXAMPLES: ReferenceExample[] = [
     'TinyDrop',
   ),
   example('TinyLid.1', `<wd-lid ${OPEN_MARK}="open" ${SCOPE_MARK}="TinyLid"></wd-lid>`, 'TinyLid'),
+  example('TinyEditor.1', `<wd-editor ${SCOPE_MARK}="TinyEditor"></wd-editor>`, 'TinyEditor'),
   // The run's page goes on below the openers, as it does in the middle of a long page: the page
   // can then scroll an opener to its top.
   example('TinyTall.2', `<wd-tall ${SCOPE_MARK}="TinyTall"></wd-tall>`, 'TinyTall'),
@@ -75,6 +77,7 @@ function runOnce(): Promise<ReferenceRun> {
         browser,
         bundler: tools.bundler,
         projectStyles: projectStylesOf(tools),
+        pages: 1,
         starter: () => STARTER,
         makeDir: (path) => {
           mkdirSync(path, { recursive: true });
@@ -159,4 +162,14 @@ test('an example opened by a call is opened with its opener in view', async (t) 
 
   assert.match(drawn(ran, 'TinyDrop.1').html, /data-wd-flip="false"/);
   assert.match(drawn(ran, 'TinyLid.1').html, /data-wd-flip="false"/);
+});
+
+test('an error the package throws and a file it asks for and does not get come back', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  assert.deepEqual(drawn(ran, 'TinyEditor.1').errors, [
+    'cannot load the editor',
+    'assets/editor.js (Not Found)',
+  ]);
 });
