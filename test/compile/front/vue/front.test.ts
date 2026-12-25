@@ -143,3 +143,14 @@ test('a package that names no sheet has the largest of its finished build, never
   assert.deepEqual(vueStyles(packageOf({}, files)), [`${NAME}/dist/widgets.css`]);
   assert.deepEqual(vueStyles(packageOf({ exports: { '.': './index.mjs' } }, files)), []);
 });
+
+test('a module the package calls internal is none of the modules an application imports', () => {
+  const exports = {
+    '.': './index.mjs',
+    './date': './date.mjs',
+    './internal': './internal.mjs',
+    './date/internals': './internals.mjs',
+  };
+
+  assert.deepEqual(vueModules(packageOf({ exports })), [NAME, `${NAME}/date`]);
+});

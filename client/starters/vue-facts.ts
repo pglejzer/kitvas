@@ -319,9 +319,13 @@ export function factsOf(modules: Module[], names: Record<string, string> = {}): 
         if (found === undefined) continue;
         const install = installOf(found.plugin, vue.createApp as typeof createApp);
         for (const one of install.globals) globals.add(one);
-        if (install.needed) {
-          plugins.push({ from, exported: exportName, ...found, used: install.used });
+        if (!install.needed) continue;
+        if (exportName !== 'default' && plugins.some((one) => one.exported === exportName)) {
+          const why = `another plugin of this name comes before ${from}`;
+          skipped.push({ name: exportName, why });
+          continue;
         }
+        plugins.push({ from, exported: exportName, ...found, used: install.used });
       } catch (error) {
         const text = error instanceof Error ? error.message : String(error);
         skipped.push({ name: exportName, why: text.split('\n')[0]?.trim() ?? '' });

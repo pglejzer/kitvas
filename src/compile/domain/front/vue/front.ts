@@ -18,6 +18,8 @@ const ENDING = /\.[A-Za-z0-9]+$/;
 const CONDITIONS = new Set(['import', 'browser', 'module', 'default']);
 /** How many of a package's files are read to tell what it is written for. */
 const FILES_MAX = 40;
+/** A subpath a package keeps for itself. */
+const INTERNAL = /\/internals?(?:\/|$)/;
 /** What may follow a path an import writes. */
 const ENDINGS = ['', '.mjs', '.js', '/index.mjs', '/index.js'];
 const SPECIFIER = /\b(?:from|import)\s*['"]([^'"]+)['"]/g;
@@ -151,7 +153,7 @@ export function vueModules(source: PackageSource): string[] {
     const target = targetOf(value);
     if (key === '.' || key.includes('*') || target === undefined || !isScript(target)) return [];
     // A key that is a script's file is a finished build, with its own copies of the components.
-    if ((main && SCRIPT.test(key)) || taken.has(target)) return [];
+    if ((main && SCRIPT.test(key)) || INTERNAL.test(key) || taken.has(target)) return [];
     taken.add(target);
     return [[key, target]];
   });

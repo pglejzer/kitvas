@@ -415,6 +415,20 @@ test('one plugin counts once, and only the outer of two that install each other 
   assert.deepEqual(found.plugins, [{ from: 'tiny', exported: 'outer', make: false }]);
 });
 
+test('a second plugin of a name, as another build of the package has, is left out with why', () => {
+  const createTiny = () => plugin((app) => app.provide('key', 1));
+  const again = () => plugin((app) => app.provide('key', 1));
+  const found = facts(
+    { from: 'tiny', exports: { createTiny } },
+    { from: 'tiny/elements', exports: { createTiny: again } },
+  );
+
+  assert.deepEqual(found.plugins, [{ from: 'tiny', exported: 'createTiny', make: true }]);
+  assert.deepEqual(found.skipped, [
+    { name: 'createTiny', why: 'another plugin of this name comes before tiny/elements' },
+  ]);
+});
+
 test('a person calls each composable, and a function a plugin puts on the application, each once', () => {
   const useTiny = Object.assign(() => null, { props: [] });
   const tell = (): null => null;
