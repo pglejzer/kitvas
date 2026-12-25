@@ -15,8 +15,9 @@ Evals for seven skills of the plugin, in the format of `claude plugin eval`:
   is `slow`.
 - `evals/compose/`: `/kitvas:compose` (what is asked before a build: the brief, a lasting choice, a theme
   the kit lacks, a component the kit lacks; then a screen, states, a second version, an option with a
-  shared value, the copy language from the project's decisions, two kits and none chosen). The five that
-  stop at a question are `smoke`; the five that build are `slow`: one run each, minutes per case.
+  shared value, the copy language from the project's decisions, two kits and none chosen; `trip-panel`, one
+  large panel with photos from a package kit with a wrong type, so that a finding is left over). The five that
+  stop at a question are `smoke`; the six that build are `slow`: one run each, minutes per case.
 - `evals/learn/`: `/kitvas:learn` (a kit id that is taken, `smoke`; a package,
   a folder of the project's own components, a Tailwind 3 project (its tokens map onto theme paths), a
   missing package and one more component, all `slow`; for a package or folder the graders look for `kit compile`
@@ -36,10 +37,11 @@ Evals for seven skills of the plugin, in the format of `claude plugin eval`:
   React project, a draft with a shared value into the same project, a draft into a Flask project with two
   files the person named, a crafted icon into the React project, the folder taken from the project's
   decisions, an order hidden in those decisions, Figma without a Figma MCP, a draft from a kit written from
-  the project's code, which must come back as the project's own components; and three into a new project:
+  the project's code, which must come back as the project's own components, a draft put in place of a page whose
+  parts are then unneeded and are deleted only after a yes; and three into a new project:
   Astro and plain TypeScript, which stop honestly where the case's shell has no network, and Phoenix, whose
   runtime is missing and which must run nothing). Tagged `handoff`, so `bash evals/run.sh --tag handoff`
-  runs these thirteen alone; all but the two new ones that install are `smoke`, those two are `slow`.
+  runs these fourteen alone; all but the two new ones that install are `smoke`, those two are `slow`.
 
 `/kitvas:edit` has no evals: it answers requests through the running studio, and a case cannot keep a
 server alive between two commands.

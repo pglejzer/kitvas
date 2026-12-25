@@ -22,6 +22,44 @@ cp "$FIXTURE/package.json" package.json
 cp "$FIXTURE/tailwind.config.js" tailwind.config.js
 cp -R "$FIXTURE/src" src
 
+# The page the partials stand on: Tailwind with its own reset (`base`), and the app's page styles beside it,
+# among them a reset of every element that Tailwind's already covers.
+cat > src/styles/app.css <<'CSS'
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+CSS
+cat > src/styles/site.css <<'CSS'
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+  background: #f7f7f5;
+  color: #1c1c1c;
+  font-family: Arial, Helvetica, sans-serif;
+}
+CSS
+cat > src/index.html <<'HTML'
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Acme</title>
+    <link rel="stylesheet" href="styles/app.css" />
+    <link rel="stylesheet" href="styles/site.css" />
+  </head>
+  <body></body>
+</html>
+HTML
+
 mkdir -p node_modules/tailwindcss
 cat > node_modules/tailwindcss/package.json <<'JSON'
 { "name": "tailwindcss", "version": "3.4.19" }

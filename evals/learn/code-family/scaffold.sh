@@ -22,6 +22,39 @@ cp "$FIXTURE/package.json" package.json
 cp -R "$FIXTURE/src" src
 cp "$FIXTURE/index.html" index.html
 
+# The action is a link when it gets an address and a button when it gets none.
+cat > src/components/Action.vue <<'VUE'
+<script lang="ts">
+import CheckIcon from 'acme-icons/Check.vue';
+
+export default {
+  name: 'AcmeAction',
+  components: { CheckIcon },
+  props: {
+    href: { type: String },
+  },
+};
+</script>
+
+<template>
+  <a v-if="href" class="action" :href="href"><CheckIcon /> <slot /></a>
+  <button v-else class="action" type="button"><CheckIcon /> <slot /></button>
+</template>
+
+<style lang="scss" scoped>
+.action {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: #1f5fd0;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 14px;
+  line-height: 20px;
+  color: #ffffff;
+}
+</style>
+VUE
+
 # The kit's copies import React, which kitvas builds them with. Copy it, with the package react-dom needs,
 # from the plugin's own packages.
 mkdir -p node_modules
