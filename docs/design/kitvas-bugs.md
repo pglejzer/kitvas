@@ -1,6 +1,6 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-25):** 0 open · 4 fixed in code, to confirm in the lab · 0 fixed, not committed · 378 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-25):** 0 open · 2 fixed in code, to confirm in the lab · 0 fixed, not committed · 380 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
@@ -13,15 +13,6 @@ None is open.
 ## Fixed in code, to confirm in the lab
 
 Each entry is fixed in code with a named test and waits only for its case to be seen gone in the lab (or checked by hand). When it is seen, and the fix is committed, the entry is removed from this file.
-
-### KB-330 · A code hand-off could not take away the files its result made unneeded
-
-- **Seen:** 2026-12-10, handing the seven Object-look drafts into kitvas-page: the files the new pages replaced had to be found and deleted by hand.
-- **Cause:** a fitter has no tool to delete a file, its report (`FitReportSchema`, `src/handoff/domain/code/fit.ts`) had no place to name one, and `skills/handoff/code.md` had no step for them. R-FIT-25 put a fresh project's unused demo files under `open`, as prose.
-- **Fix:** the report has `remove`, the paths inside the scope the result makes unneeded. `readFit` refuses a path that leaves the project (`HANDOFF_OUTSIDE`), a protected one (`.git/`, `.env*`, a lockfile) and one outside the write set (`HANDOFF_INVALID`, `at: remove.N`). Rule R-FIT-26 (`reference/handoff-code.md`) and `agents/fitter.md` tell the fitter to list them; step C4b of `skills/handoff/code.md` shows the list and deletes each file on the person's yes. R-FIT-25's demo files now go under `remove`. Any stack: the list holds paths only.
-- **Closed:** `test/handoff/code/fit.test.ts` (a new test for `remove`; the full report carries one) and `test/cli/handoff/handoff-code.test.ts`, red first: 8 failed on the old schema, 20 of 20 pass on the new.
-- **Seen in the lab (2026-12-24):** `returns-primevue` handed off over a Vue page made of parts, two of which the new screen has no use for: `fit.json` and `handoff changes` list exactly those two under `remove`, the fitter left them in place, and nothing in the new page names them.
-- **Confirm:** the skill asks before it deletes them (a hand-off with a person).
 
 ### KB-310 · Some elements could not be carried out to the board
 
@@ -36,24 +27,6 @@ Each entry is fixed in code with a named test and waits only for its case to be 
 - Seen 2026-11-30 (`project-management-mantine`): step 4 of `skills/compose/SKILL.md` says "one `kitvas:maker` agent per section" and nothing else, so a whole app drawn as one section (shared state, about 11 part files under `sections/<id>/`) went to one maker, 14 steps in a row. Earlier the main agent split such sections by hand (the kitvas.com compare, demo and docs pages: two or three makers on one section) while the CRM went to one maker: the choice depends on the run, not on a rule. The learn skill has the shape that works ("everything": groups, fragment paths, `kit merge`). Compose could say: when a section lists more than a few part files, the main agent decides how many makers; the first writes `data.ts` and the section file with each part's props (the contract), then two or three write the parts in parallel, each owning its files.
 - Fixed in code (2026-12-08), rule text: `skills/compose/SKILL.md` step 4 says a section of more than a few part files may be split: the first maker writes the two files named in `files` with each part's props, then two or three makers write the parts in parallel, each owning its files. No test in the gate covers the rule text; not closed: needs an eval case, which the owner runs.
 - Confirm: an eval case for a section of many part files (the owner runs it).
-
-### KB-080 · The skills stop after two fix rounds and never ask whether the person wants more
-
-- **Seen:** `repository-management-primer` v1 (2026-11-30). After both patcher rounds, the deep check still listed 9 `fix` and 116 `review` findings:
-  - 3 real new fixes: `a11y/text-spacing` at App.tsx:177, and `a11y/contrast-on-image` at PullDetails.tsx:317 and PullParts.tsx:37;
-  - 2 left from before;
-  - 4 false positives.
-
-  The compose skill's step 8 says "At most two rounds. Anything left goes in the report", so the session stopped fixing and only reported them.
-- **Owner's word (2026-11-30):** when the rounds are used and something is still left, suggest more fix rounds to the person and let them choose. Do not end at two.
-- **Wanted:**
-  - when the cap is reached with findings left, the skill tells the person what is left in plain words (how many fixes, which are real and which look like false positives) and asks whether to run another round;
-  - on yes, one more round, and so on;
-  - the cap stays only as the point where the skill stops on its own.
-- **The same cap is in:** `skills/compose/SKILL.md` step 8, `skills/rework/SKILL.md` step 6.5, `skills/craft/SKILL.md`, and `skills/learn/SKILL.md` (the merge rounds of steps 7b and 8, the verify rounds of step 10). Step 11 of the learn skill already offered to try again when `schema`, `imports` or `types` failed.
-- **Code:** the skill files above (and `evals/` cases that read the round count, if any).
-- Fixed in code (2026-12-08), rule text: after every capped fix loop the skill tells the person what is left (how many, which look false) and asks whether to run one more round, and so on; the cap is where it stops on its own. In `skills/compose/SKILL.md` step 8, `skills/rework/SKILL.md` step 5, `skills/craft/SKILL.md` (the look rounds) and `skills/learn/SKILL.md` step 10 (steps 8 and 11, `written.md` and `compiled.md` point to it). No test in the gate covers the rule text; not closed: needs an eval case, which the owner runs.
-- Confirm: an eval case where findings are left after the cap, and the answer asks.
 
 ## Fixed
 
