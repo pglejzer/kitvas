@@ -10,7 +10,12 @@
 // `window.__KITVAS_WALK__` and the states pass's `window.__KITVAS_STATES__`.
 
 import { isRecord } from '../../../shared/index.ts';
-import { EXAMPLE_MARK, FOCUS_MARK, OPENED_MARK } from '../../domain/kit/original-page.ts';
+import {
+  EXAMPLE_MARK,
+  FOCUS_MARK,
+  OPENED_MARK,
+  POINT_MARK,
+} from '../../domain/kit/original-page.ts';
 import type { PageRun, PageStarted, ScriptedState } from '../../ports/browser.ts';
 import { finishEntrances, holdTimers, settle, timersOver } from '../browser/settle.ts';
 import { walkNodes } from '../facts/playwright-facts-walk.ts';
@@ -96,7 +101,8 @@ function reached({ within, point }: { within: string; point: [number, number] })
  * a control it is given to). The mark says `ring` where a pressed element shows a ring only focus
  * that came by script before the press gives it: a press alone shows one in a text field only. Focus on another example's element is focus nowhere. An example that
  * draws nothing now (the input closed it) is in a state like any other, kept with no markup. False
- * for that one: no control of it is left to walk.
+ * for that one: no control of it is left to walk. With the pointer at `point`, `under` marks what
+ * stands there.
  */
 function keepState({
   key,
@@ -104,12 +110,16 @@ function keepState({
   state,
   control,
   mark,
+  point,
+  under,
 }: {
   key: string;
   within: string;
   state: ScriptedState['state'];
   control: number;
   mark: string;
+  point: [number, number] | null;
+  under: string;
 }): boolean {
   const scope = window as unknown as WalkWindow;
   const walk = scope.__KITVAS_WALK__;
@@ -136,9 +146,19 @@ function keepState({
     state === 'active' &&
     held?.matches(':focus-visible:not(input, textarea, [contenteditable="true"])') === true;
   held?.setAttribute(mark, ring ? 'ring' : '');
-  const html = walk.run.read(key);
+  let html = walk.run.read(key);
+  if (held === alone && !ring && html.replace(` ${mark}=""`, () => '') === walk.rest) {
+    held?.removeAttribute(mark);
+    return true;
+  }
+  const over = point === null ? null : document.elementFromPoint(point[0], point[1]);
+  if (point !== null && over !== null && over.closest(within) !== null) {
+    const { left, top } = over.getBoundingClientRect();
+    over.setAttribute(under, `${point[0] - left} ${point[1] - top}`);
+    html = walk.run.read(key);
+    over.removeAttribute(under);
+  }
   held?.removeAttribute(mark);
-  if (held === alone && !ring && html.replace(` ${mark}=""`, () => '') === walk.rest) return true;
   kept.push({ state, control, html, width: window.innerWidth });
   return html !== '';
 }
@@ -184,9 +204,13 @@ export async function endIn(): Promise<Called> {
  * One the pointer cannot reach here throws: the example's walk failed.
  */
 async function walkControl(page: Page, { key, within }: Example, at: number): Promise<boolean> {
-  const keep = async (state: ScriptedState['state']): Promise<boolean> => {
+  const keep = async (
+    state: ScriptedState['state'],
+    point: [number, number] | null = null,
+  ): Promise<boolean> => {
     await page.evaluate(settle);
-    return page.evaluate(keepState, { key, within, state, control: at, mark: FOCUS_MARK });
+    const marks = { mark: FOCUS_MARK, under: POINT_MARK };
+    return page.evaluate(keepState, { key, within, state, control: at, point, ...marks });
   };
   const point = await page.evaluate(aim, { at, middle: true });
   if (point !== null) {
@@ -195,10 +219,10 @@ async function walkControl(page: Page, { key, within }: Example, at: number): Pr
     await page.evaluate(settle);
     if (!(await page.evaluate(reached, { within, point })))
       throw new Error('the pointer cannot reach the control');
-    if (await page.evaluate(hovered, at)) await keep('hover');
+    if (await page.evaluate(hovered, at)) await keep('hover', point);
     await page.evaluate(holdTimers, true);
     await page.mouse.down();
-    await keep('active');
+    await keep('active', point);
     await page.mouse.move(...AWAY);
     // Let go off the page, the press is no click: what its code closes on a click outside it
     // stays open.

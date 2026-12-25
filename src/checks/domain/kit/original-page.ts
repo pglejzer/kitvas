@@ -38,6 +38,12 @@ export const SLOT_MARK = 'data-kv-slot';
  */
 export const FOCUS_MARK = 'data-kv-focus';
 /**
+ * The attribute on the element under the pointer, in the markup of such a state; its value is how
+ * far the pointer is from the left and the top of its box, `<x> <y>`. The state may have moved the
+ * control from where it stands at rest: the page that draws the state puts the pointer there.
+ */
+export const POINT_MARK = 'data-kv-point';
+/**
  * On a canvas a package drew on, the picture it held as a data URL: no markup holds it, and the
  * page of the original draws it.
  */

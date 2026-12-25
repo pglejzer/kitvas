@@ -60,6 +60,59 @@ test('a kept state of a fixed example stands scrolled to its control as the page
   });
 });
 
+test('the pointer goes to what stood under it in a kept state, wherever that stands now', async (t) => {
+  await inSession(t, async (session) => {
+    const css = [
+      'button { display: block; padding: 8px 16px; }',
+      'button:hover { opacity: 0.5; }',
+      'button:active { opacity: 0.25; }',
+      'button:focus-visible { outline: 2px solid red; }',
+    ].join('\n');
+    const page = writePage(
+      join(tempDir('kitvas-press-'), 'moved.html'),
+      css,
+      '<div id="root"><p><button type="button">Up</button></p></div>',
+    );
+    const kept = (state: 'hover' | 'active', marks: string) => ({
+      state,
+      control: 0,
+      html: `<p><button type="button">New</button><button type="button"${marks}>Up</button></p>`,
+      width: 1280,
+    });
+    const { frames } = await measureOf(session, page, [
+      kept('hover', ' data-kv-point="4 4"'),
+      kept('active', ' data-kv-point="4 4" data-kv-focus=""'),
+    ]);
+    const seen = ['hover', 'active'].map((wanted) => {
+      const frame = frames.find(({ state }) => state === wanted);
+      const buttons = frame?.facts.nodes.filter(({ tag, text }) => tag === 'button' && !text) ?? [];
+      return [buttons.map(({ opacity }) => opacity), frame?.outlines];
+    });
+    assert.deepEqual(seen, [
+      [[1, 0.5], []],
+      [[1, 0.25], []],
+    ]);
+  });
+});
+
+// Failed while focus a script gives after a key showed a ring the run had not seen.
+test('focus a press left elsewhere with no ring shows none', async (t) => {
+  await inSession(t, async (session) => {
+    const pair = (mark: string) =>
+      `<p><button type="button">Up</button><button type="button"${mark}>Next</button></p>`;
+    const page = writePage(
+      join(tempDir('kitvas-press-'), 'ring.html'),
+      'button:focus-visible { outline: 2px solid red; }',
+      `<div id="root">${pair('')}</div>`,
+    );
+    const { frames } = await measureOf(session, page, [
+      { state: 'active', control: 0, html: pair(' data-kv-focus=""'), width: 1280 },
+    ]);
+    const pressed = frames.find(({ state }) => state === 'active');
+    assert.deepEqual([pressed?.focus?.element, pressed?.outlines], ['p > button[2]', []]);
+  });
+});
+
 test('a press ends for code that hears it let go on the body', async (t) => {
   await inSession(t, async (session) => {
     const script = [

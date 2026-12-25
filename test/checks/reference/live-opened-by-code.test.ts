@@ -27,7 +27,11 @@ import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
 import { createPlaywrightBrowser } from '../../../src/checks/adapters/browser/playwright-browser.ts';
 import { type ReferenceRunDeps, referenceRun } from '../../../src/checks/app/reference-run.ts';
-import { FOCUS_MARK, SCOPE_MARK } from '../../../src/checks/domain/kit/original-page.ts';
+import {
+  FOCUS_MARK,
+  POINT_MARK,
+  SCOPE_MARK,
+} from '../../../src/checks/domain/kit/original-page.ts';
 import type { ReferenceDrawn, ReferenceExample, ReferenceRun } from '../../../src/kit/index.ts';
 import { PLUGIN_ROOT } from '../../../src/shared/index.ts';
 import { closeRenderTools, projectStylesOf, renderTools } from '../../helpers/draft/render.ts';
@@ -712,6 +716,7 @@ test('what the package does on a press is kept for the press alone', async (t) =
     pressed?.html ?? '',
     new RegExp(`^<button\\b${carries('class', 'wd-key wd-key--down')}${carries(FOCUS_MARK, '')}`),
   );
+  assert.match(pressed?.html ?? '', new RegExp(`^<button[^>]* ${POINT_MARK}="[\\d.]+ [\\d.]+"`));
 });
 
 test('an example its code draws otherwise in a narrow window keeps that as its rest there, and only there', async (t) => {

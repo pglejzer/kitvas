@@ -16,6 +16,7 @@ import {
   FOCUS_MARK,
   OPEN_MARK,
   OPENED_MARK,
+  POINT_MARK,
   PRESS_MARK,
   SCOPE_MARK,
 } from '../../../src/checks/domain/kit/original-page.ts';
@@ -206,7 +207,8 @@ test('a state of an opened example is what opening drew then, in the frame of it
     const rest = each.html
       .replace(' wd-list__option--down', () => '')
       .replace(/ data-wd-top="\d+" data-wd-width="\d+"/, () => '')
-      .replace(` ${FOCUS_MARK}=""`, () => '');
+      .replace(` ${FOCUS_MARK}=""`, () => '')
+      .replace(new RegExp(` ${POINT_MARK}="[^"]*"`), () => '');
     assert.equal(rest, html);
   }
 });

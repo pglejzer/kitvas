@@ -144,6 +144,15 @@ export function swapOut(): void {
   scope.__KITVAS_REST__ = undefined;
 }
 
+/** Runs in the page: where the pointer was on the element that carries `mark`, in the window; null when none does. */
+export function markedPoint(mark: string): [number, number] | null {
+  const marked = document.querySelector(`#root [${mark}]`);
+  if (marked === null) return null;
+  const { left, top } = marked.getBoundingClientRect();
+  const [x = 0, y = 0] = (marked.getAttribute(mark) ?? '').split(' ').map(Number);
+  return [left + x, top + y];
+}
+
 /**
  * Runs in the page: focus is on the element under the root that carries `mark`, with a ring where
  * the mark says so, or nowhere. With `press` it is put there as the pointer goes down next, by the
@@ -153,10 +162,12 @@ export function swapOut(): void {
 export function focusMarked({ mark, press }: { mark: string; press: boolean }): void {
   const marked = document.querySelector(`#root [${mark}]`);
   const ring = marked?.getAttribute(mark) === 'ring';
+  // After a press only a field shows one of itself, whatever had focus before.
+  const quiet = press && !ring && !marked?.matches('input, textarea, [contenteditable="true"]');
   const give = (): void => {
     const active = document.activeElement;
     if (marked instanceof HTMLElement || marked instanceof SVGElement)
-      marked.focus({ preventScroll: true, ...(ring && { focusVisible: true }) });
+      marked.focus({ preventScroll: true, ...((ring || quiet) && { focusVisible: ring }) });
     else if (active instanceof HTMLElement || active instanceof SVGElement) active.blur();
   };
   if (!press) {

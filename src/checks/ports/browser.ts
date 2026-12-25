@@ -228,7 +228,8 @@ export type Measure = {
   /**
    * For an original the package drew and its run walked (ADR 0129): the states its own code sets.
    * While such a state is read at its width, its markup stands under #root in place of the page's
-   * own, with focus on the element it marks (`FOCUS_MARK`), or nowhere when it marks none.
+   * own, with focus on the element it marks (`FOCUS_MARK`), or nowhere when it marks none, and the
+   * pointer where it marks it (`POINT_MARK`).
    */
   states?: ScriptedState[];
 };
@@ -237,7 +238,8 @@ export type MeasureState = 'rest' | 'hover' | 'focus' | 'active';
 
 /**
  * A state a page's script set, as markup: what stands in the example then, `FOCUS_MARK` on the
- * element that has focus; empty when the input took the example off the page. `control` is the control's number in document order, from 0; `width`
+ * element that has focus and `POINT_MARK` on the one under the pointer; empty when the input took
+ * the example off the page. `control` is the control's number in document order, from 0; `width`
  * the window's width it was set in. Rest (`control` -1) is kept only in a window where the code
  * draws the example otherwise than in the first.
  */

@@ -11,7 +11,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname, parse } from 'node:path';
 import { ownPath, pageAddress } from '../../../shared/index.ts';
-import { FOCUS_MARK, pinnedFrame } from '../../domain/kit/original-page.ts';
+import { FOCUS_MARK, POINT_MARK, pinnedFrame } from '../../domain/kit/original-page.ts';
 import { layerFacts } from '../../domain/page/layer-parse.ts';
 import { LAYER_SVG_MAX, LAYER_TEXT_MAX, LAYERS_NODE_CAP } from '../../domain/page/layers.ts';
 import type { Measure, MeasuredFrame, MeasureReport, MeasureState } from '../../ports/browser.ts';
@@ -43,6 +43,7 @@ import {
   focusShown,
   fontsReady,
   hasExtent,
+  markedPoint,
   readPlaced,
   rendered,
   rootMarkup,
@@ -290,7 +291,7 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
         if (over) {
           // The pointer comes back, so the browser finds what stands under it now.
           await page.mouse.move(...AWAY);
-          await page.mouse.move(point[0], point[1]);
+          await page.mouse.move(...((await page.evaluate(markedPoint, POINT_MARK)) ?? point));
           await page.evaluate(focusMarked, { mark: FOCUS_MARK, press: false });
         }
         await read('hover', at, over);
@@ -300,7 +301,10 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
       const before = await page.evaluateHandle(scrolls);
       // Pressed, never clicked: the pointer leaves before it is let go. A press gives focus too.
       await page.evaluate(holdTimers, true);
-      if (pressed) await page.evaluate(focusMarked, { mark: FOCUS_MARK, press: true });
+      if (pressed) {
+        await page.mouse.move(...((await page.evaluate(markedPoint, POINT_MARK)) ?? point));
+        await page.evaluate(focusMarked, { mark: FOCUS_MARK, press: true });
+      }
       await page.mouse.down();
       await page.evaluate(unscroll, before);
       await read('active', at, pressed);
