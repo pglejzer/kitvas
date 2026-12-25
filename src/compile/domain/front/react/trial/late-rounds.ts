@@ -110,7 +110,7 @@ function standing({ of, chosen }: Round, p: Holder): Variant[] {
 function inSlots(round: Round, c: DescribedComponent, tried: Tried[]): Variant[] {
   const { held, family } = round.shapeOf(c);
   if (held === null) return [];
-  const contexts = tried.filter((t) => !t.drawing.shown).flatMap((t) => missedBy(c, t));
+  const contexts = tried.filter((t) => !t.drawing.shown).flatMap((t) => missedBy(round, c, t));
   const providers = new Set(contexts.flatMap((id) => round.providing.get(id) ?? []));
   for (const { name } of [...family, c]) providers.delete(name);
   const places = [
@@ -216,7 +216,7 @@ function inMissed(round: Round, c: DescribedComponent, tried: Tried[]): Variant[
     .sort((a, b) => foreign(a) - foreign(b) || a.example.code.length - b.example.code.length);
   const plainest = new Map<number, Tried>();
   for (const t of threw) {
-    for (const id of missedBy(c, t)) if (!plainest.has(id)) plainest.set(id, t);
+    for (const id of missedBy(round, c, t)) if (!plainest.has(id)) plainest.set(id, t);
   }
   return [...plainest].flatMap(([id, t]) => {
     const providers = keptProviders(round, c, t, [id]);
@@ -250,7 +250,7 @@ function inProviderStates(round: Round, c: DescribedComponent, tried: Tried[]): 
   );
   const mounted = empties.find((t) => t.chain.length > 0) ?? empties[0];
   if (held === null || mounted === undefined) return [];
-  const near = closest(c.name, keptProviders(round, c, mounted, missedBy(c, mounted)));
+  const near = closest(c.name, keptProviders(round, c, mounted, missedBy(round, c, mounted)));
   if (near === undefined) return [];
   return inKept(round, near, c, held).flatMap((one) =>
     propStates(near, one.example).map((example) => ({ ...one, example })),
@@ -323,14 +323,15 @@ export function partRound(
  * example: a holder may show nothing until it holds a part that reads what it gives. A context more
  * than `FEW` provide is one of a base they share, which says nothing of its parts.
  */
-function aroundReaders({ kit, chosen, providing }: Round, c: Holder): Variant[] {
+function aroundReaders(round: Round, c: Holder): Variant[] {
+  const { kit, chosen, providing } = round;
   const gives = [...providing].flatMap(([id, all]) =>
     all.includes(c.name) && all.length <= FEW ? [id] : [],
   );
   return kit.flatMap((reader) => {
     const kept = chosen.get(reader.name);
     if (kept === undefined || kept.example.imports.includes(c.name)) return [];
-    if (!missedBy(reader, kept).some((id) => gives.includes(id))) return [];
+    if (!missedBy(round, reader, kept).some((id) => gives.includes(id))) return [];
     const own = elementOf(reader.name, kept.example.code);
     const { code, imports } = inChain([c], { ...kept.example, code: own });
     return own === '' ? [] : [{ ...withChild(kept, own, code, imports), holds: true as const }];

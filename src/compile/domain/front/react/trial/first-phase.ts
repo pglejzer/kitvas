@@ -44,13 +44,20 @@ function namedIn(errors: string[], names: string[]): string[] {
 }
 
 /**
- * The contexts a variant of `c` missed: the last one read when it did not show (the read that threw);
+ * The contexts a variant of `c` missed: when it did not show, the last one read that another
+ * component provides (the read that threw, or one of those read before a render that threw);
  * when it showed, each one `c` itself read with its default, or every one of the page when React never
  * mounted `c`: what holds it may leave it out for want of one.
  */
-export function missedBy(c: DescribedComponent, { drawing }: Tried): number[] {
+export function missedBy(
+  { providing }: Round,
+  c: DescribedComponent,
+  { drawing }: Tried,
+): number[] {
   const { shown, missing, misses, rendered } = drawing;
-  if (!shown) return missing.slice(-1);
+  if (!shown) {
+    return missing.filter((id) => providing.get(id)?.some((name) => name !== c.name)).slice(-1);
+  }
   return c.name in rendered ? (misses[c.name] ?? []) : missing;
 }
 
@@ -69,12 +76,12 @@ const fate = (c: DescribedComponent, { drawing }: Tried): string =>
 function providersOf(round: Round, c: DescribedComponent, id: number): string[] {
   const mounted = (round.trial.get(c.name) ?? []).filter((t) => c.name in t.drawing.rendered);
   const without = new Set(
-    mounted.filter((t) => missedBy(c, t).includes(id)).map((t) => fate(c, t)),
+    mounted.filter((t) => missedBy(round, c, t).includes(id)).map((t) => fate(c, t)),
   );
   const all = round.providing.get(id) ?? [];
   const helpless = mounted.filter(
     (t) =>
-      !missedBy(c, t).includes(id) &&
+      !missedBy(round, c, t).includes(id) &&
       t.chain.some((n) => all.includes(n)) &&
       without.has(fate(c, t)),
   );
@@ -97,7 +104,7 @@ function inHolders(round: Round, c: DescribedComponent, t: Tried): Variant[] {
   const inside = outOfChain(of(t.chain), t.example);
   const placed = t.chain.every((n) => family.some((f) => f.name === n));
   if (inside === undefined || (shown && !placed) || inOpenSibling(round, c, t.chain)) return [];
-  const providers = missedBy(c, t).flatMap((id) => {
+  const providers = missedBy(round, c, t).flatMap((id) => {
     const all = providersOf(round, c, id);
     return t.chain.some((n) => all.includes(n)) ? [] : all;
   });
@@ -321,7 +328,7 @@ export function firstPhase(round: Round, c: DescribedComponent, tried: Tried[]):
   const holders = new Set([
     ...family.slice(-1).map((f) => f.name),
     ...others,
-    ...missed.flatMap((t) => missedBy(c, t)).flatMap((id) => providersOf(round, c, id)),
+    ...missed.flatMap((t) => missedBy(round, c, t)).flatMap((id) => providersOf(round, c, id)),
     ...[parent, ...others].flatMap((p) => siblingsOf(round, c, p).map((s) => s.name)),
   ]);
   rest.push(

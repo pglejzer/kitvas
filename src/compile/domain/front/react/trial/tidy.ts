@@ -113,7 +113,7 @@ function placesOf(
     return [plain, ...(states ?? []).map((example) => ({ example, chain: plain.chain }))];
   };
   const parent = nameChain(c.name, names).at(-1);
-  const missed = new Set((round.trial.get(c.name) ?? []).flatMap((t) => missedBy(c, t)));
+  const missed = new Set((round.trial.get(c.name) ?? []).flatMap((t) => missedBy(round, c, t)));
   const gives = new Set([...missed].flatMap((id) => providing.get(id) ?? []));
   const contexts = (name: string): number =>
     [...providing.values()].filter((all) => all.includes(name)).length;

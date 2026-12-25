@@ -322,3 +322,24 @@ test('a table caption that draws alone is still shown in its table', async () =>
     '<GridTable><GridCaption>Grid caption</GridCaption></GridTable>',
   ]);
 });
+
+// Failed while only the last context read was asked for: a Vue component reads each of its own
+// before its render, which threw on the first, and nothing gives the last.
+test('a part that read several contexts before it threw stands in what gives one of them', async () => {
+  const kit = [piece('Rail', 'Rail'), piece('Fold', 'Fold')];
+  const project = npmProject(kit);
+  const draw = ({ code }: Page): Partial<DrawnExample> => {
+    if (code.includes('<Rail')) {
+      const tags = code.includes('<Fold') ? { Rail: 'ul', Fold: 'li' } : { Rail: 'ul' };
+      return { tags, provides: { Rail: [1] } };
+    }
+    return {
+      shown: false,
+      errors: ['Nothing to read.'],
+      missing: [1, 2],
+      misses: { Fold: [1, 2] },
+    };
+  };
+  await trial(project, describedOf(kit), drawing(draw).draw);
+  assert.deepEqual(codesOf(project, 'Fold'), ['<Rail><Fold>Fold</Fold></Rail>']);
+});
