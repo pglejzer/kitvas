@@ -38,7 +38,7 @@ after(async () => {
 });
 
 /** What the root of a page with `head` holds and the page paints, asked for unless `asked` says otherwise. */
-async function lookAt(head: string, asked = true): Promise<Pick<InspectReport, 'root' | 'paints'>> {
+async function lookAt(head: string, asked = true): Promise<InspectReport> {
   const page = join(tempDir('kitvas-inspect-root-'), 'example.html');
   writeFileSync(
     page,
@@ -49,7 +49,7 @@ async function lookAt(head: string, asked = true): Promise<Pick<InspectReport, '
     search: '?example=Card.1',
     width: 1280,
     height: 800,
-    vars: [],
+    vars: ['--row-gutter'],
     fonts: [],
     ...(asked ? { root: true } : {}),
   };
@@ -58,6 +58,12 @@ async function lookAt(head: string, asked = true): Promise<Pick<InspectReport, '
 
 const rootOf = async (head: string, asked = true): Promise<InspectReport['root']> =>
   (await lookAt(head, asked)).root;
+
+test('a length below zero is read as it is', { timeout: TEST_MS }, async (t) => {
+  if (browser === undefined) return t.skip(NO_BROWSER);
+  const { lengths } = await lookAt('<style>:root { --row-gutter: calc(12px / -2); }</style>');
+  assert.equal(lengths['--row-gutter'], -6);
+});
 
 test('what the page paints: text, ground and border colours of what has a box, each once', {
   timeout: TEST_MS,

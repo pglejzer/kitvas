@@ -90,9 +90,10 @@ export function readRootProperties(): InspectReport['root'] {
 
 /**
  * Runs in the page: each variable's computed value inside the kit's providers (the first element
- * in `#root`, else `:root`), that value as the browser paints it and as the width it lays out. A
+ * in `#root`, else `:root`), that value as the browser paints it and as the margin it lays out,
+ * which may be below zero. A
  * colour comes back as sRGB hex whatever the notation was (the alpha kept, not premultiplied); a
- * hidden probe's width turns a `calc()` into px.
+ * hidden probe's margin turns a `calc()` into px.
  */
 export function readVars(
   names: string[],
@@ -141,9 +142,9 @@ export function readVars(
     return getComputedStyle(probe)[property];
   };
   const measure = (value: string): number | null => {
-    if (value === '' || !CSS.supports('width', value)) return null;
-    probe.style.width = value;
-    const px = Number.parseFloat(getComputedStyle(probe).width);
+    if (value === '' || !CSS.supports('margin-left', value)) return null;
+    probe.style.marginLeft = value;
+    const px = Number.parseFloat(getComputedStyle(probe).marginLeft);
     return Number.isFinite(px) ? px : null;
   };
   const vars: Record<string, string> = {};
