@@ -387,3 +387,9 @@ test('a pseudo-element followed by a pseudo-class is no build step: every browse
   // A name written onto a closed bracket is a selector no browser and no build step reads.
   assert.deepEqual(needsBuild(scan, [':where(.css-1p3)-placement-left .inner']), []);
 });
+
+// Failed while it was told as a selector the browser cannot read: it can, and it matches nothing.
+test('a selector with an empty list matches nothing on either side, so no browser is asked', () => {
+  const { selectors } = scanStyles(':is() { color: red; } .a:where( ), .b { color: blue; }');
+  assert.deepEqual(selectors, ['.b']);
+});

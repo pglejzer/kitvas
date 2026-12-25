@@ -19,6 +19,16 @@ const LIVE = new Set(['autofocus', 'checked', 'selected', 'muted', 'multiple', .
 export const isNoAddress = (name: string, value: unknown): boolean =>
   value === '' && (name === 'src' || name === 'href');
 
+const ARIA = new Set(
+  'activedescendant atomic autocomplete braillelabel brailleroledescription busy checked colcount colindex colindextext colspan controls current describedby description details disabled dropeffect errormessage expanded flowto grabbed haspopup hidden invalid keyshortcuts label labelledby level live modal multiline multiselectable orientation owns placeholder posinset pressed readonly relevant required roledescription rowcount rowindex rowindextext rowspan selected setsize sort valuemax valuemin valuenow valuetext'.split(
+    ' ',
+  ),
+);
+
+/** A name after `aria-` that ARIA does not have, which React says is not valid. */
+export const isOwnAria = (name: string): boolean =>
+  name.startsWith('aria-') && !ARIA.has(name.slice(5));
+
 /** A priority, which React's style does not take: `patchStyle` writes such a declaration. */
 export const IMPORTANT = /\s*!important$/;
 
@@ -83,6 +93,8 @@ function setProperty(el: Host, name: string, value: unknown): void {
     else if (kind === 'number') next = 0;
   }
   el[name] = next;
+  // A bar at 0 is not one without a value, which shows that it runs.
+  if (next === 0 && value !== 0) el.removeAttribute(name);
 }
 
 export function patchFields(el: Element, now: Values | null, before: Values | null): void {
@@ -96,7 +108,10 @@ export function patchFields(el: Element, now: Values | null, before: Values | nu
     else if (key === 'style') patchStyle(el, value, before?.style, before === null);
     else if (key.startsWith('.')) setProperty(host, key.slice(1), value);
     else if (isNoAddress(key, value)) host.setAttribute(key, '');
-    else if (isHandler(key)) {
+    else if (isOwnAria(key)) {
+      if (value === null || value === undefined) host.removeAttribute(key);
+      else host.setAttribute(key, String(value));
+    } else if (isHandler(key)) {
       if (typeof value === 'string') host.setAttribute(key, value);
       else host[key] = value;
     } else if (LIVE.has(key) && key in host) {

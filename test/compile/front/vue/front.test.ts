@@ -37,6 +37,7 @@ test('a manifest that names no framework is judged by what its own files import'
     );
 
   assert.equal(read("import { h } from 'vue';"), true);
+  assert.equal(read('module.exports = make(require("vue"));'), true);
   assert.equal(read("import { createElement } from 'react';"), false);
   assert.equal(read("import { Component } from '@angular/core';"), false);
   assert.equal(read('export const tile = 1;'), false);

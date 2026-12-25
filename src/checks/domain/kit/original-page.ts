@@ -402,6 +402,8 @@ export function scanStyles(css: string): StyleScan {
     } else {
       // A rule nested in a rule may start with a combinator: it then continues its parent.
       for (const part of splitList(prelude)) {
+        // An empty list matches nothing, though a browser asked for it alone says it cannot read it.
+        if (/:(?:is|where)\(\s*\)/.test(part)) continue;
         selectors.add(parent === 'style' && /^[>+~]/.test(part) ? `& ${part}` : part);
       }
       stack.push('style');

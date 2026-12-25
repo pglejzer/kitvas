@@ -22,7 +22,7 @@ const FILES_MAX = 40;
 const INTERNAL = /\/internals?(?:\/|$)/;
 /** What may follow a path an import writes. */
 const ENDINGS = ['', '.mjs', '.js', '/index.mjs', '/index.js'];
-const SPECIFIER = /\b(?:from|import)\s*['"]([^'"]+)['"]/g;
+const SPECIFIER = /\b(?:from|import|require\()\s*['"]([^'"]+)['"]/g;
 const OTHER_FRAMEWORK = /^(?:react(?:\/|$)|@angular\/)/;
 
 export function manifestOf(source: PackageSource): Manifest {

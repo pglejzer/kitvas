@@ -6,7 +6,8 @@ type Context = import('playwright-core').BrowserContext;
 /**
  * Runs in the page before its own code: counts the DOM changes and knows the timers still to run,
  * so `settle(true)` can tell a page where only the look changes from one that is still working.
- * A timer of 300 ms or more set while `hold` is on runs once it is off (`holdTimers`).
+ * A timer of 200 ms or more set while `hold` is on runs once it is off (`holdTimers`): longer than
+ * a click lasts, it is where a button begins to repeat what it does.
  */
 export function watchWaits(): void {
   /** Each timer still to run, with when it is due; `held`: one `hold` keeps back while it is on. */
@@ -30,7 +31,7 @@ export function watchWaits(): void {
     },
   };
   window.setTimeout = ((work: TimerHandler, ms?: number, ...rest: unknown[]) => {
-    const isHeld = late !== null && Number(ms) >= 300;
+    const isHeld = late !== null && Number(ms) >= 200;
     const run = (): void => {
       if (!timers.has(id)) return;
       if (isHeld && late !== null) {
