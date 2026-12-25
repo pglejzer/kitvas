@@ -48,6 +48,23 @@ test('a global constant typed by a module is a value, its relative module told f
   assert.deepEqual(components, {});
 });
 
+test('a path to the folder of a package is that package, and one to a file in it stays a path', () => {
+  const { values } = read({
+    '.nuxt/types/imports.d.ts': [
+      'declare global {',
+      "  const watch: typeof import('../../node_modules/vue').watch",
+      "  const useParts: typeof import('../../node_modules/@acme/parts')['useParts']",
+      "  const useState: typeof import('../../node_modules/nuxt/dist/app/state')['useState']",
+      '}',
+    ].join('\n'),
+  });
+  assert.deepEqual(values, {
+    watch: 'vue watch',
+    useParts: '@acme/parts useParts',
+    useState: '~/node_modules/nuxt/dist/app/state useState',
+  });
+});
+
 test('an entry of the global components, wrapped in a type or not, an exported constant and a constant of a .vue file are components', () => {
   const { values, components } = read({
     'components.d.ts': [

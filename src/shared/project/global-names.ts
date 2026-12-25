@@ -26,6 +26,9 @@ const CONSTANT = new RegExp(
 const COMPONENTS = /\binterface\s+_?GlobalComponents\b[^{]*\{([^}]*)\}/g;
 const COMPONENT = new RegExp(String.raw`([\w$]+)['"]?\s*:\s*${EXPORT}`, 'g');
 
+/** The folder of a package, by its path: what a build may write for the package's name. */
+const PACKAGE = /\/node_modules\/((?:@[^/]+\/)?[^/]+)$/;
+
 /** The type files right in `folder`, and with `deep` in the folders under it. */
 function typeFilesIn(folder: string, deep: boolean): string[] {
   let entries: { name: string; isFile(): boolean; isDirectory(): boolean }[];
@@ -54,7 +57,8 @@ export function readGlobalNames(project: string): GlobalNames {
   for (const file of files) {
     const text = readFileSync(file, 'utf8');
     const take = (kind: keyof GlobalNames, name: string, module: string, exported: string) => {
-      const from = module.startsWith('.') ? posix.join(posix.dirname(file), module) : module;
+      const path = module.startsWith('.') ? posix.join(posix.dirname(file), module) : module;
+      const from = PACKAGE.exec(path)?.[1] ?? path;
       if (!names[kind].has(name)) names[kind].set(name, { from, exported });
     };
     for (const [, shared, name = '', from = '', dotted, member = ''] of text.matchAll(CONSTANT)) {
