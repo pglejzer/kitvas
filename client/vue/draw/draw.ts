@@ -86,8 +86,8 @@ export function rootScopes(vnode: VNode, from?: Scopes): Scopes | undefined {
 export const handedOn = (from?: Scopes): Scopes | undefined => from?.slots && { slots: from.slots };
 
 /**
- * What every view is given: the node, the instance whose render made it, and its scopes; for a
- * component a React page wrote, the props as written, which kitvas reads off the drawn page.
+ * What every view is given: the node, the instance whose render made it, and its scopes; for an
+ * element a React page wrote, the props as written, which kitvas reads off the drawn page.
  */
 export type Drawing = {
   vnode: VNode;

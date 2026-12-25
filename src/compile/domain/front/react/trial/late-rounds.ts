@@ -151,13 +151,20 @@ function inKept(
   return inDrawn(h, drew, held).map((one) => ({ ...one, ...opens }));
 }
 
-/** `c` inside each sibling as that one drew: a sibling a late round drew has held nothing yet. */
-function inLateSiblings(round: Round, c: DescribedComponent): Variant[] {
-  const { parents, tags } = round;
-  const { tag, held } = round.shapeOf(c);
+/**
+ * `c` inside each sibling as that one drew, and inside its parent where that one drew only beside
+ * another component: one a late round drew has held nothing yet.
+ */
+function inLateHolders(round: Round, c: DescribedComponent): Variant[] {
+  const { parents, chosen, tags } = round;
+  const { tag, held, family } = round.shapeOf(c);
   if (held === null) return [];
-  const siblings = siblingsOf(round, c, parents.get(c.name));
-  return outsideInteractive(siblings, tag, tags).flatMap((s) => inKept(round, s, c, held));
+  const beside = family.slice(-1).filter(({ name }) => {
+    const drew = chosen.get(name);
+    return drew !== undefined && drew.example.imports.length > drew.chain.length + 1;
+  });
+  const holders = [...siblingsOf(round, c, parents.get(c.name)), ...beside];
+  return outsideInteractive(holders, tag, tags).flatMap((h) => inKept(round, h, c, held));
 }
 
 /** The components with a kept example that provide one of the contexts `ids`, may hold `t` and are not in it. */
@@ -280,7 +287,7 @@ function untried(tried: Tried[], variants: Variant[]): Variant[] {
 }
 
 /**
- * The round after the end rounds: `inSvg`, `inFed`, `inSlots`, `inLateSiblings`, `asCalled`,
+ * The round after the end rounds: `inSvg`, `inFed`, `inSlots`, `inLateHolders`, `asCalled`,
  * `inPlainTable`, `inMissed` and `inProviderStates` of each component still open and not `settled`,
  * no code twice. Played until it offers nothing, a few times at most: a part may draw only inside one
  * an earlier time drew, or miss one context after another.
@@ -300,7 +307,7 @@ export function partRound(
       ...inSvg(kit, c),
       ...inFed(kit, c),
       ...inSlots(kit, c, tried),
-      ...inLateSiblings(kit, c),
+      ...inLateHolders(kit, c),
       ...asCalled(kit, c),
       ...inPlainTable(kit, c),
       ...inMissed(kit, c, tried),

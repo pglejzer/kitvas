@@ -60,6 +60,11 @@ test('a component a page gives as a child keeps the props the page wrote, also o
     assert.equal(written(node), given.props);
   }
   assert.equal(written(h(Label)), undefined);
+  // A tag too: what it holds is drawn from nodes of Vue's, and a carry reads the elements written.
+  const list = React.createElement('dl', { 'data-ks': 'a:dl' }, [React.createElement('dt')]);
+  const tag = toNode(list) as VNode;
+  assert.equal(written(tag), list.props);
+  assert.equal(written(cloneVNode(tag, { class: 'x' })), list.props);
 });
 
 test('text, numbers, lists and empty values', () => {

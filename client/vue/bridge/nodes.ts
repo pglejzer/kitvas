@@ -38,12 +38,15 @@ function hostProps(tag: string, props: Values): Values {
 }
 
 /**
- * The slots of the nodes made here, to the props the page wrote: a copy of a node, with other props
- * or a key, keeps its slots.
+ * The slots or the children of the nodes made here, to the props the page wrote: a copy of a node,
+ * with other props or a key, keeps them.
  */
 const WRITTEN = new WeakMap<object, Values>();
 
-/** What a React page gives the component of a node, as the page wrote it; none for a node of Vue's own. */
+/**
+ * What a React page gives the component or the tag of a node, as the page wrote it; none for a node
+ * of Vue's own, nor for a tag that holds text alone, which is drawn as written.
+ */
 export const writtenOf = (vnode: VNode): Values | undefined =>
   WRITTEN.get(vnode.children as object);
 
@@ -65,6 +68,7 @@ export function nodeOf(
   if (typeof type !== 'string') return createVNode(Fragment, keyed(key), list);
   // Text alone stays text, as Vue's own templates give it.
   const isText = typeof children === 'string' || typeof children === 'number';
+  WRITTEN.set(list, props);
   return createVNode(
     type,
     { ...hostProps(type, props), ...keyed(key) },
