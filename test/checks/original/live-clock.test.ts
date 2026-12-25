@@ -84,6 +84,28 @@ test('what a script moves without an end is read where it stands with no motion'
   });
 });
 
+test('what the scroll moves is read where it stands with no motion', async (t) => {
+  await inSession(t, async (session) => {
+    const dir = tempDir('kitvas-scrolled-');
+    const css = '.pane { width: 200px; height: 40px; background: #dde; }';
+    const root = '<div id="root"><div class="box"><div class="pane"></div></div></div>';
+    const script = [
+      '<script>',
+      "const [box, pane] = ['.box', '.pane'].map((one) => document.querySelector(one));",
+      'pane.animate(',
+      "  [{ transform: 'translateX(90px)' }, { transform: 'translate(90px, 80px)' }],",
+      "  { timeline: new ViewTimeline({ subject: box, axis: 'block' }), fill: 'both' },",
+      ');',
+      '</script>',
+    ].join('\n');
+    const moved = await measureOf(session, writePage(join(dir, 'm.html'), css, root + script));
+    const still = await measureOf(session, writePage(join(dir, 's.html'), css, root));
+    // Failed while only what repeats for ever was cancelled: its end is a share of the scroll.
+    assert.ok(Buffer.from(moved.pixels.data).equals(Buffer.from(still.pixels.data)));
+    assert.deepEqual(moved.frames[0]?.facts, still.frames[0]?.facts);
+  });
+});
+
 /** A menu's button that says it is open 200 ms after the pointer, or focus, comes to it. */
 const LATE = [
   "const button = document.querySelector('.late');",

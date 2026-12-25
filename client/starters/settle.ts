@@ -10,12 +10,13 @@ const STABLE_MS = 5000;
 /** How long the page must stay unchanged, once stable, to count as settled. */
 const QUIET_MS = 50;
 
-/** Whether an animation or a transition that ends is running; one that repeats never settles. */
+/** Whether an animation or a transition that ends is running: not one that repeats, nor one the scroll drives. */
 const moving = (): boolean =>
   document
     .getAnimations()
     .some(
-      (one) => one.playState === 'running' && one.effect?.getComputedTiming().endTime !== Infinity,
+      (one) =>
+        one.playState === 'running' && Number.isFinite(one.effect?.getComputedTiming().endTime),
     );
 
 /** Waits for `stable`, then until the page has settled, at most STABLE_MS in all, then a frame. */

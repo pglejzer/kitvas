@@ -14,8 +14,8 @@ export function finishEntrances(): void {
 }
 
 /**
- * Runs in the page, once the style that turns motion off is in: every animation without an end is
- * cancelled. The style took the ones of CSS, so what is left was started by a script; an original
+ * Runs in the page, once the style that turns motion off is in: every animation without an end in
+ * time (one that repeats for ever, one the scroll drives) is cancelled. The style took the ones of CSS, so what is left was started by a script; an original
  * is markup alone and holds none. A drawing with one written in its own markup, or with some that
  * begin one another, stands at its start.
  * Only where a copy is held to its original: the motion rules of a draft's check read such an
@@ -23,8 +23,7 @@ export function finishEntrances(): void {
  */
 export function cancelEndless(): void {
   for (const animation of document.getAnimations()) {
-    if (animation.effect?.getComputedTiming().endTime === Number.POSITIVE_INFINITY)
-      animation.cancel();
+    if (!Number.isFinite(animation.effect?.getComputedTiming().endTime)) animation.cancel();
   }
   const endless = 'svg [repeatCount="indefinite"], svg [begin*=".end"]';
   for (const moved of document.querySelectorAll<SVGElement>(endless)) {
