@@ -23,7 +23,8 @@ export const movedIn = (host: Element, parts: Element[]): Element[] =>
 /**
  * A copy of `root` for its markup: each field holds its live state as its attribute or its text (a
  * property sets only the property), each element what it shows and no markup holds, and Vue's
- * comments, the run's mark and the sheets it draws, which are read with the others, are left out.
+ * comments, the run's mark, the sheets it draws, which are read with the others, and a blank page
+ * that only hears a resize are left out.
  */
 function copyOf(root: Element): Element {
   const copy = root.cloneNode(true) as Element;
@@ -41,23 +42,28 @@ function copyOf(root: Element): Element {
     if (own !== undefined) keepShown(own, element);
     if (own?.shadowRoot) element.prepend(treeOf(own.shadowRoot));
   }
-  for (const sheet of copy.querySelectorAll('style')) sheet.remove();
+  for (const one of copy.querySelectorAll('style, object[data="about:blank"]')) one.remove();
   const comments = document.createNodeIterator(copy, NodeFilter.SHOW_COMMENT);
   for (let one = comments.nextNode(); one !== null; one = comments.nextNode())
     (one as Comment).remove();
   return copy;
 }
 
-/** What an element draws in its own tree, as the template a page's parser makes that tree of. */
+/**
+ * What an element draws in its own tree, as the template a page's parser makes that tree of: its
+ * sheets first (`originalIssue`), then its elements.
+ */
 function treeOf(tree: ShadowRoot): Element {
   const template = document.createElement('template');
   template.setAttribute('shadowrootmode', 'open');
-  for (const { cssRules } of tree.adoptedStyleSheets) {
-    const sheet = document.createElement('style');
-    sheet.textContent = Array.from(cssRules, (rule) => rule.cssText).join('\n');
-    template.content.append(sheet);
+  const own = Array.from(tree.querySelectorAll('style'), ({ sheet }) => sheet);
+  for (const sheet of [...own, ...tree.adoptedStyleSheets]) {
+    const style = document.createElement('style');
+    style.textContent = Array.from(sheet?.cssRules ?? [], (rule) => rule.cssText).join('\n');
+    template.content.append(style);
   }
   for (const one of tree.childNodes) {
+    if (one instanceof HTMLStyleElement) continue;
     if (one instanceof Element) template.content.append(copyOf(one));
     else if (!(one instanceof Comment)) template.content.append(one.cloneNode());
   }

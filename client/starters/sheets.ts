@@ -25,7 +25,8 @@ function writtenBy(host: object, sheets: HTMLStyleElement[]): string[] {
 /**
  * The sheets the run added to the page since `before` (the style elements the page held), read
  * with the package's own sheets (`writtenBy`, by the framework's styles `host`) kept at each call
- * of `keep`: what `read` answers holds each kept text no sheet of the page holds now, once.
+ * of `keep`: what `read` answers holds each kept text no sheet of the page holds now, once. A sheet
+ * the package's code gave the page with no element is one of its own.
  */
 export function sheetsOf(
   host: object,
@@ -40,11 +41,14 @@ export function sheetsOf(
     },
     read() {
       const sheets = added();
-      const texts = sheets.map((sheet) => sheet.textContent ?? '');
+      const adopted = document.adoptedStyleSheets.map((sheet) =>
+        Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n'),
+      );
+      const texts = [...sheets.map((sheet) => sheet.textContent ?? ''), ...adopted];
       const gone = [...kept].filter((text) => !texts.includes(text));
       return {
         css: [...texts, ...gone].join('\n'),
-        written: [...writtenBy(host, sheets), ...gone],
+        written: [...writtenBy(host, sheets), ...adopted, ...gone],
       };
     },
   };

@@ -4,10 +4,8 @@
 // trigger marked for pressing or a component marked with the method to call or with the service
 // whose stream feeds it (`calls.ts`), hands each example a service draws to that service, and hands
 // back what the package drew, as data: for an example whose element draws nothing, what its
-// components drew outside every example. Between the stand at rest and the first opening it hands
-// the run the examples to walk, and after each opening the example it opened (`walked.ts`, ADR
-// 0129). The framework is the project's own, handed in beside the package's modules: this file
-// takes only types from it.
+// components drew outside every example. At rest it hands the run the examples to walk, after each
+// opening the one it opened (`walked.ts`, ADR 0129). The framework is the project's own.
 
 import type * as Core from '@angular/core';
 import type * as Platform from '@angular/platform-browser';
@@ -38,6 +36,7 @@ import {
 import { boxless, drawsNothing } from './boxes.ts';
 import { type Call, called, feedOf, ownCall } from './calls.ts';
 import { memberOf, NONE } from './data.ts';
+import { hearSources } from './kept.ts';
 import { settle, settleIn } from './settle.ts';
 import { sheetsOf } from './sheets.ts';
 import { type Opened, type Stand, walkOf, withStates } from './walked.ts';
@@ -432,6 +431,7 @@ export async function start(
   input: StartInput,
   calls: Record<string, () => unknown>,
 ): Promise<Started> {
+  hearSources();
   const core = framework['@angular/core'] as unknown as typeof Core;
   const platform = framework['@angular/platform-browser'] as unknown as typeof Platform;
   // The kit's sheets stand in the page before the framework adds its own.

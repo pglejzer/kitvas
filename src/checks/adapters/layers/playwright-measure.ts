@@ -330,20 +330,21 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
     const given = await swap('focus', at);
     const before = await page.evaluateHandle(scrolls);
     if (given) await page.evaluate(focusMarked, { mark: FOCUS_MARK, press: false });
-    // Focus a script moved off the control is a state too, where the browser shows it.
     const own = !given && (await page.evaluate(focusControl, at));
     await page.evaluate(unscroll, before);
     await page.evaluate(timersOver);
-    if (own || (await page.evaluate(focusShown))) await read('focus', at, !own);
+    // The package's code took the example off the page or hid it whole.
+    const gone = given && !(await page.evaluate(hasExtent));
+    // Focus a script moved off the control is a state too, where the browser shows it or the
+    // markup is no longer rest's.
+    const set = own || (given && !gone);
+    const changed = set && (await page.evaluate(rootMarkup)) !== atRest;
+    if (changed || (await page.evaluate(focusShown))) await read('focus', at, !own);
     await page.evaluate(blurAll);
     await page.evaluate(timersOver);
-    if (given) {
-      // The package's code took the example off the page or hid it whole: no control is left, as on
-      // its copy's page.
-      const gone = !(await page.evaluate(hasExtent));
-      await swapBack();
-      if (gone) break;
-    }
+    if (given) await swapBack();
+    // No control is left, as on its copy's page.
+    if (gone) break;
   }
   await page.evaluate(endStates).catch(() => undefined);
   const unread = input.probe === undefined ? [] : await page.evaluate(unreadOf, input.probe);

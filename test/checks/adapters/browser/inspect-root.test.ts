@@ -179,3 +179,21 @@ test('a value the browser calculates: a length in px, a shadow, a mixed colour, 
     { name: '--acme-count', value: 'calc(2 * 3)' },
   ]);
 });
+
+// Failed while the probe stood under an element that draws only its own tree: nothing is computed
+// for what stands there, so no colour and no width was read.
+test('a variable is read as a colour and a width inside an element with its own tree', {
+  timeout: TEST_MS,
+}, async (t) => {
+  if (browser === undefined) return t.skip(NO_BROWSER);
+  const page = join(tempDir('kitvas-inspect-root-'), 'tree.html');
+  writeFileSync(
+    page,
+    `<!doctype html><html data-example="shown"><head><style>:root { --acme-ink: #0054e9; --acme-gap: 1rem; }</style></head><body><div id="root"><acme-chip><template shadowrootmode="open"><b>Chip</b></template></acme-chip></div></body></html>`,
+  );
+  const vars = ['--acme-ink', '--acme-gap'];
+  const look: Inspect = { page, search: '', width: 1280, height: 800, vars, fonts: [] };
+  const { colors, lengths } = await inspectPage(browser, keepPages(), look, '');
+  assert.deepEqual(colors, { '--acme-ink': '#0054e9', '--acme-gap': null });
+  assert.equal(lengths['--acme-gap'], 16);
+});

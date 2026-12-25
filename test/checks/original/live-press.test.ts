@@ -253,3 +253,38 @@ test('an element of a kept state is drawn in its own tree', async (t) => {
     assert.equal(around?.box[3], 91);
   });
 });
+
+// Failed while a copy was read with focus on a control whose code gives it up at once: the state
+// kept of the original stands with focus nowhere, and nothing is read of it.
+test('focus a control gives up on a timer is no state of it', async (t) => {
+  await inSession(t, async (session) => {
+    const page = writePage(
+      join(tempDir('kitvas-press-'), 'quick.html'),
+      '',
+      `<div id="root"><p tabindex="-1">Go</p></div><script>
+        const one = document.querySelector('p');
+        one.addEventListener('focus', () => setTimeout(() => one.blur()));
+      </script>`,
+    );
+    const { frames } = await measureOf(session, page, []);
+    assert.deepEqual(
+      frames.map(({ state }) => state),
+      ['rest', 'hover', 'active'],
+    );
+  });
+});
+
+// Failed while the popover was opened from nowhere: the browser had no element to place it at.
+test('a popover stands at the element that opened it', async (t) => {
+  await inSession(t, async (session) => {
+    const page = writePage(
+      join(tempDir('kitvas-press-'), 'source.html'),
+      'button { margin: 100px 0 0 300px; height: 20px; } [popover] { position-area: bottom; margin: 0; border: 0; padding: 0; }',
+      '<div id="root"><div><button type="button" data-kv-source="0">Open</button><nav popover="manual" data-kv-layer="popover 0">Menu</nav></div></div>',
+    );
+    const { frames } = await measureOf(session, page, []);
+    const menu = frames[0]?.facts.nodes.find(({ tag }) => tag === 'nav');
+    const button = frames[0]?.facts.nodes.find(({ tag }) => tag === 'button');
+    assert.equal(menu?.box[1], (button?.box[1] ?? 0) + 20);
+  });
+});

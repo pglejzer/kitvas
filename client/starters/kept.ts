@@ -1,7 +1,19 @@
 // What an element shows and no markup holds, kept in the markup of an original for its page to set.
 
 import { CANVAS_MARK } from '../../src/checks/domain/kit/original-page.ts';
-import { LAYER_MARK } from '../../src/checks/domain/kit/top-layer.ts';
+import { LAYER_MARK, SOURCE_MARK } from '../../src/checks/domain/kit/top-layer.ts';
+
+/** The popover each element opened as its source. */
+const opened = new WeakMap<Element, Element>();
+
+/** From now on the source of each popover the page's code opens is known: no page tells it later. */
+export function hearSources(): void {
+  const { showPopover } = HTMLElement.prototype;
+  HTMLElement.prototype.showPopover = function (options) {
+    if (options?.source) opened.set(options.source, this);
+    showPopover.call(this, options);
+  };
+}
 
 /** What a `blob:` address holds, as a data URL: only the page that made the address knows it. */
 function dataOf(address: string): string {
@@ -22,7 +34,10 @@ export function keepShown(own: Element, copy: Element): void {
   // Markup shows the first option of a list where nothing is chosen.
   if (own instanceof HTMLSelectElement && own.selectedIndex < 0)
     copy.setAttribute('data-kv-prop-selected-index', '-1');
-  if (own.matches(':popover-open')) copy.setAttribute(LAYER_MARK, 'popover');
+  const popovers = [...document.querySelectorAll(':popover-open')];
+  if (popovers.includes(own)) copy.setAttribute(LAYER_MARK, `popover ${popovers.indexOf(own)}`);
+  const from = popovers.findIndex((one) => one === opened.get(own));
+  if (from >= 0) copy.setAttribute(SOURCE_MARK, String(from));
   if (own.matches(':modal')) copy.setAttribute(LAYER_MARK, 'modal');
   try {
     if (own instanceof HTMLImageElement && own.src.startsWith('blob:')) {

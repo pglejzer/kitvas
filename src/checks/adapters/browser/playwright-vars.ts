@@ -103,7 +103,8 @@ export function readVars(
   const probe = document.createElement('div');
   probe.style.cssText =
     'position:absolute;visibility:hidden;box-sizing:content-box;padding:0;border:0';
-  holder.appendChild(probe);
+  // What stands under an element with its own tree is drawn only where that tree gives it a slot.
+  (holder.shadowRoot ?? holder).appendChild(probe);
   const paint = (value: string): string | null => {
     // A value that is no colour would leave the fill style as it was and paint that instead.
     if (value === '' || !CSS.supports('color', value)) return null;

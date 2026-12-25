@@ -99,7 +99,7 @@ export const TinyFloat = defineComponent({
 export const TinyMenu = defineComponent({
   setup() {
     const menu = ref();
-    const open = () => menu.value.showPopover();
+    const open = ({ target }) => menu.value.showPopover({ source: target });
     return () => h('div', [h('button', { onFocus: open }, 'Open'), h('div', { ref: menu, popover: 'manual' }, 'Menu')]);
   },
 });
@@ -118,12 +118,17 @@ customElements.define('tiny-chip', class extends HTMLElement {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(':host { color: teal; }');
     own.adoptedStyleSheets = [sheet];
-    own.innerHTML = '<!--kept--><b><slot></slot></b>';
+    const page = new CSSStyleSheet();
+    page.replaceSync('.chip { gap: 5px; }');
+    document.adoptedStyleSheets.push(page);
+    own.innerHTML = '<!--kept--><b><slot></slot></b><style>b { gap: 2px; }</style>';
   }
 });
 export const TinyChip = defineComponent({
   setup: (_, { slots }) => () => h('div', [h('tiny-chip', slots.default?.())]),
 });
+
+export const TinySensed = () => h('div', ['Sensed', h('object', { type: 'text/html', data: 'about:blank' })]);
 
 export const TinyPane = () => [h('p', { class: 'pane' }, 'Pane'), h('style', '.pane { gap: 3px }')];
 `;
@@ -184,6 +189,13 @@ test('a sheet an example draws beside its elements is one of the sheets, no part
   assert.match(one.css, /\.pane \{ gap: 3px \}/);
 });
 
+// Failed while only `style` elements were read.
+test('a sheet its code gives the page with no element is one of the sheets', async (t) => {
+  const one = await exampleOf(t, 'TinyChip');
+  if (one === undefined) return;
+  assert.match(one.css, /\.chip \{ gap: 5px; \}/);
+});
+
 test('an example that asks for its data as it opens is read once the data is there', async (t) => {
   const one = await exampleOf(t, 'TinyList');
   if (one === undefined) return;
@@ -235,13 +247,15 @@ test('an example whose one root is fixed to the window is walked in the page’s
   assert.ok(pressed?.every(({ html }) => html.includes('position: fixed')));
 });
 
-// Failed while the state was not kept: no markup tells that the browser shows the menu.
+// Failed while the state was not kept: no markup tells that the browser shows the menu, nor which
+// element it places it at.
 test('a state tells what code opened above the page', async (t) => {
   const one = await exampleOf(t, 'TinyMenu');
   if (one === undefined) return;
   assert.doesNotMatch(one.html, /data-kv-layer/);
-  const open = one.states?.filter(({ html }) => html.includes('data-kv-layer="popover"'));
+  const open = one.states?.filter(({ html }) => html.includes('data-kv-layer="popover 0"'));
   assert.deepEqual([...new Set(open?.map(({ state }) => state))], ['active', 'focus']);
+  assert.ok(open?.every(({ html }) => /<button [^>]*data-kv-source="0"/.test(html)));
 });
 
 // Failed while the address of the picture, which only that page knows, was kept, and nothing told
@@ -259,8 +273,15 @@ test('what an element draws in its own tree is part of its markup, with the shee
   if (one === undefined) return;
   assert.match(
     one.html,
-    /<tiny-chip><template shadowrootmode="open"><style>:host \{ color: teal; \}<\/style><b><slot><\/slot><\/b><\/template>/,
+    /<tiny-chip><template shadowrootmode="open"><style>b \{ gap: 2px; \}<\/style><style>:host \{ color: teal; \}<\/style><b><slot><\/slot><\/b><\/template>/,
   );
+});
+
+// Failed while the whole original was refused for it: a blank page is how older code hears a resize.
+test('a blank page an element holds to hear its size is no part of what is kept', async (t) => {
+  const one = await exampleOf(t, 'TinySensed');
+  if (one === undefined) return;
+  assert.equal(one.html, '<div>Sensed</div>');
 });
 
 // Failed while the page the run writes lost what hears a press let go outside the window: the button
