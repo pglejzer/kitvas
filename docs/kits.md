@@ -103,7 +103,25 @@ To check each copy of an Angular component, kitvas starts the installed package 
 
 On both versions of Angular Material, all 103 components measured one by one match. The running PrimeNG package draws all 445 of its examples to compare with, and none is refused. Every one of its 302 components matches it.
 
-A compile takes two to three minutes on a laptop and uses no agent, so the compile itself takes nothing from your Claude plan. Building drafts with the kit does run Claude.
+An Angular compile takes two to three minutes on a laptop and uses no agent, so the compile itself takes nothing from your Claude plan. Building drafts with the kit does run Claude.
+
+A draft runs a Vue package's own code, and `kitvas kit verify` draws each component's example with Vue itself and compares the two. These were measured on 24 and 25 December 2026 with no agent.
+
+| Library                    | Compared with Vue, and equal |
+| -------------------------- | ---------------------------- |
+| Vuetify 4.3.5              | 219 of 221                   |
+| Element Plus 2.14.9        | 121 of 121                   |
+| PrimeVue 4.5.5             | 113 of 120                   |
+| Naive UI 2.45.3            | 149 of 152                   |
+| Quasar 2.37.0              | 118 of 122                   |
+| Ant Design Vue 4.2.6       | 130 of 136                   |
+| Vant 4.10.2                | 100 of 100                   |
+| Arco Design Vue 2.59.0     | 129 of 129                   |
+| Varlet 3.20.12             | 89 of 90                     |
+| Vuestic UI 1.10.3          | 105 of 107                   |
+| Headless UI for Vue 1.7.23 | 43 of 44                     |
+
+Every component that was compared matches. The rest were not compared: they draw nothing by themselves or only inside their holder. A compile took from about 3 to 6 minutes for the four measured by the clock (Vuetify 354 s, Naive UI 236 s, Element Plus 215 s, PrimeVue 202 s).
 
 A React package needs no copies, because a draft uses the package itself. There `kitvas kit compile <id>` writes the component part of the kit with no agent: every component, its props with their values, and an example. It opens each example in a browser and keeps one that draws.
 
