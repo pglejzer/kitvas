@@ -72,24 +72,42 @@ export const attributeValue = (
 export const label = (name: string): string =>
   name.replace(/([a-z0-9])([A-Z])/g, (_all, a: string, b: string) => `${a} ${b.toLowerCase()}`);
 
-const SVG = new Set([
-  'svg',
-  'g',
-  'path',
-  'circle',
-  'rect',
-  'line',
-  'polyline',
-  'polygon',
-  'ellipse',
-  'defs',
-  'use',
-  'text',
-  'mask',
-  'clipPath',
-  'linearGradient',
-  'stop',
-]);
+/**
+ * Each SVG attribute React spells otherwise than lower case, by its lower-case name: React takes a
+ * capital as SVG has it, and one after each dash or colon.
+ */
+const SVG = new Map(
+  `
+  allowReorder attributeName attributeType autoReverse baseFrequency baseProfile calcMode
+  clipPathUnits contentScriptType contentStyleType diffuseConstant edgeMode
+  externalResourcesRequired filterRes filterUnits glyphRef gradientTransform gradientUnits
+  kernelMatrix kernelUnitLength keyPoints keySplines keyTimes lengthAdjust limitingConeAngle
+  markerHeight markerUnits markerWidth maskContentUnits maskUnits numOctaves pathLength
+  patternContentUnits patternTransform patternUnits pointsAtX pointsAtY pointsAtZ preserveAlpha
+  preserveAspectRatio primitiveUnits refX refY repeatCount repeatDur requiredExtensions
+  requiredFeatures requiredFonts requiredFormats specularConstant specularExponent spreadMethod
+  startOffset stdDeviation stitchTiles surfaceScale systemLanguage tableValues targetX targetY
+  textLength viewBox viewTarget xChannelSelector yChannelSelector zoomAndPan
+  accent-height alignment-baseline arabic-form baseline-shift cap-height clip-path clip-rule
+  color-interpolation color-interpolation-filters color-profile color-rendering dominant-baseline
+  enable-background fill-opacity fill-rule flood-color flood-opacity font-family font-size
+  font-size-adjust font-stretch font-style font-variant font-weight glyph-name
+  glyph-orientation-horizontal glyph-orientation-vertical horiz-adv-x horiz-origin-x
+  image-rendering letter-spacing lighting-color marker-end marker-mid marker-start
+  overline-position overline-thickness paint-order panose-1 pointer-events rendering-intent
+  shape-rendering stop-color stop-opacity strikethrough-position strikethrough-thickness
+  stroke-dasharray stroke-dashoffset stroke-linecap stroke-linejoin stroke-miterlimit
+  stroke-opacity stroke-width text-anchor text-decoration text-rendering transform-origin
+  underline-position underline-thickness unicode-bidi unicode-range units-per-em v-alphabetic
+  v-hanging v-ideographic v-mathematical vector-effect vert-adv-y vert-origin-x vert-origin-y
+  word-spacing writing-mode x-height xlink:actuate xlink:arcrole xlink:href xlink:role xlink:show
+  xlink:title xlink:type xml:base xml:lang xml:space xmlns:xlink
+  `
+    .trim()
+    .split(/\s+/)
+    .map((name) => [name.toLowerCase(), camel(name, /[-:](\w)/g)]),
+);
+
 /** Each HTML attribute React spells otherwise than lower case, by its lower-case name. */
 const HTML: Record<string, string> = {
   'accept-charset': 'acceptCharset',
@@ -156,13 +174,13 @@ const HTML: Record<string, string> = {
   usemap: 'useMap',
 };
 
-/** An attribute's name as React takes it on that tag. */
-export function reactAttribute(tag: string, name: string): string {
-  if (name.startsWith('aria-') || name.startsWith('data-')) return name;
+/**
+ * An attribute's name as React takes it. One React has no name for, such as the mark of a directive,
+ * is in lower case: React refuses a capital in it, on an element of SVG too.
+ */
+export function reactAttribute(name: string): string {
   const lower = name.toLowerCase();
-  if (HTML[lower] !== undefined) return HTML[lower];
-  if (SVG.has(tag)) return camel(name, /[-:](\w)/g);
-  return lower;
+  return HTML[lower] ?? SVG.get(lower) ?? lower;
 }
 
 /** An attribute of an opening, ` name` or ` name="value"`: its name, and its value when it has one. */
@@ -180,7 +198,7 @@ export const otherForms = (
   (component.stand.forms ?? []).map((opening) => {
     const tag = /^<([\w-]+)/.exec(opening)?.[1] ?? 'div';
     const attributes = [...opening.matchAll(ATTRIBUTE)].map(
-      ([, name = '', value = '']): [string, string] => [reactAttribute(tag, name), value],
+      ([, name = '', value = '']): [string, string] => [reactAttribute(name), value],
     );
     return { tag, attributes };
   });

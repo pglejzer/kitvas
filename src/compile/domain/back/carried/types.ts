@@ -24,8 +24,8 @@ export type Carried = {
   directives: Record<string, unknown>;
 };
 
-/** The instance of a pipe of the package the copy's view uses, made once for the copy; null when it did not start. */
-export declare function piped(carried: Carried, instance: object | null, name: string): object | null;
+/** The instance of a pipe of the package the copy's view uses, made once for each place of the view; null when it did not start. */
+export declare function piped(carried: Carried, instance: object | null, name: string, place: string): object | null;
 
 /** The instance of a copy's carried class, kept across its renders; null until it is made, and when it did not start. */
 export declare function useCarried(

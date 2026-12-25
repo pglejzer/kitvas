@@ -164,6 +164,8 @@ export const TAG = new Token('tag');
 /** The handle that draws a copy again, and its page. */
 export const REDRAW = new Token('redraw');
 export const PAGE = new Token('page');
+/** The end of a class (endsOf); what the root makes never ends. */
+export const ENDS = new Token('ends', { factory: () => ({ destroyed: false, onDestroy: () => () => {} }) });
 /**
  * The framework's template: a view query that asks for it gets the template of its copy's view, a
  * class that asks for it as it starts the template it stands on (partOf). And the place a class's
@@ -248,7 +250,7 @@ ${ITEMS}
 
 function started(carried, element, inputs, redraw, parents) {
   const host = element === null ? null : new HOST(element);
-  const holder = { carried, instance: null, last: {}, effects: [], redraw, ref: host, node: null, forward: null, early: [], refs: new Map(), fresh: false, shown: false, directives: [], within: new Set(), view: null, drawers: new Set(), slotted: new Set() };
+  const holder = { carried, instance: null, last: {}, effects: [], redraw, ref: host, node: null, forward: null, early: [], refs: new Map(), fresh: false, shown: false, directives: [], within: new Set(), view: null, drawers: new Set(), slotted: new Set(), ends: new Set() };
   register(carried.providers);
   const before = context;
   const own = { host, effects: holder.effects, parents, place: null, holder, type: carried.type, hosted: hostedOn(carried, element, redraw, parents, holder.effects) };
@@ -274,6 +276,27 @@ function started(carried, element, inputs, redraw, parents) {
   for (const hook of [...carried.hooks.start, carried.hooks.check]) run(holder.instance, hook, []);
   return holder;
 }
+
+/**
+ * The class of holder ends: its end hook runs, then what its code asked to run then (ENDS). A query
+ * that holds its instance gives its place to the next part it finds (gone).
+ */
+function ended(holder) {
+  holder.ended = true;
+  if (holder.instance !== null) run(holder.instance, holder.carried.hooks.end, []);
+  for (const work of holder.ends) guarded(work);
+}
+
+/** What a class asks for to run work once it ends; the work taken back by what onDestroy returns. */
+const endsOf = (holder) => ({
+  get destroyed() {
+    return holder.ended === true;
+  },
+  onDestroy(work) {
+    holder.ends.add(work);
+    return () => holder.ends.delete(work);
+  },
+});
 
 /** Where the copy being drawn keeps its element while its class waits for it; null when it does not wait (asParent). */
 let unmade = null;
@@ -366,9 +389,8 @@ export function useCarried(carried, tag, inputs, events) {
     holders.add(made);
     return () => {
       holders.delete(made);
-      // A query that holds its instance gives its place to the next part it finds (gone).
-      made.ended = true;
-      if (made.instance !== null) run(made.instance, carried.hooks.end, []);
+      ended(made);
+      for (const pipe of pipes.get(made.instance)?.values() ?? []) ended(pipe);
     };
   }, []);
   return holder === null ? null : holder.instance;

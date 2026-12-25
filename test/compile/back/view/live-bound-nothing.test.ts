@@ -103,3 +103,42 @@ test('a numeric property bound to NaN holds the property default, as the element
   const span = await drawLive(page, cell, 'Cell', { ...second, code: '<Cell span={NaN} />' });
   assert.match(span, /<td[^>]*\scolspan="\d+"/, span);
 });
+
+const SIZED = component('Sized', {
+  props: [input('wide', 'unknown')],
+  template: [element('input', 'wd-sized-in', [], { bound: [property('size', prop('wide'))] })],
+});
+
+// Failed while the element's refusal was thrown on: a field takes no size of 0, which nothing is
+// turned into, and the copy drew nothing.
+test('a property whose element refuses nothing leaves the attribute out', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const compiled = describeIr(irOf([SIZED]), noValues);
+  const [first] = componentOf(compiled, 'Sized').examples;
+  assert.ok(first, 'Sized has an example');
+  const bare = await drawLive(page, compiled, 'Sized', { ...first, code: '<Sized />' });
+  assert.match(bare, /<input/, bare);
+  assert.doesNotMatch(bare, /\ssize=/, bare);
+  const given = await drawLive(page, compiled, 'Sized', { ...first, code: '<Sized wide={12} />' });
+  assert.match(given, /<input[^>]*\ssize="12"/, given);
+});
+
+const STYLED = component('Styled', {
+  template: [
+    element('p', 'wd-styled-in', [], {
+      attributes: { style: 'padding: 0; border-top-width: 3px;' },
+    }),
+  ],
+});
+
+// Failed while the text reached React as it was: React takes no text for a style and drew nothing.
+test('a style the template writes as text is drawn as its declarations', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const compiled = describeIr(irOf([STYLED]), noValues);
+  const [first] = componentOf(compiled, 'Styled').examples;
+  assert.ok(first, 'Styled has an example');
+  const markup = await drawLive(page, compiled, 'Styled', { ...first, code: '<Styled />' });
+  assert.match(markup, /<p[^>]*\sstyle="padding: 0(px)?; border-top-width: 3px;"/, markup);
+});

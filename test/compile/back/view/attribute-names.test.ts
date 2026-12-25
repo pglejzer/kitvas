@@ -41,3 +41,20 @@ test('a bound for is written as htmlFor and a plain name keeps its name', () => 
   assert.match(view, /attrs\(\{[^}]*\bhtmlFor: /, view);
   assert.match(view, /attrs\(\{[^}]*"aria-label": /, view);
 });
+
+// Failed while only some tags of SVG were known: on any other, `viewBox` was written `viewbox`.
+test('an attribute of SVG has the name React gives it on every tag', () => {
+  const view = viewOf('Arrow', 'marker', [
+    attribute('viewBox', prop('look')),
+    attribute('refX', prop('look')),
+    attribute('stroke-width', prop('hint')),
+  ]);
+  for (const name of ['viewBox', 'refX', 'strokeWidth'])
+    assert.match(view, new RegExp(`attrs\\(\\{[^}]*\\b${name}: `), view);
+});
+
+// Failed while an element of SVG kept the capitals of any name: React refuses one it does not know.
+test('the mark of a directive is in lower case, on an element of SVG too', () => {
+  const view = viewOf('Drawing', 'defs', [attribute('wdMarks', prop('look'))]);
+  assert.match(view, /attrs\(\{[^}]*\bwdmarks: /, view);
+});

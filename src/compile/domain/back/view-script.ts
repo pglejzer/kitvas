@@ -148,6 +148,19 @@ export function heldOf(emit: Emit, expr: IrExpr, context: IrExpr | undefined): s
 export const test = (emit: Emit, expr: IrExpr): string =>
   expr.kind === 'literal' ? `(${js(emit, expr)} as unknown)` : js(emit, expr);
 
+/** The instance of the class the copy makes; null when it makes none. */
+const madeOf = (emit: Emit): string => (makesClass(emit.component) ? MADE : 'null');
+
+/**
+ * The pipe the copy makes inside it for each place of its view that names one, as the framework
+ * does: a place is what the pipe is given there (`given`), so one that keeps what it was given last
+ * is never handed another place's, and a value read twice is one place.
+ */
+const pipeAt = (emit: Emit, name: string, given: string): string =>
+  emit.component.carried === undefined
+    ? 'undefined'
+    : `piped($carried, ${madeOf(emit)}, ${quote(name)}, ${quote(given)})`;
+
 function read(emit: Emit, expr: Extract<IrExpr, { kind: 'read' }>): string {
   if (expr.from === 'prop') {
     const local = emit.props.get(expr.name);
@@ -166,14 +179,7 @@ function read(emit: Emit, expr: Extract<IrExpr, { kind: 'read' }>): string {
     const tags = emit.component.host.tags;
     return tags.length === 1 ? quote(tags[0] ?? 'div') : 'tag';
   }
-  // The instance of the class the copy makes, and a pipe the copy makes once for its view inside it.
-  if (expr.from === 'this' || expr.from === 'pipe') {
-    const made = makesClass(emit.component) ? MADE : 'null';
-    if (expr.from === 'this') return made;
-    return emit.component.carried === undefined
-      ? 'undefined'
-      : `piped($carried, ${made}, ${quote(expr.name)})`;
-  }
+  if (expr.from === 'this') return madeOf(emit);
   if (expr.name === emit.component.stand.queried?.member) return KEPT;
   const turn = emit.looped.get(expr.name);
   if (turn !== undefined) return turn;
@@ -197,8 +203,14 @@ function call(emit: Emit, expr: Extract<IrExpr, { kind: 'call' }>): string {
   if (callee.kind === 'read' && callee.from === 'open' && emit.open.has(callee.name))
     return `self.${callee.name}(${args.join(', ')})`;
   // A method keeps its receiver: `position.indexOf('below')` is called on `position`.
-  if (callee.kind === 'member')
-    return `send(${[js(emit, callee.object), quote(callee.name), ...args].join(', ')})`;
+  if (callee.kind === 'member') {
+    const on = callee.object;
+    const receiver =
+      on.kind === 'read' && on.from === 'pipe'
+        ? pipeAt(emit, on.name, args.join(', '))
+        : js(emit, on);
+    return `send(${[receiver, quote(callee.name), ...args].join(', ')})`;
+  }
   return `call(${[js(emit, callee), ...args].join(', ')})`;
 }
 

@@ -230,6 +230,10 @@ export class Emitter extends Stream {
   next(value) {
     this.emit(value);
   }
+  /** All that hear it: a class emits nothing where none does. */
+  get observers() {
+    return typeof this[TO] === 'function' ? [this[TO], ...this.listeners] : this.listeners;
+  }
   subscribe(next) {
     const listen = typeof next === 'function' ? next : (value) => next?.next?.(value);
     this.listeners.push(listen);

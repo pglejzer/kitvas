@@ -23,7 +23,14 @@ function shielded(value) {
   if (value === null || typeof value !== 'object') return value;
   const kind = Object.getPrototypeOf(value);
   if (kind === Object.prototype || kind === Array.prototype || kind === null) return value;
-  return new Proxy(value, {
+  if (!shields.has(value)) shields.set(value, shieldOf(value));
+  return shields.get(value);
+}
+
+/** The shield of each object, one for good: what is handed it at each drawing is handed the same. */
+const shields = new WeakMap();
+const shieldOf = (value) =>
+  new Proxy(value, {
     get(target, key) {
       const member = Reflect.get(target, key);
       const own = Object.getOwnPropertyDescriptor(target, key);
@@ -37,7 +44,6 @@ function shielded(value) {
       };
     },
   });
-}
 
 /** A member read: a signal's value, a method bound to its instance, or the value it holds. */
 function valueOf(instance, name) {

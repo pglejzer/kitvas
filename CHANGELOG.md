@@ -37,6 +37,11 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Checks, words for a screen reader:** The check could say that a label is cut off when the part that did not fit was meant only for a screen reader. It no longer does.
 - **Checks, a button that is switched off:** Some buttons switch off after a press, such as "Next" on the last page of a list. The check could call such a button dead. It no longer does.
 - **Checks, an icon in a button that is switched off:** The check said that such an icon is too pale, though a switched-off button is meant to be. It no longer does.
+- **Angular kits, a package that keeps its look in one sheet:** The kit now takes the sheet that the package names for itself, so its components have their look. Before, only the styles written in the components counted.
+- **Angular kits, more parts are compared with the original:** Parts that a package offers only under a private name, and date parts that need the package's own date adapter, are now drawn by the package too, so the kit can be held against them.
+- **Angular kits, one component no longer stops the rest:** A component that failed while it left the page ended the run of the whole package, and nothing was compared with the original. Now the others go on.
+- **Angular kits, tables and date pickers:** Components that show data as it comes in stopped with an error in the kit. Most of them draw now.
+- **Angular kits, styles and drawings:** A style written as text, and names of SVG attributes such as `viewBox`, reach the page as the package wrote them.
 - **Kits, a spacing below zero:** The check of a kit read a negative spacing as zero and said that the kit is wrong. It now reads it as it is.
 - **Checks, a row of choices:** In a switch with a few choices, the check could say that the mark of the chosen one touches the edge of its background. That is how such a switch looks, so it no longer does.
 - **Learned kits, the font of the page:** When a component package sets the font of the whole page itself, the learned kit now keeps it. Before, the system font could stand in its place.

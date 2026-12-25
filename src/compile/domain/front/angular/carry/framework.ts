@@ -22,6 +22,7 @@ const STAND_INS: Record<string, string> = {
   Injector: 'INJECTOR',
   ElementRef: 'HOST',
   ChangeDetectorRef: 'REDRAW',
+  DestroyRef: 'ENDS',
   HOST_TAG_NAME: 'TAG',
   DOCUMENT: 'PAGE',
   TemplateRef: 'TEMPLATE',
@@ -45,6 +46,62 @@ export const HOOKS = {
   end: 'ngOnDestroy',
 };
 
+/** The names of the days and the months in the default locale, narrow, short, wide (and shortest). */
+const DAYS = [
+  ['S', 'M', 'T', 'W', 'T', 'F', 'S'],
+  ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+  ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+  ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'],
+];
+const MONTHS = [
+  ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'],
+  ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ],
+];
+/** The data of the default locale by the framework's names, in the order the framework indexes it. */
+const ENGLISH = {
+  LocaleId: 'en',
+  DayPeriodsFormat: [
+    ['a', 'p'],
+    ['AM', 'PM'],
+  ],
+  DayPeriodsStandalone: [['AM', 'PM']],
+  DaysFormat: DAYS,
+  DaysStandalone: DAYS,
+  MonthsFormat: MONTHS,
+  MonthsStandalone: MONTHS,
+  Eras: [
+    ['B', 'A'],
+    ['BC', 'AD'],
+    ['Before Christ', 'Anno Domini'],
+  ],
+  FirstDayOfWeek: 0,
+  WeekendRange: [6, 0],
+  DateFormat: ['M/d/yy', 'MMM d, y', 'MMMM d, y', 'EEEE, MMMM d, y'],
+  TimeFormat: ['h:mm a', 'h:mm:ss a', 'h:mm:ss a z', 'h:mm:ss a zzzz'],
+  DateTimeFormat: ['{1}, {0}'],
+  NumberSymbols: ['.', ',', ';', '%', '+', '-', 'E', '×', '‰', '∞', 'NaN', ':'],
+  NumberFormats: ['#,##0.###', '#,##0%', '¤#,##0.00', '#E0'],
+  CurrencyCode: 'USD',
+  CurrencySymbol: '$',
+  CurrencyName: 'US Dollar',
+  Currencies: {},
+  Directionality: 'ltr',
+};
+
 /**
  * The framework's values a class reads at their defaults (its platform a browser), its zone, which runs what it is given at
  * once, inside it or outside, its renderer, asked for or made by its factory, whose listener is the
@@ -60,6 +117,7 @@ export const HOOKS = {
  * builds from them at its top is a table, not a lost value whose every read throws. Its sanitizer,
  * whose trust methods give back the value they are given: what a page shows for trusted markup. Its
  * platform checks, which compare the platform id they are given with theirs: a page is the browser.
+ * And what its own pipes read of it: whether a value is a promise or a stream, and the locale's data.
  */
 const OWN = [
   "export const APP_ID = new Token('APP_ID', { factory: () => 'ng' });",
@@ -77,12 +135,17 @@ const OWN = [
   "export const DomSanitizer = new Token('DomSanitizer', { factory: () => Object.fromEntries(['Html', 'Style', 'Script', 'Url', 'ResourceUrl'].map((kind) => ['bypassSecurityTrust' + kind, (value) => value])) });",
   "export const isPlatformBrowser = (id) => id === 'browser';",
   "export const isPlatformServer = (id) => id === 'server';",
+  "export const ɵisPromise = (value) => typeof value?.then === 'function';",
+  "export const ɵisSubscribable = (value) => typeof value?.subscribe === 'function';",
+  `export const ɵLocaleDataIndex = ${JSON.stringify(Object.fromEntries(Object.keys(ENGLISH).map((name, at) => [name, at])))};`,
+  `const ENGLISH = ${JSON.stringify(Object.values(ENGLISH))};`,
+  'export const ɵfindLocaleData = () => ENGLISH;',
 ];
 
 /** Every name of the framework `framework.js` offers. */
 export const CARRIED_NAMES = new Set([
   ...Object.keys(STAND_INS),
-  ...OWN.map((line) => /^export const (\w+)/.exec(line)?.[1] ?? ''),
+  ...OWN.flatMap((line) => /^export const (\S+)/.exec(line)?.[1] ?? []),
 ]);
 
 /** The text of `framework.js`, which imports the runtime from `runtime`. */

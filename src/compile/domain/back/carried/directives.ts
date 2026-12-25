@@ -13,7 +13,7 @@
 // The directives the framework makes on a class's host with it (its host directives) are made on
 // that element before the class, which is given them when it asks (`hostedOn`), and the mark of
 // the element finds them made. Until it is used, a directive adds nothing. A pipe of the package the
-// view uses is made once for the copy, inside it (`piped`). Part of the runtime's one script: `started`,
+// view uses is made once for each place of the view, inside the copy (`piped`). Part of the runtime's one script: `started`,
 // `giveInputs`, `connect`, `run`, `rechecked`, `kept`, `viewed`, `later`, `changed`, `drawing` and `handTo` are the
 // runtime's; a copy's own element keeps its classes the same way (`keepClasses`, `noted`).
 
@@ -120,7 +120,7 @@ export function directed(carried, instance, bound, heard, mark) {
         const own = placed.get(left);
         if (own === undefined || left.isConnected) return;
         placed.delete(left);
-        for (const holder of own.values()) if (holder.instance !== null) run(holder.instance, carried.hooks.end, []);
+        for (const holder of own.values()) ended(holder);
       });
       return;
     }
@@ -164,19 +164,20 @@ export function directed(carried, instance, bound, heard, mark) {
   };
 }
 
-/** The pipes made for each copy, by its instance (by its carried file where it has none), then by name. */
+/** The holders of the pipes made for each copy, by its instance (by its carried file where it has none), then by name and place. */
 const pipes = new WeakMap();
 
 /**
- * The instance of the pipe name of carried that the copy whose instance is instance uses, made once
- * for that copy's view inside it, so what it injects is reached from there; null when it could not
- * start.
+ * The instance of the pipe name of carried that the copy whose instance is instance uses at place,
+ * made once for that place of the copy's view inside it, so what it injects is reached from there;
+ * null when it could not start. It ends with the copy (useCarried).
  */
-export function piped(carried, instance, name) {
+export function piped(carried, instance, name, place) {
   const own = pipes.get(instance ?? carried) ?? new Map();
   pipes.set(instance ?? carried, own);
-  if (!own.has(name)) own.set(name, started({ ...carried, type: carried.directives[name] }, null, {}, () => undefined, kept.get(instance)?.line ?? []).instance);
-  return own.get(name);
+  const key = name + ' ' + place;
+  if (!own.has(key)) own.set(key, started({ ...carried, type: carried.directives[name] }, null, {}, () => undefined, kept.get(instance)?.line ?? []));
+  return own.get(key).instance;
 }
 
 /** The classes the hosts of the directives on each element gave it at its last drawing, by carried. */

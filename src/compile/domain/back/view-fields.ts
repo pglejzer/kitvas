@@ -176,16 +176,16 @@ export function fields(
     const prop = nestedProp(name);
     if (input !== undefined && prop !== undefined)
       out.push(`${key(prop)}: ${JSON.stringify(attributeValue(input, value))}`);
-    else attributes.push(`${key(reactAttribute(item.tag, name))}: ${quote(value)}`);
+    else attributes.push(`${key(reactAttribute(name))}: ${quote(value)}`);
   }
   for (const binding of item.bound)
     if (binding.target === 'attribute')
-      attributes.push(`${key(reactAttribute(item.tag, binding.name))}: ${js(emit, binding.value)}`);
+      attributes.push(`${key(reactAttribute(binding.name))}: ${js(emit, binding.value)}`);
   for (const { fact, test } of measured)
     for (const [name, value] of Object.entries<string>(fact.attributes)) {
       const one = quote(value);
       const given = test === '' ? one : `${test} ? ${one} : undefined`;
-      attributes.push(`${MEASURED_NOTE} ${key(reactAttribute(item.tag, name))}: ${given}`);
+      attributes.push(`${MEASURED_NOTE} ${key(reactAttribute(name))}: ${given}`);
     }
   if (attributes.length > 0) out.push(`...attrs({ ${attributes.join(', ')} })`);
 

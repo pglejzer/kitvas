@@ -2,7 +2,7 @@
 // root's providers, a class's own providers, the framework's injector, the page a class gets for
 // the framework's document, and `reach`, the framework's `inject`. Part of the runtime's one script:
 // `lost`, `checked`, `$absent`, `$settle`, `Token`, `HOST`, `TAG`, `REDRAW`, `PAGE`, `PLACE`,
-// `TEMPLATE`, `HANDLE`, `placeOf` and `partOf` are the runtime's.
+// `TEMPLATE`, `ENDS`, `HANDLE`, `endsOf`, `placeOf` and `partOf` are the runtime's.
 
 /** What a class asks for, a part of the class runtime's script. */
 export const REACH = `/** How the root makes what it gives, by token; what it made; what it is making. */
@@ -125,7 +125,7 @@ function pageOf() {
 }
 
 /**
- * What a class asks for as it starts: the host, the handle, the page, the place its views are drawn
+ * What a class asks for as it starts: the host, the handle, its end, the page, the place its views are drawn
  * in, the injector, a directive made on its host with it or what its own providers give unless it
  * asks past itself (skipSelf), the nearest
  * copy it stands in that is of the class asked for or whose own providers give the token, or what
@@ -139,6 +139,7 @@ export function reach(token, options) {
   if (token === HOST) return context.host ?? missing(options);
   if (token === TAG) return context.host?.nativeElement.tagName.toLowerCase() ?? missing(options);
   if (token === REDRAW) return context === ROOT ? missing(options) : HANDLE;
+  if (token === ENDS && context !== ROOT) return endsOf(context.holder);
   if (token === PAGE) return typeof document === 'undefined' ? missing(options) : pageOf();
   if (token === PLACE) return context === ROOT ? missing(options) : (context.place ??= placeOf());
   if (token === TEMPLATE) return context === ROOT ? missing(options) : partOf(context.holder);

@@ -176,21 +176,31 @@ export const when = (value: unknown, name: string): string => (value ? name : ''
 /** The attributes that are on by being there: in a page any text switches one on, \`false\` too. */
 const SWITCHES = new Set(['disabled', 'checked', 'readOnly', 'required', 'multiple', 'selected', 'hidden', 'inert', 'open', 'autoFocus', 'noValidate']);
 
-/** Bound attributes: null and undefined leave the attribute out, anything else is its text. */
-export function attrs(bound: Record<string, unknown>): Record<string, string | boolean> {
-  const out: Record<string, string | boolean> = {};
+/**
+ * Bound attributes: null and undefined leave the attribute out, anything else is its text. The text
+ * of a \`style\` is given as React takes a style: an object of its declarations.
+ */
+export function attrs(bound: Record<string, unknown>): Record<string, string | boolean | CSSProperties> {
+  const out: Record<string, string | boolean | CSSProperties> = {};
   for (const [name, value] of Object.entries(bound))
-    if (value !== null && value !== undefined) out[name] = SWITCHES.has(name) ? true : String(value);
+    if (value !== null && value !== undefined) out[name] = name === 'style' ? styles({ '': value }) : SWITCHES.has(name) ? true : String(value);
   return out;
 }
 
 /** The names the source's own table gives a bound property. */
 const PROPERTY: Record<string, string> = { for: 'htmlFor', class: 'className', readonly: 'readOnly', tabindex: 'tabIndex' };
 
-/** The text of the attribute a fresh element of \`tag\` holds once its property \`name\` is set to \`value\`. */
+/**
+ * The text of the attribute a fresh element of \`tag\` holds once its property \`name\` is set to
+ * \`value\`: none where the element refuses the value (a field's size of 0).
+ */
 function attributeAfter(tag: string, name: string, value: unknown): string | undefined {
   const made = document.createElement(tag);
-  Reflect.set(made, name, value);
+  try {
+    Reflect.set(made, name, value);
+  } catch {
+    return undefined;
+  }
   return made.attributes[0]?.value;
 }
 

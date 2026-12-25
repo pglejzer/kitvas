@@ -7,6 +7,7 @@ import {
   CARRIED_NAMES,
   frameworkText,
 } from '../../../../../src/compile/domain/front/angular/carry/framework.ts';
+import { keyOf, ofFramework } from '../../../../../src/compile/domain/front/angular/carry/packs.ts';
 
 const asModule = (text: string): string =>
   `data:text/javascript;base64,${Buffer.from(text).toString('base64')}`;
@@ -22,6 +23,22 @@ function frameworkOnBareRuntime(): string {
   );
   return frameworkText(asModule(runtime.join('\n')));
 }
+
+// Failed while a module of the framework's own package took a stand-in's name from a module beside
+// it as the framework's real code, which asks for what no copy gives: it threw as a class started.
+test("a module beside one of the framework's own is the framework; one beside a package's own is not", () => {
+  const core = new Set(['@tiny/core']);
+  const pack = (name: string) => ({
+    name,
+    files: new Map<string, string>(),
+    entries: new Map([[name, 'fesm2022/main.mjs']]),
+    needs: [],
+  });
+  const packs = [pack('wd-kit'), pack('@tiny/core')];
+  assert.equal(ofFramework(core, './_part.mjs', packs, keyOf(1, 'fesm2022/_part.mjs')), true);
+  assert.equal(ofFramework(core, './_part.mjs', packs, keyOf(0, 'fesm2022/_part.mjs')), false);
+  assert.equal(ofFramework(core, '@tiny/common', packs, undefined), true);
+});
 
 interface Differs {
   factory: () => {
@@ -53,6 +70,31 @@ test("the framework's platform id is carried as the browser's", async () => {
     PLATFORM_ID: { factory: () => unknown };
   };
   assert.equal(loaded.PLATFORM_ID.factory(), 'browser');
+});
+
+// Failed while what the framework's own pipes read of it was not carried: a pipe of a stream or of a
+// number threw as the copy drew, and the copy drew nothing.
+test("what the framework's own pipes ask of it is carried: whether a value is a promise or a stream, and the data of the default locale", async () => {
+  for (const name of ['isPromise', 'isSubscribable', 'findLocaleData', 'LocaleDataIndex'])
+    assert.ok(CARRIED_NAMES.has(`ɵ${name}`), name);
+  const loaded = (await import(asModule(frameworkOnBareRuntime()))) as {
+    ɵisPromise: (value: unknown) => boolean;
+    ɵisSubscribable: (value: unknown) => boolean;
+    ɵfindLocaleData: () => unknown[];
+    ɵLocaleDataIndex: Record<string, number>;
+  };
+  assert.equal(loaded.ɵisPromise(Promise.resolve()), true);
+  assert.equal(loaded.ɵisPromise(null), false);
+  assert.equal(loaded.ɵisSubscribable({ subscribe: () => undefined }), true);
+  assert.equal(loaded.ɵisSubscribable('text'), false);
+  const at = loaded.ɵLocaleDataIndex;
+  assert.equal(at.NumberFormats, 14);
+  assert.deepEqual(loaded.ɵfindLocaleData()[at.NumberFormats ?? -1], [
+    '#,##0.###',
+    '#,##0%',
+    '¤#,##0.00',
+    '#E0',
+  ]);
 });
 
 // Failed while the framework's contexts of security were not carried: a table a module built from

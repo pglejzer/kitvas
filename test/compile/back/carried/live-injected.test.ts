@@ -2,7 +2,7 @@
 // alone, in a real page: an optional inject of a token no root provider gives, which a provider the
 // kit carries does give there. A binding that calls a method of it is worked out on the instance,
 // so an input of a nested component bound to it follows what the class's code sets. And a class
-// that asks for the tag of its host gets the tag its copy draws. Needs Chrome, Edge or Chromium;
+// that asks for the tag of its host gets the tag its copy draws, one that asks for its end gets it. Needs Chrome, Edge or Chromium;
 // skips when none starts. The packages, the classes and their names are invented.
 
 import assert from 'node:assert/strict';
@@ -145,4 +145,53 @@ test('a class that asks for the tag of its host gets the tag its copy draws', as
   const code = '<TinyPill tag="wd-plain-pill">Plain</TinyPill>';
   const pill = await drawLive(page, compiled, 'TinyPill', { ...first, code });
   assert.match(pill, /<wd-plain-pill[^>]* data-plain="true"/, pill);
+});
+
+/**
+ * A siren whose class asks for its end as it starts, to stop a clock then, and in the same step
+ * counts who hears it: one that subscribes.
+ */
+const SIREN = packageOf(
+  'wd-siren',
+  [
+    "import * as i0 from '@tiny/core';",
+    "import { DestroyRef, ElementRef, EventEmitter, inject } from '@tiny/core';",
+    declaration(
+      'class TinySiren',
+      'Component',
+      drawn('wd-siren', '<i class="wd-siren-in" [attr.data-at]="_at()"></i>'),
+      [
+        '_element = inject(ElementRef);',
+        '_end = inject(DestroyRef);',
+        '_wails = new EventEmitter();',
+        '_marks = [];',
+        'ngOnInit() {',
+        '  this._end.onDestroy(() => {',
+        '    this._marks = [];',
+        '  });',
+        '  this._wails.subscribe(() => {});',
+        "  this._element.nativeElement.setAttribute('data-heard', String(this._wails.observers.length));",
+        '}',
+        '_at() {',
+        '  const at = this._marks.length;',
+        '  return at;',
+        '}',
+      ],
+    ),
+  ],
+  ['TinySiren'],
+);
+
+// Failed while nothing gave a class its end: the step that asked to run work then failed, what that
+// work sets was lost, and later code of the class threw as it read it on the page. And while what a
+// class emits did not say who hears it.
+test('a class that asks for its end to run work then keeps what that work sets, and what it emits says who hears it', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const compiled = describeIr(irOfPackage(SIREN), noValues);
+  const [first] = componentOf(compiled, 'TinySiren').examples;
+  assert.ok(first, 'TinySiren has an example');
+  const siren = await drawLive(page, compiled, 'TinySiren', { ...first, code: '<TinySiren />' });
+  assert.match(siren, /<wd-siren[^>]* data-heard="1"/, siren);
+  assert.match(siren, /<i [^>]*data-at="0"/, siren);
 });

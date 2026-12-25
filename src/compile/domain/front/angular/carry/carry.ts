@@ -134,7 +134,7 @@ export function carriedOf(
   const fromTaken = (key: string, from: string, name: string, depth: number): Found => {
     const at = target(key, from);
     // A stand-in's name taken from another module of the framework is that stand-in too.
-    const stood = at === undefined && CARRIED_NAMES.has(name) && ofFramework(core, from);
+    const stood = CARRIED_NAMES.has(name) && ofFramework(core, from, packs, at);
     if (at === 'core' || stood)
       return name === '*' || CARRIED_NAMES.has(name) ? { kind: 'framework', name } : ABSENT;
     if (asInstalled.has(packageNamed(from))) return { kind: 'installed', from, name };
