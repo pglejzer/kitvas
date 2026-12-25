@@ -79,6 +79,8 @@ test('a Vue package answers its modules and sheets, each sheet as the file its i
     peerDependencies: { vue: '^3.4.0' },
     exports: { '.': './dist/index.mjs', './css': forPage },
   });
+  // Both forms name the sheet of a weight, with its ending and without.
+  install('plain-font', { exports: { './*': './*.css', './*.css': './*.css' } });
   install('react-tiles', { peerDependencies: { react: '^19.0.0' }, main: 'dist/index.mjs' });
   const compiler = createKitCompiler();
 
@@ -97,6 +99,9 @@ test('a Vue package answers its modules and sheets, each sheet as the file its i
     compiler.sheetFile(project, 'vue-frames/css'),
     'node_modules/vue-frames/dist/index.css',
   );
+  const weight = 'node_modules/plain-font/400.css';
+  assert.equal(compiler.sheetFile(project, 'plain-font/400.css'), weight);
+  assert.equal(compiler.sheetFile(project, 'plain-font/400'), weight);
   assert.equal(compiler.sheetFile(project, 'src/app.css'), 'src/app.css');
 });
 

@@ -54,15 +54,20 @@ export function readsVue(source: PackageSource): boolean {
   return needs.some((group) => typeof group.vue === 'string' && allowsThree(group.vue));
 }
 
-/** The file of one of the package's own subpaths: by its `exports` key, else by a key with `*`. */
+/**
+ * The file of one of the package's own subpaths: by its `exports` key, else by a key with `*`, of
+ * several the one Node takes: the most before the `*`, then the longest.
+ */
 function ownFile(subpaths: [string, unknown][] | undefined, subpath: string): string | undefined {
   if (subpaths === undefined) return subpath.slice(2);
   const [key, value] =
     subpaths.find(([one]) => one === subpath) ??
-    subpaths.find(([one]) => {
-      const [head = '', tail] = one.split('*');
-      return tail !== undefined && subpath.startsWith(head) && subpath.endsWith(tail);
-    }) ??
+    subpaths
+      .filter(([one]) => {
+        const [head = '', tail] = one.split('*');
+        return tail !== undefined && subpath.startsWith(head) && subpath.endsWith(tail);
+      })
+      .sort(([a], [b]) => b.indexOf('*') - a.indexOf('*') || b.length - a.length)[0] ??
     [];
   if (key === undefined) return undefined;
   const [head = '', tail = ''] = key.split('*');
