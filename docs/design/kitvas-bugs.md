@@ -1,6 +1,6 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-25):** 0 open · 10 fixed in code, to confirm in the lab · 0 fixed, not committed · 372 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-25):** 0 open · 5 fixed in code, to confirm in the lab · 0 fixed, not committed · 377 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
@@ -31,42 +31,11 @@ Each entry is fixed in code with a named test and waits only for its case to be 
 - **Measured (2026-12-09):** the carry sweep in a browser on the fixture: 82 elements, 82 out, 0 refused, 0 failed.
 - **Confirm:** `npm run sweep -- <lab project> <slug>` on a copy of a lab draft refuses nothing.
 
-### KB-007 · Images in styles are always inlined, so a draft cannot lazy-load them
-
-- Seen: `kitvas-showcase` v1. R-COMPOSE-26 says images are `url(../img/<file>)` in a section's styles, and the bundler inlines every such file as a data URL (`src/render/adapters/esbuild-bundler.ts`, `ASSETS`), so all images of a page load at once inside the CSS. A gallery had to use plain `<img src="../img/…" loading="lazy">` (served from `build/img/`) against the letter of R-COMPOSE-26.
-- Wanted: R-COMPOSE-26 allows `<img>` with a `../img/` address for pictures that come from data, or images in styles stop being inlined above a size.
-- Fixed in code by plan 40 (2026-12-02, committed 0fdb893 to fb90c6f): rule text only. R-COMPOSE-26 of `reference/compose.md` allows `<img src="../img/<file>" loading="lazy">` for a picture that comes from data (a gallery, avatars), and a background or decoration stays in styles. No test in the gate covers the rule text; not closed: needs an eval case, which the owner runs.
-- Confirm: an eval case for R-COMPOSE-26 (the owner runs it), and the `kitvas-showcase` gallery loading its pictures as the page scrolls.
-
-### KB-090 · W9a's page sheet is outside every CSS layer, so a Tailwind kit's reset kills every padding and margin utility
-
-- **Seen:** the Flowbite Svelte kit's first `kit verify` (2026-12-01). The `original` step had 3649 findings. Most are padding 0 against the original's, and the sizes and places that follow: `Button.1` 20 px high against 40 px, `Badge.1` padding 0 against `2px 10px`, `Alert.1` padding 0 against 16 px.
-- **Cause:** W9a asks for "the source's own reset of every element (`*`)" in `styles/page.css`. The base tailor wrote `* { box-sizing: border-box; margin: 0; padding: 0 }` as plain CSS. Tailwind 4 puts its utilities in `@layer utilities`, and a rule outside any layer beats every layered rule whatever its specificity. So `px-5 py-2.5` never reaches the button. The catalog's CSS (`catalogCss` in `src/render/app/build-catalog.ts`) puts the page sheet after the utilities, unlayered. A draft on the kit gets the same.
-- **Effect:** every Tailwind kit with a page sheet loses all its spacing utilities in the catalog, in `original` and in every draft. Nothing tells the tailor: `tokens` passes, and the findings look like the copy's fault.
-- **Wanted:** W9a says that for a Tailwind source the reset is Tailwind's preflight, and the page sheet holds only the `html` and `body` rules inside `@layer base`. Or kitvas puts the page sheet in `@layer base` itself when the kit has `runtime.styles.tailwind`.
-- **Code:** `reference/write-kit.md` (W9a), `src/render/app/build-catalog.ts` (`catalogCss`), the draft's style build in `src/render/`.
-- Fixed in code by plan 40 (2026-12-02, committed 0fdb893 to fb90c6f): rule text only. W9a of `reference/write-kit-base.md` says that for a source built on a utility framework that brings its own reset, the page sheet holds only the `html` and `body` rules, inside the framework's base layer, with no reset of every element. No test in the gate covers the rule text; not closed: needs an eval case, which the owner runs.
-- Confirm: an eval case for W9a (the owner runs it); a Flowbite Svelte kit learned by the rules alone, `kit verify`: `Button.1`, `Badge.1` and `Alert.1` keep their padding.
-
-### KB-291 · The walk keeps the 1280 px states of an example the time cut off at 390 px
-
-- **Seen:** 2026-12-06, plan 45, read in the code while the walk's time was raised (ADR 0140); not met in a measure since.
-- **Cause:** in `src/checks/adapters/reference/playwright-walk.ts`, inside `inWindows` (about line 335), `if (Date.now() > until || dropped.has(example.key)) continue;` skips an example once the time is out but does not drop it. Its states from the 1280 window stay, and the 390 window has none, while the doc of the walk says an example it does not reach is not walked.
-- **Wanted:** an example the time cut off in any window is dropped, as `dropExample` does for one that fails.
-- Fixed in code (2026-12-08): the walk drops an example the time did not reach in any window, as one whose walk failed, so no 1280 px states stand for an example cut off at 390 px (`inWindows` in `src/checks/adapters/reference/playwright-walk.ts`). Tests: "an example the time cut off in a later window keeps none of the states the earlier window walked", "an example walked in every window in its time is kept" (`test/checks/adapters/reference/playwright-walk.test.ts`).
-- Confirm: a reference run whose walk runs out of time keeps no states for the examples it did not reach in the last window.
-
 ### KB-032 · Compose: one maker per section, with no rule for a big section
 
 - Seen 2026-11-30 (`project-management-mantine`): step 4 of `skills/compose/SKILL.md` says "one `kitvas:maker` agent per section" and nothing else, so a whole app drawn as one section (shared state, about 11 part files under `sections/<id>/`) went to one maker, 14 steps in a row. Earlier the main agent split such sections by hand (the kitvas.com compare, demo and docs pages: two or three makers on one section) while the CRM went to one maker: the choice depends on the run, not on a rule. The learn skill has the shape that works ("everything": groups, fragment paths, `kit merge`). Compose could say: when a section lists more than a few part files, the main agent decides how many makers; the first writes `data.ts` and the section file with each part's props (the contract), then two or three write the parts in parallel, each owning its files.
 - Fixed in code (2026-12-08), rule text: `skills/compose/SKILL.md` step 4 says a section of more than a few part files may be split: the first maker writes the two files named in `files` with each part's props, then two or three makers write the parts in parallel, each owning its files. No test in the gate covers the rule text; not closed: needs an eval case, which the owner runs.
 - Confirm: an eval case for a section of many part files (the owner runs it).
-
-### KB-045 · R-SLOP-20 against a kit whose own component is uppercase
-
-- Seen in `project-management-mantine` v1 (2026-11-30): the maker cited R-SLOP-20 ("never uppercase or letter-spaced labels") and turned off the `text-transform` of every Mantine `Badge` with `.mantine-Badge-root { text-transform: none }`, though uppercase badges are part of Mantine's look. The rule is meant for labels a maker writes; it could say that a kit component's own type style stays.
-- Fixed in code (2026-12-08), rule text: R-SLOP-20 in `reference/anti-slop.md` is about labels a maker writes; a kit component's own type style stays as the kit draws it. No test in the gate covers the rule text; not closed: needs an eval case, which the owner runs.
-- Confirm: an eval case where a kit's badge is uppercase and the maker leaves it.
 
 ### KB-080 · The skills stop after two fix rounds and never ask whether the person wants more
 
@@ -85,17 +54,6 @@ Each entry is fixed in code with a named test and waits only for its case to be 
 - **Code:** the skill files above (and `evals/` cases that read the round count, if any).
 - Fixed in code (2026-12-08), rule text: after every capped fix loop the skill tells the person what is left (how many, which look false) and asks whether to run one more round, and so on; the cap is where it stops on its own. In `skills/compose/SKILL.md` step 8, `skills/rework/SKILL.md` step 5, `skills/craft/SKILL.md` (the look rounds) and `skills/learn/SKILL.md` step 10 (steps 8 and 11, `written.md` and `compiled.md` point to it). No test in the gate covers the rule text; not closed: needs an eval case, which the owner runs.
 - Confirm: an eval case where findings are left after the cap, and the answer asks.
-
-### KB-085 · A written component's prop mode with no example is never drawn, so its look goes unchecked
-
-- **Seen:** `employee-management-angular-material` v1, the shots of check 1 (2026-12-01). The side navigation is drawn with `ListItem button`, and every row has the browser's grey button border and a shadow.
-- **Cause:** the kit's `ListItem.tsx:61` picks its tag (`href ? 'a' : button ? 'button' : 'mat-list-item'`); `ListItem.module.css` resets `a.root` but has no rule for `button.root`, so the browser's border, font and centred text stay. No example uses `button`, so `render`, `look` and `original` never drew that mode, and `kit verify` passed it.
-- **Wanted:** `kit verify` draws each tag a component can render, not only the examples; or `reference/write-kit.md` asks the tailor for one example per tag a component chooses between.
-- **Lab workaround:** the patcher changed the nav items to `href="#view"` with `preventDefault`.
-- **Code:** `src/checks/app/verify-kit.ts`, `src/checks/app/verify/`, `reference/write-kit.md`.
-- **Part a fixed by plan 38 (2026-12-02, committed 1bde9a6), `KB-085a`:** a compiled kit draws each host tag after the first, each value a template compares a prop with and each boolean it reads as an example of its own, up to three; the rest are named in the compile's `leftOut` (`src/compile/domain/back/examples.ts`). Tests: "each host tag gets an example", "a prop the template compares gets one example per value", "a boolean the template reads gets an example with it on", "the cap is 3 and the rest are named in leftOut" (`test/compile/back/examples.test.ts`); in kitvas-lab `angular-material-c2`'s `MatButton` has "At rest", "tag: a" and "disabled".
-- Part b fixed in code (2026-12-08), rule text: W20 of `reference/write-kit.md` asks for one example for each tag a component can render. No test in the gate covers the rule text; not closed: needs an eval case, which the owner runs.
-- Confirm: an eval case for W20 (the owner runs it); a written kit's component that picks between tags has an example for each.
 
 ### KB-069 · A `code` kit's original cannot hold a state that only a DOM property sets
 
