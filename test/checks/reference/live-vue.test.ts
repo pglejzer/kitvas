@@ -112,6 +112,19 @@ export const TinyShown = defineComponent({
   },
 });
 
+customElements.define('tiny-chip', class extends HTMLElement {
+  connectedCallback() {
+    const own = this.attachShadow({ mode: 'open' });
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(':host { color: teal; }');
+    own.adoptedStyleSheets = [sheet];
+    own.innerHTML = '<!--kept--><b><slot></slot></b>';
+  }
+});
+export const TinyChip = defineComponent({
+  setup: (_, { slots }) => () => h('div', [h('tiny-chip', slots.default?.())]),
+});
+
 export const TinyPane = () => [h('p', { class: 'pane' }, 'Pane'), h('style', '.pane { gap: 3px }')];
 `;
 
@@ -238,6 +251,16 @@ test('a picture the page made itself and a list with nothing chosen are kept as 
   if (one === undefined) return;
   assert.match(one.html, /<img src="data:image\/svg\+xml;base64,PHN2Zy[^"]*">/);
   assert.match(one.html, /<select [^>]*data-kv-prop-selected-index="-1">/);
+});
+
+// Failed while an original held only what stands in the page's own tree.
+test('what an element draws in its own tree is part of its markup, with the sheets of that tree', async (t) => {
+  const one = await exampleOf(t, 'TinyChip');
+  if (one === undefined) return;
+  assert.match(
+    one.html,
+    /<tiny-chip><template shadowrootmode="open"><style>:host \{ color: teal; \}<\/style><b><slot><\/slot><\/b><\/template>/,
+  );
 });
 
 // Failed while the page the run writes lost what hears a press let go outside the window: the button

@@ -106,7 +106,8 @@ export function swapIn(html: string): void {
     scrolled,
   };
   const holder = document.createElement('template');
-  holder.innerHTML = html;
+  // Also makes the trees of the elements that draw in their own.
+  holder.setHTMLUnsafe(html);
   for (const place of holder.content.querySelectorAll('template'))
     if (place.hasAttribute('data-kv-in-place')) place.before(place.content.cloneNode(true));
   root.replaceChildren(holder.content);

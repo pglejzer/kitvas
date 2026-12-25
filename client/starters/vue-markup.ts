@@ -39,12 +39,29 @@ function copyOf(root: Element): Element {
     } else if (own instanceof HTMLOptionElement) element.toggleAttribute('selected', own.selected);
     else if (own instanceof HTMLTextAreaElement) element.textContent = own.value;
     if (own !== undefined) keepShown(own, element);
+    if (own?.shadowRoot) element.prepend(treeOf(own.shadowRoot));
   }
   for (const sheet of copy.querySelectorAll('style')) sheet.remove();
   const comments = document.createNodeIterator(copy, NodeFilter.SHOW_COMMENT);
   for (let one = comments.nextNode(); one !== null; one = comments.nextNode())
     (one as Comment).remove();
   return copy;
+}
+
+/** What an element draws in its own tree, as the template a page's parser makes that tree of. */
+function treeOf(tree: ShadowRoot): Element {
+  const template = document.createElement('template');
+  template.setAttribute('shadowrootmode', 'open');
+  for (const { cssRules } of tree.adoptedStyleSheets) {
+    const sheet = document.createElement('style');
+    sheet.textContent = Array.from(cssRules, (rule) => rule.cssText).join('\n');
+    template.content.append(sheet);
+  }
+  for (const one of tree.childNodes) {
+    if (one instanceof Element) template.content.append(copyOf(one));
+    else if (!(one instanceof Comment)) template.content.append(one.cloneNode());
+  }
+  return template;
 }
 
 /** The markup of an example that stands in `host` and drew `parts` outside it. */

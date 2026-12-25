@@ -3,7 +3,7 @@
 
 import type { PackageSource } from '../../source.ts';
 import { isRecord } from '../angular/literal.ts';
-import { importable, rootStyles } from '../react/modules.ts';
+import { filesUnder, importable, rootStyles } from '../react/modules.ts';
 
 type Manifest = Record<string, unknown>;
 
@@ -13,6 +13,8 @@ const KEYS_MAX = 40;
 const SCRIPT = /\.(?:[mc]?[jt]s|[jt]sx)$/;
 const TYPES = /\.d\.[mc]?ts$/;
 const SHEET = /\.css$/;
+/** A sheet's file with two endings. */
+const FORM = /\.[^./]+\.css$/;
 const ENDING = /\.[A-Za-z0-9]+$/;
 /** The conditions of an `exports` value an import of an application takes. */
 const CONDITIONS = new Set(['import', 'browser', 'module', 'default']);
@@ -174,32 +176,39 @@ export function vueModules(source: PackageSource): string[] {
 }
 
 /**
- * The largest sheet right in `dist/` that an import reaches, as the whole is larger than its parts;
- * one with two endings (`.min.css`, `.rtl.css`) is another form of a sheet.
+ * The largest sheet an import reaches of those the fewest folders deep, as the whole is larger than
+ * its parts and stands above them; one named for a sheet beside it with one more ending (`.min.css`,
+ * `.rtl.css`) is another form of that sheet.
  */
 function builtStyle(source: PackageSource): string[] {
   const manifest = manifestOf(source);
   const size = (path: string): number => source.read(path)?.length ?? 0;
-  const [largest] = source
-    .list('dist')
-    .filter((name) => /^[^.]+\.css$/.test(name) && importable(manifest, `./dist/${name}`))
-    .map((name) => `dist/${name}`)
-    .sort((a, b) => size(b) - size(a));
+  const depth = (path: string): number => path.split('/').length;
+  const sheets = filesUnder(source, '').filter(
+    (path) => SHEET.test(path) && importable(manifest, `./${path}`),
+  );
+  const [largest] = sheets
+    .filter((path) => !FORM.test(path) || !sheets.includes(path.replace(FORM, '.css')))
+    .sort((a, b) => depth(a) - depth(b) || size(b) - size(a));
   return largest === undefined ? [] : [`${source.name}/${largest}`];
 }
 
-/** The packages a package leaves to the application to install, by their names. */
-export function peersOf(source: PackageSource): string[] {
-  const { peerDependencies } = manifestOf(source);
-  return isRecord(peerDependencies) ? Object.keys(peerDependencies) : [];
+/**
+ * The packages whose sheets a package may be drawn in, by their names: those it leaves to the
+ * application to install and, when it ships no sheet, those it brings itself.
+ */
+export function sheetPackages(source: PackageSource): string[] {
+  const { peerDependencies, dependencies } = manifestOf(source);
+  const named = [peerDependencies, ownStyles(source).length > 0 ? undefined : dependencies];
+  return named.flatMap((one) => (isRecord(one) ? Object.keys(one) : []));
 }
 
 /**
- * The specifiers of the sheets an application imports: the one each of its `peers` declares, as a
- * package is drawn in the classes of the one it stands on, then the package's own.
+ * The specifiers of the sheets an application imports: the one each of `others` (`sheetPackages`)
+ * declares, as a package is drawn in the classes of the one it stands on, then the package's own.
  */
-export const vueStyles = (source: PackageSource, peers: PackageSource[]): string[] => [
-  ...peers.flatMap(rootStyles),
+export const vueStyles = (source: PackageSource, others: PackageSource[]): string[] => [
+  ...others.flatMap(rootStyles),
   ...ownStyles(source),
 ];
 

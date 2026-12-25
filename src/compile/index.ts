@@ -51,8 +51,8 @@ export { type AppUse, type VueFolderFiles, vueFiles } from './domain/front/vue/f
 export { readVueFolder, type VueFolder } from './domain/front/vue/folder.ts';
 export {
   importedFile,
-  peersOf,
   readsVue,
+  sheetPackages,
   vueModules,
   vueStyles,
 } from './domain/front/vue/front.ts';

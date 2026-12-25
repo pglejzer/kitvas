@@ -211,3 +211,21 @@ test('a list with nothing chosen shows nothing in a kept state', async (t) => {
     assert.ok(!over?.facts.nodes.some(({ text }) => text?.characters === 'one'));
   });
 });
+
+test('an element of a kept state is drawn in its own tree', async (t) => {
+  await inSession(t, async (session) => {
+    const page = writePage(
+      join(tempDir('kitvas-press-'), 'tree.html'),
+      '',
+      '<div id="root"><p><button type="button">Go</button></p></div>',
+    );
+    const html =
+      '<p><button type="button">Go</button><tiny-chip><template shadowrootmode="open"><style>:host { display: block; height: 70px; }</style></template></tiny-chip></p>';
+    const { frames } = await measureOf(session, page, [
+      { state: 'hover', control: 0, html, width: 1280 },
+    ]);
+    const over = frames.find(({ state }) => state === 'hover');
+    const around = over?.facts.nodes.find(({ tag }) => tag === 'p');
+    assert.equal(around?.box[3], 91);
+  });
+});

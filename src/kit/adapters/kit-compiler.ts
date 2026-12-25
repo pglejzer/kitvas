@@ -13,9 +13,9 @@ import {
   importedFile,
   type PackageSource,
   type Parsers,
-  peersOf,
   readsVue,
   readVueFolder,
+  sheetPackages,
   vueModules,
   vueStyles,
   vueWords,
@@ -197,13 +197,13 @@ export function createKitCompiler(): KitCompiler {
       const source = installed(project, files, pkg)?.source;
       if (source === undefined || !readsVue(source)) return undefined;
       const { name, version } = source;
-      const peers = peersOf(source).flatMap(
-        (peer) => installed(project, files, peer)?.source ?? [],
+      const others = sheetPackages(source).flatMap(
+        (name) => installed(project, files, name)?.source ?? [],
       );
       return {
         source: { name, version },
         modules: vueModules(source),
-        styles: vueStyles(source, peers),
+        styles: vueStyles(source, others),
         words: vueWords(source),
       };
     },

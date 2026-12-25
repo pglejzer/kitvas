@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { peersOf, readsVue, vueModules, vueStyles } from '../../../../src/compile/index.ts';
+import { readsVue, sheetPackages, vueModules, vueStyles } from '../../../../src/compile/index.ts';
 import type { PackageSource } from '../../../../src/compile/ports/source.ts';
 import { NAME, packageOf } from './package-of.ts';
 
@@ -138,7 +138,7 @@ test('the sheet a package it stands on declares comes first', () => {
   const source = packageOf({ peerDependencies }, { 'style.css': '' });
   const peer = { ...packageOf({ style: 'dist/plain.css' }), name: 'plain-css' };
 
-  assert.deepEqual(peersOf(source), ['vue', 'plain-css']);
+  assert.deepEqual(sheetPackages(source), ['vue', 'plain-css']);
   assert.deepEqual(vueStyles(source, [peer]), ['plain-css/dist/plain.css', `${NAME}/style.css`]);
 });
 
@@ -152,6 +152,24 @@ test('a package that names no sheet has the largest of its finished build, never
 
   assert.deepEqual(vueStyles(packageOf({}, files), []), [`${NAME}/dist/widgets.css`]);
   assert.deepEqual(vueStyles(packageOf({ exports: { '.': './index.mjs' } }, files), []), []);
+});
+
+// Failed while only a sheet right in `dist/` was seen, and none with two endings.
+test('the largest sheet stands in any folder, and one with two endings alone is a whole one', () => {
+  const below = {
+    'dist/css/widgets.css': 'a{} b{}',
+    'dist/css/more/widgets-plain.css': 'a{} b{} c{}',
+  };
+  assert.deepEqual(vueStyles(packageOf({}, below), []), [`${NAME}/dist/css/widgets.css`]);
+  const all = { 'css/all.bundle.css': 'a{} b{}', 'css/core.css': 'a{}' };
+  assert.deepEqual(vueStyles(packageOf({}, all), []), [`${NAME}/css/all.bundle.css`]);
+});
+
+test('a package that ships no sheet is drawn in those of the packages it brings', () => {
+  const dependencies = { 'plain-css': '^5.0.0' };
+  const files = { 'style.css': '' };
+  assert.deepEqual(sheetPackages(packageOf({ dependencies })), ['plain-css']);
+  assert.deepEqual(sheetPackages(packageOf({ dependencies }, files)), []);
 });
 
 test('a module the package calls internal is none of the modules an application imports', () => {
