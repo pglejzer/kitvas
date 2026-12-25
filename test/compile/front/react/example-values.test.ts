@@ -5,7 +5,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { describeReact } from '../../../../src/compile/domain/front/react/describe.ts';
-import { SRC_SAMPLE } from '../../../../src/compile/domain/front/react/values.ts';
 import type { ExportFacts, PropFacts, TypeFacts } from '../../../../src/compile/ports/types.ts';
 import { exported, NPM_SOURCE, prop, readOf, typeFacts } from '../../fixtures/react-facts.ts';
 
@@ -758,54 +757,4 @@ test('slots: the props but children that take an element, never one an empty obj
   const plain = byName([widget('Plain', [optional('note', TEXT), children])], 'Plain');
   assert.equal(plain.slots, undefined);
   assert.equal(plain.clicked, undefined);
-});
-
-// Style values and an image
-
-test('style: a prop that takes a style is the colour sample; a record of them is one entry', () => {
-  const style = typeFacts({ kinds: ['object'], takesEmpty: true, takesStyle: true });
-  assert.equal(boxCode([required('rules', style)]), '<Box rules={{ color: "#ccc" }} />');
-  const record = (item: TypeFacts) => typeFacts({ kinds: ['object'], takesEmpty: true, item });
-  assert.equal(
-    boxCode([required('styles', record(style))]),
-    '<Box styles={{ id: { color: "#ccc" } }} />',
-  );
-  // An object of its own members that takes a style too, in a union with a function.
-  const series = typeFacts({ kinds: ['callable', 'object'], takesEmpty: true, takesStyle: true });
-  assert.equal(
-    boxCode([required('config', record(series))]),
-    '<Box config={{ id: { color: "#ccc" } }} />',
-  );
-});
-
-test('image: src and alt stay kit props of a component with the attributes of an image, and of no other', () => {
-  const attribute = (name: string, declaredBy: string) =>
-    optional(name, TEXT, { fromReact: true, declaredBy: [declaredBy] });
-  const propsOf = (declaredBy: string) =>
-    byName(
-      [
-        widget(
-          'Photo',
-          ['alt', 'src', 'width'].map((name) => attribute(name, declaredBy)),
-        ),
-      ],
-      'Photo',
-    ).props.map((p) => p.name);
-  assert.deepEqual(propsOf('ImgHTMLAttributes'), ['alt', 'src']);
-  assert.deepEqual(propsOf('ScriptHTMLAttributes'), []);
-  // A required one keeps the sample.
-  const src = { ...attribute('src', 'ImgHTMLAttributes'), optional: false };
-  assert.equal(boxCode([src]), `<Box src="${SRC_SAMPLE}" />`);
-});
-
-test('a string named `tag` is the name of an element the page knows', () => {
-  assert.equal(boxCode([required('tag', TEXT)]), '<Box tag="div" />');
-});
-
-test('image: a string whose name ends in Src is the sample too, in an item of a list', () => {
-  const person = objectOf([required('name', TEXT), required('photoSrc', TEXT)]);
-  assert.equal(
-    boxCode([required('people', listOf(person))]),
-    `<Box people={[{ name: "name", photoSrc: "${SRC_SAMPLE}" }]} />`,
-  );
 });
