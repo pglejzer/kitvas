@@ -27,6 +27,7 @@ import {
   partRound,
   putFirst,
   shownIn,
+  standsLoose,
   type Trial,
   tidyRound,
   unmarkedCandidates,
@@ -270,7 +271,8 @@ export async function trialKit(
           // A page that warns of another component deprecated is no drawing for this one.
           const marked = deprecatedBy(components, seen?.deprecations ?? []);
           const spoiled = [...marked].some((other) => other !== name);
-          const drawing = spoiled ? { ...one, clean: false } : one;
+          const loose = standsLoose(name, variant.example.code, seen?.tags[name]);
+          const drawing = spoiled || loose ? { ...one, clean: false } : one;
           if (seen !== undefined && lacksFont(seen)) fontless.add(drawing);
           tried.push({ ...variant, drawing });
         });

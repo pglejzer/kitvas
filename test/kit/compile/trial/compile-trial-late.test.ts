@@ -304,3 +304,21 @@ test('a component that renders only on the server keeps its example marked for t
   );
   assert.deepEqual(report.open, []);
 });
+
+// Failed while only React's word told that a table part stands outside a table: it says none for a
+// caption, and HTML dropped the tag of the original.
+test('a table caption that draws alone is still shown in its table', async () => {
+  const caption = piece('GridCaption', 'Grid caption');
+  const kit = [caption, piece('GridTable', '')];
+  const project = npmProject(kit);
+  const draw = ({ code }: Page): Partial<DrawnExample> => ({
+    tags: {
+      ...(code.includes('<GridTable') ? { GridTable: 'table' } : {}),
+      ...(code.includes('<GridCaption') ? { GridCaption: 'caption' } : {}),
+    },
+  });
+  await trial(project, describedOf(kit), drawing(draw).draw);
+  assert.deepEqual(codesOf(project, 'GridCaption'), [
+    '<GridTable><GridCaption>Grid caption</GridCaption></GridTable>',
+  ]);
+});

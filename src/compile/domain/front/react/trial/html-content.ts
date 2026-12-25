@@ -14,6 +14,13 @@ export const PARENT_TAGS: Readonly<Record<string, readonly string[]>> = {
   col: ['colgroup'],
 };
 
+/**
+ * `name` is the whole of `code` and drew `tag`, which stands only in certain others. React says so of
+ * most such tags, not of all (`caption`), and HTML drops the tag.
+ */
+export const standsLoose = (name: string, code: string, tag: string | undefined): boolean =>
+  tag !== undefined && PARENT_TAGS[tag] !== undefined && new RegExp(`^<${name}\\b`).test(code);
+
 /** The tags of SVG that draw, only inside an `svg`. */
 export const SVG_PARTS: ReadonlySet<string> = new Set([
   'circle',
