@@ -16,7 +16,7 @@ test('the real lifecycle reads the state file and talks to the studio it names',
   const lifecycle = createLifecycle({
     dataDir: tempDir(),
     project,
-    version: '1.8.0',
+    version: '1.9.0',
     bin: 'unused',
     env: {},
   });
@@ -28,7 +28,7 @@ test('the real lifecycle reads the state file and talks to the studio it names',
     kits: builtinKits(),
     t,
     assets: fakeAssets,
-    version: '1.8.0',
+    version: '1.9.0',
     shutdown: () => {
       stopped = true;
     },
@@ -70,7 +70,7 @@ test('a studio that says nothing in time still runs, as long as its process live
   const lifecycle = createLifecycle({
     dataDir: tempDir(),
     project: 'C:/projects/shop',
-    version: '1.8.0',
+    version: '1.9.0',
     bin: 'unused',
     env: {},
   });

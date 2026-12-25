@@ -20,7 +20,7 @@ import { builtinKits } from '../../helpers/kit/kits.ts';
 const compiler = createEsbuildCompiler([PLUGIN_ROOT]);
 after(() => compiler.dispose());
 
-const BASE = { id: 'kitvas-ui', version: '1.8.0', hash: 'b'.repeat(64) };
+const BASE = { id: 'kitvas-ui', version: '1.9.0', hash: 'b'.repeat(64) };
 const LATER = new Date('2026-11-28T09:00:00.000Z');
 const BOARD = 'board/things.json';
 
