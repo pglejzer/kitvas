@@ -91,8 +91,8 @@ export type AfterOut = (out: {
   structure: StructureView;
 }) => Promise<Failure[]>;
 
-/** What the frame measured of the element: the thing is as wide as its `room` (`thingsOut`). */
-const BOX = { x: 0, y: 0, width: 320, height: 48, room: 320 };
+/** What the frame measured of an element: its thing is as wide as its `room` (`thingsOut`). */
+const BOX = { x: 0, y: 0, width: 320, height: 48 };
 /** The width of the card the element was taken from. */
 const CARD = 1280;
 
@@ -149,7 +149,10 @@ export function changes(sweep: SweepDraft, things: readonly string[]): string[] 
   return compared(sweep, things).flatMap((file) => {
     const want = sweep.start[file];
     const got = textAt(sweep, version, file);
-    return want === got ? [] : [firstDifference(file, want, got)];
+    // A board that lost its last thing stays, holding nothing.
+    const emptied =
+      file === BOARD_FILE && want === undefined && parseBoard(got).things.length === 0;
+    return want === got || emptied ? [] : [firstDifference(file, want, got)];
   });
 }
 
@@ -272,7 +275,8 @@ const overOrigin = (thing: Thing, id: string): EditOp[] | null =>
  * Steps 1 to 5 for one element of the draft, whose files are as `sweep.start` says: the ops the
  * editor sends for a drag out of its card (its first copy in each list around it), the request,
  * the thing it made, the undo, and the Put back of a thing that keeps a home. A refusal ends it
- * without a failure: whether it was right is the caller's to judge.
+ * without a failure: whether it was right is the caller's to judge. `room`: how wide the page has
+ * the ancestors the thing stands the element in.
  */
 export async function sweepElement(
   sweep: SweepDraft,
@@ -280,6 +284,7 @@ export async function sweepElement(
   structure: StructureView,
   afterOut?: AfterOut,
   copyReads?: readonly CopyRead[],
+  room = BOX.width,
 ): Promise<Outcome> {
   const path = entry.lists?.length ? entry.lists.map(() => 0) : undefined;
   const how = carriedAs(entry.id, path, structure);
@@ -299,7 +304,7 @@ export async function sweepElement(
   const taken = parseBoard(sweep.start[BOARD_FILE]).things.map((one) => one.name);
   const [thing] = thingsOut({
     ids: [entry.id],
-    boxes: [BOX],
+    boxes: [{ ...BOX, room }],
     at: { x: 40, y: 40 },
     card: CARD,
     copy: detached,

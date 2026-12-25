@@ -8,6 +8,7 @@ import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { MAX_REACH } from '../../client/channel/protocol.ts';
 import { copyReads } from '../../client/channel/read-guards.ts';
+import { around, chainOf, idAt, MARKED } from '../../client/frame/drag/page-read.ts';
 import {
   addRead,
   fiberOf,
@@ -18,6 +19,7 @@ import {
   readValue,
 } from '../../client/frame/edit/copy-reads.ts';
 import { READ_BOUNDS } from '../../client/frame/edit/items.ts';
+import { outermostOf, roomOf } from '../../client/frame/page/canvas.ts';
 import { drawnBy, HELD_MARK } from '../../client/frame/page/thing.ts';
 import { CANDIDATES } from '../../src/checks/adapters/browser/playwright-browser.ts';
 import { type CopyRead, defaultDepRoots, loadDep, readText } from '../../src/shared/index.ts';
@@ -39,6 +41,8 @@ export type Drawn = {
   texts: Record<string, string>;
   /** How many elements carry each element id: a helper drawn three times carries its ids thrice. */
   counts: Record<string, number>;
+  /** How wide the first element of each id has the ancestors its thing stands it in (`roomOf`). */
+  rooms: Record<string, number>;
   errors: string[];
 };
 
@@ -69,20 +73,35 @@ export async function openBrowser(): Promise<Browser | undefined> {
   return undefined;
 }
 
-/** Runs in the page: what `#root` draws, and each element id's first text. */
-function readRoot(): Omit<Drawn, 'errors'> {
+type Root = Omit<Drawn, 'errors'>;
+
+/** Runs in the page (`ROOT_READ`): what `#root` draws, and each element id's first text. */
+function readRoot(): Root {
   const root = document.getElementById('root');
   const texts: Record<string, string> = {};
   const counts: Record<string, number> = {};
+  const rooms: Record<string, number> = {};
   for (const element of document.querySelectorAll('[data-ks]')) {
     const id = element.getAttribute('data-ks') ?? '';
     if (!(id in texts)) texts[id] = element.textContent ?? '';
     counts[id] = (counts[id] ?? 0) + 1;
+    rooms[id] ??= roomOf(element);
   }
-  if (root === null) return { tags: [], text: '', texts, counts };
+  if (root === null) return { tags: [], text: '', texts, counts, rooms };
   const tags = [...root.querySelectorAll('*')].map((element) => element.localName);
-  return { tags, text: root.textContent ?? '', texts, counts };
+  return { tags, text: root.textContent ?? '', texts, counts, rooms };
 }
+
+/** `readRoot` with the frame's own functions it calls, as written. */
+const ROOT_READ = [
+  '(() => {',
+  `const MARKED = ${JSON.stringify(MARKED)};`,
+  `const around = ${String(around)};`,
+  `const idAt = ${String(idAt)};`,
+  ...[chainOf, outermostOf, roomOf, readRoot].map(String),
+  'return readRoot();',
+  '})()',
+].join('\n');
 
 /** Runs in the page: the body as a frame of the board sets it (`client/frame/page/thing.ts`). */
 function styleBody(input: { box: number; reach: number }): void {
@@ -164,8 +183,8 @@ async function visit<T>(
 export async function readPage(browser: Browser, html: string, state: string): Promise<Drawn> {
   const errors: string[] = [];
   const address = `${pathToFileURL(html).href}?state=${encodeURIComponent(state)}`;
-  const read = await visit(browser, address, errors, (page) => page.evaluate(readRoot));
-  return { tags: [], text: '', texts: {}, counts: {}, ...read, errors };
+  const read = await visit(browser, address, errors, (page) => page.evaluate<Root>(ROOT_READ));
+  return { tags: [], text: '', texts: {}, counts: {}, rooms: {}, ...read, errors };
 }
 
 /**
@@ -226,7 +245,7 @@ export async function readThing(
   const read = await visit(browser, address, errors, async (page) => {
     await page.evaluate(styleBody, { box, reach: MAX_REACH });
     if (held !== undefined) await page.evaluate(marks);
-    const drawn = await page.evaluate(readRoot);
+    const drawn = await page.evaluate<Root>(ROOT_READ);
     const kept = await page.evaluate(readHeld, {
       root,
       held: held === undefined ? undefined : marked,
@@ -245,6 +264,7 @@ export async function readThing(
     text: '',
     texts: {},
     counts: {},
+    rooms: {},
     mark: null,
     box: null,
     own: null,

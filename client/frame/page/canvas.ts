@@ -156,8 +156,11 @@ export function outermostOf(ids: readonly string[]): number {
   return at === -1 ? ids.findLastIndex((id) => id.startsWith(`${root}/`)) : at;
 }
 
-/** How wide the outermost of them stands, its margins counted; the element's width without any. */
-function roomOf(element: Element): number {
+/**
+ * How wide the outermost of them stands, its margins counted; the element's width without any. The
+ * carry sweep hands it to a browser as written, with what it calls.
+ */
+export function roomOf(element: Element): number {
   const chain = chainOf(element);
   const outer = chain[outermostOf(chain.map(idAt))] ?? element;
   const { width } = outer.getBoundingClientRect();

@@ -19,6 +19,7 @@
 import { cpSync, existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
+import { isFixed } from '../client/studio/edit/board/across.ts';
 import { createFsDraftStore } from '../src/drafts/adapters/fs-draft-store.ts';
 import {
   createDraft,
@@ -318,12 +319,13 @@ async function sweepDrawn(sweep: Sweep): Promise<number> {
   }
   sweep.start = startFiles(sweep.drafts, sweep.slug);
   const structure = await structureOf(sweep);
-  // Drawn more than once: a move of it leaves as a copy with the values of its first copy. They
-  // are read now, while the build is the start's: each carry below builds over it.
+  // Drawn more than once, or one the server cannot move: it leaves as a copy with the values of its
+  // first copy. They are read now, while the build is the start's: each carry below builds over it.
   const copies = new Map<string, CopyRead[]>();
   for (const entry of pageElements(structure)) {
     const before = drawnIn(entry, structure, sweep.before);
-    if (before === undefined || (before.drawn.counts[entry.id] ?? 0) < 2) continue;
+    const count = before?.drawn.counts[entry.id] ?? 0;
+    if (before === undefined || (count < 2 && !isFixed(entry.id, structure))) continue;
     const input = { id: entry.id, state: before.state };
     copies.set(entry.id, await readCopies(sweep.browser, first.path, input));
   }
@@ -331,7 +333,9 @@ async function sweepDrawn(sweep: Sweep): Promise<number> {
   for (const [at, entry] of pageElements(structure).entries()) {
     const before = drawnIn(entry, structure, sweep.before);
     const checks = drawnChecks(sweep, at + 1, before);
-    const outcome = await sweepElement(sweep, entry, structure, checks, copies.get(entry.id));
+    const room = before?.drawn.rooms[entry.id];
+    const reads = copies.get(entry.id);
+    const outcome = await sweepElement(sweep, entry, structure, checks, reads, room);
     resetDraft(sweep, outcome.thing === null ? [] : [outcome.thing.name]);
     const row: Row = { outcome, state: before?.state ?? null };
     rows.push(row);
