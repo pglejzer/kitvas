@@ -2,13 +2,14 @@
 // plugins an application must install, and what a person calls. It runs in the check's offline page;
 // nothing of `vue` is imported here, the real one comes in as the last module of the list.
 
-import type { createApp } from 'vue';
+import type { AppContext, createApp, FunctionalComponent, SetupContext } from 'vue';
 import type { VueFacts } from '../../src/compile/index.ts';
 import { isRecord } from '../../src/shared/values/guards.ts';
 
 type Module = { from: string; exports: Record<string, unknown> };
 type Fields = Record<string, unknown>;
 type Plugin = VueFacts['plugins'][number];
+type Vue = typeof import('vue');
 
 /** An object or a function, to read its fields; else nothing. */
 const fieldsOf = (value: unknown): Fields | undefined =>
@@ -169,6 +170,67 @@ function slotsOf(value: object): string[] {
   return [...names];
 }
 
+/** A page of nothing: what is drawn into it stands nowhere. */
+const NOWHERE = {
+  patchProp() {},
+  insert() {},
+  remove() {},
+  setText() {},
+  setElementText() {},
+  createElement: () => ({}),
+  createText: () => ({}),
+  createComment: () => ({}),
+  insertStaticContent: (): [object, object] => [{}, {}],
+  parentNode: () => null,
+  nextSibling: () => null,
+};
+
+/**
+ * The slots a component asks for while Vue draws it once, with nothing given. A helper of its
+ * package may read them off the instance, where its own code names none.
+ */
+function askedOf(component: object, vue: Vue, context: AppContext): string[] {
+  const asked = new Set<string>();
+  const watched = (own: SetupContext): SetupContext => {
+    const slots = new Proxy(own.slots, {
+      get(target, name, receiver) {
+        if (typeof name === 'string' && /^[A-Za-z]/.test(name)) asked.add(name);
+        return Reflect.get(target, name, receiver);
+      },
+    });
+    const instance = vue.getCurrentInstance();
+    if (instance !== null) instance.slots = slots;
+    return { ...own, slots };
+  };
+  const { setup } = component as { setup?: (props: object, context: SetupContext) => unknown };
+  const drawn =
+    typeof component === 'function'
+      ? Object.assign(
+          (props: object, own: SetupContext) =>
+            (component as FunctionalComponent)(props, watched(own)),
+          component,
+        )
+      : {
+          ...component,
+          setup(props: object, own: SetupContext) {
+            const given = watched(own);
+            return setup?.(props, given);
+          },
+        };
+  const node = vue.h(drawn as FunctionalComponent);
+  node.appContext = context;
+  try {
+    vue.createRenderer<object, object>(NOWHERE).render(node, {});
+  } catch {
+    // It draws only where it belongs; what it asked for till then stays known.
+  }
+  // One slot asked for under both of its forms is one.
+  return [...asked].filter((name) => {
+    const other = vue.camelize(name);
+    return other === name || !asked.has(other);
+  });
+}
+
 const isBoolean = (type: unknown): boolean =>
   type === Boolean || (Array.isArray(type) && type.includes(Boolean));
 
@@ -270,6 +332,7 @@ export function factsOf(modules: Module[], names: Record<string, string> = {}): 
   const vue = modules.find((one) => one.from === 'vue')?.exports ?? {};
   const ofVue = new Set(Object.values(vue));
   const components: VueFacts['components'] = [];
+  const values: object[] = [];
   const skipped: VueFacts['skipped'] = [];
   const plugins: (Plugin & { plugin: unknown; used: Set<unknown> })[] = [];
   const taken = new Set<string>();
@@ -308,6 +371,7 @@ export function factsOf(modules: Module[], names: Record<string, string> = {}): 
           } else {
             taken.add(name);
             components.push(componentOf(name, from, exportName, value));
+            values.push(value);
           }
         }
       }
@@ -332,6 +396,16 @@ export function factsOf(modules: Module[], names: Record<string, string> = {}): 
       }
     }
   }
+
+  const app = (vue.createApp as typeof createApp)({});
+  app.config.errorHandler = () => {};
+  app.config.warnHandler = () => {};
+  for (const { plugin } of plugins) app.use(plugin as Parameters<typeof app.use>[0]);
+  components.forEach((one, index) => {
+    if (one.slots.includes('default') || one.slots.includes('*')) return;
+    const asked = askedOf(values[index] as object, vue as Vue, app._context);
+    one.slots = [...new Set([...one.slots, ...asked])];
+  });
 
   return {
     components,

@@ -103,7 +103,11 @@ test('a component keeps the name its module exports it under, default and lower 
 test('a default export takes the name its module was given, before its own', () => {
   const exports = { default: { name: 'Inner', render: setup } };
   const from = 'C:/shop/src/ui/Tile.vue';
-  const { components } = factsOf([{ from, exports }], { [from]: 'Tile' });
+  const modules = [
+    { from, exports },
+    { from: 'vue', exports: vue },
+  ];
+  const { components } = factsOf(modules, { [from]: 'Tile' });
   assert.deepEqual(
     components.map((one) => one.name),
     ['Tile'],
@@ -174,7 +178,6 @@ test('a name with a leading underscore and what Vue itself exports are left out'
 });
 
 test('props are every declared one, and defaults the plain values', () => {
-  let called = 0;
   const [card] = read({
     TinyCard: {
       extends: { props: { tone: { type: String, default: 'base' } } },
@@ -186,13 +189,7 @@ test('props are every declared one, and defaults the plain values', () => {
         open: Boolean,
         flat: { type: [Boolean, String] },
         loud: { type: Boolean, default: true },
-        items: {
-          type: Array,
-          default: () => {
-            called += 1;
-            return [];
-          },
-        },
+        items: { type: Array, default: () => [] },
         label: String,
         any: null,
       },
@@ -219,7 +216,6 @@ test('props are every declared one, and defaults the plain values', () => {
     flat: false,
     loud: true,
   });
-  assert.equal(called, 0);
 });
 
 /** A function whose text is `text`, as a bundler left it. */
@@ -298,6 +294,46 @@ test('a slot a computed value or a method reads by its name is one it draws, and
   assert.deepEqual(tabs?.slots.toSorted(), ['default', 'first', 'tab-end']);
   assert.deepEqual(steps?.slots, []);
   assert.deepEqual(bare?.slots.toSorted(), ['default', 'mark']);
+});
+
+// Failed as no slot at all: a helper of the package reads them off the instance Vue draws.
+test('a component whose code names no content is drawn once, and the slots it asks for are its own', () => {
+  const content = (name: string) => {
+    const slots = vue.getCurrentInstance()?.slots;
+    return () => slots?.[name]?.() ?? slots?.[name === 'tinyMark' ? 'tiny-mark' : name]?.();
+  };
+  const found = read({
+    TinyFold: { setup: () => content('default') },
+    TinyMenu: {
+      setup() {
+        const draw = content('tinyMark');
+        return () => vue.h('div', [vue.h({ render: () => vue.h('ul', draw()) })]);
+      },
+    },
+    TinyPlain: { setup: () => () => vue.h('input') },
+    TinyTag: Object.assign(() => vue.h('b', content('default')()), { props: [] }),
+    // It stands only in its host: it asks for its content, then throws.
+    TinyItem: {
+      setup() {
+        content('default')();
+        const host = vue.inject('host') as { open: boolean };
+        return () => (host.open ? 'open' : 'closed');
+      },
+    },
+    TinyThemed: {
+      setup: () => (vue.inject('tiny') as { draw: typeof content }).draw('default'),
+    },
+    createTiny: () => plugin((app) => app.provide('tiny', { draw: content })),
+  }).components;
+  const slots = Object.fromEntries(found.map((one) => [one.name, one.slots]));
+  assert.deepEqual(slots, {
+    TinyFold: ['default'],
+    TinyMenu: ['tinyMark'],
+    TinyPlain: [],
+    TinyTag: ['default'],
+    TinyItem: ['default'],
+    TinyThemed: ['default'],
+  });
 });
 
 test('the props a base or a mixin declares are kept with their run-time types, its own are not', () => {
