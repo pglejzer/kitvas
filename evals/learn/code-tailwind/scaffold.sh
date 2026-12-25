@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Makes a project of HTML partials styled with Tailwind 3 utility classes, none of it React (the src/ and config
-# of the acme-twcode fixture, without its kit), with a tailwindcss folder in node_modules that holds only its
+# Makes a project of HTML partials styled with Tailwind 3 utility classes, none of it React (the src/ of the
+# acme-twcode fixture, without its kit), with a tailwindcss folder in node_modules that holds only its
 # version (the eval installs nothing and has no browser), and creates the kitvas workspace. The case asks the
 # skill to write the kit.
 # Runs in the case workspace. Needs the plugin folder to find scripts/kitvas.ts.
@@ -19,8 +19,21 @@ fi
 prepare_home
 
 cp "$FIXTURE/package.json" package.json
-cp "$FIXTURE/tailwind.config.js" tailwind.config.js
 cp -R "$FIXTURE/src" src
+
+# The fixture's theme and content, with Tailwind's reset on: the fixture's own config turns it off.
+cat > tailwind.config.js <<'JS'
+module.exports = {
+  content: [],
+  theme: {
+    extend: {
+      colors: {
+        brand: '#1f5fd0',
+      },
+    },
+  },
+};
+JS
 
 # The page the partials stand on: Tailwind with its own reset (`base`), and the app's page styles beside it,
 # among them a reset of every element that Tailwind's already covers.

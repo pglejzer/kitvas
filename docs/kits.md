@@ -137,7 +137,7 @@ kitvas kit compile acme
 - In a Nuxt 3 or 4 project (`--from code:app/components`), Nuxt's own functions and components run too, with your plugins and your public runtime configuration. Run `npx nuxt prepare` in the project once before.
 - Your build configuration is read as text, never run, for its aliases and the Sass put before each sheet.
 - Not read: `lang="tsx"` and `lang="jsx"` scripts, and a path with a space. A change to a file outside the folder does not start a new compile by itself.
-- A folder with no `.vue` file is written by an agent, as above.
+- A folder with no `.vue` file, or one of a Vue 2 project, is written by an agent, as above.
 
 ### An installed package of another technology
 

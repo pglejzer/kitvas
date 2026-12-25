@@ -50,8 +50,9 @@ export interface KitCompiler {
     | undefined;
 
   /**
-   * The `.vue` files of a folder of the project; undefined when it holds none. `kitFolder`: the
-   * kit's folder from the project's root.
+   * The `.vue` files of a folder of the project; undefined when it holds none, or when the project's
+   * Vue is not 3. `kitFolder`: the kit's folder from the project's root. KIT_PACKAGE_MISSING when the
+   * project has no Vue installed.
    */
   vueFolder(project: string, folder: string, kitFolder: string): Promise<VueFolder | undefined>;
 

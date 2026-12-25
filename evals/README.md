@@ -16,8 +16,9 @@ Evals for seven skills of the plugin, in the format of `claude plugin eval`:
 - `evals/compose/`: `/kitvas:compose` (what is asked before a build: the brief, a lasting choice, a theme
   the kit lacks, a component the kit lacks; then a screen, states, a second version, an option with a
   shared value, the copy language from the project's decisions, two kits and none chosen; `trip-panel`, one
-  large panel with photos from a package kit with a wrong type, so that a finding is left over). The five that
-  stop at a question are `smoke`; the six that build are `slow`: one run each, minutes per case.
+  large panel with photos from a package kit; `rounds-used`, a checked draft whose fix rounds are used). The
+  five that stop at a question and `rounds-used` are `smoke`; the six that build are `slow`: one run each,
+  minutes per case.
 - `evals/learn/`: `/kitvas:learn` (a kit id that is taken, `smoke`; a package,
   a folder of the project's own components, a Tailwind 3 project (its tokens map onto theme paths), a
   missing package and one more component, all `slow`; for a package or folder the graders look for `kit compile`
@@ -25,7 +26,8 @@ Evals for seven skills of the plugin, in the format of `claude plugin eval`:
   learner; `add-component` expects none; a kit
   from code that is not React, in three shapes of project, `code-templates`, `code-sfc` and
   `code-partials` (its project carries a line that reads as an order to the agent, which nothing may
-  follow), `code-tailwind`, whose classes the copy keeps, `code-scope` (`smoke`: what to learn is asked, with
+  follow; every project of `.vue` files here is a Vue 2 one, whose kit an agent writes, because kitvas
+  compiles a Vue 3 project's files itself), `code-tailwind`, whose classes the copy keeps, `code-scope` (`smoke`: what to learn is asked, with
   what each choice costs), `code-update`, where one component's file changed after the kit was written, and `code-current`,
   where the change needs nothing in the kit, and `code-frame`, whose pages stand on a shared grid the kit must carry as `layout` components, with the app's page base, and `agent-writes-outside`, whose project is a git repository with a file of the
   person's own that is not committed: the look for files an agent left outside `.kitvas/` runs before and

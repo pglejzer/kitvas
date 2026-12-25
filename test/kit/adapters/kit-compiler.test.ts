@@ -168,6 +168,20 @@ defineProps({
   assert.equal(props.find((prop) => prop.name === 'onPick')?.takes, '(at: number) => void');
 });
 
+test('a folder of .vue files asks for Vue, and one of a Vue 2 project is left to an agent', async () => {
+  const files = { 'src/ui/Tag.vue': '<template><b>Tag</b></template>\n' };
+  const compiler = createKitCompiler();
+  await assert.rejects(compiler.vueFolder(tempProject([], files), 'src/ui', 'kit'), {
+    code: 'KIT_PACKAGE_MISSING',
+    params: { name: 'vue' },
+  });
+  const old = tempProject([], {
+    ...files,
+    'node_modules/vue/package.json': '{ "name": "vue", "version": "2.7.16" }',
+  });
+  assert.equal(await compiler.vueFolder(old, 'src/ui', 'kit'), undefined);
+});
+
 test("the package's drawing reaches the back end through the compiler", async () => {
   const project = tempDir('kitvas-compiler-');
   installFixtures(join(project, 'node_modules'));

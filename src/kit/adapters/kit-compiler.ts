@@ -31,7 +31,7 @@ import {
   resolveDep,
 } from '../../shared/index.ts';
 import { dropFailed } from '../domain/compiled-entry.ts';
-import { packageOf } from '../domain/sources.ts';
+import { majorVersion, packageOf } from '../domain/sources.ts';
 import type { KitCompiler } from '../ports/kit-compiler.ts';
 import type { ProjectSetup } from '../ports/project-files.ts';
 import { createProjectFiles } from './project-files.ts';
@@ -209,6 +209,10 @@ export function createKitCompiler(): KitCompiler {
         .filter((path) => OWN_VUE.test(path))
         .map((path) => posix.join(folder, path));
       if (paths.length === 0) return undefined;
+      const version = files.packageVersion('vue');
+      if (version === undefined) throw new KitvasError('KIT_PACKAGE_MISSING', { name: 'vue' });
+      // Code of another major does not run here: an agent writes that folder's kit.
+      if (majorVersion(version) !== 3) return undefined;
       const compiler = await loadVueCompiler(project);
       const { paths: patterns } = readProjectResolve(resolve(project), undefined);
       return readVueFolder({

@@ -29,6 +29,12 @@ for pkg in react react-dom scheduler; do
   fi
 done
 
+# Vue 2: `kit new` takes the folder as one an agent writes the kit of, as the fixture's kit was.
+mkdir -p node_modules/vue
+cat > node_modules/vue/package.json <<'JSON'
+{ "name": "vue", "version": "2.7.16" }
+JSON
+
 K() { node "$ROOT/scripts/kitvas.ts" "$@" --json; }
 
 K init
