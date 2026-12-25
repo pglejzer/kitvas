@@ -63,7 +63,14 @@ test('a window hears of its new size before an example is mounted anew in it: a 
   const { page, steps } = fakePage(0);
   await walkStates(page, EXAMPLES, WALK);
   const turned = steps.indexOf('390');
-  assert.deepEqual(steps.slice(turned, turned + 4), ['390', 'nextFrame', 'againIn', 'againIn']);
+  // Its listeners may answer by a timer.
+  assert.deepEqual(steps.slice(turned, turned + 5), [
+    '390',
+    'nextFrame',
+    'timersOver',
+    'againIn',
+    'againIn',
+  ]);
 });
 
 // Failed while the first example was walked at once: a dialog that takes focus at the end of its

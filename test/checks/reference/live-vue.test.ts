@@ -18,7 +18,7 @@ import { NO_BROWSER } from '../adapters/site.ts';
 /**
  * A field that turns itself on when it is pressed, and a sheet it keeps open over the page; a list
  * that asks for its rows; a sheet that a press on it closes, and a panel that is that sheet in a
- * narrow window; a button that counts on while it is held, and works long after a press; and a pane
+ * narrow window, which it hears of a little later; a button that counts on while it is held, and works long after a press; and a pane
  * that draws its own sheet.
  */
 const KIT = `import { defineComponent, h, onMounted, ref, Teleport } from 'vue';
@@ -51,9 +51,12 @@ export const TinySheet = defineComponent({
   },
 });
 
+let width = window.innerWidth;
+window.addEventListener('resize', () => setTimeout(() => (width = window.innerWidth), 100));
+
 export const TinySwitch = defineComponent({
   setup() {
-    const narrow = window.innerWidth < 450;
+    const narrow = width < 450;
     return () => (narrow ? h(TinySheet) : h('p', 'Panel'));
   },
 });

@@ -139,3 +139,28 @@ test('a press ends for code that hears it let go on the body', async (t) => {
     assert.deepEqual([last?.state, last?.control, texts], ['focus', 1, ['Step', 'Next']]);
   });
 });
+
+// Failed while the pressed state was read between the timers: the ripple was there or gone by how
+// long the read took.
+test('what a press starts and ends by short timers is over when its state is read', async (t) => {
+  await inSession(t, async (session) => {
+    const page = writePage(
+      join(tempDir('kitvas-press-'), 'ripple.html'),
+      'button { padding: 8px 16px; } i { display: block; height: 8px; background: red; }',
+      `<div id="root"><p><button type="button">Up</button></p></div>
+<script>
+document.querySelector('button').onpointerdown = ({ target }) => {
+  const ripple = document.createElement('i');
+  setTimeout(() => target.append(ripple), 50);
+  setTimeout(() => ripple.remove(), 280);
+};
+</script>`,
+    );
+    const { frames } = await measureOf(session, page);
+    const pressed = frames.find(({ state }) => state === 'active');
+    assert.deepEqual(
+      pressed?.facts.nodes.filter(({ tag }) => tag === 'i'),
+      [],
+    );
+  });
+});

@@ -50,8 +50,8 @@ export async function loadLazy(): Promise<void> {
  * Runs in the page once the pointer came to a control, or focus was given or taken back: until no
  * timer the page set is due within `ahead` ms (300), at most 1 s. What it started comes and ends by
  * timers (a menu that opens, a ripple that goes out, a field that learns it was left), and a state
- * is read after them. Never while the pointer is pressed: a button held down may repeat what it
- * does (`holdTimers`). A page that has just come in is given the whole second (`ahead` 1000): it
+ * is read after them. Of a pointer held down, none of the timers `holdTimers` keeps back: the button
+ * may repeat what it does. A page that has just come in is given the whole second (`ahead` 1000): it
  * may have asked for the data it shows.
  */
 export async function timersOver(ahead?: unknown): Promise<void> {

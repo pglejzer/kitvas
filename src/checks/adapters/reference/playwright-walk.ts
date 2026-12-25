@@ -168,7 +168,7 @@ function dropExample(key: string): void {
   (window as unknown as WalkWindow).__KITVAS_WALK__?.states.delete(key);
 }
 
-/** Runs in the page: its next frame, by which its listeners heard of a new window size. */
+/** Runs in the page: its next frame, by which its listeners heard of a new window size (`timersOver`: and answered). */
 function nextFrame(): Promise<number> {
   return new Promise((done) => requestAnimationFrame(done));
 }
@@ -222,6 +222,7 @@ async function walkControl(page: Page, { key, within }: Example, at: number): Pr
     if (await page.evaluate(hovered, at)) await keep('hover', point);
     await page.evaluate(holdTimers, true);
     await page.mouse.down();
+    await page.evaluate(timersOver);
     await keep('active', point);
     await page.mouse.move(...AWAY);
     // Let go off the page, the press is no click: what its code closes on a click outside it
@@ -370,6 +371,7 @@ export async function walkStates(
       // the judge's page of each window begins anew: what a press left in the one before is gone.
       if (atRest && at > 0) {
         await page.evaluate(nextFrame);
+        await page.evaluate(timersOver);
         for (const { key } of some) await page.evaluate(againIn, key).catch(() => undefined);
         // What they do as they enter, such as take focus or ask for their data, is over before the
         // first is walked.

@@ -9,7 +9,8 @@ type Context = import('playwright-core').BrowserContext;
  * A timer of 300 ms or more set while `hold` is on runs once it is off (`holdTimers`).
  */
 export function watchWaits(): void {
-  const timers = new Map<number, number>();
+  /** Each timer still to run, with when it is due; `held`: one `hold` keeps back while it is on. */
+  const timers = new Map<number, { at: number; held: boolean }>();
   /** What came due while they are held; null while they are not. */
   let late: (() => void)[] | null = null;
   const set = window.setTimeout.bind(window);
@@ -18,7 +19,9 @@ export function watchWaits(): void {
     changed: 0,
     due: (ms: number): boolean => {
       const by = performance.now() + ms;
-      for (const at of timers.values()) if (at <= by) return true;
+      for (const { at, held } of timers.values()) {
+        if (at <= by && !(held && late !== null)) return true;
+      }
       return false;
     },
     hold: (on: boolean): void => {
@@ -38,7 +41,7 @@ export function watchWaits(): void {
       if (typeof work === 'function') work(...rest);
     };
     const id: number = set(run, ms);
-    timers.set(id, performance.now() + (Number(ms) || 0));
+    timers.set(id, { at: performance.now() + (Number(ms) || 0), held: isHeld });
     return id;
   }) as typeof window.setTimeout;
   window.clearTimeout = (id) => {

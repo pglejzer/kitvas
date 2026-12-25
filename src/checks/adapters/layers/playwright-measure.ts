@@ -306,6 +306,7 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
         await page.evaluate(focusMarked, { mark: FOCUS_MARK, press: true });
       }
       await page.mouse.down();
+      await page.evaluate(timersOver);
       await page.evaluate(unscroll, before);
       await read('active', at, pressed);
       await page.mouse.move(...AWAY);
