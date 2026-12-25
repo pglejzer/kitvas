@@ -272,9 +272,17 @@ function componentOf(
   };
 }
 
+/** The attributes of the page's root and body, as they stand. */
+const pageMarks = (): NonNullable<VueFacts['shell']> => {
+  const of = (element: Element): Record<string, string> =>
+    Object.fromEntries([...element.attributes].map(({ name, value }) => [name, value]));
+  return { html: of(document.documentElement), body: of(document.body) };
+};
+
 /**
  * One install into a new application of the page's Vue: whether it gave the application more than
- * components and directives, the other plugins it installed, and what it set as global properties.
+ * components and directives or marked the page, the other plugins it installed, and what it set as
+ * global properties.
  */
 function installOf(
   plugin: unknown,
@@ -287,6 +295,7 @@ function installOf(
     used.add(other);
     return use(other, ...options);
   };
+  const before = JSON.stringify(pageMarks());
   use(plugin as Parameters<typeof use>[0]);
   const { provides, mixins, config } = app._context as unknown as {
     provides: object;
@@ -296,7 +305,8 @@ function installOf(
   const needed =
     Reflect.ownKeys(provides).length > 0 ||
     mixins.length > 0 ||
-    Reflect.ownKeys(config.globalProperties).length > 0;
+    Reflect.ownKeys(config.globalProperties).length > 0 ||
+    JSON.stringify(pageMarks()) !== before;
   return { needed, used, globals: Object.values(config.globalProperties) };
 }
 
@@ -335,6 +345,7 @@ export function factsOf(modules: Module[], names: Record<string, string> = {}): 
   const tried = new Set<unknown>();
   const functions: { from: string; exported: string; value: unknown }[] = [];
   const globals = new Set<unknown>();
+  const unmarked = pageMarks();
   const bases = new Set<unknown>(
     modules.flatMap(({ exports }) => Object.values(exports)).flatMap(basesOf),
   );
@@ -402,7 +413,15 @@ export function factsOf(modules: Module[], names: Record<string, string> = {}): 
     one.slots = [...new Set([...one.slots, ...asked])];
   });
 
+  const marked = pageMarks();
+  const newOf = (of: 'html' | 'body'): Record<string, string> =>
+    Object.fromEntries(
+      Object.entries(marked[of]).filter(([name, value]) => unmarked[of][name] !== value),
+    );
+  const shell = { html: newOf('html'), body: newOf('body') };
+
   return {
+    ...(Object.keys({ ...shell.html, ...shell.body }).length > 0 && { shell }),
     components,
     plugins: plugins
       .filter((one) => !plugins.some((outer) => outer !== one && outer.used.has(one.plugin)))

@@ -9,6 +9,13 @@ import { factsOf } from '../../../client/starters/vue-facts.ts';
 
 type Exports = Record<string, unknown>;
 
+/** The page's root and body, as far as a plugin marks them. */
+const page = {
+  documentElement: { attributes: [{ name: 'lang', value: 'en' }] },
+  body: { attributes: [] },
+};
+Object.assign(globalThis, { document: page });
+
 const facts = (...modules: { from: string; exports: Exports }[]) =>
   factsOf([...modules, { from: 'vue', exports: vue }]);
 const read = (exports: Exports) => facts({ from: 'tiny', exports });
@@ -396,6 +403,20 @@ test('a plugin an application must install provides, sets a global property or a
     ['provides', 'providesSymbol', 'looks', 'sets', 'mixes'],
   );
   assert.deepEqual(found.skipped, []);
+});
+
+// Failed while such a plugin was taken for one that does nothing: no component had its look.
+test('a plugin that only marks the page is one an application must install, and the marks are told', () => {
+  const found = read({
+    marks: plugin(() => {
+      const mode = { name: 'mode', value: 'md' };
+      page.documentElement.attributes = [{ name: 'lang', value: 'en' }, mode];
+    }),
+  });
+  page.documentElement.attributes = [{ name: 'lang', value: 'en' }];
+
+  assert.deepEqual(found.plugins, [{ from: 'tiny', exported: 'marks', make: false }]);
+  assert.deepEqual(found.shell, { html: { mode: 'md' }, body: {} });
 });
 
 test('a create or make function that gives a plugin is one; another function is not called', () => {

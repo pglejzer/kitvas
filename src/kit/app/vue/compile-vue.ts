@@ -244,7 +244,7 @@ async function writeOriginals(
   { dir, kitJson }: KitFiles,
   id: string,
   at: { project: string; kitFolder: string },
-  { source: { name, version }, folder }: VueSource,
+  { source: { name, version }, facts, folder }: VueSource,
   taking: { has(name: string): boolean },
   whole: boolean,
 ): Promise<ReferenceReport> {
@@ -302,7 +302,11 @@ async function writeOriginals(
   };
   const next = {
     ...kit,
-    source: { ...kit.source, styles: named },
+    source: {
+      ...kit.source,
+      styles: named,
+      ...(facts.shell && { shell: { ...facts.shell, wrappers: [] } }),
+    },
     components: kit.components.map((one) => ({
       ...one,
       ...(compiled.has(one.name)

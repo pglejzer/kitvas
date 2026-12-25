@@ -21,6 +21,8 @@ export type VueFacts = {
   }[];
   /** What an application must install: an export with `install`, or a function that makes such (`make`), whose install does more than register components and directives. */
   plugins: { from: string; exported: string; make: boolean }[];
+  /** The attributes these put on the page's root and body: the package's styles may read them. */
+  shell?: { html: Record<string, string>; body: Record<string, string> } | undefined;
   /** What a person calls, each once: a composable (`hook`), or a function a plugin of the package puts on the application's global properties. */
   calls: { from: string; exported: string; kind: 'hook' | 'function' }[];
   /** Exports that look like a component and are left out, with why. */

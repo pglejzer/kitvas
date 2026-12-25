@@ -154,6 +154,15 @@ test('a new kit has a file and an entry for each component, and what Vue drew as
   assert.deepEqual(loadKit(layeredStore(project), KIT_ID).issues, []);
 });
 
+test('the marks a plugin puts on the page stand around every original', async () => {
+  const project = tempProject({}, { [PACKAGE]: { version: VERSION }, ...REACT });
+  const facts = { ...factsOf(BOTH), shell: { html: { mode: 'md' }, body: {} } };
+  await newVueKit(newDeps(project, { facts }), KIT_ID, FROM);
+
+  const { source } = JSON.parse(kitText(project, 'kit.json')) as { source: { shell?: unknown } };
+  assert.deepEqual(source.shell, { html: { mode: 'md' }, body: {}, wrappers: [] });
+});
+
 test('a package whose modules could not run, or offer nothing, is refused before a file is written', async () => {
   const project = tempProject({}, { [PACKAGE]: { version: VERSION }, ...REACT });
   for (const facts of ['the page did not start', factsOf([])]) {

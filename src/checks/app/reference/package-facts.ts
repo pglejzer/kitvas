@@ -32,6 +32,12 @@ const FactsSchema = z.strictObject({
     }),
   ),
   plugins: z.array(z.strictObject({ from: z.string(), exported: z.string(), make: z.boolean() })),
+  shell: z
+    .strictObject({
+      html: z.record(z.string(), z.string()),
+      body: z.record(z.string(), z.string()),
+    })
+    .optional(),
   calls: z.array(
     z.strictObject({
       from: z.string(),
