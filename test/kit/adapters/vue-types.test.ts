@@ -175,6 +175,10 @@ const project = tempProject(['vue'], {
     '  new (): { $slots: { [name: `step${string}`]: (scope: { at: number }) => unknown } };',
     '};',
     'export const Track = onReact<typeof Line, `step${string}`>(Line);',
+    'declare const Steps: DefineComponent<{ at?: number }> & {',
+    '  new (): { $slots: { [name: `title-${number}`]: () => unknown } };',
+    '};',
+    'export const Stepped = onReact<typeof Steps>(Steps);',
     '',
   ].join('\n'),
   'cells/src/tsx/index.tsx': [
@@ -395,6 +399,10 @@ test('slots whose names have a form are one prop of that form, which a page fill
     props.some((prop) => prop.name === 'children'),
     false,
   );
+  // The first name is known only where a number stands in it.
+  const stepped = exports.find((entry) => entry.name === 'Stepped')?.signatures.at(-1) ?? [];
+  assert.equal(stepped.find((prop) => prop.name === 'title-*')?.first, 'title-1');
+  assert.equal(cell?.first, undefined);
 
   const workingDir = join(project, 'cells');
   const messages = await createTscChecker({ roots: [PLUGIN_ROOT] }).check({

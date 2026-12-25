@@ -176,7 +176,7 @@ const asFunction = (prop: PropFacts): PropFacts =>
  * (its children a node, one that takes an element, or required); `<head />` where its children are
  * not required and its example writes content; `full`, `alone` with what `extraOf` adds for the
  * optional props its description has, null when that is nothing, and its `<head>`; `content`, those
- * attributes of `isContent` alone, omitted when there are none; `last`, the
+ * attributes of `isContent` alone, the first of names that count up, omitted when there are none; `last`, the
  * component written from its types alone, with no value a function of the module makes and its
  * render functions handing nothing on: with its required props, then with
  * the optional ones too (null ones left out, a second equal to the first left out); `called`,
@@ -199,7 +199,8 @@ export function piecesOf(
   const filled = exampleOf(component, props, [], makers, takers, true);
   const own = writable(component, props);
   const fullHead = headOf(name, own, makers, takers, true);
-  const shown = headOf(name, own.filter(isContent), makers, takers, true);
+  const contents = own.filter(isContent).map((p) => ({ ...p, name: p.first ?? p.name }));
+  const shown = headOf(name, contents, makers, takers, true);
   const lastOf = (written: PropFacts[]): DescribedExample | null =>
     exampleOf(component, written, [], [], null, true);
   const required = lastOf(props.filter((p) => !p.optional));

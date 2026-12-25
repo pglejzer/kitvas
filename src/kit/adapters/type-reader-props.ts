@@ -331,8 +331,11 @@ export function formFacts(reading: Reading, props: TsType): PropFacts[] {
     if ((keyType.flags & ts.TypeFlags.TemplateLiteral) === 0) return [];
     const own = typeFacts(reading, valueType);
     if (!own.takesElement) return [];
+    const texts = keyType.texts ?? [];
+    const counts = typesOf(keyType).every((hole) => (hole.flags & ts.TypeFlags.NumberLike) !== 0);
     const facts: PropFacts = {
-      name: (keyType.texts ?? []).join('*'),
+      name: texts.join('*'),
+      ...(counts ? { first: texts.join('1') } : {}),
       optional: true,
       type: withValues(reading, own, valueType, 0),
       fromReact: false,

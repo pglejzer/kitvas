@@ -80,6 +80,8 @@ export type DocTag = { name: string; text: string };
 
 export type PropFacts = {
   name: string;
+  /** Of a form (`title-*`) that holds numbers only: the first name it stands for, `title-1`. */
+  first?: string;
   optional: boolean;
   /** Of the type without `null` and `undefined`. */
   type: TypeFacts;

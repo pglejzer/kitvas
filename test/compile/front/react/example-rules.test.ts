@@ -366,3 +366,13 @@ test('full: a prop that stands for every name of a form is never written', () =>
   assert.doesNotMatch(grid.full?.code ?? '', /cell/);
   assert.deepEqual(grid.slots, ['foot']);
 });
+
+// Failed while such names were never written: an accordion that draws its parts from `title-1`,
+// `title-2` had no example that shows one.
+test('content: of the names that count up, a component shows the first', () => {
+  const node = typeFacts({ node: true, element: true, kinds: ['boolean', 'number', 'string'] });
+  const title = { ...prop('title-*', { type: node }), first: 'title-1' };
+  const steps = byName([widget('Steps', [title])], 'Steps');
+  assert.match(steps.content?.attrs ?? '', /^ title-1=\{<span/);
+  assert.equal(steps.full, null);
+});
