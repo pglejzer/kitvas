@@ -1,12 +1,14 @@
 // The late rounds of the trial: after the end rounds, an open part in SVG, in a parent that has
-// data, in a parent's own prop or in a plain table, and a component given functions; then a component
-// kept with no box or an empty one, given what it does not require; last of all, a component that
+// data, in a parent's own prop, in a plain table, in what provides each context it threw on, one after
+// another, or in a state of what provides one it missed, and a component given functions; then a
+// component kept with no box or an empty one, given what it does not require; last of all, a component that
 // drew only the words it was given, holding an element.
 
 import type { DescribedComponent, DescribedExample } from '../../../described.ts';
 import { inWords } from '../words.ts';
 import {
   bareLevel,
+  closest,
   htmlChain,
   inChain,
   outsideInteractive,
@@ -16,6 +18,8 @@ import {
   wrappersOf,
 } from './chains.ts';
 import { elementOf, heldIn } from './elements.ts';
+import { propStates } from './enum-values.ts';
+import { familyOf } from './family.ts';
 import { missedBy, siblingsOf } from './first-phase.ts';
 import { inDrawn, withChild } from './holder.ts';
 import { NO_TEXT, PARENT_TAGS, SVG_PARTS } from './html-content.ts';
@@ -35,7 +39,14 @@ import {
   withSamples,
   withValue,
 } from './variants.ts';
-import { chosenVariants, hasFilledBox, openOf, settled, shownClean } from './verdicts.ts';
+import {
+  chosenVariants,
+  hasFilledBox,
+  openOf,
+  renderedOf,
+  settled,
+  shownClean,
+} from './verdicts.ts';
 
 /** Every number a late try writes, one a person can see: twice it fits in the 300 by 150 an `svg` with no size has. */
 const SIZE = 50;
@@ -127,18 +138,116 @@ function inSlots(round: Round, c: DescribedComponent, tried: Tried[]): Variant[]
   );
 }
 
-/** `c` inside each sibling as that one drew, opened as it was: a sibling a late round drew has held nothing yet. */
+/** `held`, which writes `c`, inside `h` as that one drew, opened as it was; none where `h` holds `c` already. */
+function inKept(
+  { chosen }: Round,
+  h: DescribedComponent,
+  c: DescribedComponent,
+  held: DescribedExample,
+): Variant[] {
+  const drew = chosen.get(h.name);
+  if (drew === undefined || drew.example.imports.includes(c.name)) return [];
+  const opens = drew.opens === true ? { opens: true as const } : {};
+  return inDrawn(h, drew, held).map((one) => ({ ...one, ...opens }));
+}
+
+/** `c` inside each sibling as that one drew: a sibling a late round drew has held nothing yet. */
 function inLateSiblings(round: Round, c: DescribedComponent): Variant[] {
-  const { chosen, parents, tags } = round;
+  const { parents, tags } = round;
   const { tag, held } = round.shapeOf(c);
   if (held === null) return [];
   const siblings = siblingsOf(round, c, parents.get(c.name));
-  return outsideInteractive(siblings, tag, tags).flatMap((s) => {
-    const drew = chosen.get(s.name);
-    if (drew === undefined || drew.example.imports.includes(c.name)) return [];
-    const opens = drew.opens === true ? { opens: true as const } : {};
-    return inDrawn(s, drew, held).map((one) => ({ ...one, ...opens }));
+  return outsideInteractive(siblings, tag, tags).flatMap((s) => inKept(round, s, c, held));
+}
+
+/** The components with a kept example that provide one of the contexts `ids`, may hold `t` and are not in it. */
+function keptProviders(
+  { of, chosen, providing }: Round,
+  c: DescribedComponent,
+  t: Tried,
+  ids: number[],
+): Holder[] {
+  const all = of([...new Set(ids.flatMap((id) => providing.get(id) ?? []))]);
+  return all.filter(
+    (h) =>
+      h.opening !== null &&
+      !t.example.imports.includes(h.name) &&
+      chosen.get(h.name)?.example.imports.includes(c.name) === false,
+  );
+}
+
+/** What `code` holds past each wrapper around all of it, outermost first, that is one of `names`. */
+function beyond(code: string, names: string[]): string {
+  const [, name = ''] = /^<([A-Z]\w*)/.exec(code) ?? [];
+  return names.includes(name) && elementOf(name, code) === code
+    ? beyond(heldIn(name, code), names)
+    : code;
+}
+
+/**
+ * For each context a try of `c` threw on, the plainest such try, whole, inside the kept example of the
+ * two `closest` components that provide it, a wrapper both write written once. Its next try reads the
+ * next context, and the round after goes on from there. A page may show though a part of it threw.
+ * The plainest: the fewest components of other families, then the shortest, and always one that holds
+ * the component as a wrapper does, in the level its tag needs. Not covered: a wrapper both write that
+ * holds a render function.
+ */
+function inMissed(round: Round, c: DescribedComponent, tried: Tried[]): Variant[] {
+  const { kit, names, chosen, tags, inner } = round;
+  const { tag = '', held } = round.shapeOf(c);
+  if (held === null) return [];
+  const level = (htmlChain(c.name, tag, kit, tags, inner, true) ?? []).slice(-1);
+  const form = wrappedIn(level, held).example.code;
+  const family = familyOf(c.name, names);
+  const foreign = ({ example }: Tried): number =>
+    example.imports.filter((name) => familyOf(name, names) !== family).length;
+  const threw = tried
+    .filter(
+      ({ example, drawing }) =>
+        !drawing.clean && renderedOf(drawing, c.name) === undefined && example.code.includes(form),
+    )
+    .sort((a, b) => foreign(a) - foreign(b) || a.example.code.length - b.example.code.length);
+  const plainest = new Map<number, Tried>();
+  for (const t of threw) {
+    for (const id of missedBy(c, t)) if (!plainest.has(id)) plainest.set(id, t);
+  }
+  return [...plainest].flatMap(([id, t]) => {
+    const providers = keptProviders(round, c, t, [id]);
+    const near = closest(c.name, providers);
+    const next = closest(
+      c.name,
+      providers.filter((h) => h !== near),
+    );
+    return [near, next].flatMap((h) => {
+      if (h === undefined) return [];
+      const written = chosen.get(h.name)?.example.imports ?? [];
+      const rest = t.chain.filter((name) => !written.includes(name));
+      const code = beyond(t.example.code, written);
+      return inKept(round, h, c, { ...t.example, code }).map((one) => ({
+        ...one,
+        chain: [...one.chain, ...rest],
+      }));
+    });
   });
+}
+
+/**
+ * `c`, mounted clean and empty, inside the `closest` component that provides a context it missed, as
+ * that one drew, in each of its other states (`propStates`): what it read by default says where it
+ * stands, and that one may draw it in one state only.
+ */
+function inProviderStates(round: Round, c: DescribedComponent, tried: Tried[]): Variant[] {
+  const { held } = round.shapeOf(c);
+  const empties = tried.filter(
+    ({ drawing }) => shownClean(drawing) && drawing.rendered[c.name] === '',
+  );
+  const mounted = empties.find((t) => t.chain.length > 0) ?? empties[0];
+  if (held === null || mounted === undefined) return [];
+  const near = closest(c.name, keptProviders(round, c, mounted, missedBy(c, mounted)));
+  if (near === undefined) return [];
+  return inKept(round, near, c, held).flatMap((one) =>
+    propStates(near, one.example).map((example) => ({ ...one, example })),
+  );
 }
 
 /** `c` in its name chain with its functions in place of the other kind its props take (`called`), each number that is a whole value or a function's answer `SIZE`: one try. */
@@ -171,9 +280,10 @@ function untried(tried: Tried[], variants: Variant[]): Variant[] {
 }
 
 /**
- * The round after the end rounds: `inSvg`, `inFed`, `inSlots`, `inLateSiblings`, `asCalled` and
- * `inPlainTable` of each component still open and not `settled`, no code twice. Played twice: a part
- * may draw only inside one the first time drew.
+ * The round after the end rounds: `inSvg`, `inFed`, `inSlots`, `inLateSiblings`, `asCalled`,
+ * `inPlainTable`, `inMissed` and `inProviderStates` of each component still open and not `settled`,
+ * no code twice. Played until it offers nothing, a few times at most: a part may draw only inside one
+ * an earlier time drew, or miss one context after another.
  */
 export function partRound(
   components: DescribedComponent[],
@@ -193,6 +303,8 @@ export function partRound(
       ...inLateSiblings(kit, c),
       ...asCalled(kit, c),
       ...inPlainTable(kit, c),
+      ...inMissed(kit, c, tried),
+      ...inProviderStates(kit, c, tried),
     ]);
     if (variants.length > 0) round.set(c.name, variants);
   }

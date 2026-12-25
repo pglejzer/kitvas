@@ -105,6 +105,9 @@ const MISSED: Drawing = {
   text: '',
 };
 
+/** How often at most `partRound` is played: each time a part goes one context deeper. */
+const PART_ROUNDS = 5;
+
 /** This example's page is shown and keeps no font of its own, which verify's render step fails. */
 const lacksFont = (one: DrawnExample): boolean => one.shown && !one.font;
 
@@ -335,9 +338,10 @@ export async function trialKit(
       round = nextRound(components, trial, unmarked, taking);
     }
     // Once no round is left, the end rounds: the last variants of what is still open, then the
-    // family drawn whole for what is still mounted and empty, the places left for a part, twice, and
-    // more props for what is kept with no box, or with an empty one.
-    for (const last of [endRound, wholeFamily, partRound, partRound, boxRound]) {
+    // family drawn whole for what is still mounted and empty, the places left for a part, until there
+    // is none, and more props for what is kept with no box, or with an empty one.
+    const places = Array.from({ length: PART_ROUNDS }, () => partRound);
+    for (const last of [endRound, wholeFamily, ...places, boxRound]) {
       const ending = taken(last(components, trial, unmarked));
       if (ending.size > 0) await play(ending);
     }

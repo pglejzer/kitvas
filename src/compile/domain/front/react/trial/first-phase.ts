@@ -87,7 +87,7 @@ function providersOf(round: Round, c: DescribedComponent, id: number): string[] 
  * component its errors name too, and each holder stands at every depth of the chain, outermost first,
  * then innermost with its optional booleans on. Deeper in, only one that threw goes on, innermost, and
  * not one in an open sibling of a large family (`inOpenSibling`): a level above that misses a second
- * context is not covered.
+ * context, and a part that threw on a page that shows, are left to the late rounds (`inMissed`).
  */
 function inHolders(round: Round, c: DescribedComponent, t: Tried): Variant[] {
   const { chosen, names, of, tags } = round;

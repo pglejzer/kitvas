@@ -7,6 +7,7 @@ import type { ExportFacts, ReadTypes } from '../../type-facts.ts';
 import { nests } from './children.ts';
 import { describeComponent, type Entry, isHook, lastProps, sharedStyleProps } from './component.ts';
 import { exampleOf, piecesOf } from './example.ts';
+import { handedExamples } from './handed.ts';
 import { itemExamples } from './items.ts';
 import { providerCandidates } from './providers.ts';
 import { takersOf } from './takers.ts';
@@ -140,6 +141,7 @@ export function describeReact(
     if (own !== undefined)
       pieces.set(name, { ...own, alone, full: null, fullOpening: null, last: [] });
   }
+  const handed = handedExamples(entries, described, propsOf, makersOf, takers);
   // A deprecated part is left out of its parent's whole, and keeps its own example.
   const deprecated = new Set(described.filter((c) => c.deprecated).map((c) => c.name));
   const shown = (c: DescribedComponent): string[] => c.parts.filter((p) => !deprecated.has(p));
@@ -173,9 +175,11 @@ export function describeReact(
     };
     const holder = parentOf.get(component.name) ?? component.name;
     const example = wholes.has(holder) ? (wholes.get(holder) ?? null) : own.alone;
+    const inHolder = handed.get(component.name);
     return {
       ...component,
       ...own,
+      ...(inHolder === undefined ? {} : { handed: inHolder }),
       example,
       open: example === null ? [...component.open, 'example'] : component.open,
     };
@@ -191,6 +195,9 @@ export function describeReact(
       ...(c.alone?.imports ?? []),
       ...(c.full?.imports ?? []),
       ...(c.called?.imports ?? []),
+      ...(c.handed === undefined ? [] : [c.handed.holder, c.handed.part]).flatMap(
+        (one) => one.imports,
+      ),
       ...c.last.flatMap((one) => one.imports),
     ]),
   );

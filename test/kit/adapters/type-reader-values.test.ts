@@ -118,7 +118,23 @@ writeFileSync(
     '  frame: { size: number } & React.HTMLAttributes<HTMLElement>;',
     '}): React.ReactElement;',
     '',
-    '// Without it a declaration file exports the class above too.',
+    'declare class Stamp {',
+    '  private readonly at: number;',
+    '  readonly year: number;',
+    '}',
+    'type Scope = { loose: Loose; year: number; stamp: Stamp };',
+    'export declare function Month(props: {',
+    '  children?: React.ReactNode | ((scope: Scope) => React.ReactNode);',
+    '  renderFoot?: (scope: { last: Stamp }) => React.ReactElement;',
+    '  onPick?: (scope: Scope) => void;',
+    '}): React.ReactElement;',
+    'export declare function MonthDay(props: {',
+    '  stamp: Stamp;',
+    '  spare?: Stamp;',
+    '  place: { row: number };',
+    '}): React.ReactElement;',
+    '',
+    '// Without it a declaration file exports the classes above too.',
     'export {};',
     '',
   ].join('\n'),
@@ -395,6 +411,17 @@ test('a required object prop lists the values that fit it, then the members of t
     'Kinds.square',
   ]);
   assert.equal((await givenProp('Loader', 'spare')).fits, undefined);
+});
+
+test('a required prop only a class fills names the render functions handed one, by the member that fits, never a loose one', async () => {
+  const { key } = exported(await readPackage('given-ui'), 'Month');
+  assert.deepEqual((await givenProp('MonthDay', 'stamp')).handedBy, [
+    { key, prop: 'children', member: 'stamp' },
+    { key, prop: 'renderFoot', member: 'last' },
+  ]);
+  assert.equal((await givenProp('MonthDay', 'spare')).handedBy, undefined);
+  // A literal of its members is written.
+  assert.equal((await givenProp('MonthDay', 'place')).handedBy, undefined);
 });
 
 test('a function that returns an object has the facts of that object; one that returns itself ends', async () => {

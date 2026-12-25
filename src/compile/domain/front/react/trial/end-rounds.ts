@@ -9,6 +9,7 @@ import { inParentStates, propStates } from './enum-values.ts';
 import { familyOf, nameChain, nameParent } from './family.ts';
 import { asChosen, inDrawn, rewritten } from './holder.ts';
 import { NO_TEXT, PARENT_TAGS } from './html-content.ts';
+import { ownWords } from './shown-words.ts';
 import { providerSample, type Trial, type Tried, type Variant } from './trial.ts';
 import {
   asBase,
@@ -28,7 +29,6 @@ import {
   hostsOf,
   notesOf,
   openOf,
-  ownWords,
   renderedOf,
   settled,
   shownClean,

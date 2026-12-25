@@ -5,6 +5,7 @@ import type { DescribedComponent, DescribedExample } from '../../../described.ts
 import { inWords } from '../words.ts';
 import { heldIn } from './elements.ts';
 import { NO_TEXT } from './html-content.ts';
+import { ownWords, showsWords, wordsIn } from './shown-words.ts';
 import type { Drawing, Trial, Tried, Variant } from './trial.ts';
 
 /**
@@ -42,9 +43,11 @@ export const hasFilledBox = (drawing: Drawing, name: string): boolean =>
  * One of the variants of `name` showed clean with something React made of it in layout: with no mark
  * landed, `lateUnmarked` writes it, so it is asked only its own variants of both phases and its clean
  * ones opened, by their initial state and by the mount: what React made may be the trigger of a
- * closed overlay. Not covered: one whose page shows only its words.
+ * closed overlay. Never one some variant drew with its own element, clean or not: what a clean one
+ * shows without it is what the component held. Not covered: one whose page shows only its words.
  */
 export const settled = (tried: Tried[], name: string): boolean =>
+  !tried.some(({ drawing }) => drawing.drawn.includes(name)) &&
   tried.some(({ drawing }) => shownClean(drawing) && renderedOf(drawing, name) !== undefined);
 
 /** The elements HTML renders nothing of. */
@@ -68,50 +71,6 @@ const CHANGE = /^(?:head:|html@|body@|storage:|rules:[1-9])/;
 /** `name` changed the page outside its boxes: a node under `head`, a style rule, an attribute of `html` or `body`, a stored key. */
 export const changes = (drawing: Drawing, name: string): boolean =>
   notesOf(drawing, name).some((note) => CHANGE.test(note));
-
-const WORD_CHAR = /[\p{L}\p{N}]/u;
-
-/** `text` shows `words` as whole words: no letter or digit right before or after them. No words show nothing. */
-function showsWords(text: string, words: string): boolean {
-  if (words === '') return false;
-  for (let at = text.indexOf(words); at >= 0; at = text.indexOf(words, at + 1)) {
-    const before = text[at - 1] ?? '';
-    const after = text[at + words.length] ?? '';
-    if (!WORD_CHAR.test(before) && !WORD_CHAR.test(after)) return true;
-  }
-  return false;
-}
-
-/** The head of a render function that returns an element: its braces, parameters and arrow are code. */
-const RENDER_HEAD = /^\{\s*\(.*?\)\s*=>\s*\(?(?=<)/s;
-
-/**
- * The words `code` writes between its tags, white space made single. A render function writes the
- * words its result writes: its head and its closing brace are no words.
- */
-const wordsIn = (code: string): string =>
-  (RENDER_HEAD.test(code.trim())
-    ? code
-        .trim()
-        .replace(RENDER_HEAD, () => '')
-        .replace(/\)?\s*\}$/, () => '')
-    : code
-  )
-    .replace(/<[^>]*>/g, () => ' ')
-    .replace(/\s+/g, () => ' ')
-    .trim();
-
-/**
- * The words `code` writes between the tags of its first element named `name`, when it writes them
- * nowhere else (a tag's name is no word); else `''`: words another attribute or element writes too
- * prove nothing of this one.
- */
-export function ownWords(name: string, code: string): string {
-  const held = heldIn(name, code);
-  const words = wordsIn(held);
-  const rest = code.replace(held, () => '').replace(/<\/?[A-Za-z][\w.]*/g, () => ' ');
-  return words === '' || rest.includes(words) ? '' : words;
-}
 
 /**
  * What a drawing says of a component with no mark to land: React rendered something of it, or the
@@ -331,7 +290,8 @@ export function shownIn(
 /**
  * Once the rounds end, the components none of whose variants drew, one of whose shown, clean
  * variants React rendered something of (its mark landed nowhere: it passes no mark on, or has no
- * element of its own and draws what it holds), or whose page shows the words between their tags;
+ * element of its own and draws what it holds: `settled`), or whose page shows the words between their
+ * tags where React made nothing of it;
  * and the ones only another's chosen example draws, from their words (`dataHolderOf`). They are
  * written unmarked with no page drawn. Not covered: a component nothing of which is in layout and
  * whose words the page does not show (a closed portal), and one whose live region has nothing to
@@ -344,13 +304,22 @@ export function lateUnmarked(
 ): string[] {
   const chosen = chosenVariants(components, trial, unmarked);
   return components
-    .filter(
-      (c) =>
+    .filter((c) => {
+      const tried = trial.get(c.name) ?? [];
+      const worded = tried.some(
+        (t) =>
+          shownClean(t.drawing) &&
+          renderedOf(t.drawing, c.name) === undefined &&
+          drewUnmarked(t, c.name),
+      );
+      return (
         !chosen.has(c.name) &&
-        (trial.get(c.name)?.some((t) => shownClean(t.drawing) && drewUnmarked(t, c.name)) ||
+        (worded ||
+          settled(tried, c.name) ||
           (holderOf(c.name, components, chosen) === undefined &&
-            dataHolderOf(c, components, chosen) !== undefined)),
-    )
+            dataHolderOf(c, components, chosen) !== undefined))
+      );
+    })
     .map((c) => c.name);
 }
 

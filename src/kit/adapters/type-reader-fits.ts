@@ -1,6 +1,6 @@
 // What the package itself gives a component, by TypeScript's assignability: the values (a member of
-// one among them) and classes of its module that fit an object prop, the components that take what a render function is handed, and
-// the calls that show it or add an item to what it holds.
+// one among them) and classes of its module that fit an object prop, the components that take what a render function is handed, the
+// render functions handed what a prop takes, and the calls that show it or add an item to what it holds.
 
 import { type ExportFacts, PROVIDER_NAME, type PropFacts } from '../../compile/index.ts';
 import type { TsSignature, TsSymbol, TsType } from './type-reader-api.ts';
@@ -206,6 +206,55 @@ export function addFits(
       return [...whole, ...inside.map((member) => member.name)];
     });
 
+  const { Any, Unknown, Never } = ts.TypeFlags;
+  /** Each component with its last signature and the types of its props that are held to others. */
+  const drawn = [...components, ...parts].map((one) => {
+    const read = new Set(
+      (one.entry.signatures.at(-1) ?? [])
+        .filter(
+          (prop) => (isPlainObject(prop.type) && !prop.fromReact) || prop.type.handed !== undefined,
+        )
+        .map((prop) => prop.name),
+    );
+    const signature = signatureOf(one);
+    const param =
+      signature === undefined || read.size === 0
+        ? undefined
+        : checker.getParameterType(signature, 0);
+    const taken = param === undefined ? [] : checker.getPropertiesOfType(param);
+    const types = new Map(
+      typed(
+        checker,
+        taken.filter((symbol) => read.has(symbol.name)),
+      )
+        // Every value is assignable to what a script's props are typed.
+        .filter(([, type]) => (type.flags & (Any | Unknown)) === 0)
+        .map(([symbol, type]) => [symbol.name, checker.getNonNullableType(type) ?? type]),
+    );
+    return { one, signature, types };
+  });
+  /** Each member of the objects render functions are handed, under a name code can write. */
+  const scoped = drawn.flatMap(({ one: { entry }, types }) =>
+    (entry.signatures.at(-1) ?? []).flatMap((prop) => {
+      const type = prop.type.handed === undefined ? undefined : types.get(prop.name);
+      const scope = type === undefined ? undefined : handedType(reading, type);
+      if (scope === undefined || kindOf(reading, scope) !== 'object') return [];
+      const members = checker.getPropertiesOfType(scope);
+      return (
+        typed(
+          checker,
+          members.filter((member) => PLAIN_NAME.test(member.name)),
+        )
+          // Each of these is assignable to every type.
+          .filter(([, own]) => (own.flags & (Any | Unknown | Never)) === 0)
+          .map(([member, own]) => ({
+            by: { key: entry.key, prop: prop.name, member: member.name },
+            type: own,
+          }))
+      );
+    }),
+  );
+
   const spreads = new Map<number, string[]>();
   const filled = (entry: ExportFacts, prop: PropFacts, type: TsType): PropFacts => {
     const takes = isPlainObject(prop.type) && !prop.fromReact && !prop.type.takesEmpty;
@@ -221,6 +270,14 @@ export function addFits(
         ? fitsOf(entry.module, type)
         : [];
     const instances = takes ? namesOf('instances', entry.module, type) : [];
+    const isWritten = fits.length > 0 || instances.length > 0 || prop.type.members !== undefined;
+    const handedBy =
+      !takes || prop.optional || isWritten
+        ? []
+        : scoped
+            .filter((one) => one.by.key !== entry.key)
+            .filter((one) => checker.isTypeAssignableTo(one.type, type))
+            .map((one) => one.by);
     const given = prop.optional ? undefined : prop.type.handed;
     const handed = given === undefined ? undefined : handedType(reading, type);
     const spread =
@@ -239,6 +296,7 @@ export function addFits(
           }),
       ...(fits.length === 0 ? {} : { fits }),
       ...(instances.length === 0 ? {} : { instances }),
+      ...(handedBy.length === 0 ? {} : { handedBy }),
     };
   };
 
@@ -266,34 +324,9 @@ export function addFits(
     );
   };
 
-  const loose = ts.TypeFlags.Any | ts.TypeFlags.Unknown;
-  for (const one of [...components, ...parts]) {
+  for (const { one, signature, types } of drawn) {
     const { entry } = one;
     const props = entry.signatures.at(-1) ?? [];
-    const read = new Set(
-      props
-        .filter(
-          (prop) =>
-            (isPlainObject(prop.type) && !prop.fromReact) ||
-            (!prop.optional && prop.type.handed !== undefined),
-        )
-        .map((prop) => prop.name),
-    );
-    const signature = signatureOf(one);
-    const param =
-      signature === undefined || read.size === 0
-        ? undefined
-        : checker.getParameterType(signature, 0);
-    const taken = param === undefined ? [] : checker.getPropertiesOfType(param);
-    const types = new Map(
-      typed(
-        checker,
-        taken.filter((symbol) => read.has(symbol.name)),
-      )
-        // Every value is assignable to what a script's props are typed.
-        .filter(([, type]) => (type.flags & loose) === 0)
-        .map(([symbol, type]) => [symbol.name, checker.getNonNullableType(type) ?? type]),
-    );
     if (types.size > 0) {
       entry.signatures[entry.signatures.length - 1] = props.map((prop) => {
         const type = types.get(prop.name);

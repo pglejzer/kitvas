@@ -100,6 +100,8 @@ export type PropFacts = {
   fits?: string[];
   /** The same-module classes (`ExportFacts.constructs`) whose instance is assignable to it, in export order, each written `new <name>(…)`: for a prop, required or not, whose kinds hold `object` and that is not React's, not unknown and takes no empty object. Omitted when none. */
   instances?: string[];
+  /** What hands a value of it on: each member of the object a render function of another component is handed (`prop`, of the component with that `key`) whose type, no `any` and no `unknown`, is assignable to it, in export order. For a required prop as `fits` says, with no `fits`, no `instances` and no members a literal is written with. Omitted when none. */
+  handedBy?: { key: string; prop: string; member: string }[];
 };
 
 export type ExportFacts = {

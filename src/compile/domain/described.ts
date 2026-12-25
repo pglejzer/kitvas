@@ -72,6 +72,11 @@ export type DescribedComponent = {
   last: DescribedExample[];
   /** `alone` with each required prop that takes a function beside another kind written as that function. Omitted when that changes nothing. */
   called?: DescribedExample;
+  /** Where `alone` is null for want of a value no example can write: `part`, its example with that value named, and `holder`, the component of its family that hands the value to a function, up to what the function returns and after it. Omitted when none gives every such value. */
+  handed?: {
+    holder: { name: string; opening: string; closing: string; imports: string[] };
+    part: DescribedExample;
+  };
   /** The props but `children` that take an element, in the order declared. Omitted when none. */
   slots?: string[];
   /** What a button takes that React's types give this component and its own do not name: kit props where its drawing is a button. Omitted when none. */

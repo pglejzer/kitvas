@@ -10,6 +10,7 @@ import { asItem, filled, keyed } from './contents.ts';
 import { elementsOf, heldIn } from './elements.ts';
 import { enumValues } from './enum-values.ts';
 import { childChains, pluralTwin } from './family.ts';
+import { handedForms } from './handed.ts';
 import { rewritten } from './holder.ts';
 import { FETCHES, PARENT_TAGS } from './html-content.ts';
 import { nested, nestedAlone } from './nesting.ts';
@@ -107,7 +108,7 @@ export function secondPhase(round: Round, c: DescribedComponent, tried: Tried[])
   const { kit, names, of, tags, inner, inChains } = round;
   if (inChains.has(c.name)) return { own: [], rest: [] };
   const { tag, held, family } = round.shapeOf(c);
-  const own: Variant[] = [];
+  const own: Variant[] = handedForms(round, c);
   // An element that fetches a file draws clean only with one named.
   if (c.alone !== null && tag !== undefined && FETCHES.has(tag)) {
     const code = withAttrs(c.name, c.alone.code, ` src="${SRC_SAMPLE}"`);
