@@ -32,13 +32,14 @@ import {
 import { settled } from './verdicts.ts';
 
 /** The words of a name in any order, as one text. */
-const wordsOf = (name: string): string => inWords(name).toLowerCase().split(' ').sort().join(' ');
+const wordsOf = (name: string): string =>
+  inWords(name).toLowerCase().split(/[ -]/).sort().join(' ');
 
-/** The kit names that errors name: a capitalised name of the same words, in any order. */
+/** The kit names that errors name: a capitalised name of the same words, in any order, or a tag. */
 function namedIn(errors: string[], names: string[]): string[] {
-  const capitalised = errors.join('\n').match(/\b[A-Z]\w*/g);
-  if (capitalised === null) return [];
-  const said = new Set(capitalised.map(wordsOf));
+  const written = errors.join('\n').match(/\b[A-Z]\w*|\b[a-z]\w*(?:-\w+)+/g);
+  if (written === null) return [];
+  const said = new Set(written.map(wordsOf));
   return names.filter((name) => said.has(wordsOf(name)));
 }
 
