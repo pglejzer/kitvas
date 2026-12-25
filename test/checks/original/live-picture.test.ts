@@ -123,8 +123,12 @@ test('what a canvas held when its original was read is drawn on the original pag
     const page = join(dir, 'canvas.html');
     const base = `${pathToFileURL(dir).href}/`;
     writeFileSync(page, originalPage({ markup, styles: [], base, frame: '', shell: undefined }));
-    const { pixels } = await measureOf(session, page);
-    assert.deepEqual([pixels.width, pixels.height], [60, 20]);
-    assert.deepEqual([...pixels.data.subarray(0, 3)], [0, 0, 255]);
+    // The markup of the page itself, and the one its run kept at this width.
+    const kept = { state: 'rest', control: -1, width: 1280, html: markup } as const;
+    for (const states of [[], [kept]]) {
+      const { pixels } = await measureOf(session, page, states);
+      assert.deepEqual([pixels.width, pixels.height], [60, 20]);
+      assert.deepEqual([...pixels.data.subarray(0, 3)], [0, 0, 255], `${states.length} kept`);
+    }
   });
 });

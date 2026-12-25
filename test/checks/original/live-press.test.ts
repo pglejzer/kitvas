@@ -351,3 +351,30 @@ test('a dialog that made the page behind it inert takes the pointer once it stan
     );
   });
 });
+
+// Failed while the code that closed the dialog looked for it at the end of the page, where it drew
+// it, and threw: the dialog stayed open in the copy alone.
+test('a dialog that stands in the root is gone once its code takes it off the page', async (t) => {
+  await inSession(t, async (session) => {
+    const page = writePage(
+      join(tempDir('kitvas-press-'), 'closes.html'),
+      '',
+      `<div id="root"></div><script>
+        const dialog = document.createElement('p');
+        dialog.tabIndex = 0;
+        dialog.textContent = 'Sure?';
+        dialog.addEventListener('pointerdown', () => document.body.removeChild(dialog));
+        document.body.append(dialog);
+      </script>`,
+    );
+    const { frames } = await measureOf(session, page, []);
+    assert.deepEqual(
+      frames.map(({ state, facts }) => [state, facts.nodes.some(({ tag }) => tag === 'p')]),
+      [
+        ['rest', true],
+        ['hover', true],
+        ['active', false],
+      ],
+    );
+  });
+});

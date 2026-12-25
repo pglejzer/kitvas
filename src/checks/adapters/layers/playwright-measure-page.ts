@@ -38,6 +38,10 @@ export function standMoved(): void {
     ...[...document.body.children].filter((one) => !one.contains(root) && !kept.has(one.tagName)),
   );
   root.inert = false;
+  // The code that drew such an element there looks for it there to take it away.
+  const { body } = document;
+  body.removeChild = (one) =>
+    Node.prototype.removeChild.call(one.parentNode ?? body, one) as typeof one;
 }
 
 /**
@@ -92,9 +96,10 @@ type SwapWindow = {
  * Runs in the page: `html` stands under the root in place of the page's own nodes, which are kept
  * as they are (the controls among them too), with how far each element is scrolled, for
  * `scrollSwapped` and `swapOut`.
- * What a `<template data-kv-in-place>` holds is put before it, as the original's page does on load.
+ * What a `<template data-kv-in-place>` holds is put before it, and each canvas is drawn with the
+ * picture it held, as the original's page does on load.
  */
-export function swapIn(html: string): void {
+export async function swapIn(html: string): Promise<void> {
   const root = document.getElementById('root');
   if (root === null) return;
   const pathOf = (one: Element): number[] => {
@@ -116,6 +121,15 @@ export function swapIn(html: string): void {
   for (const place of holder.content.querySelectorAll('template'))
     if (place.hasAttribute('data-kv-in-place')) place.before(place.content.cloneNode(true));
   root.replaceChildren(holder.content);
+  for (const canvas of root.querySelectorAll<HTMLCanvasElement>('canvas[data-kv-canvas]')) {
+    const image = new Image();
+    image.src = canvas.getAttribute('data-kv-canvas') ?? '';
+    canvas.removeAttribute('data-kv-canvas');
+    // A canvas with no size held no picture.
+    if (canvas.width === 0 || canvas.height === 0) continue;
+    await image.decode();
+    canvas.getContext('2d')?.drawImage(image, 0, 0);
+  }
 }
 
 /**
