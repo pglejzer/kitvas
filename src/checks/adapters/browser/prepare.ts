@@ -96,8 +96,23 @@ export function fixedClock(): void {
   globalThis.Date = clock;
 }
 
+/**
+ * Runs in the page before its own code: a press let go outside the window, as a check lets go of
+ * each, is heard on the body. The browser tells the root element alone, and code that listens on
+ * the body would go on as if the button were still held.
+ */
+export function releaseOnBody(): void {
+  const hear = (event: MouseEvent): void => {
+    if (event.target !== document.documentElement) return;
+    event.stopImmediatePropagation();
+    document.body.dispatchEvent(new MouseEvent(event.type, event));
+  };
+  addEventListener('mouseup', hear, true);
+}
+
 /** Before any page opens in the context. */
 export async function prepare(context: Context): Promise<void> {
   await context.addInitScript(watchWaits);
   await context.addInitScript(quietErrors);
+  await context.addInitScript(releaseOnBody);
 }

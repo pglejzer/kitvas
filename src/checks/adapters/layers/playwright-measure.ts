@@ -289,7 +289,7 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
           // The pointer comes back, so the browser finds what stands under it now.
           await page.mouse.move(...AWAY);
           await page.mouse.move(point[0], point[1]);
-          await page.evaluate(focusMarked, FOCUS_MARK);
+          await page.evaluate(focusMarked, { mark: FOCUS_MARK, press: false });
         }
         await read('hover', at, over);
         if (over) await page.evaluate(swapOut);
@@ -298,8 +298,8 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
       const before = await page.evaluateHandle(scrolls);
       // Pressed, never clicked: the pointer leaves before it is let go. A press gives focus too.
       await page.evaluate(holdTimers, true);
+      if (pressed) await page.evaluate(focusMarked, { mark: FOCUS_MARK, press: true });
       await page.mouse.down();
-      if (pressed) await page.evaluate(focusMarked, FOCUS_MARK);
       await page.evaluate(unscroll, before);
       await read('active', at, pressed);
       await page.mouse.move(...AWAY);
@@ -314,7 +314,7 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
     await page.keyboard.press('Shift');
     const given = await swap('focus', at);
     const before = await page.evaluateHandle(scrolls);
-    if (given) await page.evaluate(focusMarked, FOCUS_MARK);
+    if (given) await page.evaluate(focusMarked, { mark: FOCUS_MARK, press: false });
     // Focus a script moved off the control is a state too, where the browser shows it.
     const own = !given && (await page.evaluate(focusControl, at));
     await page.evaluate(unscroll, before);

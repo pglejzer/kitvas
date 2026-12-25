@@ -132,17 +132,31 @@ export function swapOut(): void {
 
 /**
  * Runs in the page: focus is on the element under the root that carries `mark`, with a ring where
- * the mark says so, or nowhere.
+ * the mark says so, or nowhere. With `press` it is put there as the pointer goes down next, by the
+ * press itself where that gives it: focus moved once the pointer is down ends the press for the
+ * browser (`:active`).
  */
-export function focusMarked(mark: string): void {
+export function focusMarked({ mark, press }: { mark: string; press: boolean }): void {
   const marked = document.querySelector(`#root [${mark}]`);
-  const active = document.activeElement;
-  if (marked instanceof HTMLElement || marked instanceof SVGElement) {
-    const ring = marked.getAttribute(mark) === 'ring';
-    // Focus the press gave it already is given again: what has focus takes no ring.
-    if (ring) marked.blur();
-    marked.focus({ preventScroll: true, ...(ring && { focusVisible: true }) });
-  } else if (active instanceof HTMLElement || active instanceof SVGElement) active.blur();
+  const ring = marked?.getAttribute(mark) === 'ring';
+  const give = (): void => {
+    const active = document.activeElement;
+    if (marked instanceof HTMLElement || marked instanceof SVGElement)
+      marked.focus({ preventScroll: true, ...(ring && { focusVisible: true }) });
+    else if (active instanceof HTMLElement || active instanceof SVGElement) active.blur();
+  };
+  if (!press) {
+    give();
+    return;
+  }
+  const down = (event: MouseEvent): void => {
+    const taking = (one: EventTarget): boolean =>
+      one instanceof HTMLElement && (one.tabIndex >= 0 || one.hasAttribute('tabindex'));
+    if (!ring && event.composedPath().find(taking) === marked) return;
+    event.preventDefault();
+    give();
+  };
+  document.addEventListener('mousedown', down, { capture: true, once: true });
 }
 
 /** Runs in the page: how far each element under the root is scrolled, for `unscroll`. */
