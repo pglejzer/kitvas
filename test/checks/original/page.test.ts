@@ -322,6 +322,8 @@ test('only what the project build would change is reported', () => {
       '.field::-webkit-outer-spin-button',
       'display: -ms-flexbox',
       '-moz-appearance: none',
+      // What one version of Safari called `env()`, before it had the name.
+      'padding-top: constant(safe-area-inset-top)',
       'color: theme("colors.red")',
       '.video-o-matic:deep(.x)',
     ]),
