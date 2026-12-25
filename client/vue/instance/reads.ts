@@ -9,7 +9,7 @@ export type Reader = {
   own(...contexts: unknown[]): void;
   /** The React component a Vue component became. */
   bridged(component: unknown, made: unknown): void;
-  /** An `inject` that found no value, with a default or not. */
+  /** A key looked for among what is provided and found nowhere, with a default or not. */
   missed(key: Key): void;
   provided(key: Key): void;
   /** `job`, which runs later, as the work of the component at work now. */

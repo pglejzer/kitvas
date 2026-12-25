@@ -1,7 +1,7 @@
 // What a component calls in its setup: the names of Vue that need a current instance.
 // The rules follow Vue's runtime-core and runtime-dom (MIT, (c) Yuxi (Evan) You).
 
-import type { Ref, ShallowRef, TransitionState } from 'vue';
+import type { App, Ref, ShallowRef, TransitionState } from 'vue';
 import {
   camelize,
   customRef,
@@ -12,6 +12,7 @@ import {
   watch,
   watchSyncEffect,
 } from 'vue';
+import { app } from './app.ts';
 import {
   current,
   type HookName,
@@ -58,9 +59,24 @@ export function inject(key: string | symbol, fallback?: unknown, factory = false
   if (inst === null) return vueInject<unknown>(key as string, fallback, factory as true);
   const from = inst.parent?.provides ?? inst.appContext.provides;
   if (key in from) return from[key];
-  reader.missed?.(key);
   return factory && typeof fallback === 'function' ? fallback.call(inst.proxy) : fallback;
 }
+
+/**
+ * `made`, which tells of each key a component looks for among what is provided and finds nowhere:
+ * through `inject`, or itself in its instance's `provides`, as those end at the application's.
+ */
+export function telling(made: App): App {
+  const nowhere = new Proxy(Object.create(null) as object, {
+    has(_, key) {
+      if (current() !== null) reader.missed?.(key);
+      return false;
+    },
+  });
+  Object.setPrototypeOf(made._context.provides, nowhere);
+  return made;
+}
+telling(app);
 
 export const hasInjectionContext = (): boolean => current() !== null || vueHasInjectionContext();
 

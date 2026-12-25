@@ -13,14 +13,15 @@ const TEST_MS = 120_000;
 /**
  * `Bay` provides the lane, a symbol, and `Crate` throws without it. `Press` provides the ink, a
  * string, through its option; `Label` reads it with a default, after a symbol that says nothing of
- * itself; `Stamp` reads the ink, then the lane, through its option. `Sign` reads what the application
+ * itself; `Stamp` reads the ink, then the lane, through its option; `Hoist` looks for the lane itself
+ * among what its instance is provided. `Sign` reads what the application
  * provides. `Dye` is a React part that reads a context of React's. `Buoy` listens on its parent and
  * observes its own size once mounted.
  */
 const PARTS = [
   '',
   "import { createContext, useContext } from 'react';",
-  "import { h, inject, onMounted, provide, shallowRef } from 'vue';",
+  "import { getCurrentInstance, h, inject, onMounted, provide, shallowRef } from 'vue';",
   "import { app, onReact } from 'kitvas-vue';",
   '',
   "const LANE = Symbol('lane');",
@@ -61,6 +62,15 @@ const PARTS = [
   "  name: 'Stamp',",
   "  inject: { ink: { default: 'plain' }, lane: { from: LANE, default: null } },",
   "  setup: () => () => h('b', 'Stamp'),",
+  '});',
+  '',
+  'export const Hoist = onReact({',
+  "  name: 'Hoist',",
+  '  setup() {',
+  '    const { provides } = getCurrentInstance() as unknown as { provides: object };',
+  "    const found = LANE in provides ? 'yes' : 'no';",
+  "    return () => h('b', found);",
+  '  },',
   '});',
   '',
   'export const Sign = onReact({',
@@ -107,6 +117,11 @@ const look = partsPage(
     ),
     part('Label', { code: '<Label />', imports: ['Label'] }),
     part('Stamp', { code: '<Stamp />', imports: ['Stamp'] }),
+    part(
+      'Hoist',
+      { code: '<Hoist />', imports: ['Hoist'] },
+      { code: '<Bay><Hoist /></Bay>', imports: ['Bay', 'Hoist'] },
+    ),
     part('Sign', { code: '<Sign />', imports: ['Sign'] }),
     part('Dye', { code: '<Dye />', imports: ['Dye'] }),
     part('Buoy', { code: '<Buoy />', imports: ['Buoy'] }),
@@ -145,6 +160,12 @@ test('an inject with nothing above is missed under the id its provider has on an
   assert.equal(label?.example, 'shown');
   assert.deepEqual(readsOf(label), { missing: [ink], misses: { Label: [ink] }, provides: {} });
   assert.deepEqual((await look('Stamp.1'))?.contexts.missing, [ink, lane]);
+  assert.deepEqual(readsOf(await look('Hoist.1')), {
+    missing: [lane],
+    misses: { Hoist: [lane] },
+    provides: {},
+  });
+  assert.deepEqual((await look('Hoist.2'))?.contexts.missing, []);
   // The application provides it.
   assert.deepEqual(readsOf(await look('Sign.1')), { missing: [], misses: {}, provides: {} });
 });

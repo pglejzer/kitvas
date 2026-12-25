@@ -20,6 +20,7 @@ import type {
 import * as Vue from 'vue';
 import { answeredNode } from './bridge/nodes.ts';
 import { draw } from './draw/draw.ts';
+import { telling } from './instance/hooks.ts';
 import { current, type Instance, publicOf, runIn } from './instance/instance.ts';
 import { drawNow } from './instance/schedule.ts';
 
@@ -102,7 +103,7 @@ export function render(vnode: VNode | null, container: Container): void {
 
 /** A second application, with a context of its own. */
 export function createApp(component: Component, props?: Record<string, unknown> | null): App {
-  const made: App = Vue.createApp(component, props);
+  const made = telling(Vue.createApp(component, props));
   const cleanups: (() => void)[] = [];
   let container: Container | null = null;
   return Object.assign(made, {
