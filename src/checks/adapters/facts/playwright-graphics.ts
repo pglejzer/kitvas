@@ -3,9 +3,9 @@
 // is, hidden and inverted (graphics that do not touch share their shots), and how much of it stands
 // out from what is behind it
 // (`graphicShare`). Raster images are photos and screenshots and stay out, and so does a graphic
-// with a background colour of its own and no mask, which the inverted shot would flip too, and a
-// picture that fills its box (`fill`), which is a picture whatever its colour. The page is left as
-// it was.
+// with a background colour of its own and no mask, which the inverted shot would flip too, a
+// picture that fills its box (`fill`), which is a picture whatever its colour, and one in a control
+// that is switched off, which WCAG 1.4.11 leaves out. The page is left as it was.
 //
 // Functions passed to `page.evaluate` run in the page: they use no name from outside themselves.
 
@@ -37,6 +37,7 @@ function findGraphics(max: number): Candidate[] {
   nodes.forEach((element, node) => {
     if (found.length >= max || !(element instanceof Element) || !element.isConnected) return;
     if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return;
+    if (element.closest(':disabled, [aria-disabled="true"]') !== null) return;
     const style = getComputedStyle(element);
     const masks = style as CSSStyleDeclaration & { webkitMaskImage?: string };
     const mask = /url\(["']?([^"')]*)/.exec(masks.maskImage || masks.webkitMaskImage || '')?.[1];
