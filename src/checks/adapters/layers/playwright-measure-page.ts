@@ -284,12 +284,14 @@ export function hasExtent(): boolean {
 }
 
 /**
- * Runs in the page: the root's first element past those clipped to nothing (a focus trap's anchor
- * its code puts beside the example paints nothing), or null.
+ * Runs in the page: the root's first element past those that paint nothing, clipped to nothing (a
+ * focus trap's anchor its code puts beside the example) or with no box (the mark an overlay is
+ * placed by), or null.
  */
 export function firstPainting(): Element | null {
   for (const element of document.querySelectorAll('#root > *')) {
-    const { clip, clipPath } = getComputedStyle(element);
+    const { clip, clipPath, display } = getComputedStyle(element);
+    if (display === 'none') continue;
     if (clip !== 'rect(0px, 0px, 0px, 0px)' && clipPath !== 'inset(50%)') return element;
   }
   return null;

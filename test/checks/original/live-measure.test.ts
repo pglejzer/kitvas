@@ -492,6 +492,22 @@ test('an element clipped to nothing is no part of the picture', async (t) => {
   });
 });
 
+// Failed as empty: the picture was the hidden mark's, and by the end of the walk the note was gone.
+test('a note beside the hidden mark it is placed by is pictured, though a press closes it', async (t) => {
+  await inSession(t, async (session) => {
+    const body = [
+      '<div id="root"><span style="display: none"></span><button type="button">Close</button></div>',
+      '<script>',
+      'const note = document.querySelector("button");',
+      'note.addEventListener("pointerdown", () => { note.hidden = true; });',
+      '</script>',
+    ].join('\n');
+    const css = 'button { position: absolute; }';
+    const page = writePage(join(tempDir('kitvas-measure-'), 'note.html'), css, body);
+    assert.ok((await measureOf(session, page)).pixels.width > 0);
+  });
+});
+
 // Failed while focus came right after the blur: the close a frame later hid the panel the focus had
 // opened, and the focus frame read it closed.
 test("focus is given once the blur's close is done: the focus frame reads the panel open", async (t) => {
