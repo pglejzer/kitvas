@@ -413,11 +413,17 @@ test('a component that holds nothing and changes nothing is written, with each e
   assert.equal(kept.includes('mode="dark"') && kept.includes('<Badge>'), true);
 });
 
-test('a part of another component changes no whole page: it is written before no other example', () => {
+test('a part of another component and a long list of values, such as colours, change no whole page: they are written before no other example', () => {
   const modes: DescribedComponent['props'] = [
     { name: 'mode', type: 'enum', values: ['light', 'dark'] },
   ];
-  const kit = [unit('Board'), config('BoardTone', modes), config('PageTone', modes)];
+  const colours = Array.from({ length: 11 }, (_, i) => `colour-${i}`);
+  const kit = [
+    unit('Board'),
+    config('BoardTone', modes),
+    config('PageTone', modes),
+    config('PageInk', [{ name: 'mode', type: 'enum', values: colours }]),
+  ];
   const draw: Draw = (name) =>
     name === 'Board' ? drawing({ shown: true, clean: true }) : mounted(name, []);
   const { round } = ended(kit, firstRound(kit), draw);
@@ -427,6 +433,7 @@ test('a part of another component changes no whole page: it is written before no
       .filter((code) => code.startsWith(`<><${name} mode=`));
   assert.equal(before('PageTone').length, 2);
   assert.deepEqual(before('BoardTone'), []);
+  assert.deepEqual(before('PageInk'), []);
 });
 
 // A base class: React draws only a subclass that has a `render`.
