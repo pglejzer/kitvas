@@ -323,8 +323,9 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
     await page.evaluate(blurAll);
     await page.evaluate(timersOver);
     if (given) {
-      // The package's code took the example off the page: no control is left, as on its copy's page.
-      const gone = (await page.evaluate(rendered)).count === 0;
+      // The package's code took the example off the page or hid it whole: no control is left, as on
+      // its copy's page.
+      const gone = !(await page.evaluate(hasExtent));
       await page.evaluate(swapOut);
       if (gone) break;
     }

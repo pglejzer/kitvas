@@ -172,23 +172,25 @@ test('a state a run kept stands in the original while it is read at its width, a
 
 // Failed while the walk went on after such a state: the next control was read on markup the
 // package's code had already taken off the page.
-test('a state that took the example off the page ends its walk', async (t) => {
+test('a state that took the example off the page, or hid all of it, ends its walk', async (t) => {
   await inSession(t, async (session) => {
     const dir = tempDir('kitvas-measure-');
     const root =
       '<div id="root"><button type="button">A</button><button type="button">B</button></div>';
     const page = writePage(join(dir, 'closed.html'), '', root);
-    const report = await measureOf(session, page, [
-      { state: 'focus', control: 0, html: '', width: 1280 },
-    ]);
-    assert.deepEqual(
-      report.frames.map(({ state, control }) => [state, control]),
-      [
-        ['rest', -1],
-        ['hover', 0],
-        ['active', 0],
-      ],
-    );
+    for (const html of ['', '<div style="display: none"><button type="button">B</button></div>']) {
+      const report = await measureOf(session, page, [
+        { state: 'focus', control: 0, html, width: 1280 },
+      ]);
+      assert.deepEqual(
+        report.frames.map(({ state, control }) => [state, control]),
+        [
+          ['rest', -1],
+          ['hover', 0],
+          ['active', 0],
+        ],
+      );
+    }
   });
 });
 
