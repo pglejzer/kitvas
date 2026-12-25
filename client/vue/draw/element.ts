@@ -207,5 +207,7 @@ export function Host({ vnode, owner, from }: Drawing): ReactNode {
       ? textOf(vnode.children)
       : undefined;
   if (text !== undefined) return createElement(tag, props, text);
-  return createElement(tag, props, ...drawAll(vnode.children, owner, handedOn(from)));
+  // Slots an element was given stay slots when none is the default one: Vue draws nothing of them.
+  const nodes = Array.isArray(vnode.children) ? vnode.children : [];
+  return createElement(tag, props, ...drawAll(nodes, owner, handedOn(from)));
 }

@@ -50,6 +50,15 @@ const Label = defineComponent({
   },
 });
 
+// Failed while such slots were drawn as the text "[object Object]".
+test('an element given slots with none to draw is empty', () => {
+  assert.equal(
+    html(h('tiny-icon', { role: 'img' }, {} as never)),
+    '<tiny-icon role="img"></tiny-icon>',
+  );
+  assert.equal(html(h('p', null, { default: () => 'Go' } as never)), '<p>Go</p>');
+});
+
 test('a component a page gives as a child keeps the props the page wrote, also once it is copied', () => {
   const given = React.createElement(onReact({ setup: () => () => h('i') }), {
     'data-ks': 'a:Label',
