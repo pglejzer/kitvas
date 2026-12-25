@@ -1,6 +1,6 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-25):** 0 open · 11 fixed in code, to confirm in the lab · 0 fixed, not committed · 371 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-25):** 0 open · 10 fixed in code, to confirm in the lab · 0 fixed, not committed · 372 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
@@ -55,16 +55,6 @@ Each entry is fixed in code with a named test and waits only for its case to be 
 - **Wanted:** an example the time cut off in any window is dropped, as `dropExample` does for one that fails.
 - Fixed in code (2026-12-08): the walk drops an example the time did not reach in any window, as one whose walk failed, so no 1280 px states stand for an example cut off at 390 px (`inWindows` in `src/checks/adapters/reference/playwright-walk.ts`). Tests: "an example the time cut off in a later window keeps none of the states the earlier window walked", "an example walked in every window in its time is kept" (`test/checks/adapters/reference/playwright-walk.test.ts`).
 - Confirm: a reference run whose walk runs out of time keeps no states for the examples it did not reach in the last window.
-
-### KB-129 · Tailors write each behaviour file whole and their progress file once, against the brief
-
-- **Seen:** Task E step 5, all eleven tailors (Sonnet 5.5). The brief says "Each exists: Read it and Edit it, never Write over it" and "After each member, Write `progress-<n>.json`". Every tailor wrote its behaviour files whole with Write. Most wrote the progress file once, at the end, so the agent list showed no progress. The files came out right: `types` passed for all 57 components.
-- **Cause:** not known. Perhaps a skeleton that is replaced whole reads as a file to write, and the progress line reads as optional.
-- **Wanted:** the brief asks for what the work needs: either Write is allowed for a skeleton, or the reason for Edit is given; and the progress line is followed.
-- **Code:** `src/kit/app/brief-kit.ts` (the brief text).
-- **State after plan 43 (committed f8b4e41):** the brief's rules are rewritten and tested ("a brief lets an agent Write a skeleton whole and asks it to Read and Edit a file with earlier work", "the progress line is the first of the rules", `test/kit/compile/brief-text.test.ts`). In the lab every tailor Read and Edited a file with earlier work and wrote over none: the first half holds. Nearly all wrote the progress file once, at the end (five of the first six, and each of the next three): the second half does not hold, so the finding stayed open for it.
-- Fixed in code (2026-12-08): the brief's progress Write is the last line of each component's section, with the running count filled in (`done` = the members of all sections so far, `total`, `step` = the component), and the closing rule line is gone (`briefText` and `section` in `src/kit/domain/brief-text.ts`). Test: "each component section ends with its own progress Write, and the rules hold none" (`test/kit/compile/brief-text.test.ts`).
-- Confirm: in a lab compile round, the tailors write their progress file after each component.
 
 ### KB-032 · Compose: one maker per section, with no rule for a big section
 

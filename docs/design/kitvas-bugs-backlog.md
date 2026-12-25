@@ -1,6 +1,6 @@
 # kitvas bugs: the backlog in 13 groups
 
-Date: 2026-12-02, rows added up to 2026-12-17. Covers the 11 findings of `kitvas-bugs.md` that are not yet fixed and confirmed (count of 2026-12-25): 0 open, and 11 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 9 of them are in the groups below; `KB-310` and `KB-330` have no row yet. Group 00 holds the 3 known from before.
+Date: 2026-12-02, rows added up to 2026-12-17. Covers the 10 findings of `kitvas-bugs.md` that are not yet fixed and confirmed (count of 2026-12-25): 0 open, and 10 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 8 of them are in the groups below; `KB-310` and `KB-330` have no row yet. Group 00 holds the 3 known from before.
 
 Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: what was seen, where, the cause, the code and the wanted fix. A finding that is fixed, committed and confirmed is removed from both files (git keeps it; the 200 removed on 2026-12-06 are in `602158b:docs/design/kitvas-bugs.md`, the 12 removed after `0f83428` in `0f83428:docs/design/kitvas-bugs.md`, the 43 removed after `20647ef` in `20647ef:docs/design/kitvas-bugs.md`, the 101 removed after `31074491` in `31074491:docs/design/kitvas-bugs.md`). This file adds what that list lacks: the groups, which findings share a cause, what kind each one is, what depends on what, and what must be true before a group is called done.
 
@@ -28,7 +28,7 @@ Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: w
 | 00 Baseline, existing fixes and benchmarks | 0 (3 known) | 0 | 0 | 0 | 0 | 0 |
 | 01 Critical engine and security | 0 | 0 | 0 | 0 | 0 | 0 |
 | 02 Universal component IR and kit contract | 0 | 0 | 0 | 0 | 0 | 0 |
-| 03 Cross-framework compiler and learning engine | 0 | 2 | 1 | 0 | 1 | 0 |
+| 03 Cross-framework compiler and learning engine | 0 | 1 | 1 | 0 | 0 | 0 |
 | 04 Themes, styles and rendering | 0 | 1 | 1 | 0 | 0 | 0 |
 | 05 Component fidelity and verification | 0 | 2 | 0 | 2 | 0 | 0 |
 | 06 Validation accuracy | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -38,9 +38,9 @@ Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: w
 | 10 Built-in kitvas UI | 0 | 0 | 0 | 0 | 0 | 0 |
 | 11 Assets, embedding and sandbox | 0 | 1 | 0 | 1 | 0 | 0 |
 | 12 Full regression and release | 0 | 0 | 0 | 0 | 0 | 0 |
-| **All** | **0** | **9** | **2** | **6** | **1** | **0** |
+| **All** | **0** | **8** | **2** | **6** | **0** | **0** |
 
-The kind columns count every finding of the group, open and to confirm together (9).
+The kind columns count every finding of the group, open and to confirm together (8).
 
 ## Order and what depends on what
 
@@ -114,7 +114,6 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 
 | Id | Finding | Kind | Same cause | Notes |
 | --- | --- | --- | --- | --- |
-| KB-129 | Tailors write each behaviour file whole and their progress file once, against the brief | investigation · to confirm |  | plan 43: the files half holds in the lab; fixed in code (2026-12-08): each component's section of the brief ends with its own progress Write; not seen in the lab |
 | KB-291 | The walk keeps the 1280 px states of an example the time cut off at 390 px | bug · to confirm | | read in the code while plan 45 raised the walk's time (ADR 0140); fixed in code (2026-12-08): the walk drops an example the time did not reach in any window |
 
 **Acceptance.**
