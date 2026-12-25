@@ -50,8 +50,14 @@ test('each component has a file that makes a React component of the export', () 
       'components/AcmeTile.tsx',
       'components/Badge.tsx',
       'components/AcmeThing.tsx',
-      'components/app.ts',
+      'components/vue-app.ts',
     ],
+  );
+  // Some systems read `App.tsx` and `app.ts` as one file.
+  const app = vueFiles(SOURCE, facts({ components: [component('App', 'acme-widgets')] }), [], {});
+  assert.deepEqual(
+    app.map((file) => file.path),
+    ['components/App.tsx', 'components/vue-app.ts'],
   );
   assert.equal(
     textOf(files, 'components/AcmeTile.tsx'),
@@ -59,7 +65,7 @@ test('each component has a file that makes a React component of the export', () 
       '// Compiled from `AcmeTile` of acme-widgets 2.1.0.',
       "import { AcmeTile as Own } from 'acme-widgets/components';",
       "import { onReact } from 'kitvas-vue';",
-      "import './app';",
+      "import './vue-app';",
       '',
       "export const AcmeTile = onReact<typeof Own, never, never, unknown, 'AcmeTile'>(Own);",
       '',
@@ -133,7 +139,6 @@ test('a composable has a file that makes a hook of it, a function one that passe
         { exported: 'useAcme', from: 'acme-widgets/acme', kind: 'hook' },
         { exported: 'AcmeNote', from: 'acme-widgets', kind: 'function' },
         { exported: 'acmeTile', from: 'acme-widgets', kind: 'function' },
-        { exported: 'app', from: 'acme-widgets', kind: 'function' },
       ],
     }),
     [],
@@ -146,7 +151,7 @@ test('a composable has a file that makes a hook of it, a function one that passe
       'components/AcmeTile.tsx',
       'components/useAcme.ts',
       'components/AcmeNote.ts',
-      'components/app.ts',
+      'components/vue-app.ts',
     ],
   );
   assert.equal(
@@ -155,7 +160,7 @@ test('a composable has a file that makes a hook of it, a function one that passe
       '// Compiled from `useAcme` of acme-widgets 2.1.0.',
       "import { useAcme as Own } from 'acme-widgets/acme';",
       "import { onHook } from 'kitvas-vue';",
-      "import './app';",
+      "import './vue-app';",
       '',
       'export const useAcme = onHook(Own);',
       '',
@@ -165,18 +170,21 @@ test('a composable has a file that makes a hook of it, a function one that passe
     textOf(files, 'components/AcmeNote.ts'),
     [
       '// Compiled from `AcmeNote` of acme-widgets 2.1.0.',
-      "import './app';",
+      "import './vue-app';",
       '',
       "export { AcmeNote } from 'acme-widgets';",
       '',
     ].join('\n'),
   );
-  assert.match(textOf(files, 'components/app.ts') ?? '', /what an application gives the package/);
+  assert.match(
+    textOf(files, 'components/vue-app.ts') ?? '',
+    /what an application gives the package/,
+  );
 });
 
 test('with no plugin the application file holds only its first line', () => {
   assert.equal(
-    textOf(vueFiles(SOURCE, facts({}), [], {}), 'components/app.ts'),
+    textOf(vueFiles(SOURCE, facts({}), [], {}), 'components/vue-app.ts'),
     '// Compiled from acme-widgets 2.1.0: what an application gives the package.\nexport {};\n',
   );
 });
@@ -189,7 +197,7 @@ test('the application uses each plugin, a maker called, each default export unde
   ];
 
   assert.equal(
-    textOf(vueFiles(SOURCE, facts({ plugins }), [], {}), 'components/app.ts'),
+    textOf(vueFiles(SOURCE, facts({ plugins }), [], {}), 'components/vue-app.ts'),
     [
       '// Compiled from acme-widgets 2.1.0: what an application gives the package.',
       "import { createAcme } from 'acme-widgets';",
@@ -232,14 +240,14 @@ test('a component of a folder runs its own file, its types from the kit, one ask
       "import Own from '../../src/ui/Tile.vue';",
       "import type Types from '../generated/vue/src/ui/Tile.vue';",
       "import { onReact } from 'kitvas-vue';",
-      "import './app';",
+      "import './vue-app';",
       '',
       'export const Tile = onReact<typeof Types, never, never>(Own as never);',
       '',
     ].join('\n'),
   );
   assert.equal(
-    textOf(files, 'components/app.ts'),
+    textOf(files, 'components/vue-app.ts'),
     [
       '// Compiled from src/ui: what an application gives the folder.',
       "import component1 from '../../src/ui/Tile.vue';",
@@ -253,7 +261,7 @@ test('a component of a folder runs its own file, its types from the kit, one ask
   // The project's application registers it itself.
   const use = { imports: [], consts: [], given: "(app) => app.component('tile', Own)" };
   const own = vueFiles(source, facts({ components }), [use], {}, folder);
-  assert.doesNotMatch(textOf(own, 'components/app.ts') ?? '', /component1/);
+  assert.doesNotMatch(textOf(own, 'components/vue-app.ts') ?? '', /component1/);
 });
 
 test("a folder's component hands the props its bases declare at run time to its type, a package's does not", () => {
@@ -335,7 +343,7 @@ test("a name the project's build gives wins over the folder's own, after the she
   const source = { name: 'src/ui', version: '0.0.0' };
 
   assert.equal(
-    textOf(vueFiles(source, facts({ components }), [], {}, folder), 'components/app.ts'),
+    textOf(vueFiles(source, facts({ components }), [], {}, folder), 'components/vue-app.ts'),
     [
       '// Compiled from src/ui: what an application gives the folder.',
       "import '../../src/App.vue?style';",
@@ -354,7 +362,7 @@ test("a name the project's build gives wins over the folder's own, after the she
   // With nothing to register the sheets come in alone.
   const alone = { ...folder, files: [] };
   assert.equal(
-    textOf(vueFiles(source, facts({}), [], {}, alone), 'components/app.ts'),
+    textOf(vueFiles(source, facts({}), [], {}, alone), 'components/vue-app.ts'),
     "// Compiled from src/ui: what an application gives the folder.\nimport '../../src/App.vue?style';\n",
   );
 });
@@ -369,7 +377,7 @@ test("the project's own uses replace every plugin, each import once", () => {
   const plugins = [{ exported: 'default', from: 'acme-widgets/toasts', make: false }];
 
   assert.equal(
-    textOf(vueFiles(SOURCE, facts({ plugins }), uses, {}), 'components/app.ts'),
+    textOf(vueFiles(SOURCE, facts({ plugins }), uses, {}), 'components/vue-app.ts'),
     [
       '// Compiled from acme-widgets 2.1.0: what an application gives the package.',
       own,

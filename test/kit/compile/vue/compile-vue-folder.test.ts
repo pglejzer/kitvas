@@ -143,7 +143,7 @@ test('a folder becomes a kit at once: a file, its types and an entry for each co
       "import Own from '../../../../src/ui/Button.vue';",
       "import type Types from '../generated/vue/src/ui/Button.vue';",
       "import { onReact } from 'kitvas-vue';",
-      "import './app';",
+      "import './vue-app';",
       '',
       "export const Button = onReact<typeof Types, never, 'press'>(Own as never);",
       '',
@@ -174,7 +174,7 @@ test('a folder becomes a kit at once: a file, its types and an entry for each co
 test('the application file has what the project gives its application, and each component a template asks for', async () => {
   const project = shop();
   await makeKit(project, folderOf(['Button', 'Card']));
-  const text = kitText(project, 'components/app.ts');
+  const text = kitText(project, 'components/vue-app.ts');
   assert.match(text, /^app\.use\(createNotes\(\)\);$/m);
   // From where the file stands: a kit holds no path of this computer.
   assert.match(text, /^import { createNotes } from "\.\.\/\.\.\/\.\.\/\.\.\/src\/notes";$/m);
@@ -197,7 +197,7 @@ test("the application file has the components the project's build names and the 
     await makeKit(project, folderOf(['Button', 'Card']));
     // Nothing of it stands in kit.json.
     assert.doesNotMatch(kitText(project, 'kit.json'), /App\.vue/);
-    return kitText(project, 'components/app.ts');
+    return kitText(project, 'components/vue-app.ts');
   };
   const inFolder = await appOf("typeof import('./src/ui/Button.vue')['default']");
   assert.match(inFolder, /^\/\/ .*\nimport '\.\.\/\.\.\/\.\.\/\.\.\/src\/App\.vue\?style';\n/);

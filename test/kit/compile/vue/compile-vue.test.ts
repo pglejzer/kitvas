@@ -123,7 +123,7 @@ test('a new kit has a file and an entry for each component, and what Vue drew as
 
   assert.equal(made?.path, kitDir(project));
   assert.ok(kitText(project, 'components/Button.tsx').startsWith('// Compiled from `Button` of '));
-  assert.ok(has(project, 'components/app.ts'));
+  assert.ok(has(project, 'components/vue-app.ts'));
   const kit = readKit(project);
   assert.deepEqual(
     kit.components.map((one) => [one.name, one.import]),

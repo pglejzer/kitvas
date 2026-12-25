@@ -415,8 +415,7 @@ test('each file has a name of its own: the nearest keeps it, another takes the n
     [
       ['src/ui/404.vue', 'Ui404'],
       ['src/ui/a/forms/row.vue', 'AFormsRow'],
-      // `components/app.ts` is the kit's own.
-      ['src/ui/App.vue', 'UiApp'],
+      ['src/ui/App.vue', 'App'],
       ['src/ui/button/index.vue', 'Button'],
       ['src/ui/forms/Row.vue', 'FormsRow'],
       ['src/ui/my-tile.vue', 'MyTile'],

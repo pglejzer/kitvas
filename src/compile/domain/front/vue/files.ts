@@ -131,7 +131,7 @@ function callFile(source: Source, { exported, from, kind }: VueFacts['calls'][nu
     ...(isHook
       ? [importOf({ exported, from }, 'Own'), "import { onHook } from 'kitvas-vue';"]
       : []),
-    "import './app';",
+    "import './vue-app';",
     '',
     isHook ? `export const ${exported} = onHook(Own);` : `export { ${exported} } from '${from}';`,
     '',
@@ -165,7 +165,7 @@ function inheritedType({ inherited }: VueFacts['components'][number]): string {
 
 /**
  * `components/<Name>.tsx` for each component, of two with one name the first, `components/<name>.ts`
- * for each call whose name none of them has, and `components/app.ts`. `folder`: of components that are
+ * for each call whose name none of them has, and `components/vue-app.ts`. `folder`: of components that are
  * a folder's and no package's.
  */
 export function vueFiles(
@@ -212,7 +212,7 @@ export function vueFiles(
       `// Compiled from \`${component.name}\` of ${of}.`,
       ...imports,
       "import { onReact } from 'kitvas-vue';",
-      "import './app';",
+      "import './vue-app';",
       '',
       `export const ${name} = onReact<typeof ${types}, ${slots}, ${events}${more}>(${own});`,
       '',
@@ -220,13 +220,13 @@ export function vueFiles(
     files.set(path, lines.join('\n'));
   }
   // An import has no file ending, and some systems read `Tip` and `tip` as one name.
-  const taken = new Set(['app', ...facts.components.map((one) => kitName(one.name).toLowerCase())]);
+  const taken = new Set(facts.components.map((one) => kitName(one.name).toLowerCase()));
   for (const call of facts.calls) {
     const name = call.exported.toLowerCase();
     if (taken.has(name)) continue;
     taken.add(name);
     files.set(`components/${call.exported}.ts`, callFile(source, call));
   }
-  files.set('components/app.ts', appFile(source, facts, uses, folder));
+  files.set('components/vue-app.ts', appFile(source, facts, uses, folder));
   return Array.from(files, ([path, text]) => ({ path, text }));
 }

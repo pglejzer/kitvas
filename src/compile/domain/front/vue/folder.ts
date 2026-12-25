@@ -63,8 +63,8 @@ export type VueFolderRequest = {
  */
 function kitNames({ project, paths, names: { components } }: VueFolderRequest) {
   const depth = (path: string): number => path.split('/').length;
-  // Some systems read `Row.tsx` and `row.tsx` as one file, and `components/app.ts` is the kit's.
-  const taken = new Set(['app']);
+  // Some systems read `Row.tsx` and `row.tsx` as one file.
+  const taken = new Set<string>();
   const names = new Map<string, string>();
   const isFree = (name: string): boolean => /^[A-Z]/.test(name) && !taken.has(name.toLowerCase());
   const give = (path: string, name: string): void => {
