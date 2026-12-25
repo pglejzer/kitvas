@@ -28,6 +28,12 @@ import { patchListeners } from './events.ts';
 import { patchFields } from './fields.ts';
 import { keepClasses } from './transition-hooks.ts';
 
+// Vue draws any tag. React asks the browser and says of one it does not know, once it is made, that a
+// component may be meant.
+if (typeof HTMLUnknownElement === 'function') {
+  Object.defineProperty(HTMLUnknownElement.prototype, Symbol.toStringTag, { value: 'HTMLElement' });
+}
+
 type VNodeRef = VNode['ref'];
 /** A ref as `createVNode` keeps it: `k` its name in the refs, `f` one of a list. */
 type RefAtom = { r: unknown; k?: string; f?: boolean };
