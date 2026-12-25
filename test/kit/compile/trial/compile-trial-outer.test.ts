@@ -102,18 +102,21 @@ test('a call tried to show a component is offered only when the kept example mak
   const helper = {
     name: 'notify',
     import: { from: PACKAGE_NAME, name: 'notify' },
-    kind: 'function',
+    kind: 'function' as const,
     description: 'notify',
   };
-  const offered = async (shows: boolean): Promise<unknown[]> => {
+  const offered = async (shows: boolean, helpers = [helper]): Promise<unknown[]> => {
     const project = npmProject([notices]);
-    writeKitFile(project, 'kit.json', JSON.stringify({ ...written(project), helpers: [helper] }));
+    writeKitFile(project, 'kit.json', JSON.stringify({ ...written(project), helpers }));
     const draw = ({ code }: Page) => (shows && code.includes('notify(') ? {} : NOTHING);
-    await trial(project, describedOf([notices]), drawing(draw).draw);
+    await trial(project, { ...describedOf([notices]), helpers: [helper] }, drawing(draw).draw);
     return written(project).helpers;
   };
   assert.deepEqual(await offered(true), [helper]);
   assert.deepEqual(await offered(false), []);
+  // A compile with names starts from a kit whose last compile took the call out.
+  assert.deepEqual(await offered(true, []), [helper]);
+  assert.deepEqual(await offered(false, []), []);
 });
 
 test('without a browser kit.json stays as the compile wrote it', async () => {

@@ -141,11 +141,18 @@ export async function trialKit(
   const sheets: unknown[] = Array.isArray(listed) ? listed : [];
   const own: unknown[] = Array.isArray(runtime.providers) ? runtime.providers : [];
   const entries: unknown[] = Array.isArray(raw.components) ? raw.components : [];
-  const helpers: unknown[] = Array.isArray(raw.helpers) ? raw.helpers : [];
   /** The package's functions the trial calls to show a component. */
   const calls = new Set<unknown>(
     components.flatMap((c) => c.pushes ?? []).flatMap(({ of, path }) => (of === '' ? path[0] : [])),
   );
+  const had: unknown[] = Array.isArray(raw.helpers) ? raw.helpers : [];
+  // The compile before one with names took out of the kit each call no example makes.
+  const helpers = [
+    ...had,
+    ...described.helpers.filter(
+      ({ name }) => calls.has(name) && !had.some((one) => recordOf(one).name === name),
+    ),
+  ];
 
   /** The components the trial found to fail only while carrying the mark; every write flags them. */
   const unmarked = new Set<string>();
