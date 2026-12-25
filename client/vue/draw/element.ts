@@ -146,6 +146,9 @@ function textOf(node: unknown): string | undefined {
   return node.type === Fragment || node.type === Text ? textOf(node.children) : undefined;
 }
 
+/** Vue's flag of an element whose children are text. */
+const HOLDS_TEXT = 8;
+
 export function Host({ vnode, owner, from }: Drawing): ReactNode {
   const box = useRef<Element>(null);
   const last = useRef<VNode>(null);
@@ -189,8 +192,14 @@ export function Host({ vnode, owner, from }: Drawing): ReactNode {
   if (attributes.dangerouslySetInnerHTML || 'children' in attributes) {
     return createElement(tag, props);
   }
+  // Vue writes the children of what once held text as text, whatever a clone was given since.
+  const isText = (vnode.shapeFlag & HOLDS_TEXT) !== 0;
   // React reads an option's value from its text, and takes no list there.
-  const text = tag === 'option' ? textOf(vnode.children) : undefined;
+  const text = isText
+    ? String(vnode.children)
+    : tag === 'option'
+      ? textOf(vnode.children)
+      : undefined;
   if (text !== undefined) return createElement(tag, props, text);
   return createElement(tag, props, ...drawAll(vnode.children, owner, handedOn(from)));
 }

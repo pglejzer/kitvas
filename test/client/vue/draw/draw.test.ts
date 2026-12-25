@@ -71,6 +71,15 @@ test('an element a person edits holds children with no warning, as in Vue', (t) 
   assert.equal(warned.mock.callCount(), 0);
 });
 
+test('an element that held text and was cloned with other children shows them as text, as in Vue', () => {
+  const cloned = createVNode(h('b', 'Old'), null, { default: () => [h('i', 'New')] });
+  assert.equal(html(cloned), '<b>[object Object]</b>');
+  assert.equal(
+    html(createVNode(h('b'), null, { default: () => [h('i', 'New')] })),
+    '<b><i>New</i></b>',
+  );
+});
+
 test("an option's text may come from a list: React reads its value from the text", (t) => {
   const warned = t.mock.method(console, 'error', () => {});
   const given = h(Fragment, null, ['Room ', [2, null], createCommentVNode('none')]);
