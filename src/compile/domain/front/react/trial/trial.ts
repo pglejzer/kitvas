@@ -69,6 +69,8 @@ export type Variant = {
   act?: Act;
   /** One of `modelRound`: where it draws a box it is kept before the compiled example, which may be closed. */
   model?: true;
+  /** Drawn around a part that reads what the component gives (`aroundReaders`): where the page shows something it is kept before a variant that shows nothing. */
+  holds?: true;
   /** Words the page must show as whole words for this variant to count as drawn: shown and clean with them showing, it counts whether or not a mark landed. */
   shows?: string;
   /** This variant counts as drawn only once React rendered something of the component, or mounted it and the page shows its words (a hidden copy draws the item): never by a landed mark, nor by words where React never mounted it, as what holds it may read it as data. */

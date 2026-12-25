@@ -4,8 +4,15 @@
 // it was given, holding an element.
 
 import type { DescribedComponent, DescribedExample } from '../../../described.ts';
-import { bareLevel, outsideInteractive, wrapped, wrappedIn, wrappersOf } from './chains.ts';
-import { heldIn } from './elements.ts';
+import {
+  bareLevel,
+  inChain,
+  outsideInteractive,
+  wrapped,
+  wrappedIn,
+  wrappersOf,
+} from './chains.ts';
+import { elementOf, heldIn } from './elements.ts';
 import { missedBy, siblingsOf } from './first-phase.ts';
 import { inDrawn, withChild } from './holder.ts';
 import { SVG_PARTS } from './html-content.ts';
@@ -29,6 +36,9 @@ import { chosenVariants, hasFilledBox, openOf, settled, shownClean } from './ver
 
 /** Every number a late try writes, one a person can see: twice it fits in the 300 by 150 an `svg` with no size has. */
 const SIZE = 50;
+
+/** How many components at most may provide a context for it to say whose parts read it. */
+const FEW = 2;
 
 /** `c` as an element of SVG, which draws only in an `svg`: with numbers above nothing, then plain. */
 function inSvg({ shapeOf }: Round, c: DescribedComponent): Variant[] {
@@ -170,6 +180,25 @@ export function partRound(
   return round;
 }
 
+/**
+ * `c` around the element of each component that missed a context of `c` where it was kept, in that
+ * example: a holder may show nothing until it holds a part that reads what it gives. A context more
+ * than `FEW` provide is one of a base they share, which says nothing of its parts.
+ */
+function aroundReaders({ kit, chosen, providing }: Round, c: Holder): Variant[] {
+  const gives = [...providing].flatMap(([id, all]) =>
+    all.includes(c.name) && all.length <= FEW ? [id] : [],
+  );
+  return kit.flatMap((reader) => {
+    const kept = chosen.get(reader.name);
+    if (kept === undefined || kept.example.imports.includes(c.name)) return [];
+    if (!missedBy(reader, kept).some((id) => gives.includes(id))) return [];
+    const own = elementOf(reader.name, kept.example.code);
+    const { code, imports } = inChain([c], { ...kept.example, code: own });
+    return own === '' ? [] : [{ ...withChild(kept, own, code, imports), holds: true as const }];
+  });
+}
+
 /** `alone` of `c` with the attributes of its `content`; null when it has none. */
 function withContent(c: DescribedComponent, alone: DescribedExample): DescribedExample | null {
   if (c.content === undefined) return null;
@@ -188,9 +217,10 @@ function withContent(c: DescribedComponent, alone: DescribedExample): DescribedE
  * more than it needs, then with all of it (`fullerForms`, then its `full` with its flags on too),
  * then with a button in place of its words, which its styles may hide, then in the chain its example
  * stands in, else its name chain: as the part its parent chooses (`withChoice`), then those fuller
- * forms. `chosenVariants` keeps the first with something in its box, else the first with a box, else
- * the example it had. Not covered: a bare element between the wrappers of that chain, which is left
- * out.
+ * forms, then around the parts that read what it gives (`aroundReaders`). `chosenVariants` keeps the
+ * first with something in its box, else the first with a box, else the first of the last kind
+ * whose page shows something, else the example it had. Not covered: a bare element between the
+ * wrappers of that chain, which is left out.
  */
 export function boxRound(
   components: DescribedComponent[],
@@ -221,6 +251,7 @@ export function boxRound(
       ...(button === null ? [] : [{ example: button, chain: [] }]),
       ...(chosen === null ? [] : [chosen]),
       ...forms.filter((one) => one.chain.length > 0),
+      ...aroundReaders(kit, c),
     ]);
     if (variants.length > 0) round.set(c.name, variants);
   }

@@ -613,3 +613,80 @@ test('a part React made something of already is asked nothing more (GridCell)', 
   assert.equal(partRound(kit, trial, NOTHING).size, 0);
   assert.deepEqual(lateUnmarked(kit, trial, NOTHING), ['GridCell']);
 });
+
+/** The page of a part that missed the context 7 and shows nothing itself, inside a holder that shows. */
+const readsSeven = (name: string): Drawing => ({
+  ...drawing({ shown: true, clean: true, tags: { [name]: 'li' }, content: true }),
+  drawn: [],
+  classed: [name],
+  rendered: { [name]: '' },
+  misses: { [name]: [7] },
+});
+
+/** `name` mounted and out of layout, giving the context 7; `content`: the page shows something. */
+const givesSeven = (name: string, content: boolean): Drawing => ({
+  ...drawing({ shown: true, clean: true, tags: { [name]: 'ul' }, content }),
+  drawn: [],
+  classed: [name],
+  rendered: { [name]: '' },
+  provides: { [name]: [7] },
+});
+
+// Failed while a group hidden until it holds a choice kept words alone: its page showed nothing.
+test('a holder that shows nothing is tried around the part that reads what it gives, where that part drew (ChoiceSet)', () => {
+  const set = unit('ChoiceSet');
+  const item = unit('Item');
+  const kit = [set, item, unit('Other')];
+  const trial: Trial = new Map([
+    [
+      'ChoiceSet',
+      [
+        {
+          example: ex('<ChoiceSet>Choice set</ChoiceSet>', ['ChoiceSet']),
+          chain: [],
+          drawing: givesSeven('ChoiceSet', false),
+        },
+      ],
+    ],
+    [
+      'Item',
+      [
+        {
+          example: ex('<Picker open><Item>Item</Item></Picker>', ['Picker', 'Item']),
+          chain: ['Picker'],
+          drawing: readsSeven('Item'),
+        },
+      ],
+    ],
+    [
+      'Other',
+      [{ example: ex('<Other>Other</Other>', ['Other']), chain: [], drawing: boxOf('Other') }],
+    ],
+  ]);
+  const round = boxRound(kit, trial, NOTHING);
+  const around = '<Picker open><ChoiceSet><Item>Item</Item></ChoiceSet></Picker>';
+  assert.equal(codesOf(round, 'ChoiceSet').at(-1), around);
+  assert.deepEqual(round.get('ChoiceSet')?.at(-1)?.chain, ['Picker']);
+  assert.deepEqual(round.get('ChoiceSet')?.at(-1)?.example.imports, [
+    'Picker',
+    'Item',
+    'ChoiceSet',
+  ]);
+  // The holder has no box there either, but its page shows something.
+  const after = drawn(trial, round, (name, { example }) =>
+    givesSeven(name, example.code === around),
+  );
+  assert.equal(chosenExamples(kit, after, NOTHING).get('ChoiceSet')?.code, around);
+});
+
+test('a context every component of a base gives says nothing of the parts of one (Base)', () => {
+  const names = ['Alpha', 'Beta', 'Gamma'];
+  const kit = [...names, 'Item'].map((name) => unit(name));
+  const trial = first(kit, {
+    ...Object.fromEntries(names.map((name) => [name, givesSeven(name, false)])),
+    Item: readsSeven('Item'),
+  });
+  assert.ok(
+    codesOf(boxRound(kit, trial, NOTHING), 'Alpha').every((code) => !code.includes('Item')),
+  );
+});

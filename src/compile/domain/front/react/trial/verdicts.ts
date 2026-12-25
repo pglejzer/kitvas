@@ -139,7 +139,7 @@ const shownOn = (drawing: Drawing): string =>
  * Each component's first variant that drew, shown and clean, one of `modelRound` that drew a box
  * before any other, as the box of a closed one may be its trigger's, then one with something in its
  * box, then one with an empty box before one with none, as a mark may land by class on an element
- * out of layout; when React made only text of the
+ * out of layout, and of those with none one around a part that reads what it gives (`holds`); when React made only text of the
  * component there, its first one with an element of it in layout, if any. A variant that asks for the render
  * (`renders`) drew only where React rendered something of the component, or mounted it (a key in
  * `rendered`, with nothing of its own in layout: what holds it may draw the item from a hidden copy)
@@ -206,6 +206,7 @@ export function chosenVariants(
       models.find((t) => renderedOf(t.drawing, c.name) !== undefined) ??
       all.find((t) => hasFilledBox(t.drawing, c.name)) ??
       all.find((t) => hasBox(t.drawing, c.name)) ??
+      all.find((t) => t.holds === true && t.drawing.content) ??
       first;
     const element =
       best.drawing.rendered[c.name] === '#text'
