@@ -159,8 +159,16 @@ test('a drawing that turns without an end by its own markup is read at its start
       'dur="1s" repeatCount="indefinite"></animateTransform>';
     const root = (inside: string) =>
       `<div id="root"><svg class="mark" viewBox="0 0 40 40"><g><rect x="4" y="8" width="30" height="6" fill="#a00"></rect>${inside}</g></svg></div>`;
-    const turning = await measureOf(session, writePage(join(dir, 'm.html'), css, root(turn)));
-    const still = await measureOf(session, writePage(join(dir, 's.html'), css, root('')));
-    assert.ok(Buffer.from(turning.pixels.data).equals(Buffer.from(still.pixels.data)));
+    // Two that end, each begun by the other's end, move without an end too.
+    const chain =
+      '<animate id="grow" attributeName="opacity" from="0.2" to="0.9" dur="0.3s" begin="0s;back.end"></animate>' +
+      '<animate id="back" attributeName="opacity" from="0.9" to="0.2" dur="0.3s" begin="grow.end"></animate>';
+    const faint = '<animate attributeName="opacity" values="0.2" dur="9s"></animate>';
+    const shot = async (name: string, inside: string) =>
+      Buffer.from(
+        (await measureOf(session, writePage(join(dir, name), css, root(inside)))).pixels.data,
+      );
+    assert.ok((await shot('m.html', turn)).equals(await shot('s.html', '')));
+    assert.ok((await shot('c.html', chain)).equals(await shot('f.html', faint)));
   });
 });
