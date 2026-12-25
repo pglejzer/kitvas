@@ -1,5 +1,5 @@
-// What a catalog page reads of Vue's `provide` and `inject` (`client/frame/page/react/contexts.ts`),
-// on a real catalog of invented Vue parts that run on React. Skips when this machine has no browser.
+// What a catalog page reads of Vue's `provide` and `inject` (`client/frame/page/react/contexts.ts`)
+// and notes of what a `mounted` hook gives the page (`client/frame/page/react/effects.ts`), on a real catalog of invented Vue parts that run on React. Skips when this machine has no browser.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -14,12 +14,13 @@ const TEST_MS = 120_000;
  * `Bay` provides the lane, a symbol, and `Crate` throws without it. `Press` provides the ink, a
  * string, through its option; `Label` reads it with a default, after a symbol that says nothing of
  * itself; `Stamp` reads the ink, then the lane, through its option. `Sign` reads what the application
- * provides. `Dye` is a React part that reads a context of React's.
+ * provides. `Dye` is a React part that reads a context of React's. `Buoy` listens on its parent and
+ * observes its own size once mounted.
  */
 const PARTS = [
   '',
   "import { createContext, useContext } from 'react';",
-  "import { h, inject, provide } from 'vue';",
+  "import { h, inject, onMounted, provide, shallowRef } from 'vue';",
   "import { app, onReact } from 'kitvas-vue';",
   '',
   "const LANE = Symbol('lane');",
@@ -70,6 +71,18 @@ const PARTS = [
   '  },',
   '});',
   '',
+  'export const Buoy = onReact({',
+  "  name: 'Buoy',",
+  '  setup() {',
+  '    const box = shallowRef<HTMLElement | null>(null);',
+  '    onMounted(() => {',
+  "      box.value?.parentElement?.addEventListener('click', () => {});",
+  '      if (box.value) new ResizeObserver(() => {}).observe(box.value);',
+  '    });',
+  "    return () => h('div', { ref: box }, 'Buoy');",
+  '  },',
+  '});',
+  '',
   "const DyeContext = createContext('grey');",
   'export function Dye(rest: Record<string, unknown>) {',
   "  return createElement('i', rest, useContext(DyeContext));",
@@ -96,6 +109,7 @@ const look = partsPage(
     part('Stamp', { code: '<Stamp />', imports: ['Stamp'] }),
     part('Sign', { code: '<Sign />', imports: ['Sign'] }),
     part('Dye', { code: '<Dye />', imports: ['Dye'] }),
+    part('Buoy', { code: '<Buoy />', imports: ['Buoy'] }),
   ],
   tempProject(['vue']),
 );
@@ -168,6 +182,22 @@ test("a context of React's is still read beside them, under an id of its own", {
     misses: { Bay: [dye], Dye: [dye] },
     provides: { Bay: [ids.lane] },
   });
+});
+
+// Failed while the hooks ran after the effect with no component at work: nothing was noted.
+test('a listener and an observer a `mounted` hook gives the page are noted under the component, and fired', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const buoy = await look('Buoy.1');
+  if (buoy === undefined) return t.skip(NO_BROWSER);
+  assert.deepEqual(buoy.effects.Buoy?.toSorted(), ['listens:click', 'observes:resize']);
+  const fired = await look('Buoy.1', { act: { fire: true } });
+  assert.deepEqual(fired?.effects.Buoy?.toSorted(), [
+    'fired:click',
+    'fired:resize',
+    'listens:click',
+    'observes:resize',
+  ]);
 });
 
 test('a page kept loaded forgets what the example before provided and missed', {

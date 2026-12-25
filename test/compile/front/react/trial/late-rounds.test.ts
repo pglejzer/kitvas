@@ -1,5 +1,5 @@
-// The late rounds: an open part stands in SVG, in a parent with data or in a parent's own prop, one
-// whose prop may be a function gets it, a component kept with no box is given what it does not
+// The late rounds: an open part stands in SVG, in a parent with data, in a parent's own prop or in a
+// plain table, one whose prop may be a function gets it, a component kept with no box is given what it does not
 // require, and one that drew only the words it was given holds an element instead. Every name is
 // invented.
 
@@ -144,6 +144,40 @@ test('an open part that is an element of SVG stands in an svg with its numbers a
     chosenExamples(kit, after, NOTHING).get('Slice')?.code,
     '<svg><Slice value={50}>Slice</Slice></svg>',
   );
+});
+
+// Failed while the plain levels came only where no component draws one: a table that draws its rows
+// from data shows no part it is given, and each part was tried in it alone.
+test('an open part of a table stands in a table of plain elements, one that takes no text around a cell (SheetCell, SheetRow, SheetHead)', () => {
+  const kit = [unit('Sheet'), unit('SheetCell'), unit('SheetRow'), unit('SheetHead')];
+  const trial = first(kit, {
+    Sheet: drawing({
+      shown: true,
+      clean: true,
+      tags: { Sheet: 'div' },
+      inner: { Sheet: ['table', 'tbody', 'td', 'thead', 'tr'] },
+    }),
+    SheetCell: misplaced('SheetCell', 'td'),
+    SheetRow: misplaced('SheetRow', 'tr'),
+    SheetHead: misplaced('SheetHead', 'thead'),
+  });
+  const round = partRound(kit, trial, NOTHING);
+  const cell = '<table><tbody><tr><SheetCell>Sheet cell</SheetCell></tr></tbody></table>';
+  const row = '<table><tbody><SheetRow><td>Sheet row</td></SheetRow></tbody></table>';
+  assert.deepEqual(codesOf(round, 'SheetCell'), [cell]);
+  assert.deepEqual(codesOf(round, 'SheetRow'), [row]);
+  assert.deepEqual(codesOf(round, 'SheetHead'), [
+    '<table><SheetHead><tr><td>Sheet head</td></tr></SheetHead></table>',
+  ]);
+  assert.deepEqual(round.get('SheetRow')?.[0]?.chain, []);
+  assert.deepEqual(round.get('SheetRow')?.[0]?.example.imports, ['SheetRow']);
+  const kept = chosenExamples(
+    kit,
+    drawn(trial, round, () => CLEAN),
+    NOTHING,
+  );
+  assert.equal(kept.get('SheetCell')?.code, cell);
+  assert.equal(kept.get('SheetRow')?.code, row);
 });
 
 const GRID_FULL =

@@ -61,13 +61,18 @@ test('each component has a file that makes a React component of the export', () 
       "import { onReact } from 'kitvas-vue';",
       "import './app';",
       '',
-      'export const AcmeTile = onReact<typeof Own, never, never>(Own);',
+      "export const AcmeTile = onReact<typeof Own, never, never, unknown, 'AcmeTile'>(Own);",
       '',
     ].join('\n'),
   );
   assert.match(
     textOf(files, 'components/Badge.tsx') ?? '',
     /^import Own from 'acme-widgets\/badge';$/m,
+  );
+  // Both names it may be registered under for templates.
+  assert.match(
+    textOf(files, 'components/Badge.tsx') ?? '',
+    /onReact<typeof Own, never, never, unknown, 'Badge' \| 'default'>\(Own\);$/m,
   );
   assert.match(
     textOf(files, 'components/AcmeThing.tsx') ?? '',
@@ -80,7 +85,7 @@ test('a component whose code draws named slots hands their names to its type', (
   assert.match(
     textOf(vueFiles(SOURCE, facts({ components: [tile] }), [], {}), 'components/AcmeTile.tsx') ??
       '',
-    /^export const AcmeTile = onReact<typeof Own, 'menu' \| 'add-icon', never>\(Own\);$/m,
+    /^export const AcmeTile = onReact<typeof Own, 'menu' \| 'add-icon', never, unknown, 'AcmeTile'>\(Own\);$/m,
   );
 });
 
@@ -91,7 +96,7 @@ test('content the words of the package name is the slot `default`, once', () => 
   const words = { AcmeTile: { description: '', props: { children: 'What a tile holds.' } } };
   assert.deepEqual(
     named.map((tile) =>
-      /onReact<typeof Own, (.*), never>/
+      /onReact<typeof Own, (.*), never, unknown, 'AcmeTile'>/
         .exec(
           textOf(
             vueFiles(SOURCE, facts({ components: [tile] }), [], words),
@@ -111,11 +116,11 @@ test('a component that declares events hands their names to its type after its s
   const files = vueFiles(SOURCE, facts({ components: [tile, badge] }), [], {});
   assert.match(
     textOf(files, 'components/AcmeTile.tsx') ?? '',
-    /^export const AcmeTile = onReact<typeof Own, 'menu', 'update:open' \| 'hide'>\(Own\);$/m,
+    /^export const AcmeTile = onReact<typeof Own, 'menu', 'update:open' \| 'hide', unknown, 'AcmeTile'>\(Own\);$/m,
   );
   assert.match(
     textOf(files, 'components/AcmeBadge.tsx') ?? '',
-    /^export const AcmeBadge = onReact<typeof Own, never, 'update:open' \| 'hide'>\(Own\);$/m,
+    /^export const AcmeBadge = onReact<typeof Own, never, 'update:open' \| 'hide', unknown, 'AcmeBadge'>\(Own\);$/m,
   );
 });
 
@@ -282,7 +287,10 @@ test("a folder's component hands the props its bases declare at run time to its 
       "'format'?: { call(...args: unknown[]): unknown }['call']; 'day'?: unknown; " +
       "'extra'?: unknown }>(Own as never);",
   );
-  assert.equal(lineOf(), 'export const Field = onReact<typeof Own, never, never>(Own);');
+  assert.equal(
+    lineOf(),
+    "export const Field = onReact<typeof Own, never, never, unknown, 'Field' | 'default'>(Own);",
+  );
 });
 
 test('the slots a template draws replace those of the code that runs, a form as every name it has', () => {

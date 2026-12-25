@@ -26,7 +26,7 @@ Object.assign(reader, {
   provided: (key) => {
     told.push(`provided ${String(key)}`);
   },
-} satisfies Reader);
+} satisfies Omit<Reader, 'held'>);
 
 beforeEach(() => {
   told.length = 0;

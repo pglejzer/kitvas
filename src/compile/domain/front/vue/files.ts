@@ -189,7 +189,8 @@ export function vueFiles(
       (names) => Array.from(names, nameText).join(' | ') || 'never',
     );
     // TypeScript reads no `.vue` file: its types stand in a file of the kit.
-    const [of, imports, types, own] = file
+    // A package may type its slots only where it registers the component for templates.
+    const [of, imports, types, own, more] = file
       ? [
           file.path,
           [
@@ -198,16 +199,22 @@ export function vueFiles(
           ],
           'Types',
           'Own as never',
+          component.inherited.length > 0 ? `, ${inheritedType(component)}` : '',
         ]
-      : [`${source.name} ${source.version}`, [importOf(component, 'Own')], 'Own', 'Own'];
-    const inherited = file && component.inherited.length > 0 ? `, ${inheritedType(component)}` : '';
+      : [
+          `${source.name} ${source.version}`,
+          [importOf(component, 'Own')],
+          'Own',
+          'Own',
+          `, unknown, ${Array.from(new Set([component.name, component.exported]), nameText).join(' | ')}`,
+        ];
     const lines = [
       `// Compiled from \`${component.name}\` of ${of}.`,
       ...imports,
       "import { onReact } from 'kitvas-vue';",
       "import './app';",
       '',
-      `export const ${name} = onReact<typeof ${types}, ${slots}, ${events}${inherited}>(${own});`,
+      `export const ${name} = onReact<typeof ${types}, ${slots}, ${events}${more}>(${own});`,
       '',
     ];
     files.set(path, lines.join('\n'));

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import type { ComponentProps, FunctionComponent, JSX, ReactElement, ReactNode } from 'react';
 import {
   type ComponentOptions,
+  type ComponentPublicInstance,
   type DefineComponent,
   defineComponent,
   Fragment,
@@ -156,6 +157,41 @@ test('a slot the option `slots` names is a function of its data, and the childre
     children: 'Text',
   };
   assert.equal(listed.children, 'Text');
+});
+
+/** What a package registers for templates, where it may type slots its exports do not name. */
+type Registered<S> = new () => { $props: { label?: number; extra?: string }; $slots: S };
+type Untyped = new () => ComponentPublicInstance<{ label?: string }>;
+declare module 'vue' {
+  interface GlobalComponents {
+    AcmeEntry: Registered<{ prepend(): unknown; item(scope: { size: number }): unknown }>;
+    AcmeSame: Untyped;
+    AcmeUnread: ReturnType<typeof JSON.parse>;
+  }
+}
+
+test('a component whose own type says no slots has those of the type it is registered under, with their data', () => {
+  type Props = ComponentProps<OnReact<Untyped, 'item', never, unknown, 'AcmeEntry' | 'default'>>;
+  const entry: Props = {
+    // Its props stay those of its own type.
+    label: 'Name',
+    prepend: el('i'),
+    item: ({ size }) => size.toFixed(),
+  };
+  const hasExtra: 'extra' extends keyof Props ? true : false = false;
+  assert.deepEqual([Object.keys(entry), hasExtra], [['label', 'prepend', 'item'], false]);
+});
+
+test('the registered type changes nothing where the own type says its slots, or where it says none itself', () => {
+  type Keys<C, Name extends string> = keyof ComponentProps<
+    OnReact<C, 'menu' | '*', never, unknown, Name>
+  >;
+  type Equal<A, B> = [A, B] extends [B, A] ? true : false;
+  const own: Equal<Keys<Input, 'AcmeEntry'>, Keys<Input, never>> = true;
+  const same: Equal<Keys<Untyped, 'AcmeSame'>, Keys<Untyped, never>> = true;
+  const unread: Equal<Keys<Untyped, 'AcmeUnread'>, Keys<Untyped, never>> = true;
+  const absent: Equal<Keys<Untyped, 'AcmeAbsent'>, Keys<Untyped, never>> = true;
+  assert.deepEqual([own, same, unread, absent], [true, true, true, true]);
 });
 
 test('slots whose names have a form are props of that form, and alone they leave no children', () => {

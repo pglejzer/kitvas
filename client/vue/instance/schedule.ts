@@ -3,6 +3,7 @@
 
 import { flushSync } from 'react-dom';
 import { nextTick, shallowRef, watch } from 'vue';
+import { reader } from './reads.ts';
 
 /** Vue's own limit for a job that keeps asking for itself. */
 const LIMIT = 100;
@@ -43,7 +44,7 @@ function runAfter(): void {
  */
 export function afterDraw(job: () => void): void {
   if (after.length === 0 && !isDrawing) queueMicrotask(runAfter);
-  after.push(job);
+  after.push(reader.held?.(job) ?? job);
 }
 
 /** Has React draw what `run` asks for at once, and runs what waits for it. */

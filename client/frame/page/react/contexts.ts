@@ -284,7 +284,7 @@ Object.assign(reader, {
     const name = holderOf(renderingFiber());
     if (id !== undefined && name !== undefined) add(providedIn, name, id);
   },
-} satisfies Reader);
+} satisfies Omit<Reader, 'held'>);
 
 (globalThis as { __KITVAS_CONTEXTS__?: () => ContextReads }).__KITVAS_CONTEXTS__ = () => ({
   missing: [...missing],

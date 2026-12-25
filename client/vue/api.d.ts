@@ -9,7 +9,7 @@ import type {
   ReactNode,
   RefAttributes,
 } from 'react';
-import type { InputHTMLAttributes, Ref, ShallowUnwrapRef, VNode } from 'vue';
+import type { GlobalComponents, InputHTMLAttributes, Ref, ShallowUnwrapRef, VNode } from 'vue';
 
 /** What a page writes stands wherever a component takes a node of Vue: a table's cell, a message. */
 type AsNode = Omit<VNode, keyof ReactElement>;
@@ -30,7 +30,17 @@ type Made<C> = C extends { new (...args: never): infer A; new (...args: never): 
     ? { $props: P } & (NonNullable<X> extends { slots: infer S } ? { $slots: S } : unknown)
     : unknown;
 type PropsOf<C> = Made<C> extends { $props: infer P } ? P : unknown;
-type SlotsOf<C> = Made<C> extends { $slots: infer S } ? S : unknown;
+type OwnSlots<C> = Made<C> extends { $slots: infer S } ? S : unknown;
+/**
+ * The slots of a component: those its own type says, else those of the type it is registered under
+ * for templates, by one of `Names`. A package may type its slots there alone.
+ */
+type SlotsOf<C, Names> =
+  SaysSlots<OwnSlots<C>> extends true
+    ? OwnSlots<C>
+    : [Names & keyof GlobalComponents] extends [never]
+      ? OwnSlots<C>
+      : OwnSlots<GlobalComponents[Names & keyof GlobalComponents]>;
 type EmitOf<C> = Made<C> extends { $emit: infer E } ? E : unknown;
 /** What a `ref` gets of a component made with options: its public instance, with its methods. */
 type Instance<C> = C extends { new (...args: never): unknown }
@@ -135,9 +145,9 @@ type SlotName<K> = K extends 'default' | '*' | `${string}${'.' | ':'}${string}`
         : Name<K>
       : never;
 type Named<S> = { [K in keyof S as SlotName<K>]?: Filled<NonNullable<S[K]>> };
-/** The slots the types name, and those of `Drawn`, which only the component's code names. */
-type Slots<C, Drawn> = Named<SlotsOf<C>> & {
-  [K in Exclude<SlotName<Drawn>, keyof Named<SlotsOf<C>>>]?: ReactElement;
+/** The slots `S` the types name, and those of `Drawn`, which only the component's code names. */
+type Slots<S, Drawn> = Named<S> & {
+  [K in Exclude<SlotName<Drawn>, keyof Named<S>>]?: ReactElement;
 };
 
 /** The names the types give the slots, without an index, which stands for any name. */
@@ -212,10 +222,15 @@ type Props<C, Inherited, Slotted> = Given<PropsOf<C>, Slotted> &
  */
 type Beside<S, P> = { [K in keyof S as Exclude<K, keyof P>]: S[K] | P[K & keyof P] };
 
-type Own<C, Drawn, Emitted extends string, Inherited> = Props<C, Inherited, keyof Slots<C, Drawn>> &
+/** `S`: the slots the types of `C` name. */
+type Own<C, S, Drawn, Emitted extends string, Inherited> = Props<
+  C,
+  Inherited,
+  keyof Slots<S, Drawn>
+> &
   Events<Props<C, Inherited, never>, Emitted, EmitOf<C>> &
-  Beside<Slots<C, Drawn>, Props<C, Inherited, never>> &
-  Children<SlotsOf<C>, Drawn> &
+  Beside<Slots<S, Drawn>, Props<C, Inherited, never>> &
+  Children<S, Drawn> &
   RefAttributes<Instance<C>> & { className?: string; style?: CSSProperties };
 
 /** React's names of a field's state: a Vue component takes one only when it declares it. */
@@ -226,11 +241,12 @@ export type OnReact<
   Drawn = '*',
   Emitted extends string = never,
   Inherited = unknown,
+  Names = never,
 > = FunctionComponent<
-  Own<C, Drawn, Emitted, Inherited> &
+  Own<C, SlotsOf<C, Names>, Drawn, Emitted, Inherited> &
     Omit<
       AllHTMLAttributes<HTMLElement>,
-      | keyof Own<C, Drawn, Emitted, Inherited>
+      | keyof Own<C, SlotsOf<C, Names>, Drawn, Emitted, Inherited>
       | Exclude<FieldState, keyof PropsOf<C> | keyof Inherited>
       | 'children'
     >
@@ -239,14 +255,15 @@ export type OnReact<
 /**
  * `Drawn` names the slots the component's code draws, `*` when it may draw any, and `Emitted` the
  * events it declares, as Vue has them. `Inherited` holds the props its bases declare at run time,
- * which its types may lack.
+ * which its types may lack, and `Names` the names a package may register it under for templates.
  */
 export declare function onReact<
   C,
   Drawn extends string = '*',
   Emitted extends string = never,
   Inherited = unknown,
->(component: C): OnReact<C, Drawn, Emitted, Inherited>;
+  Names extends string = never,
+>(component: C): OnReact<C, Drawn, Emitted, Inherited, Names>;
 
 /** What a composable gives, as a template sees it: a ref is its value. */
 type Seen<T> =

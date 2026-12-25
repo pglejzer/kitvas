@@ -1,13 +1,16 @@
 // The late rounds of the trial: after the end rounds, an open part in SVG, in a parent that has
-// data or in a parent's own prop, and a component given functions; then a component kept with no box
-// or an empty one, given what it does not require; last of all, a component that drew only the words
-// it was given, holding an element.
+// data, in a parent's own prop or in a plain table, and a component given functions; then a component
+// kept with no box or an empty one, given what it does not require; last of all, a component that
+// drew only the words it was given, holding an element.
 
 import type { DescribedComponent, DescribedExample } from '../../../described.ts';
+import { inWords } from '../words.ts';
 import {
   bareLevel,
+  htmlChain,
   inChain,
   outsideInteractive,
+  withLevels,
   wrapped,
   wrappedIn,
   wrappersOf,
@@ -15,7 +18,7 @@ import {
 import { elementOf, heldIn } from './elements.ts';
 import { missedBy, siblingsOf } from './first-phase.ts';
 import { inDrawn, withChild } from './holder.ts';
-import { SVG_PARTS } from './html-content.ts';
+import { NO_TEXT, PARENT_TAGS, SVG_PARTS } from './html-content.ts';
 import { withChoice } from './models.ts';
 import { fullerForms } from './second-phase.ts';
 import { type Holder, type Round, roundOf, type Trial, type Tried, type Variant } from './trial.ts';
@@ -145,6 +148,21 @@ function asCalled({ shapeOf }: Round, c: DescribedComponent): Variant[] {
   return [wrapped(shapeOf(c).family, { ...c.called, code })];
 }
 
+/**
+ * `c`, a part of a table, in a table of plain elements, as the kit's own table may draw its rows from
+ * data and show no part it is given. One that takes no text holds a plain cell, with the levels it
+ * needs.
+ */
+function inPlainTable({ shapeOf, tags, inner }: Round, c: DescribedComponent): Variant[] {
+  const { tag = '', held } = shapeOf(c);
+  if (c.alone === null || PARENT_TAGS[tag] === undefined) return [];
+  const own = NO_TEXT.has(tag) ? withLevels(wrappersOf([c]), c.name, 'td', [], tags) : [];
+  const cell = { ...c.alone, code: `<td>${inWords(c.name)}</td>` };
+  const filled = own.length > 0 ? wrappedIn(own, cell).example : held;
+  const around = htmlChain(c.name, tag, [], tags, inner, true) ?? [];
+  return filled === null ? [] : [wrappedIn(around, filled)];
+}
+
 /** Those of `variants` whose code is not among `tried`, each code once. */
 function untried(tried: Tried[], variants: Variant[]): Variant[] {
   const fresh = new Map(variants.map((one) => [one.example.code, one]));
@@ -153,9 +171,9 @@ function untried(tried: Tried[], variants: Variant[]): Variant[] {
 }
 
 /**
- * The round after the end rounds: `inSvg`, `inFed`, `inSlots`, `inLateSiblings` and `asCalled` of
- * each component still open and not `settled`, no code twice. Played twice: a part may draw only
- * inside one the first time drew.
+ * The round after the end rounds: `inSvg`, `inFed`, `inSlots`, `inLateSiblings`, `asCalled` and
+ * `inPlainTable` of each component still open and not `settled`, no code twice. Played twice: a part
+ * may draw only inside one the first time drew.
  */
 export function partRound(
   components: DescribedComponent[],
@@ -174,6 +192,7 @@ export function partRound(
       ...inSlots(kit, c, tried),
       ...inLateSiblings(kit, c),
       ...asCalled(kit, c),
+      ...inPlainTable(kit, c),
     ]);
     if (variants.length > 0) round.set(c.name, variants);
   }
