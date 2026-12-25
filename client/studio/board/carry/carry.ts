@@ -180,40 +180,50 @@ export function mountCarry(deps: CarryDeps): Carry {
   /**
    * The elements out of the page; the picture stays until the first new thing draws. Nothing
    * written, the frame the move left shows them again, as after an in-frame drop: `drop-back`,
-   * which the history sends only to the edit card, and that may be another card.
+   * which the history sends only to the edit card, and that may be another card. A move the server
+   * refuses (a part reads what only its place gives it, as a prop of a helper) goes out as a copy
+   * with the values the page drew, and its original stays.
    */
   async function takeOut(now: Run, at: Point): Promise<void> {
     const { structure } = ctx.store.get();
     let applied = false;
+    let refused = false;
     if (structure !== null) {
       const boxes = await now.boxes;
-      const things = thingsOut({
-        ids: now.ids,
-        boxes,
-        at,
-        card: widthOf(now.source),
-        copy: now.copy,
-        path: now.drag.path,
-        structure,
-        taken: view.things().map((one) => one.thing.name),
-        placeAt: (point, card) => view.placeAt(point, card),
-      });
-      // Each copy keeps the values of its own element and of what is inside it; each element,
-      // those of its ancestors, which its thing stands it in.
-      const reads = readsUnder(now.ids, now.reads, structure);
-      const ops = outOps(now.ids, things, now.copy, now.drag.path, reads);
-      const count = now.ids.length;
-      const label = text(now.copy ? 'board.copy.label' : 'board.out.label', { count });
-      const written = ops.length > 0 ? await deps.editing.lay(ops, label) : null;
-      applied = written?.outcome === 'applied';
-      if (applied && now.part) sayDone(ctx.main, text('lists.done.copyOut'));
-      const [first] = things;
+      const lay = async (copy: boolean) => {
+        const things = thingsOut({
+          ids: now.ids,
+          boxes,
+          at,
+          card: widthOf(now.source),
+          copy,
+          path: now.drag.path,
+          structure,
+          taken: view.things().map((one) => one.thing.name),
+          placeAt: (point, card) => view.placeAt(point, card),
+        });
+        // Each copy keeps the values of its own element and of what is inside it; each element,
+        // those of its ancestors, which its thing stands it in.
+        const reads = readsUnder(now.ids, now.reads, structure, refused);
+        const ops = outOps(now.ids, things, copy, now.drag.path, reads);
+        const count = now.ids.length;
+        const label = text(copy ? 'board.copy.label' : 'board.out.label', { count });
+        const written = ops.length > 0 ? await deps.editing.lay(ops, label) : null;
+        return { first: things[0], ops, outcome: written?.outcome };
+      };
+      let laid = await lay(now.copy);
+      refused = !now.copy && laid.outcome === 'refused';
+      if (refused) laid = await lay(true);
+      applied = laid.outcome === 'applied';
+      if (applied && (now.part || refused)) sayDone(ctx.main, text('lists.done.copyOut'));
       // One that cannot draw alone comes back at once, with the note why.
-      if (applied && first) {
-        await drawnOrBack(ctx, view.frameOf(first.name), boxes[0] ?? null, ops);
+      if (applied && laid.first) {
+        await drawnOrBack(ctx, view.frameOf(laid.first.name), boxes[0] ?? null, laid.ops);
       }
     }
-    if (!applied && !now.copy && !now.stays) sendEdit(now.source, { type: 'drop-back' });
+    if ((!applied || refused) && !now.copy && !now.stays) {
+      sendEdit(now.source, { type: 'drop-back' });
+    }
     if (now.turn === turns) spare.hide();
   }
 

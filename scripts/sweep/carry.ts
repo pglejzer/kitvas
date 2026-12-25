@@ -94,7 +94,7 @@ export type AfterOut = (out: {
 /** What the frame measured of an element: its thing is as wide as its `room` (`thingsOut`). */
 const BOX = { x: 0, y: 0, width: 320, height: 48 };
 /** The width of the card the element was taken from. */
-const CARD = 1280;
+export const CARD = 1280;
 
 const versionOf = (sweep: SweepDraft): number => latestVersion(loadDraft(sweep.drafts, sweep.slug));
 
@@ -267,6 +267,9 @@ function thingProblems(
   return problems;
 }
 
+/** What the page drew of an element: its first copy's values, how wide it stands, how many times. */
+export type OnPage = { reads: readonly CopyRead[]; room: number; times: number };
+
 /** Put back of a detached copy: the thing's element `id` over its original; `null` without one. */
 const overOrigin = (thing: Thing, id: string): EditOp[] | null =>
   thing.origin === undefined ? null : putBackOrigin(thing, id);
@@ -275,16 +278,14 @@ const overOrigin = (thing: Thing, id: string): EditOp[] | null =>
  * Steps 1 to 5 for one element of the draft, whose files are as `sweep.start` says: the ops the
  * editor sends for a drag out of its card (its first copy in each list around it), the request,
  * the thing it made, the undo, and the Put back of a thing that keeps a home. A refusal ends it
- * without a failure: whether it was right is the caller's to judge. `room`: how wide the page has
- * the ancestors the thing stands the element in.
+ * without a failure: whether it was right is the caller's to judge.
  */
 export async function sweepElement(
   sweep: SweepDraft,
   entry: StructureEntryView,
   structure: StructureView,
   afterOut?: AfterOut,
-  copyReads?: readonly CopyRead[],
-  room = BOX.width,
+  page: OnPage = { reads: [], room: BOX.width, times: 1 },
 ): Promise<Outcome> {
   const path = entry.lists?.length ? entry.lists.map(() => 0) : undefined;
   const how = carriedAs(entry.id, path, structure);
@@ -293,31 +294,40 @@ export async function sweepElement(
     outcome.failures.push({ step, detail });
     return outcome;
   };
-  // A part drawn more than once, in no list named around it, or one the server cannot move
-  // (`isFixed`), leaves as a copy that keeps its original, with the values of the copy the page
-  // drew first (`copyReads`, the browser's); its ancestors' values go `around`, as the studio's.
-  const detached = how === 'move' && (copyReads !== undefined || isFixed(entry.id, structure));
-  const reads = readsUnder([entry.id], copyReads ?? [], structure);
-  const as: Carried = detached ? 'copy' : how;
-  outcome.how = as;
   // 1. The thing and the ops, as a drag out of the card makes them.
   const taken = parseBoard(sweep.start[BOARD_FILE]).things.map((one) => one.name);
-  const [thing] = thingsOut({
-    ids: [entry.id],
-    boxes: [{ ...BOX, room }],
-    at: { x: 40, y: 40 },
-    card: CARD,
-    copy: detached,
-    path,
-    structure,
-    taken,
-    placeAt: (at) => at,
-  });
+  const asOps = (copy: boolean, refused: boolean) => {
+    const [thing] = thingsOut({
+      ids: [entry.id],
+      boxes: [{ ...BOX, room: page.room }],
+      at: { x: 40, y: 40 },
+      card: CARD,
+      copy,
+      path,
+      structure,
+      taken,
+      placeAt: (at) => at,
+    });
+    const reads = readsUnder([entry.id], page.reads, structure, refused);
+    const ops = thing === undefined ? [] : outOps([entry.id], [thing], copy, path, reads);
+    return { thing, ops };
+  };
+  // A part drawn more than once, in no list named around it, or one the server cannot move
+  // (`isFixed`), leaves as a copy that keeps its original, with the values of the copy the page
+  // drew first; its ancestors' values go `around`, as the studio's.
+  let detached = how === 'move' && (page.times > 1 || isFixed(entry.id, structure));
+  let { thing, ops } = asOps(detached, false);
   if (thing === undefined) return fail('out', 'thingsOut made no thing');
+  // 2. Out; one whose move the server refuses leaves as such a copy too.
+  let out = await send(sweep, ops);
+  if (out.outcome === 'refused' && !detached) {
+    detached = true;
+    ({ thing = thing, ops } = asOps(true, true));
+    out = await send(sweep, ops);
+  }
+  const as: Carried = detached ? 'copy' : how;
+  outcome.how = as;
   outcome.thing = thing;
-  const ops = outOps([entry.id], [thing], detached, path, reads);
-  // 2. Out.
-  const out = await send(sweep, ops);
   if (out.outcome === 'refused') {
     outcome.refused = out.refusals[0]?.reason ?? null;
     return outcome;
@@ -325,9 +335,8 @@ export async function sweepElement(
   if (out.outcome !== 'applied') return fail('out', answered(out));
   // A copy that keeps its original has it on the board (`origin`), literals written or none: Put
   // back writes it over that original.
-  const written = parseBoard(textOf(sweep, BOARD_FILE)).things.find(
-    (one) => one.name === thing.name,
-  );
+  const { name } = thing;
+  const written = parseBoard(textOf(sweep, BOARD_FILE)).things.find((one) => one.name === name);
   const over = written?.origin !== undefined;
   // 3. The thing holds the element under the root it returns, with the rules it needs.
   const now = await structureOf(sweep);

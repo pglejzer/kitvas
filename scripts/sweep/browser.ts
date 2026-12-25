@@ -43,6 +43,8 @@ export type Drawn = {
   counts: Record<string, number>;
   /** How wide the first element of each id has the ancestors its thing stands it in (`roomOf`). */
   rooms: Record<string, number>;
+  /** The ids whose first element takes no room on the page: a closed panel, a hidden step. */
+  hidden: string[];
   errors: string[];
 };
 
@@ -81,15 +83,19 @@ function readRoot(): Root {
   const texts: Record<string, string> = {};
   const counts: Record<string, number> = {};
   const rooms: Record<string, number> = {};
+  const hidden: string[] = [];
   for (const element of document.querySelectorAll('[data-ks]')) {
     const id = element.getAttribute('data-ks') ?? '';
     if (!(id in texts)) texts[id] = element.textContent ?? '';
     counts[id] = (counts[id] ?? 0) + 1;
-    rooms[id] ??= roomOf(element);
+    if (id in rooms) continue;
+    rooms[id] = roomOf(element);
+    const { width, height } = element.getBoundingClientRect();
+    if (width <= 0 || height <= 0) hidden.push(id);
   }
-  if (root === null) return { tags: [], text: '', texts, counts, rooms };
+  if (root === null) return { tags: [], text: '', texts, counts, rooms, hidden };
   const tags = [...root.querySelectorAll('*')].map((element) => element.localName);
-  return { tags, text: root.textContent ?? '', texts, counts, rooms };
+  return { tags, text: root.textContent ?? '', texts, counts, rooms, hidden };
 }
 
 /** `readRoot` with the frame's own functions it calls, as written. */
@@ -184,38 +190,45 @@ export async function readPage(browser: Browser, html: string, state: string): P
   const errors: string[] = [];
   const address = `${pathToFileURL(html).href}?state=${encodeURIComponent(state)}`;
   const read = await visit(browser, address, errors, (page) => page.evaluate<Root>(ROOT_READ));
-  return { tags: [], text: '', texts: {}, counts: {}, rooms: {}, ...read, errors };
+  return { tags: [], text: '', texts: {}, counts: {}, rooms: {}, hidden: [], ...read, errors };
 }
 
 /**
- * The values the first copy of the element `id` and its ancestors had in `state`, as the frame
- * reads the pressed copy for a carry: its readers (`client/frame/edit/copy-reads.ts`) run in the
- * page as written, with the bounds the frame gives them, and the answer is checked as the page
- * checks a carry.
+ * By element id, the values its first copy and its ancestors had in `state`, as the frame reads
+ * the pressed copy for a carry: its readers (`client/frame/edit/copy-reads.ts`) run in the page as
+ * written, with the bounds the frame gives them, and each answer is checked as the page checks a
+ * carry.
  */
 export async function readCopies(
   browser: Browser,
   html: string,
-  input: { id: string; state: string },
-): Promise<CopyRead[]> {
-  const address = `${pathToFileURL(html).href}?state=${encodeURIComponent(input.state)}`;
+  state: string,
+): Promise<Map<string, CopyRead[]>> {
+  const address = `${pathToFileURL(html).href}?state=${encodeURIComponent(state)}`;
   // A pattern's text is its literal: the bounds are written into the script as they are.
   const bounds = Object.entries(READ_BOUNDS).map(([name, value]) => `${name}: ${String(value)}`);
-  const copy = `document.querySelector(${JSON.stringify(`[data-ks="${input.id}"]`)})`;
   const script = [
     '(() => {',
     ...[fiberOf, propsOf, outermost, readValue, addRead, readCopy, readAround, readText].map(
       String,
     ),
-    // As `readsOf` sends them: the copy's own reads, then its ancestors' in what is left.
     `const bounds = { ${bounds.join(', ')} };`,
-    `const own = readCopy(${copy}, bounds);`,
-    'const left = { ...bounds, reads: bounds.reads - own.length, text: bounds.text - readText(own) };',
-    `return [...own, ...readAround(${copy}, left)];`,
+    'const read = new Map();',
+    `for (const copy of document.querySelectorAll(${JSON.stringify(MARKED)})) {`,
+    "  const id = copy.getAttribute('data-ks');",
+    '  if (read.has(id)) continue;',
+    // As `readsOf` sends them: the copy's own reads, then its ancestors' in what is left.
+    '  const own = readCopy(copy, bounds);',
+    '  const left = { ...bounds, reads: bounds.reads - own.length, text: bounds.text - readText(own) };',
+    '  read.set(id, [...own, ...readAround(copy, left)]);',
+    '}',
+    'return [...read];',
     '})()',
   ].join('\n');
-  const read = await visit(browser, address, [], (page) => page.evaluate(script));
-  return copyReads(read) ?? [];
+  const read = await visit(browser, address, [], (page) =>
+    page.evaluate<[string, unknown][]>(script),
+  );
+  return new Map((read ?? []).map(([id, reads]) => [id, copyReads(reads) ?? []]));
 }
 
 /**
@@ -251,7 +264,8 @@ export async function readThing(
       held: held === undefined ? undefined : marked,
     });
     let taken: string | null = null;
-    if (kept.box !== null && kept.box.width > 0 && kept.box.height > 0) {
+    const seen = held === undefined ? kept.box : kept.own;
+    if (seen !== null && seen.width > 0 && seen.height > 0) {
       mkdirSync(dirname(shot), { recursive: true });
       const at = page.locator(held === undefined ? `[data-ks="${root}"]` : marked);
       await at.screenshot({ path: shot, animations: 'disabled' });
@@ -265,6 +279,7 @@ export async function readThing(
     texts: {},
     counts: {},
     rooms: {},
+    hidden: [],
     mark: null,
     box: null,
     own: null,

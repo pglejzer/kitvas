@@ -93,6 +93,20 @@ const drawn = (type: unknown, props: Record<string, unknown> = {}) => ({
   props,
 });
 
+test('readCopy: a component that hands its id on through others of its own reads as the draft wrote it', () => {
+  const { li, badge, span } = badgeCopy({ text: 'Ada' });
+  // As a component drawn by another framework's code stands: layers with no id between the two.
+  const inner = fiber({ instance: 7 }, { type: Row });
+  const outer = fiber({ setup: true }, { type: Row });
+  link(inner, span);
+  link(outer, inner);
+  link(badge, outer);
+  assert.deepEqual(readCopy(node(span), READ_BOUNDS)[0], { id: BADGE, slot: 'text', value: 'Ada' });
+  // Never past another element: the row around it has the class of its own.
+  assert.ok(readCopy(node(span), READ_BOUNDS).every((read) => read.id !== LI));
+  assert.equal(readCopy(node(li), READ_BOUNDS)[0]?.id, LI);
+});
+
 function SparkIcon(): null {
   return null;
 }

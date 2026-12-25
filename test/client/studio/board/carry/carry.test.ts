@@ -126,7 +126,8 @@ test('a move on the board that is not written shows again in its frame: `drop-ba
   await settled();
   window.dispatchEvent(pointer('pointerup', 500, 300, 0));
   await settled();
-  assert.equal(p.lays.length, 1);
+  // As a move, then as a copy: neither is written.
+  assert.equal(p.lays.length, 2);
   assert.deepEqual(
     p.a.posted.map((one) => [one.type, one.how]),
     [

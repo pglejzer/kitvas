@@ -49,12 +49,17 @@ export function propsOf(fiber: Fiber | null | undefined): Record<string, unknown
 
 /**
  * The outermost fiber that carries the same element id: a component that hands its id to its root
- * node holds the props the draft wrote.
+ * node holds the props the draft wrote. What the component draws in between may carry none; the
+ * nearest fiber with another id is another element.
  */
 export function outermost(fiber: Fiber): Fiber {
   const id = propsOf(fiber)?.['data-ks'];
   let top = fiber;
-  while (top.return && propsOf(top.return)?.['data-ks'] === id) top = top.return;
+  for (let at = fiber.return; at; at = at.return) {
+    const carried = propsOf(at)?.['data-ks'];
+    if (carried === id) top = at;
+    else if (carried !== undefined) break;
+  }
   return top;
 }
 

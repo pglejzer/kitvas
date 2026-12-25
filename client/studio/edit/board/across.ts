@@ -119,20 +119,22 @@ export type KeptReads = { detached?: CopyRead[]; around: CopyRead[] };
 /**
  * The values of the copy pressed (`CopyRead`) that each of `ids` keeps, by the structure's parents:
  * those of the element and of what is inside it are `detached`, given when there are some or the
- * element is fixed (`isFixed`, its copy keeps its original all the same); those of its ancestors
+ * element does not move (`isFixed`, or its move was `refused`: its copy keeps its original all the
+ * same); those of its ancestors
  * are `around`. Those of no carried element (another file's component drawn inside) are left out.
  */
 export function readsUnder(
   ids: readonly string[],
   reads: readonly CopyRead[],
   structure: Structure,
+  refused = false,
 ): Map<string, KeptReads> {
   const rows = new Map(structure.elements.map((entry) => [entry.id, entry]));
   return new Map(
     ids.map((id): [string, KeptReads] => {
       const own = reads.filter((read) => isWithin(rows, read.id, id));
       const around = reads.filter((read) => read.id !== id && isWithin(rows, id, read.id));
-      const keeps = own.length > 0 || isFixed(id, structure);
+      const keeps = own.length > 0 || refused || isFixed(id, structure);
       return [id, keeps ? { detached: own, around } : { around }];
     }),
   );
