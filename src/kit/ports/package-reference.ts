@@ -54,8 +54,8 @@ export type ReferenceRequest = AngularRequest | VueRequest;
 /**
  * A state the judge of a kit visits (a control of the example under the pointer, pressed or given
  * focus; `control` is its number in document order, from 0) in which the package's own code changed
- * the example (ADR 0129): its markup there, the element that has focus marked, and the width of the
- * window it was set in. Rest (`control` -1) is kept only in a window where the code draws the
+ * the example (ADR 0129): its markup there, the element that has focus marked (empty when the input
+ * took the example off the page), and the width of the window it was set in. Rest (`control` -1) is kept only in a window where the code draws the
  * example otherwise than in the first.
  */
 export type ReferenceState = {

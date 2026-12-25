@@ -440,6 +440,12 @@ test("the states the run kept of an example are a file beside its original, each
   assert.deepEqual(parseStates(fileIn(none.compiled, statesPath('Button.1'))), []);
 });
 
+test('a state that draws nothing is kept, with no frame around it', () => {
+  const closed: ReferenceState = { ...ROW_LIT, html: '' };
+  const { compiled } = withReference(kit(), walked('Row.1', [closed]), NOTHING_KEPT);
+  assert.deepEqual(parseStates(fileIn(compiled, statesPath('Row.1'))), [closed]);
+});
+
 test('a state whose markup an original may not hold leaves the example unwalked', () => {
   const handled = { ...ROW_LIT, html: '<tr data-kv-scope="Row" onclick="go()">Cell</tr>' };
   const run = walked('Row.1', [ROW_LIT, handled]);

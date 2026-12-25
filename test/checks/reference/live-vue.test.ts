@@ -1,7 +1,7 @@
 // The reference run of a Vue package's examples with the real bundler, Vue itself and a real
 // browser: what an example draws outside its place while its own place holds something is no part of
 // its markup, and does not take the pointer of the walk; one that asks for its data as it opens is
-// read with it. Needs Chrome, Edge or Chromium; skips when none starts.
+// read with it; one that a press closes keeps its states up to there. Needs Chrome, Edge or Chromium; skips when none starts.
 
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -15,7 +15,11 @@ import { tempDir } from '../../helpers/tmp.ts';
 import { tempProject } from '../../render/helpers/temp-project.ts';
 import { NO_BROWSER } from '../adapters/site.ts';
 
-/** A field that turns itself on when it is pressed, and a sheet it keeps open over the page. */
+/**
+ * A field that turns itself on when it is pressed, and a sheet it keeps open over the page; a list
+ * that asks for its rows; a sheet that a press on it closes, and a panel that is that sheet in a
+ * narrow window.
+ */
 const KIT = `import { defineComponent, h, onMounted, ref, Teleport } from 'vue';
 
 export const TinyPick = defineComponent({
@@ -33,6 +37,23 @@ export const TinyList = defineComponent({
     const rows = ref([]);
     onMounted(() => setTimeout(() => (rows.value = ['Oslo', 'Bergen']), 900));
     return () => h('ul', rows.value.length ? rows.value.map((row) => h('li', row)) : 'Loading');
+  },
+});
+
+export const TinySheet = defineComponent({
+  setup() {
+    const open = ref(true);
+    const close = () => setTimeout(() => (open.value = false), 300);
+    const text = () => h('div', { tabindex: -1, style: 'pointer-events: none' }, 'Sheet');
+    const sheet = () => h('div', { style: 'position: fixed; inset: 0', onMousedown: close }, [text()]);
+    return () => h(Teleport, { to: 'body' }, open.value ? [sheet()] : []);
+  },
+});
+
+export const TinySwitch = defineComponent({
+  setup() {
+    const narrow = window.innerWidth < 450;
+    return () => (narrow ? h(TinySheet) : h('p', 'Panel'));
   },
 });
 `;
@@ -89,4 +110,32 @@ test('an example that asks for its data as it opens is read once the data is the
   const one = await exampleOf(t, 'TinyList');
   if (one === undefined) return;
   assert.equal(one.html, '<ul><li>Oslo</li><li>Bergen</li></ul>');
+});
+
+// Failed while an example that drew nothing after an input threw: its whole walk was dropped, and
+// the judge gave focus to a control the package had already taken off the page.
+test('an example its own press closes keeps what it drew before, and nothing after', async (t) => {
+  const one = await exampleOf(t, 'TinySheet');
+  if (one === undefined) return;
+  assert.match(one.html, /Sheet/);
+  assert.deepEqual(one.states, [
+    { state: 'focus', control: 0, html: '', width: 1280 },
+    { state: 'focus', control: 0, html: '', width: 390 },
+  ]);
+});
+
+// Failed as the one above: the kept rest went with the walk, and the judge read the wide panel in
+// the narrow window.
+test('an example that draws otherwise in a narrow window and closes on a press keeps its narrow rest', async (t) => {
+  const one = await exampleOf(t, 'TinySwitch');
+  if (one === undefined) return;
+  assert.equal(one.html, '<p>Panel</p>');
+  assert.deepEqual(
+    one.states?.map(({ state, width }) => [state, width]),
+    [
+      ['rest', 390],
+      ['focus', 390],
+    ],
+  );
+  assert.match(one.states?.[0]?.html ?? '', /Sheet/);
 });

@@ -62,6 +62,15 @@ test('a host element takes its attributes and its children', () => {
   assert.equal(html(h('br')), '<br/>');
 });
 
+test('an element a person edits holds children with no warning, as in Vue', (t) => {
+  const warned = t.mock.method(console, 'error', () => {});
+  assert.equal(
+    html(h('span', { contenteditable: 'true' }, ['dd'])),
+    '<span contentEditable="true">dd</span>',
+  );
+  assert.equal(warned.mock.callCount(), 0);
+});
+
 test("an HTML element's tag is in lower case, a drawing element keeps its own", (t) => {
   const warned = t.mock.method(console, 'error', () => {});
   assert.equal(html(h('BUTTON', 'Go')), '<button>Go</button>');

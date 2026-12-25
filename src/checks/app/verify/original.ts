@@ -215,13 +215,16 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
       const entry = record?.examples[key];
       const byPackage = entry?.by === 'package';
       // The states the package's own code sets, when its run walked the example; each is markup
-      // that stands in the page, so it is held to what an original may hold, as the original is.
+      // that stands in the page, so it is held to what an original may hold, as the original is,
+      // or nothing, where an input took the example off the page.
       const walked = byPackage
         ? parseStates(input.fs.readText(join(loaded.dir, ...statesPath(key).split('/'))))
         : undefined;
       // What the package drew is the markup its page gave: an element HTML refuses in a table part
       // stands there in a template, as in the compiler's own originals, so it is read where it stood.
-      const recorded = walked?.every((one) => originalIssue(one.html) === undefined)
+      const recorded = walked?.every(
+        (one) => one.html === '' || originalIssue(one.html) === undefined,
+      )
         ? walked.map((one) => ({ ...one, html: keptInPlace(one.html) }))
         : undefined;
       const wanted: { file: string; scope: string | undefined }[] = [

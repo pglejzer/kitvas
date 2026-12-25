@@ -222,9 +222,13 @@ function fromRun(asked: Asked[], run: Extract<ReferenceRun, { state: 'ran' }>): 
     if (issue !== undefined) return [{ key, entry: { by: 'compiler', why: issue } }];
     const whole = answer.whole ? { whole: answer.whole } : {};
     const held = answer.held ? { held: answer.held } : {};
-    // A state stands where the original stands: one that may not leaves the example unwalked.
-    const kept = answer.states?.map((each) => ({ ...each, html: framed(each.html) }));
-    const states = kept?.every((each) => originalIssue(each.html) === undefined)
+    // A state stands where the original stands: one that may not leaves the example unwalked. One
+    // that took the example off the page draws nothing, so nothing stands around it either.
+    const kept = answer.states?.map((each) => ({
+      ...each,
+      html: each.html === '' ? '' : framed(each.html),
+    }));
+    const states = kept?.every((each) => each.html === '' || originalIssue(each.html) === undefined)
       ? { states: `${JSON.stringify(kept, null, 2)}\n` }
       : {};
     const sheets = answer.sheets ? { sheets: answer.sheets } : {};

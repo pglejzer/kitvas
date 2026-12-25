@@ -133,7 +133,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0126](0126-a-compiled-kits-base-comes-from-the-packages-theme-sheet.md) | A compiled kit's base comes from the package's theme sheet | 2026-12-04 | accepted, changed in part by ADR 0181 |
 | [0127](0127-kit-verify-measures-whether-a-component-takes-a-class.md) | `kit verify` measures whether a component takes a class | 2026-12-04 | accepted |
 | [0128](0128-a-tables-rows-are-compiled-from-its-definitions.md) | A table's rows are compiled from its definitions | 2026-12-04 | accepted |
-| [0129](0129-the-package-run-keeps-the-states-its-code-sets.md) | The package run keeps the states its code sets, and the judge reads an original in them | 2026-12-04 | accepted, changed in part by ADR 0140 |
+| [0129](0129-the-package-run-keeps-the-states-its-code-sets.md) | The package run keeps the states its code sets, and the judge reads an original in them | 2026-12-04 | accepted, changed in part by ADR 0185 |
 | [0130](0130-a-carried-class-is-made-on-the-element-its-copy-draws.md) | A carried class is made on the element its copy draws | 2026-12-04 | accepted |
 | [0131](0131-a-content-query-asks-for-a-class-as-the-framework-matches-it.md) | A content query asks for a class as the framework matches it | 2026-12-04 | accepted |
 | [0132](0132-an-examples-copy-stands-as-the-run-stood-it.md) | An example's copy stands as the run stood it | 2026-12-05 | accepted |
@@ -189,3 +189,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0182](0182-a-kept-page-with-nothing-of-the-component-is-final.md) | A kept page with nothing of the component is final | 2026-12-24 | accepted |
 | [0183](0183-a-build-configuration-is-read-as-text.md) | A build configuration is read as text | 2026-12-24 | accepted |
 | [0184](0184-nuxts-own-code-runs-in-the-page.md) | Nuxt's own code runs in the page | 2026-12-25 | accepted |
+| [0185](0185-an-input-that-closes-an-example-ends-its-walk.md) | An input that closes an example ends its walk | 2026-12-25 | accepted |

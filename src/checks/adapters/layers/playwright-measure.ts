@@ -322,7 +322,12 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
     if (own || (await page.evaluate(focusShown))) await read('focus', at, !own);
     await page.evaluate(blurAll);
     await page.evaluate(timersOver);
-    if (given) await page.evaluate(swapOut);
+    if (given) {
+      // The package's code took the example off the page: no control is left, as on its copy's page.
+      const gone = (await page.evaluate(rendered)).count === 0;
+      await page.evaluate(swapOut);
+      if (gone) break;
+    }
   }
   await page.evaluate(endStates).catch(() => undefined);
   const unread = input.probe === undefined ? [] : await page.evaluate(unreadOf, input.probe);

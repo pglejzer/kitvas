@@ -169,6 +169,12 @@ test("the states the run kept reach the original's measure alone, and a copy tha
   assert.equal(mine?.states, undefined);
 });
 
+test("a state that draws nothing reaches the original's measure with the others", async () => {
+  const closed = KEPT.map((one) => ({ ...one, html: '' }));
+  const { measure } = await run('package', { states: closed });
+  assert.deepEqual(measure.asked[0]?.states, closed);
+});
+
 test('a copy that does less than the package fails: the state is compared, and where focus is with it', async () => {
   // The copy sets no class and keeps focus on the button.
   const { result } = await run('package', { states: KEPT, measure: pages(lit(AT_LABEL), plain()) });

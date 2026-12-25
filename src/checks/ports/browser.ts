@@ -237,7 +237,7 @@ export type MeasureState = 'rest' | 'hover' | 'focus' | 'active';
 
 /**
  * A state a page's script set, as markup: what stands in the example then, `FOCUS_MARK` on the
- * element that has focus. `control` is the control's number in document order, from 0; `width`
+ * element that has focus; empty when the input took the example off the page. `control` is the control's number in document order, from 0; `width`
  * the window's width it was set in. Rest (`control` -1) is kept only in a window where the code
  * draws the example otherwise than in the first.
  */

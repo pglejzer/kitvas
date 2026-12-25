@@ -62,7 +62,8 @@ const isExample = (value: unknown): value is Example =>
  * Where its code draws it at rest otherwise than its original holds it (its script set or took
  * something off since that was read: a width of its own, the focus it gave at its start), that is
  * kept as its rest here, the first window too. False when it holds no control: it stays walked, with nothing more kept. One that draws
- * nothing here (what it opened is gone) throws: its walk failed.
+ * nothing as its walk begins here (what it opened is gone, closed in the window before too) throws:
+ * its walk failed.
  */
 function beginExample({ key, selector }: { key: string; selector: string }): boolean {
   const walk = (window as unknown as WalkWindow).__KITVAS_WALK__;
@@ -94,7 +95,8 @@ function reached({ within, point }: { within: string; point: [number, number] })
  * and focus where the browser alone leaves it (nowhere under a pointer, on what a press reaches, on
  * a control it is given to). The mark says `ring` where a pressed element shows a ring only focus
  * that came by script before the press gives it: a press alone shows one in a text field only. Focus on another example's element is focus nowhere. An example that
- * draws nothing now (the input closed what it opened) throws: its walk failed.
+ * draws nothing now (the input closed it) is in a state like any other, kept with no markup. False
+ * for that one: no control of it is left to walk.
  */
 function keepState({
   key,
@@ -108,11 +110,11 @@ function keepState({
   state: ScriptedState['state'];
   control: number;
   mark: string;
-}): void {
+}): boolean {
   const scope = window as unknown as WalkWindow;
   const walk = scope.__KITVAS_WALK__;
   const kept = walk?.states.get(key);
-  if (walk === undefined || kept === undefined) return;
+  if (walk === undefined || kept === undefined) return false;
   const takesFocus = (one: Element): boolean =>
     (one instanceof HTMLElement || one instanceof SVGElement) &&
     (one.tabIndex >= 0 || one.hasAttribute('tabindex')) &&
@@ -136,9 +138,9 @@ function keepState({
   held?.setAttribute(mark, ring ? 'ring' : '');
   const html = walk.run.read(key);
   held?.removeAttribute(mark);
-  if (html === '') throw new Error('the example draws nothing now');
-  if (held === alone && !ring && html.replace(` ${mark}=""`, () => '') === walk.rest) return;
+  if (held === alone && !ring && html.replace(` ${mark}=""`, () => '') === walk.rest) return true;
   kept.push({ state, control, html, width: window.innerWidth });
+  return html !== '';
 }
 
 /** Runs in the page: the example was not walked to its end, so nothing is said of it. */
@@ -178,19 +180,21 @@ export async function endIn(): Promise<Called> {
 
 /**
  * One control as `measure` visits it: under the pointer, pressed (never clicked: the pointer leaves
- * before it is let go), then given focus after a key. False when the pointer cannot reach it here.
+ * before it is let go), then given focus after a key. False when the example draws nothing by then.
+ * One the pointer cannot reach here throws: the example's walk failed.
  */
 async function walkControl(page: Page, { key, within }: Example, at: number): Promise<boolean> {
-  const keep = async (state: ScriptedState['state']): Promise<void> => {
+  const keep = async (state: ScriptedState['state']): Promise<boolean> => {
     await page.evaluate(settle);
-    await page.evaluate(keepState, { key, within, state, control: at, mark: FOCUS_MARK });
+    return page.evaluate(keepState, { key, within, state, control: at, mark: FOCUS_MARK });
   };
   const point = await page.evaluate(aim, { at, middle: true });
   if (point !== null) {
     await page.mouse.move(point[0], point[1]);
     await page.evaluate(timersOver);
     await page.evaluate(settle);
-    if (!(await page.evaluate(reached, { within, point }))) return false;
+    if (!(await page.evaluate(reached, { within, point })))
+      throw new Error('the pointer cannot reach the control');
     if (await page.evaluate(hovered, at)) await keep('hover');
     await page.evaluate(holdTimers, true);
     await page.mouse.down();
@@ -210,10 +214,10 @@ async function walkControl(page: Page, { key, within }: Example, at: number): Pr
   await page.keyboard.press('Shift');
   await page.evaluate(focusControl, at);
   await page.evaluate(timersOver);
-  await keep('focus');
+  const drawn = await keep('focus');
   await page.evaluate(blurAll);
   await page.evaluate(timersOver);
-  return true;
+  return drawn;
 }
 
 /** Runs in the page: no click reaches the page's code while `on`. */
@@ -269,8 +273,11 @@ function ruled({ id, rule }: { id: string; rule: string | null }): void {
   document.head.append(style);
 }
 
-/** One example, its controls kept as `measure` keeps a page's; false when one cannot be reached. */
-async function walkExample(page: Page, example: Example, cap: number): Promise<boolean> {
+/**
+ * One example, its controls kept as `measure` keeps a page's. Once an input took it off the page
+ * its walk is at its end.
+ */
+async function walkExample(page: Page, example: Example, cap: number): Promise<void> {
   const { key, within } = example;
   // The elements the example's markup is read from, and what they hold.
   const selector = `:is(${within}):is(${CONTROLS}), :is(${within}) :is(${CONTROLS})`;
@@ -296,7 +303,7 @@ async function walkExample(page: Page, example: Example, cap: number): Promise<b
     // there to stay open. Its code has answered the window it is walked in.
     await page.evaluate(blurWithin, within);
     await page.evaluate(settle);
-    if (!(await page.evaluate(beginExample, { key, selector }))) return true;
+    if (!(await page.evaluate(beginExample, { key, selector }))) return;
     const count = await page.evaluate(prepareStates, {
       selector,
       cap,
@@ -304,9 +311,8 @@ async function walkExample(page: Page, example: Example, cap: number): Promise<b
       motion: MOTION_OFF,
     });
     for (let at = 0; at < count; at += 1) {
-      if (!(await walkControl(page, example, at))) return false;
+      if (!(await walkControl(page, example, at))) return;
     }
-    return true;
   } finally {
     await page.mouse.move(...AWAY).catch(() => undefined);
     await page.evaluate(endStates).catch(() => undefined);
@@ -322,7 +328,8 @@ async function walkExample(page: Page, example: Example, cap: number): Promise<b
  * the examples that stand at rest mounted anew; one opened stays open. All for at most `ms`: once it is
  * over the openings go on and nothing more is walked. The page's window is as it was at each
  * opening and at the end. An example the time did not reach, one whose control the pointer cannot
- * reach, and one whose walk failed in any window are left unwalked: nothing is said of them.
+ * reach, and one whose walk failed in any window (one opened that an input closed in the window
+ * before) are left unwalked: nothing is said of them. One an input closes is walked up to there.
  */
 export async function walkStates(
   page: Page,
@@ -358,7 +365,11 @@ export async function walkStates(
         // One the time does not reach here is dropped, as one whose walk failed: what an earlier
         // window kept of it would stand for every window.
         const done =
-          Date.now() <= until && (await walkExample(page, example, controls).catch(() => false));
+          Date.now() <= until &&
+          (await walkExample(page, example, controls).then(
+            () => true,
+            () => false,
+          ));
         if (done) continue;
         dropped.add(example.key);
         await page.evaluate(dropExample, example.key).catch(() => undefined);
