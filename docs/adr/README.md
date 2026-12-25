@@ -106,7 +106,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0097](0097-handoff-into-a-new-project.md) | A hand-off into a new project: the stack's own generator, found at run time | 2026-11-28 | accepted, changed in part by ADR 0152 |
 | [0098](0098-the-board-around-the-page.md) | The board around the page: each thing a frame of its own | 2026-11-28 | accepted, changed in part by ADR 0104 |
 | [0099](0099-moving-around-and-arranging-the-board.md) | Moving around and arranging the board | 2026-11-28 | accepted |
-| [0102](0102-a-draft-builds-into-a-vendor-part-and-its-own-part.md) | A draft builds into a vendor part and its own part | 2026-11-28 | accepted, changed in part by ADR 0103 |
+| [0102](0102-a-draft-builds-into-a-vendor-part-and-its-own-part.md) | A draft builds into a vendor part and its own part | 2026-11-28 | accepted, changed in part by ADR 0186 |
 | [0103](0103-fast-refresh-of-a-draft-s-own-code-in-the-frame.md) | Fast Refresh of a draft's own code in the frame | 2026-11-29 | accepted |
 | [0104](0104-a-file-s-roots-are-what-its-component-returns.md) | A file's roots are what its component returns | 2026-11-29 | accepted |
 | [0105](0105-the-studio-at-phone-width.md) | The studio at phone width | 2026-11-29 | accepted |
@@ -190,3 +190,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0183](0183-a-build-configuration-is-read-as-text.md) | A build configuration is read as text | 2026-12-24 | accepted |
 | [0184](0184-nuxts-own-code-runs-in-the-page.md) | Nuxt's own code runs in the page | 2026-12-25 | accepted |
 | [0185](0185-an-input-that-closes-an-example-ends-its-walk.md) | An input that closes an example ends its walk | 2026-12-25 | accepted |
+| [0186](0186-the-vendor-part-holds-the-icons-a-draft-names.md) | The vendor part holds the icons a draft names | 2026-12-25 | accepted |

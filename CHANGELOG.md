@@ -18,6 +18,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - **Drafts, less to read:** In many design systems the components share the same options. Claude now reads each shared option once for a section, not again for every component, and no longer reads options that the system calls out of date. With Vuetify that is about half as much to read, so a draft uses less of your plan.
 - **Learned kits, shorter names:** A colour or a size of a learned kit no longer says its kind twice in its name. When you learn a kit again, ask Claude to check the drafts that use it: they still hold the old names.
+- **Drafts, faster with large icon sets:** A page that uses a large icon package opens faster, because kitvas now loads only the icons the page uses. The first use of a new icon loads the preview once more.
 
 ### Fixed
 

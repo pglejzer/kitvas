@@ -47,7 +47,15 @@ export type DraftPartInput = Omit<BundleInput, 'script' | 'vue'> & {
   icons: string | null;
 };
 
+/**
+ * The kit's icon module, as `outside` spells its file, and the names the draft takes from it,
+ * sorted, each once.
+ */
+export type IconNames = { file: string; names: string[] };
+
 export type DraftPartOutput = BundleOutput & {
+  /** Absent when the draft takes no icon by name, or when the module must stay whole. */
+  icons?: IconNames;
   /** The files the part's imports reach outside `own`, each once, sorted: the vendor part's modules. */
   outside: string[];
   /**
@@ -65,6 +73,8 @@ export type DraftPartOutput = BundleOutput & {
 /** The vendor part of a draft: the modules a draft part named in `outside`. */
 export type VendorPartInput = Omit<BundleInput, 'entry' | 'script' | 'vue'> & {
   modules: string[];
+  /** The one of `modules` the part holds by these names alone (ADR 0186). */
+  icons?: IconNames;
   /** The key the part carries; a draft part runs only on the vendor part with its key. */
   key: string;
   /**

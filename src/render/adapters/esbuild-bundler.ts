@@ -370,16 +370,24 @@ export function createEsbuildBundler({
           for (const loaded of result.loaded) read.add(loaded);
           return result;
         });
-      const part = await run(input, [draftPartPlugin(own, icons, outside, read)], { sass });
+      const { plugin, taken } = draftPartPlugin(own, icons, outside, read);
+      const part = await run(input, [plugin], { sass });
+      const names = taken();
       // The React every module gets and the way the project's imports are found: the vendor
       // part's code depends on them as much as on its files.
       const { found } = projectLookup(input.project, input.resolve);
       const setup = JSON.stringify({ react: reactDirs(input.project), resolve: found ?? null });
-      return { ...part, outside: [...outside].sort(), setup, read: [...read].sort() };
+      return {
+        ...part,
+        outside: [...outside].sort(),
+        setup,
+        read: [...read].sort(),
+        ...(names === undefined ? {} : { icons: names }),
+      };
     },
 
-    vendorPart({ modules, key, prologue, ...input }) {
-      const entry = { name: VENDOR_ENTRY, source: vendorSource(modules, key, prologue) };
+    vendorPart({ modules, key, prologue, icons, ...input }) {
+      const entry = { name: VENDOR_ENTRY, source: vendorSource(modules, key, prologue, icons) };
       // The prologue's React Refresh, wherever kitvas's packages are.
       const alias = { ...input.alias, 'react-refresh': packageDir('react-refresh') };
       return run({ ...input, entry, alias }, []);

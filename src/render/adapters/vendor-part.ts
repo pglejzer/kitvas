@@ -4,14 +4,17 @@
 // code inside gets, after its own text, the lines that register it with React Refresh (ADR 0103).
 // `vendorSource` is the vendor part's entry: React Refresh first, then every such file as a
 // namespace under the same id, marked `__esModule`, so esbuild's `__toESM` in the draft part keeps a
-// module's own `default` and its named exports.
+// module's own `default` and its named exports. The kit's icon module alone is held by the names the
+// draft takes from it, so esbuild drops its other icons (ADR 0186).
 
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { dirname, extname, sep } from 'node:path';
 import type { Loader, Plugin, PluginBuild } from 'esbuild';
+import { iconNames } from '../domain/icon-names.ts';
 import { VENDOR_GLOBAL } from '../domain/parts.ts';
 import { refreshFooter } from '../domain/refresh.ts';
+import type { IconNames } from '../ports/bundler.ts';
 import { inPackage } from './missing-package.ts';
 import { CODE, FROM_PROJECT } from './project-packages.ts';
 import { realPath, relativeFile } from './real-path.ts';
@@ -57,16 +60,29 @@ const refused = (path: string): { errors: { text: string }[] } => ({
  * Takes the imports of code that lead outside `own`; their files go into `outside`. Every file the
  * part loads goes into `read`. A file that is neither the draft's, its kit's (the build's aliases
  * and `icons`) nor a package's is an error (ADR 0175).
+ *
+ * `taken`, after the build: the names the draft takes from `icons`; `undefined` when it takes none
+ * or the vendor part must hold that module whole.
  */
 export function draftPartPlugin(
   own: string,
   icons: string | null,
   outside: Set<string>,
   read: Set<string>,
-): Plugin {
+): { plugin: Plugin; taken: () => IconNames | undefined } {
   // One spelling for both sides: a folder given in its short form comes back in its long one.
   const root = `${realPath(own)}${sep}`;
-  return {
+  let iconFile: string | undefined;
+  /** The files that came under another name than `icons`. */
+  const others = new Set<string>();
+  const names = new Set<string>();
+  /** A module of the draft takes `icons` in a way that needs all of it, or cannot be read. */
+  let whole = false;
+  const taken = (): IconNames | undefined =>
+    iconFile === undefined || whole || others.has(iconFile) || names.size === 0
+      ? undefined
+      : { file: iconFile, names: [...names].sort() };
+  const plugin: Plugin = {
     name: VENDOR,
     setup(build) {
       const kitNames = new Set([...Object.keys(build.initialOptions.alias ?? {}), icons]);
@@ -98,6 +114,11 @@ export function draftPartPlugin(
           inPackage(file) || kitNames.has(args.path) || file === realPath(VUE_ON_REACT);
         if (byDraft && !allowed) return refused(args.path);
         outside.add(found.path);
+        if (args.path === icons) {
+          iconFile = found.path;
+          // Only a `.ts` or `.tsx` module of the draft is read for its names.
+          if (byDraft && SCRIPTS[extname(args.importer)] === undefined) whole = true;
+        } else others.add(found.path);
         return { path: vendorId(found.path), namespace: VENDOR };
       });
       build.onLoad({ filter: /.*/, namespace: VENDOR }, ({ path }) => ({
@@ -116,21 +137,41 @@ export function draftPartPlugin(
         if (loader === undefined) return undefined;
         const text = await readFile(path, 'utf8');
         const code = await plainCode(build.esbuild, text, loader);
+        if (icons !== null) {
+          const found = code === undefined ? null : iconNames(code, icons);
+          if (found === null) whole = true;
+          else for (const name of found) names.add(name);
+        }
         const footer = refreshFooter(code, relativeFile(dirname(own), path));
         // After the module's own text, so every JSX element keeps its line and column.
         return { contents: footer === '' ? text : `${text}\n${footer}\n`, loader };
       });
     },
   };
+  return { plugin, taken };
 }
 
 /**
  * The vendor part's entry: `prologue` first, as `refresh`, then each of `modules` as a namespace
  * under its id, and the part's `key`. An ES module runs its imports in their order, so React Refresh
- * is in React's hook before react-dom starts.
+ * is in React's hook before react-dom starts. Of `icons.file` the part holds `icons.names` alone;
+ * a name the module lacks stays `undefined`.
  */
-export function vendorSource(modules: readonly string[], key: string, prologue: string): string {
+export function vendorSource(
+  modules: readonly string[],
+  key: string,
+  prologue: string,
+  icons?: IconNames,
+): string {
   const from = (file: string): string => JSON.stringify(file.split('\\').join('/'));
+  const held = (file: string, index: number): string => {
+    if (file !== icons?.file) return `m${index}`;
+    const entries = icons.names.map((name) => {
+      const quoted = JSON.stringify(name);
+      return `${quoted}: m${index}[${quoted}]`;
+    });
+    return `{ ${entries.join(', ')} }`;
+  };
   return [
     `import * as refresh from ${from(prologue)};`,
     ...modules.map((file, index) => `import * as m${index} from ${from(file)};`),
@@ -141,7 +182,9 @@ export function vendorSource(modules: readonly string[], key: string, prologue: 
     `  key: ${JSON.stringify(key)},`,
     '  refresh,',
     '  modules: {',
-    ...modules.map((file, index) => `    ${JSON.stringify(vendorId(file))}: esm(m${index}),`),
+    ...modules.map(
+      (file, index) => `    ${JSON.stringify(vendorId(file))}: esm(${held(file, index)}),`,
+    ),
     '  },',
     '};',
     '',
