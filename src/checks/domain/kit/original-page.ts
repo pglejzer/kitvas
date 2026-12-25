@@ -452,15 +452,18 @@ const BUILD_MARK = /[($@~]|#\{/;
 const IN_NUMBERS =
   /\b(?:(?:rgb|hsl)a?|(?:translate|scale|rotate)(?:[XYZ]|3d)?|skew[XY]?)\((?:[\d\s.,%/-]|deg|turn|px|r?em)*\)/gi;
 
-/** A pseudo-class after a pseudo-element (`::after:not(:empty)`): a selector browsers drop. */
-const AFTER_PSEUDO_ELEMENT = /::[\w-]+(?:\([^)]*\))?:(?!:)/;
+/**
+ * A selector browsers drop: a pseudo-class after a pseudo-element (`::after:not(:empty)`), a name
+ * written onto a closed bracket (`:where(.x)-left`).
+ */
+const NO_SELECTOR = /::[\w-]+(?:\([^)]*\))?:(?!:)|\)[\w-]/;
 
 /**
  * What of the styles only the project's own build would make readable: at-rules that are not CSS,
  * an `@import` left in the text, and each selector or declaration (`property: value`) the page did
  * not read (`unread`), unless it is the name of one engine or is one every browser drops, the
  * app's too: a declaration with no build mark in its value that is not `composes` (`cursor: hand`),
- * or a selector with a pseudo-class after a pseudo-element. [] when the page shows the styles as
+ * or a selector that is none (`NO_SELECTOR`). [] when the page shows the styles as
  * the app does.
  */
 export function needsBuild(scan: StyleScan, unread: string[]): string[] {
@@ -470,7 +473,7 @@ export function needsBuild(scan: StyleScan, unread: string[]): string[] {
   const declared = new Map(scan.declarations.map((pair) => [`${pair[0]}: ${pair[1]}`, pair]));
   const droppedEverywhere = (item: string): boolean => {
     const pair = declared.get(item);
-    if (pair === undefined) return AFTER_PSEUDO_ELEMENT.test(item);
+    if (pair === undefined) return NO_SELECTOR.test(item);
     return pair[0] !== 'composes' && !BUILD_MARK.test(pair[1].replace(IN_NUMBERS, ''));
   };
   return [...found, ...unread].filter(

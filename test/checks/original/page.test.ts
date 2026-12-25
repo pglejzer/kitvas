@@ -384,4 +384,6 @@ test('a pseudo-element followed by a pseudo-class is no build step: every browse
   assert.deepEqual(needsBuild(scan, ['.toggle .ripple::after:not(:empty)', '::ng-deep .x']), [
     '::ng-deep .x',
   ]);
+  // A name written onto a closed bracket is a selector no browser and no build step reads.
+  assert.deepEqual(needsBuild(scan, [':where(.css-1p3)-placement-left .inner']), []);
 });
