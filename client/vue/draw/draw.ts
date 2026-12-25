@@ -194,6 +194,24 @@ export function elOf(node: unknown): VNode['el'] {
   return node.type === VueFragment ? elOf(node.children) : node.el;
 }
 
+/** The last thing a tree drew. */
+function lastOf(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(lastOf).findLast((found) => found);
+  if (!isVNode(node)) return null;
+  if (node.type === VueFragment) return node.anchor ?? lastOf(node.children);
+  return lastOf(node.component?.subTree) ?? node.el;
+}
+
+/**
+ * Puts the empty text that ends the list a component drew behind it, as Vue has one there: a package
+ * asks with it whether an element stands in the list.
+ */
+function endList(list: VNode, end: Text): void {
+  const last = (lastOf(list.children) ?? list.el) as ChildNode;
+  if (last.nextSibling !== end) last.after(end);
+  list.anchor = end as unknown as VNode['anchor'];
+}
+
 /** Whether a tree surely draws an element of its own. */
 function hasElement(node: unknown): boolean {
   if (Array.isArray(node)) return node.some(hasElement);
@@ -268,6 +286,7 @@ export function Drawn({ vnode, owner, from }: Drawing): ReactNode {
   const box = useRef<Life>(null);
   const last = useRef<VNode>(null);
   const anchor = useRef<Node>(null);
+  const end = useRef<Text>(null);
   const drawn = useRef<ReactNode>(null);
   const sent = useRef<Sent>({});
 
@@ -299,6 +318,10 @@ export function Drawn({ vnode, owner, from }: Drawing): ReactNode {
     const before = last.current;
     const el = (tree?.type === VueFragment ? null : elOf(tree)) ?? anchor.current;
     if (tree) tree.el = el;
+    if (tree?.type === VueFragment) {
+      end.current ??= document.createTextNode('');
+      endList(tree, end.current);
+    }
     vnode.el = el;
     vnode.component = inst as unknown as VNode['component'];
     const current = box.current;
@@ -322,6 +345,7 @@ export function Drawn({ vnode, owner, from }: Drawing): ReactNode {
   useGone(
     () => {
       const gone = last.current ?? vnode;
+      end.current?.remove();
       setRef(null, gone.ref, publicOf(inst), owner);
       tell('onVnodeBeforeUnmount', gone);
       call(inst, 'bum');

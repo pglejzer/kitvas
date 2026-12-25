@@ -82,6 +82,35 @@ const Hatch = onReact(Vue.defineComponent({
     return () => isOpen.value ? Vue.h('p', null, 'Up') : null;
   },
 }));
+const Pair = Vue.defineComponent({
+  props: ['none'],
+  render() {
+    const first = this.none ? Vue.createCommentVNode('none') : Vue.h('b', null, 'One');
+    return Vue.h(Vue.Fragment, null, [first, Vue.createCommentVNode('none')]);
+  },
+});
+const Pairs = Vue.defineComponent({
+  props: ['none'],
+  render() { return [Vue.h(Pair, { none: this.none }), Vue.h(Pair, { none: this.none })]; },
+});
+const Listing = onReact(Vue.defineComponent({
+  props: ['none', 'of'],
+  setup(props) {
+    const pair = Vue.ref(null);
+    const said = Vue.ref('');
+    Vue.onMounted(() => {
+      const { $el, $ } = pair.value;
+      const inList = [...$el.parentNode.children].filter(
+        (one) => one.compareDocumentPosition($.subTree.anchor) & 4,
+      );
+      said.value = inList.length + ' in the list';
+    });
+    return () => Vue.h('p', null, [
+      Vue.h(props.of, { ref: pair, none: props.none }),
+      Vue.h('i', null, said.value),
+    ]);
+  },
+}));
 const Outer = onReact(Vue.defineComponent({
   setup() {
     const box = Vue.ref(null);
@@ -126,6 +155,12 @@ const CASES: Record<string, string> = {
   'inheritAttrs false with useAttrs': `<TinyNote title="Aside" data-mark="x">Note</TinyNote>`,
   'template ref measured in onMounted': `{s.shown ? <TinyMeter onGone={() => log.push('gone')} /> : null}`,
   'what runs once a whole tree is in the page': `{s.shown ? <Outer /> : null}`,
+  'where the list a component draws ends': `<>
+    <Listing of={Pair} />
+    <Listing of={Pair} none />
+    <Listing of={Pairs} />
+    <Listing of={Pairs} none />
+  </>`,
   'an async setup that answers a render function': '<Awaited />',
   'an error in setup, and an empty address': '<Broken />',
   'shown by its own method': pushed(unit('Flap'), '<Flap />', {
