@@ -22,7 +22,8 @@ export function dropMarks(): void {
  * Runs in the page: when nothing under the root has a box, what the example's code moved out of it
  * to the end of the page (every element of the body outside the root that is no script or sheet)
  * stands first in it, as the reference run reads an original whose element draws nothing. The
- * element left behind holds no layer.
+ * element left behind holds no layer. The root takes the pointer and focus again: a dialog's code
+ * makes the page behind it inert.
  */
 export function standMoved(): void {
   const root = document.getElementById('root');
@@ -36,6 +37,7 @@ export function standMoved(): void {
   root.prepend(
     ...[...document.body.children].filter((one) => !one.contains(root) && !kept.has(one.tagName)),
   );
+  root.inert = false;
 }
 
 /**

@@ -147,6 +147,21 @@ customElements.define('tiny-rise', class extends HTMLElement {
 });
 export const TinyRiser = () => h('tiny-rise');
 
+export const TinyPlot = defineComponent({
+  setup() {
+    const plot = ref();
+    onMounted(() => {
+      const from = performance.now();
+      const draw = () => {
+        if (performance.now() - from < 700) return requestAnimationFrame(draw);
+        plot.value.getContext('2d').fillRect(0, 0, 8, 8);
+      };
+      draw();
+    });
+    return () => h('canvas', { ref: plot, width: 8, height: 8 });
+  },
+});
+
 export const TinyPane = () => [h('p', { class: 'pane' }, 'Pane'), h('style', '.pane { gap: 3px }')];
 `;
 
@@ -322,4 +337,13 @@ test('a button that repeats while it is held stops once the walk lets it go', as
   if (one === undefined) return;
   const shown = one.states?.map(({ html }) => html.replace(/<[^>]*>/g, ''));
   assert.deepEqual(shown, ['1', '1', '1', '1']);
+});
+
+// Failed while only timers and the browser's own animations were waited for: a chart draws itself
+// frame by frame, and in the narrow window it was kept before it had drawn anything.
+test('a canvas its code draws over several frames is kept once it is drawn', async (t) => {
+  const one = await exampleOf(t, 'TinyPlot');
+  if (one === undefined) return;
+  assert.match(one.html, /data-kv-canvas/);
+  assert.deepEqual(one.states ?? [], [], 'the narrow window shows the same picture');
 });

@@ -328,3 +328,26 @@ test('a popover stands at the element that opened it', async (t) => {
     assert.equal(menu?.box[1], (button?.box[1] ?? 0) + 20);
   });
 });
+
+// Failed while the root stayed inert: the code of a dialog makes the page behind it so, and the
+// dialog stands in that page again, where nothing takes the pointer.
+test('a dialog that made the page behind it inert takes the pointer once it stands in the root', async (t) => {
+  await inSession(t, async (session) => {
+    const page = writePage(
+      join(tempDir('kitvas-press-'), 'behind.html'),
+      '',
+      `<div id="root"></div><script>
+        const dialog = document.createElement('p');
+        dialog.tabIndex = 0;
+        dialog.textContent = 'Sure?';
+        document.body.append(dialog);
+        document.getElementById('root').inert = true;
+      </script>`,
+    );
+    const { frames } = await measureOf(session, page, []);
+    assert.deepEqual(
+      frames.map(({ state }) => state),
+      ['rest', 'hover', 'active', 'focus'],
+    );
+  });
+});

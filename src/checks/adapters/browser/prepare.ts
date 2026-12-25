@@ -16,11 +16,17 @@ export function watchWaits(): void {
   let late: (() => void)[] | null = null;
   /** While a timer set under `hold` runs. */
   let inStep = false;
+  /** The frames asked for, still to come: code may draw something over many of them. */
+  const frames = new Set<number>();
   const set = window.setTimeout.bind(window);
   const clear = window.clearTimeout.bind(window);
+  const ask = window.requestAnimationFrame.bind(window);
+  const cancel = window.cancelAnimationFrame.bind(window);
   const waits = {
     changed: 0,
+    // A page that has just come in (1000) is waited for while it draws, as a chart does.
     due: (ms: number): boolean => {
+      if (ms >= 1000 && frames.size > 0) return true;
       const by = performance.now() + ms;
       for (const { at, held } of timers.values()) {
         if (at <= by && !(held && late !== null)) return true;
@@ -53,6 +59,18 @@ export function watchWaits(): void {
   window.clearTimeout = (id) => {
     if (id !== undefined) timers.delete(Number(id));
     clear(id);
+  };
+  window.requestAnimationFrame = (work) => {
+    const id = ask((now) => {
+      frames.delete(id);
+      work(now);
+    });
+    frames.add(id);
+    return id;
+  };
+  window.cancelAnimationFrame = (id) => {
+    frames.delete(id);
+    cancel(id);
   };
   new MutationObserver(() => {
     waits.changed += 1;
