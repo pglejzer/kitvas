@@ -193,3 +193,21 @@ test('what code opened above the page stands open, at rest, in a kept state and 
     );
   });
 });
+
+test('a list with nothing chosen shows nothing in a kept state', async (t) => {
+  await inSession(t, async (session) => {
+    const page = writePage(
+      join(tempDir('kitvas-press-'), 'list.html'),
+      '',
+      '<div id="root"><p><button type="button">Go</button></p></div>',
+    );
+    const html =
+      '<p><button type="button">Go</button><select data-kv-prop-selected-index="-1"><option>one</option></select></p>';
+    const { frames } = await measureOf(session, page, [
+      { state: 'hover', control: 0, html, width: 1280 },
+    ]);
+    const over = frames.find(({ state }) => state === 'hover');
+    assert.ok(over?.facts.nodes.some(({ tag }) => tag === 'select'));
+    assert.ok(!over?.facts.nodes.some(({ text }) => text?.characters === 'one'));
+  });
+});

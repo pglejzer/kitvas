@@ -104,6 +104,14 @@ export const TinyMenu = defineComponent({
   },
 });
 
+const dot = new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>'], { type: 'image/svg+xml' });
+export const TinyShown = defineComponent({
+  setup() {
+    const src = URL.createObjectURL(dot);
+    return () => h('div', [h('img', { src }), h('select', { value: 'none' }, [h('option', 'one')])]);
+  },
+});
+
 export const TinyPane = () => [h('p', { class: 'pane' }, 'Pane'), h('style', '.pane { gap: 3px }')];
 `;
 
@@ -221,6 +229,15 @@ test('a state tells what code opened above the page', async (t) => {
   assert.doesNotMatch(one.html, /data-kv-layer/);
   const open = one.states?.filter(({ html }) => html.includes('data-kv-layer="popover"'));
   assert.deepEqual([...new Set(open?.map(({ state }) => state))], ['active', 'focus']);
+});
+
+// Failed while the address of the picture, which only that page knows, was kept, and nothing told
+// that no option is chosen: markup alone shows the first.
+test('a picture the page made itself and a list with nothing chosen are kept as they show', async (t) => {
+  const one = await exampleOf(t, 'TinyShown');
+  if (one === undefined) return;
+  assert.match(one.html, /<img src="data:image\/svg\+xml;base64,PHN2Zy[^"]*">/);
+  assert.match(one.html, /<select [^>]*data-kv-prop-selected-index="-1">/);
 });
 
 // Failed while the page the run writes lost what hears a press let go outside the window: the button

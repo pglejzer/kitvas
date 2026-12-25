@@ -113,8 +113,8 @@ export function swapIn(html: string): void {
 }
 
 /**
- * Runs in the page once what `swapIn` put in it stands where it is read. Markup may hold no scroll:
- * an element at the place of one scrolled before stands scrolled as far, as the page's own would.
+ * Runs in the page once what `swapIn` put in it stands where it is read. Markup may hold no list
+ * with nothing chosen, which `data-kv-prop-selected-index` tells, and no scroll: an element at the place of one scrolled before stands scrolled as far, as the page's own would.
  */
 export function scrollSwapped(): void {
   const root = document.getElementById('root');
@@ -124,6 +124,8 @@ export function scrollSwapped(): void {
     const one = path.reduce<Element | undefined>((at, index) => at?.children[index], root);
     one?.scrollTo(left, top);
   }
+  for (const list of root.querySelectorAll<HTMLSelectElement>('[data-kv-prop-selected-index]'))
+    list.selectedIndex = -1;
   // Where the run kept how far the package had scrolled it, it stands there.
   for (const side of ['top', 'left'] as const) {
     const mark = `data-kv-prop-scroll-${side}`;
