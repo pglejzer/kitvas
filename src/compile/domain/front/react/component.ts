@@ -2,7 +2,7 @@
 // polymorphism and styling. The example, its pieces and the parts are added by the caller.
 
 import type { DescribedComponent, DescribedProp } from '../../described.ts';
-import type { DocTag, ExportFacts, PropFacts } from '../../type-facts.ts';
+import type { DocTag, ExportFacts, PropFacts, TypeFacts } from '../../type-facts.ts';
 import { describeProp, isForm, isSlot, propType } from './props.ts';
 import { inWords, summaryOf } from './words.ts';
 
@@ -99,11 +99,18 @@ export function sharedStyleProps(all: PropFacts[][]): string[] {
   if (all.length < 2) return [];
   const byPlace = (key: string, value: unknown): unknown =>
     key === 'members' ? (value as PropFacts[]).map((p) => [p.name, p.declaration]) : value;
+  // One type's facts are one object wherever a prop of it is taken.
+  const texts = new WeakMap<TypeFacts, string>();
+  const textOf = (type: TypeFacts): string => {
+    const text = texts.get(type) ?? JSON.stringify({ ...type, named: '', family: '' }, byPlace);
+    texts.set(type, text);
+    return text;
+  };
   const seen = new Map<string, { same: string; count: number; equal: boolean }>();
   for (const props of all) {
     for (const p of props) {
       if (p.fromReact || NEVER_SHARED.includes(p.name) || isPolymorphic(p)) continue;
-      const same = JSON.stringify([p.declaration, { ...p.type, named: '', family: '' }], byPlace);
+      const same = `${p.declaration} ${textOf(p.type)}`;
       const before = seen.get(p.name);
       seen.set(p.name, {
         same: before?.same ?? same,

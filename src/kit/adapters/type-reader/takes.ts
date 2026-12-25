@@ -4,7 +4,7 @@
 
 import { IDENTIFIER } from '../../domain/contract.ts';
 import type { TsSymbol, TsType } from '../type-reader-api.ts';
-import { typesOf } from '../type-reader-checker.ts';
+import { once, typesOf } from '../type-reader-checker.ts';
 import { isOutside } from '../type-reader-elements.ts';
 import { branches, type Reading, typed } from '../type-reader-props.ts';
 import { ANY, NAMES_MAX, parametersAs, signaturesOf } from '../type-reader-signatures.ts';
@@ -79,11 +79,18 @@ function isSpelled(reading: Reading, type: TsType, name: TsSymbol): boolean {
   return ownOf(reading, type).length > 0 && signaturesOf(reading, type).length === 0;
 }
 
-/** The members of an object but those only React or TypeScript's lib declares: an element's attributes, a list's methods. */
+const owned = new WeakMap<TsType, TsSymbol[]>();
+
+/**
+ * The members of an object but those only React or TypeScript's lib declares: an element's
+ * attributes, a list's methods. Read once: thousands of props may name one type of hundreds.
+ */
 const ownOf = (reading: Reading, type: TsType): TsSymbol[] =>
-  reading.checker
-    .getPropertiesOfType(type)
-    .filter((symbol) => symbol.declarations.length === 0 || !isOutside(reading, symbol));
+  once(owned, type, () =>
+    reading.checker
+      .getPropertiesOfType(type)
+      .filter((symbol) => symbol.declarations.length === 0 || !isOutside(reading, symbol)),
+  );
 
 /** `symbols`, members of an object, each with its type; an optional one's without `undefined`. */
 const membersOf = (reading: Reading, symbols: TsSymbol[]): [TsSymbol, TsType][] =>
