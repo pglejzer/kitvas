@@ -20,6 +20,7 @@ import { REDRAWS } from './redraws.ts';
 import { TEMPLATES } from './templates.ts';
 import { VALUES } from './values.ts';
 import { VIEW_QUERIES } from './view-queries.ts';
+import { VIEWS } from './views.ts';
 
 // The file's imports are strings of their own: a line of this file that starts with `import` is
 // read as this file's import by the guard that keeps src/compile free of packages.
@@ -401,6 +402,8 @@ ${ELEMENT}
 ${DIRECTIVES}
 
 ${TEMPLATES}
+
+${VIEWS}
 
 ${ANSWERS}
 `;

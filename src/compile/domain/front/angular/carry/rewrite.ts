@@ -184,6 +184,24 @@ export function readsIn(code: string, chain: Shaped[]): Set<string> {
 }
 
 /**
+ * Which inputs of `read` (each with whether the view writes it) are written after they are given: by
+ * the view, or by the classes of `chain`, where any code but the input's own setter sets the member
+ * or what its getter reads, however far.
+ */
+export function inputsWritten(read: ReadonlyMap<string, boolean>, chain: Shaped[]): string[] {
+  const written = (input: string): boolean => {
+    const holds = readsIn(definitionIn(chain, input, ['get']) ?? '', chain).add(input);
+    const others = chain.flatMap(({ code, members }) =>
+      members
+        .filter((one) => !one.isStatic && !(one.kind === 'set' && one.name === input))
+        .map((one) => code.slice(one.span.start, one.span.end)),
+    );
+    return effectsIn(others.join('\n'), chain).some((name) => holds.has(name));
+  };
+  return [...read].filter(([name, byView]) => byView || written(name)).map(([name]) => name);
+}
+
+/**
  * A write on the page: a style written on an element (`.style.top = …`, `.style[name] = …`), or
  * an element put into it by one of the DOM's own calls, whatever it is called on.
  */

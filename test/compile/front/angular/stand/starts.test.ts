@@ -1,6 +1,8 @@
 // The Angular front end's reading of an input the class reads through as an object of objects: it
 // starts with that object when what it holds otherwise throws on those reads, the empty text the
-// framework gives the selector's attribute of its name or nothing at all. The package is invented.
+// framework gives the selector's attribute of its name or nothing at all. And of one a function that
+// throws is given: with a value of its own to start with, it is given no other. The packages are
+// invented.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -9,6 +11,7 @@ import { componentOf, noValues } from '../../../fixtures/ir.ts';
 import {
   componentIn,
   declaration,
+  declared,
   drawn,
   irOfPackage,
   packageWith,
@@ -138,4 +141,46 @@ test('an input that holds nothing and whose template reads a member of it outrig
   assert.match(markupOf('TinyFold'), /\[fold\]="\{ item: \{\} \}"/);
   assert.equal(startsOf('TinyShown'), undefined);
   assert.equal(startsOf('TinyKept'), undefined);
+});
+
+/** A dial whose start hands `paired` and `kind` to a function of its module that may throw. */
+const DIAL = irOfPackage(
+  packageWith(
+    '@tiny/dial',
+    'dial',
+    [
+      "import * as i0 from '@angular/core';",
+      'function fits(value, paired, kind) {',
+      '  if (Array.isArray(value) !== paired) {',
+      "    throw new Error('wd-dial: the value does not fit.');",
+      '  }',
+      '  return kind;',
+      '}',
+      declaration(
+        'class TinyDial',
+        'Component',
+        [
+          ...drawn('wd-dial', '<i class="wd-dial-knob"></i>'),
+          'inputs: { paired: "paired", kind: "kind" }',
+        ],
+        [
+          'paired = false;',
+          'kind;',
+          'ngOnInit() {',
+          '  this._kind = fits(1, this.paired, this.kind);',
+          '}',
+        ],
+      ),
+    ],
+    ['TinyDial'],
+    typesOf(declared('TinyDial', ['paired: boolean;', 'kind: string;'], 'cmp', 'wd-dial'), [
+      'TinyDial',
+    ]),
+  ),
+);
+
+test('an input a function that throws is given, which starts with a value of its own, is given no other', () => {
+  // Failed while the dial was run as paired, which no code of its page asked for: its example at
+  // rest showed another dial than the copy's.
+  assert.deepEqual(componentIn(DIAL, 'TinyDial').stand.starts, { kind: "'a'" });
 });

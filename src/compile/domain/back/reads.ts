@@ -226,11 +226,12 @@ export function calledOnNull(expr: IrExpr): Extract<IrExpr, { kind: 'literal' }>
 }
 
 /**
- * What the run reads on the components the template draws once, in no loop and no fragment, on
- * that component's instance, each under `inputKey`: each input it gives it whose value calls a
- * method of a value that is null where the component stands alone (one the package's own app gives
- * it), which the copy cannot work out; and each member of that component its copy can answer there
- * (`heldInside`), states too, which its code may set from what it is given there (`withinOf`).
+ * What the run reads on the components the template draws once, in no loop, no fragment and no view
+ * of a directive, on that component's instance, each under `inputKey`: each input it gives it whose
+ * value calls a method of a value that is null where the component stands alone (one the package's
+ * own app gives it), which the copy cannot work out; and each member of that component its copy can
+ * answer there (`heldInside`), states too, which its code may set from what it is given there
+ * (`withinOf`).
  */
 function nestedReads(
   component: IrComponent,
@@ -244,7 +245,7 @@ function nestedReads(
         count.set(node.name, (count.get(node.name) ?? 0) + 1);
         if (!repeated) once.push(node);
       }
-      const again = repeated || node.kind === 'for' || node.kind === 'fragment';
+      const again = repeated || ['for', 'fragment', 'views'].includes(node.kind);
       for (const children of childLists(node)) walk(children, again);
     }
   };

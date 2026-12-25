@@ -2,7 +2,8 @@
 // A part whose needed token only a component that takes no content gives stands in that component,
 // to be opened; one that cannot be drawn there but through a part that takes content stands in that
 // part. A directive on a lazy template stands in the parent whose content query asks for it, with
-// the boolean input the parent's code reads where it draws that template. A component a parent's
+// the boolean input the parent's code reads where it draws that template, or, with none, the
+// method that opens the parent. A component a parent's
 // code hands to a call as the default of its first argument stands within that parent: the run
 // reads it in the parent's own drawing. A component whose template is parts only its parent draws
 // has no element of its own where that parent draws nothing of what it holds. The package is
@@ -14,9 +15,12 @@ import type { IrComponent } from '../../../../../src/compile/domain/ir.ts';
 import {
   componentIn,
   declaration,
+  declared,
   drawn,
   irOfPackage,
   packageOf,
+  packageWith,
+  typesOf,
 } from '../../../helpers/inline-package.ts';
 
 /** A content query that keeps only its first match of `predicate` in `field`. */
@@ -205,6 +209,46 @@ test("a directive on a lazy template stands in its parent with the boolean input
   // A parent whose own code never reads its lazy content names none: what opens it draws it.
   assert.equal(standOf('TinyMenuContent').inside, 'TinyMenu');
   assert.equal(Object.hasOwn(standOf('TinyMenuContent'), 'shownWhen'), false);
+});
+
+test('a directive on a lazy template names the method that opens its parent when no input shows it', () => {
+  const lazy = (type: string, attribute: string): string =>
+    declaration(
+      `class ${type}`,
+      'Directive',
+      [`selector: "[${attribute}]"`],
+      ['template = inject(TemplateRef);'],
+    );
+  const crates = packageWith(
+    '@tiny/crates',
+    'crates',
+    [
+      lazy('TinyCrateContent', 'wdCrateContent'),
+      declaration(
+        'class TinyCrate',
+        'Component',
+        [...drawn('wd-crate', ''), firstOf('content', 'TinyCrateContent')],
+        ['content;', 'open() {', '  this.panel.draw(this.content.template);', '}'],
+      ),
+      lazy('TinyShelfContent', 'wdShelfContent'),
+      declaration('class TinyShelf', 'Component', [
+        ...drawn('wd-shelf', ''),
+        firstOf('content', 'TinyShelfContent'),
+      ]),
+    ],
+    ['TinyCrate', 'TinyCrateContent', 'TinyShelf', 'TinyShelfContent'],
+    typesOf(
+      [
+        ...declared('TinyCrate', ['open(): void;'], 'cmp', 'wd-crate'),
+        ...declared('TinyShelf', [], 'cmp', 'wd-shelf'),
+      ],
+      ['TinyCrate', 'TinyShelf'],
+    ),
+  );
+  const ir = irOfPackage(crates);
+  // Failed while nothing said how the parent opens: the run stood the part in a closed one.
+  assert.equal(componentIn(ir, 'TinyCrateContent').stand.openedBy, 'open');
+  assert.equal(Object.hasOwn(componentIn(ir, 'TinyShelfContent').stand, 'openedBy'), false);
 });
 
 test("a component a parent's code hands to a call as the default of its first argument stands within that parent", () => {

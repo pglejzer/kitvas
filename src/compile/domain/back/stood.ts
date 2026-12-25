@@ -74,7 +74,7 @@ function alikeOf(component: IrComponent): string {
  * (`partsHeld`), else as its content. A container that draws rows from definitions
  * holds its rows written out, the one inside in its place (`rowsWritten`); its column draws nothing
  * in a copy, so a cell stands in none, and one that stands for the column stands as the cells it
- * gives (`standsAs`), fed what the run feeds it. Around an example whose own element, of `tag`, HTML keeps
+ * gives (`standsAs`), given the column's name. Around an example whose own element, of `tag`, HTML keeps
  * only in a table, each part stands in the table part it has (`tagAround`), as in the run.
  * `before`: the text it stands behind in the part it stands in first, as the run stood it
  * (`fillerOf` of `mount.ts`).
@@ -92,9 +92,8 @@ export function stoodIn(
   if (around.length === 0) return null;
   const beside = [...new Set(around.flatMap((part) => Object.values(part.stand.refers ?? {})))];
   const named: string[] = [];
-  // One that stands for a column is given, as in the run, the column's name and what it starts with.
-  const { asColumn, starts } = component.stand;
-  const fed = asColumn ? propsOf(component, { ...columnsGiven(component, all), ...starts }) : '';
+  // One that stands for a column is given, as in the run, the column's name.
+  const fed = component.stand.asColumn ? propsOf(component, columnsGiven(component, all)) : '';
   let stood = `${before}${withProps(element, fed)}`;
   let below = held;
   for (const part of around) {

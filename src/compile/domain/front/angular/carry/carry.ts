@@ -14,7 +14,7 @@
 // have set.
 
 import { CARRIED_RUNTIME, type IrComponent } from '../../../ir.ts';
-import { directivesMade, refsIn } from '../../../ir-walk.ts';
+import { directivesMade, inputsRead, refsIn } from '../../../ir-walk.ts';
 import type { PackageSource } from '../../../source.ts';
 import {
   type CarriedFile,
@@ -34,6 +34,7 @@ import {
   effectsIn,
   givenIn,
   inputsIn,
+  inputsWritten,
   itemOf,
   queriedIn,
   readsIn,
@@ -208,7 +209,8 @@ export function carriedOf(
    * answered either. A name the template gives an element is answered by the element, or the copy
    * drawn there, as the framework reads it ahead of a member; so is a query of a class that draws
    * the templates of the parts it finds (`drawsTemplatesOf`), by the parts it is given, where any
-   * other content query the view reads holds nothing at rest.
+   * other content query the view reads holds nothing at rest. Then the inputs the view reads that
+   * are written after they are given (`inputsWritten`).
    */
   const membersOf = (component: IrComponent): string[] => {
     const chain = wholeChainOf(component);
@@ -217,11 +219,7 @@ export function carriedOf(
     const assigned = new Set([...written, ...shapes.flatMap((one) => effectsIn(one.code, shapes))]);
     const inputs = new Set([
       ...component.props.map((prop) => prop.source),
-      ...chain.flatMap(({ shaped }) =>
-        shaped.members
-          .filter((one) => one.isStatic && one.name.startsWith('ɵ'))
-          .flatMap((one) => inputsIn(shaped.code, one.span)),
-      ),
+      ...chain.flatMap((one) => declaredIn(one, (code, _text, span) => inputsIn(code, span))),
     ]);
     const queried = new Set(chain.flatMap((one) => declaredIn(one, queriedIn)));
     // The fields something outside the package's code fills: no first value, input, query or code.
@@ -243,7 +241,7 @@ export function carriedOf(
     );
     const named = new Set(refsIn(component.template));
     const drawsTemplates = component.stand.drawsTemplatesOf !== undefined;
-    return [...open].filter((name) => {
+    const answered = [...open].filter((name) => {
       if (!IDENTIFIER.test(name)) return false;
       if (named.has(name)) return true;
       // A query of a class that draws the templates of the parts it finds holds those parts: the
@@ -260,6 +258,7 @@ export function carriedOf(
       }
       return false;
     });
+    return [...answered, ...inputsWritten(inputsRead(component), shapes)];
   };
 
   /**

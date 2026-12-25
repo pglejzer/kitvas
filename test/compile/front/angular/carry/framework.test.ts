@@ -72,6 +72,39 @@ test("the framework's platform id is carried as the browser's", async () => {
   assert.equal(loaded.PLATFORM_ID.factory(), 'browser');
 });
 
+// Failed while the renderer asked the missing element for its classes: the framework only reports
+// that throw, and in a copy it ended on the page, from a stream the class listens to.
+test("the framework's renderer writes a class on the element it is given, and on none while its caller has none yet", async () => {
+  const loaded = (await import(asModule(frameworkOnBareRuntime()))) as {
+    Renderer2: { factory: () => Record<'addClass' | 'removeClass', (...given: unknown[]) => void> };
+  };
+  const renderer = loaded.Renderer2.factory();
+  const names = new Set(['wd-old']);
+  const classList = {
+    add: (name: string) => names.add(name),
+    remove: (name: string) => names.delete(name),
+  };
+  renderer.addClass({ classList }, 'wd-new');
+  renderer.removeClass({ classList }, 'wd-old');
+  assert.deepEqual([...names], ['wd-new']);
+  assert.doesNotThrow(() => renderer.addClass(undefined, 'wd-new'));
+  assert.doesNotThrow(() => renderer.removeClass(undefined, 'wd-new'));
+});
+
+// Failed while the framework's pending tasks were not carried: a directive whose effect adds one
+// before it loads a picture lost that effect, and the copy never drew the picture.
+test("the framework's pending tasks are carried: a task ends when its class says so, and work given is run", async () => {
+  assert.ok(CARRIED_NAMES.has('PendingTasks'));
+  const loaded = (await import(asModule(frameworkOnBareRuntime()))) as {
+    PendingTasks: { factory: () => { add: () => () => void; run: (work: () => void) => void } };
+  };
+  const tasks = loaded.PendingTasks.factory();
+  assert.equal(tasks.add()(), undefined);
+  const ran: string[] = [];
+  tasks.run(() => ran.push('work'));
+  assert.deepEqual(ran, ['work']);
+});
+
 // Failed while what the framework's own pipes read of it was not carried: a pipe of a stream or of a
 // number threw as the copy drew, and the copy drew nothing.
 test("what the framework's own pipes ask of it is carried: whether a value is a promise or a stream, and the data of the default locale", async () => {

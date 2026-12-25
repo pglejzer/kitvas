@@ -1,7 +1,8 @@
 // Where the run stands an example its parent draws only once opened. A part that stands in a
 // component a trigger opens stands in it opened: the component marked as its own open example marks
 // it, after its trigger, which the run presses or which is given it while the run calls its method.
-// A directive on a lazy template stands in its parent given true in the input that shows it.
+// A directive on a lazy template stands in its parent given true in the input that shows it, or
+// marked with the method that opens it.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -149,6 +150,21 @@ test('a lazy template stands in its parent given true in the input that shows it
     '<wd-panel [expanded]="true"><ng-template wdPanelContent><div data-kv-scope="PanelContent">Panel content</div></ng-template></wd-panel>',
   );
   assert.deepEqual(content.imports, from('PanelContent', 'Panel'));
+});
+
+test('a lazy template stands in its parent marked with the method that opens it', () => {
+  const crate = holding('Crate', 'wd-crate');
+  const content = onAttribute('CrateContent', 'wdCrateContent', {
+    inside: 'Crate',
+    template: true,
+    openedBy: 'open',
+  });
+  const all = new Map([crate, content].map((one): [string, IrComponent] => [one.name, one]));
+  // Failed while nothing opened the parent: the package drew no element of the part.
+  assert.equal(
+    mountOf(content, { tag: null, values: {}, text: 'Held' }, all).markup,
+    '<wd-crate data-kv-open="open"><ng-template wdCrateContent><div data-kv-scope="CrateContent">Held</div></ng-template></wd-crate>',
+  );
 });
 
 test('a component a trigger opens stands at rest as before when its own example sets nothing', () => {

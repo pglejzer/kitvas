@@ -5,8 +5,8 @@ import type { CompiledMount } from '../../compile/index.ts';
 
 /**
  * One example to mount, under its key (`<Name>.<n>`); `service` only for one a service draws,
- * `held` only for one that may be held, mounted so when alone it draws nothing, `provides` only for
- * one whose classes take a service an application gives.
+ * `held` only for one that may be held, mounted so when alone it draws nothing or throws, `provides`
+ * only for one whose classes take a service an application gives.
  */
 export type ReferenceExample = { key: string } & Pick<
   CompiledMount,
@@ -69,9 +69,9 @@ export type ReferenceState = {
  * An example the package drew, with each value it could read, or the package's reason it did not.
  * `whole`: the part draws nothing where it stands, or has no element there, so `html` is the whole
  * stand, the parts the run stood it in with it; `held`: the run stood it as its `held` gives it, as
- * it drew no area where it stood first. `states`: only for an example the run walked; empty when
- * its code sets no state. `sheets`: for one drawn on a page of its own, which of the run's `written`
- * that page had, by number, in its order.
+ * it drew no area where it stood first, or threw. `states`: only for an example the run walked;
+ * empty when its code sets no state. `sheets`: for one drawn on a page of its own, which of the
+ * run's `written` that page had, by number, in its order.
  */
 export type ReferenceDrawn =
   | {

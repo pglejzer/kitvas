@@ -83,8 +83,16 @@ function queriesOf(instance, name) {
   return all;
 }
 
+/**
+ * What the queries of each instance were given, by member, where the member does not read it back:
+ * its class only sets it (a setter with no getter), or its setter threw.
+ */
+const unread = new WeakMap();
+
 /** What a query of the instance holds: a signal query's, read by calling it, as its class's code reads it. */
 function queried(instance, { propertyName, isSignal }) {
+  const own = unread.get(instance);
+  if (own?.has(propertyName)) return own.get(propertyName);
   const value = instance[propertyName];
   return isSignal && typeof value === 'function' ? value() : value;
 }
@@ -94,12 +102,17 @@ function queried(instance, { propertyName, isSignal }) {
  * an effect that reads a list there runs again once the list holds other copies.
  */
 function fill(instance, { propertyName, isSignal }, value) {
-  instance[propertyName] = isSignal
+  const given = isSignal
     ? readable(() => {
         if (value instanceof Found) noteRead(value);
         return value;
       })
     : value;
+  const own = unread.get(instance) ?? new Map();
+  unread.set(instance, own);
+  own.set(propertyName, value);
+  instance[propertyName] = given;
+  if (instance[propertyName] === given) own.delete(propertyName);
 }
 
 /** The list a list query of the instance holds; an empty one given it when it holds none. */
@@ -130,11 +143,15 @@ export function projected(instance, value) {
  * What a copy is given (its children, what each slot of its view takes) that no slot of its view
  * drew in this drawing, drawn off the page as the content of the copy's instance: the classes of the
  * parts there start inside it and its content queries find them. Once the view draws one in a slot,
- * it stands there and no longer here.
+ * it stands there and no longer here. A copy given nothing has nothing to find: each of its signal
+ * queries for one part then holds nothing, as in the framework, and is unfound (lost) no more.
  */
 export function apart(instance, given) {
   const holder = kept.get(instance);
   if (holder === undefined || typeof document === 'undefined') return null;
+  if (holder.slotted.size === 0 && given.every((value) => value === undefined || value === null))
+    for (const query of queriesOf(instance, '$queries'))
+      if (query.first && query.isSignal && queried(instance, query) === undefined) fill(instance, query, undefined);
   const left = given.map((value, at) => (value === undefined || value === null || holder.slotted.has(value) ? null : createElement(Fragment, { key: at }, value)));
   holder.apart ??= document.createElement('div');
   return createPortal(createElement(Projected, { of: instance }, left), holder.apart);

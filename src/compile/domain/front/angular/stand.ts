@@ -28,9 +28,12 @@ import { pattern } from './members.ts';
 import type { Tools } from './names.ts';
 import { drawnIn, drawsTemplatesOf, FORM_CONTROL, holderOf, providesOf, takenBy } from './needs.ts';
 import type { Declared, DeclaredService } from './read-package.ts';
-import { holdsList, objectsOf, requiredOf, startsOf, thrownWithout } from './starts.ts';
-import { type Declarations, memberType, namesIn, typed, unaliased } from './trigger.ts';
+import { holdsList, objectsOf, requiredOf, requiresOf, startsOf, thrownWithout } from './starts.ts';
+import { callOf, type Declarations, memberType, namesIn, typed, unaliased } from './trigger.ts';
 import { heldIn, nearest } from './words.ts';
+
+/** The selector the framework gives a component declared with none. */
+const UNNAMED = 'ng-component';
 
 /** The selector's alternatives, as written, without what each must not be (`:not(…)`). */
 const formsIn = (selector: string): string[] =>
@@ -91,13 +94,16 @@ export function attributesAtRest(declared: Declared, tags: string[]): Map<string
  * others stands in, as each of the others gives what it holds what it needs. The rest of them that
  * one does not stand in itself are `around`: it takes what each gives, so it stands in each.
  * Failing those, the first component that gives a token it takes, which draws it only once opened:
- * or, when another part that takes content takes that token too, that part, which it draws.
+ * or, when another part that takes content takes that token too, that part, which it draws. One
+ * declared with no selector of its own (`UNNAMED`) is no parent: no markup can write it.
  */
 function insideOf(
   declared: Declared,
   all: readonly Declared[],
 ): { inside: string | null; around: string[] } {
-  const others = all.filter((one) => one.className !== declared.className);
+  const others = all.filter(
+    (one) => one.className !== declared.className && one.selector !== UNNAMED,
+  );
   if (onTemplate(declared)) {
     const asks = others.find((one) =>
       one.queries.some(({ predicate }) => predicate !== null && gives(declared, predicate)),
@@ -349,30 +355,6 @@ function queriedOf(
 }
 
 /**
- * The directive of the package that gives the first match of a content query the class of
- * `declared` throws without when it starts (`thrown`): the first, not itself, that gives what that
- * query asks for. A directive stands on a plain element and needs nothing of its own. Null when
- * there is none.
- */
-function requiresOf(
-  declared: Declared,
-  all: readonly Declared[],
-  thrown: readonly string[],
-): string | null {
-  for (const member of thrown) {
-    const query = declared.queries.find(({ name, first }) => first && name === member);
-    const asked = query?.predicate ?? null;
-    if (asked === null) continue;
-    const found = all.find(
-      (one) =>
-        one.kind === 'directive' && one.className !== declared.className && gives(one, asked),
-    );
-    if (found !== undefined) return found.className;
-  }
-  return null;
-}
-
-/**
  * Each input the class of `declared` needs that takes a component of the package, with that
  * component's name: one its declaration requires, or one its start throws without (`thrown`), whose
  * declared type names a component of the package.
@@ -425,7 +407,8 @@ function formsOf(
  * with the types the package's declaration files give its members, the members its drawing reads
  * (`read`), the parser that reads a part's expressions (`tools`) and its template's slots. What a
  * parent of the package gives it, and what it needs beside it, are there only when there is some;
- * so is the input its parent draws it by, for one on a template (`shownWhenOf`). One whose content
+ * so is the input its parent draws it by, for one on a template (`shownWhenOf`), or, with none, the
+ * method that opens the parent (`callOf`). One whose content
  * a parent draws from its template stands in that parent (`drawnIn`). It starts with a
  * value in each input its declaration requires, then the one its start throws without; `services`
  * are the package's, of which it names those the run must give (`providesOf`).
@@ -460,6 +443,8 @@ export function standOf(
   const container = all.find((one) => one.className === inside);
   const parent = onTemplate(declared) ? container : undefined;
   const shownWhen = parent === undefined ? null : shownWhenOf(declared, parent);
+  const openedBy =
+    parent === undefined || shownWhen !== null ? undefined : callOf(parent.className, declarations);
   const forms = formsOf(declared, shownTags(tags)[0] ?? 'div', container, all);
   const asColumn = asColumnOf(declared, container, all);
   return {
@@ -479,6 +464,7 @@ export function standOf(
     ...(holder === null ? {} : { holder }),
     ...(onTemplate(declared) ? { template: true as const } : {}),
     ...(shownWhen === null ? {} : { shownWhen }),
+    ...(openedBy === undefined ? {} : { openedBy }),
     ...(within === null ? {} : { within }),
     ...(defines === null ? {} : { defines }),
     ...(Object.keys(starts).length === 0 ? {} : { starts }),

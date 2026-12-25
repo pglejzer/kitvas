@@ -1,7 +1,7 @@
 // What the framework does as a class's view is drawn, in a real page: it calls the class's check
 // of its view after its start hook and again after each later drawing, and it fills the class's
 // view queries, whatever draws the element they name, before it calls the class's after-view-init
-// hook. Needs Chrome, Edge or Chromium; skips when none starts. The packages, the classes and their
+// hook, once for what each finds. Needs Chrome, Edge or Chromium; skips when none starts. The packages, the classes and their
 // names are invented.
 
 import assert from 'node:assert/strict';
@@ -176,6 +176,38 @@ test('the check of its view that a base class declares calls what the class it e
     'TinyKnob',
   );
   assert.match(knob, /<wd-knob[^>]* data-kind="knob"/, knob);
+});
+
+test('a view query whose member a class only sets is given what it finds once', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const latch = await drawnOf(
+    page,
+    [
+      declaration(
+        'class TinyLatch',
+        'Component',
+        [
+          ...drawn('wd-latch', '<i class="wd-latch-in" #mark [attr.data-at]="_at()"></i>'),
+          'viewQueries: [{ propertyName: "_mark", first: true, predicate: ["mark"], descendants: true }]',
+        ],
+        [
+          '_host = inject(ElementRef).nativeElement;',
+          '_given = 0;',
+          'set _mark(mark) {',
+          '  this._given += 1;',
+          "  this._host.setAttribute('data-given', mark.nativeElement.tagName + this._given);",
+          '}',
+          ...AT,
+        ],
+      ),
+    ],
+    ['TinyLatch'],
+    'TinyLatch',
+  );
+  // Failed while the query was read back from the setter, which holds nothing: it was given the
+  // element again at each drawing, and each time drew the copies again, without end.
+  assert.match(latch, /<wd-latch[^>]* data-given="I1"/, latch);
 });
 
 test('a view query holds the element of a template a nested part draws when the after-view-init hook runs', async (t) => {

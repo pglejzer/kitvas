@@ -283,16 +283,42 @@ function declarationsOf(
   return found;
 }
 
-/** What a class inherits is added under what it declares itself: the base first, then its own. */
+/** A class with no declaration between a declared one and its base: the class it extends, its body. */
+type Between = { base: string; body: string };
+
+/** A class that extends another, by its own name or the one that holds it (`Name = class …`). */
+const EXTENDS = /(?:\bclass ([\w$]+)|(?<![\w$.])([\w$]+) = class(?: [\w$]+)?) extends ([\w$]+) \{/g;
+
+/** Each class of a module's text that extends another and has no declaration (`byName`), by name. */
+const betweenIn = (text: string, byName: ReadonlyMap<string, Declared>): [string, Between][] =>
+  [...text.matchAll(EXTENDS)].flatMap((head): [string, Between][] => {
+    const [whole, named, held, base = ''] = head;
+    const name = named ?? held ?? '';
+    if (byName.has(name)) return [];
+    return [[name, { base, body: balancedAt(text, (head.index ?? 0) + whole.length - 1) }]];
+  });
+
+/**
+ * What a class inherits is added under what it declares itself: the base first, then its own. Its
+ * base is the nearest declared one: a class with no declaration on the way (`between`) adds its body.
+ */
 function inherited(
   own: Declared,
   byName: ReadonlyMap<string, Declared>,
+  between: ReadonlyMap<string, Between>,
   seen: Set<string>,
 ): Declared {
-  const base = own.base === null || seen.has(own.base) ? undefined : byName.get(own.base);
+  const passed: string[] = [];
+  let above = own.base ?? '';
+  for (let one = between.get(above); one && !seen.has(above); one = between.get(above)) {
+    seen.add(above);
+    passed.push(one.body);
+    above = one.base;
+  }
+  const base = seen.has(above) ? undefined : byName.get(above);
   if (base === undefined) return own;
   seen.add(base.className);
-  const up = inherited(base, byName, seen);
+  const up = inherited(base, byName, between, seen);
   const merge = <T extends { name: string }>(above: T[], below: T[]): T[] => [
     ...above.filter((each) => !below.some((mine) => mine.name === each.name)),
     ...below,
@@ -312,7 +338,7 @@ function inherited(
     returns: { ...up.returns, ...own.returns },
     queries: merge(up.queries, own.queries),
     firstTemplate: own.firstTemplate ?? up.firstTemplate,
-    bodies: [...own.bodies, ...up.bodies],
+    bodies: [...own.bodies, ...passed, ...up.bodies],
     throwers: [...own.throwers, ...up.throwers],
     writers: [...own.writers, ...up.writers],
     viewContainer: own.viewContainer || up.viewContainer,
@@ -406,8 +432,11 @@ export function readPackage(source: PackageSource, bases: PackageSource[]): Angu
   const own = declaredIn(source, ownModules, provided);
   const based = bases.flatMap((base, at) => declaredIn(base, baseModules[at] ?? [], provided));
   const byName = new Map([...based, ...own].map((each) => [each.className, each] as const));
+  const between = new Map(
+    [...baseModules.flat(), ...ownModules].flatMap(({ text }) => betweenIn(text, byName)),
+  );
   const whole = (each: Declared): Declared => {
-    const merged = inherited(each, byName, new Set([each.className]));
+    const merged = inherited(each, byName, between, new Set([each.className]));
     const { classes, properties } = merged.host;
     // A host class binding decides its class over the static list, a base's binding too.
     const kept = classes.filter((name) => !(`class.${name}` in properties));

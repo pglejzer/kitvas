@@ -3,6 +3,8 @@
 // texts, in the package's own code its copies carry (`carried`), and in what a run of the real
 // package needs: `technology`, `entries` and `stand`.
 
+import type { IrViews } from './ir-views.ts';
+
 /** The kit's class runtime the carried code stands on, by its path from the kit's folder. */
 export const CARRIED_RUNTIME = 'components/carried/runtime.js';
 
@@ -97,9 +99,9 @@ export type IrComponent = {
   /** Each open member's definition in its class or a base, at most 40 lines, in open order. */
   definitions: { name: string; text: string }[];
   /**
-   * Only for a component whose package's own class code answers some of its open members: those
-   * members, the text of `components/<Name>.carried.js`, which hands its copy that class, and the
-   * components of the package that class's code names (`parts`), whose classes it hands too.
+   * Only for a component whose package's own class code answers some of its open members, or writes
+   * an input its view reads: those members, the text of `components/<Name>.carried.js` (its copy's
+   * class), and the components of the package that code names (`parts`), whose classes it hands too.
    * `made`: only for one whose copy makes its class though it may answer no member: one whose hooks
    * style or add to the page, a part such a one may hold, one that may hold a part whose copy makes
    * its class, or one a query of a class the copy makes asks for.
@@ -174,6 +176,8 @@ export type IrComponent = {
      * input of its own is true: that input, by name. The run stands it in the parent given true.
      */
     shownWhen?: string;
+    /** Only for one on a template whose parent, with no such input, a method opens: its name. */
+    openedBy?: string;
     /**
      * Only for a component whose template draws nothing until a state of its class is true that an
      * effect of its code sets once an input is, or whose template is one such component given that
@@ -416,6 +420,7 @@ export type IrNode =
    * written as an object: that object, which a template given as a function is called with.
    */
   | { kind: 'outlet'; expr: IrExpr; context?: IrExpr }
+  | IrViews
   | { kind: 'unknown'; source: string };
 
 /** The value at rest of an open member that is state; `[]` is a list with nothing in it. */
@@ -448,15 +453,11 @@ export type IrExpr =
   | { kind: 'sequence'; steps: IrExpr[] }
   | { kind: 'call'; callee: IrExpr; args: IrExpr[] }
   | { kind: 'unary'; op: string; arg: IrExpr }
-  /**
-   * `member`: only for a write (`=`) whose target is a member of the class, named as the template
-   * names it: that member. `left` is what the member reads as, which may be what its getter returns.
-   */
+  /** `member`: only for a write (`=`) to a member of the class: its name there; `left` is its read. */
   | { kind: 'binary'; op: string; left: IrExpr; right: IrExpr; member?: string }
   | { kind: 'conditional'; test: IrExpr; yes: IrExpr; no: IrExpr }
   /**
-   * An object literal with nothing in it, `{}`: each member it is asked for is missing. `entries`:
-   * only for an object written in the context of a template outlet: its values, by key.
+   * An object literal; `{}` is missing each member it is asked for. `entries`: its values, by key.
    * `spreads`: the objects it spreads before its own keys (`{ ...a, ...b, key }`), in order; keys
    * written before a spread stand there as an object of their own.
    */

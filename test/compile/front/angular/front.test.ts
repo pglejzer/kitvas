@@ -338,6 +338,46 @@ test('a binding of the whole style is drawn: an object of properties, or the tex
   );
 });
 
+test('a binding of the whole class is drawn: a text, a list of names, or an object of names that hold', async () => {
+  const fields = [
+    ...drawn('wd-tag', '<i></i>'),
+    'inputs: { look: "look" }',
+    'host: { properties: { "class": "look" } }',
+  ];
+  const source = packageOf(
+    'wd-tags',
+    [declaration('class WdTag', 'Component', fields, ['look = null;'])],
+    ['WdTag'],
+  );
+  const compiled = describeIr(irOfPackage(source), noValues);
+  const [first] = compiledIn(compiled, 'WdTag').examples;
+  assert.ok(first, 'WdTag has an example');
+  const draw = (look: string): Promise<string> =>
+    drawCopy(compiled, 'WdTag', { ...first, code: `<WdTag look=${look} />` });
+  assert.match(await draw('"wd-a wd-b"'), /^<wd-tag[^>]* class="wd-a wd-b"/);
+  // Failed while only a text was read as a class: the root held none of the list's names.
+  assert.match(await draw('{["wd-a", "wd-b"]}'), /^<wd-tag[^>]* class="wd-a wd-b"/);
+  assert.match(await draw('{{ "wd-a": true, "wd-b": false }}'), /^<wd-tag[^>]* class="wd-a"/);
+});
+
+test("a component's own element is named by its tag in its styles; one that stands on a plain tag keeps them", () => {
+  const styles = ':host { display: block; } :host(.wd-tall) b { top: 0; }';
+  const source = packageOf(
+    'wd-sheets',
+    [
+      declaration('class WdPage', 'Component', drawn('wd-page', '<b></b>', styles)),
+      declaration('class WdLine', 'Component', drawn('p[wdLine]', '<b></b>', styles)),
+    ],
+    ['WdPage', 'WdLine'],
+  );
+  const ir = irOfPackage(source);
+  // Failed while the copy's sheet held `:host`, which matches nothing there: its root had no look.
+  assert.deepEqual(componentIn(ir, 'WdPage').styles, [
+    'wd-page { display: block; } wd-page:is(.wd-tall) b { top: 0; }',
+  ]);
+  assert.deepEqual(componentIn(ir, 'WdLine').styles, [styles]);
+});
+
 test("an outlet of a choice draws the branch its test picks: the template's own part by its name", async () => {
   const template =
     '<ng-template #plain><ng-content></ng-content></ng-template>' +

@@ -24,7 +24,6 @@ import {
   written,
 } from './names.ts';
 import {
-  chosenOutlet,
   contextOf,
   FRAMEWORK_OUTLETS,
   fragmentName,
@@ -41,6 +40,7 @@ import {
 import { definitionsOf, definitionsOnly, drawnElsewhere, inPlace, onlyParts } from './parts.ts';
 import { MOTION_SIDES, type Motion, motionOf, statedMotion } from './template/motion.ts';
 import { textOf } from './template/text.ts';
+import { viewsOf } from './template/views.ts';
 
 type DirectiveInput = { looks: Record<string, string>; member: string; directive: string };
 /**
@@ -71,8 +71,8 @@ export type Matchers = {
   /** The directives, the package's and its bases', an element's attributes match, by class: each
    * given the text of each plain attribute (`plain`) named for one of its inputs. */
   directivesOf(tag: string, attributes: string[], plain: Record<string, string>): Directives;
-  /** Rule 10: a directive matched by the attribute `name` whose class injects ViewContainerRef. */
-  outlet(tag: string, name: string): boolean;
+  /** Rule 10: a directive matched by the attributes `names` whose class injects ViewContainerRef. */
+  outlet(tag: string, ...names: string[]): boolean;
   /**
    * The static host classes and attributes of the directives an element matches, once each, but
    * one their host binds too: that binding decides it, and host bindings stay out.
@@ -169,22 +169,24 @@ function bindingOf(
     // A property the element does not have belongs to a directive on it. One its host does not
     // read changes the directive's behaviour only, never the look at rest (rule 3). When the
     // package or a base declares the directive, the input is its, as the copy makes its class on the element,
-    // and the element holds its host's bindings of it, read with the bound value in its place,
-    // unless they read another name. Else it is listed as `[name]`, which no member can be named.
+    // and the element holds its host's bindings of it, read with the bound value in its place. When
+    // they read another name, or none declares it, it is listed as `[name]`, which no member can be named.
     const { registry } = walk.reading.tools;
     const mapped = registry.getMappedPropName(input.name);
     const own = isComponent || registry.hasProperty(tag, mapped, []);
     const taken = own ? null : walk.matchers.directiveInput(tag, names, input.name);
     const by = taken !== null && Object.keys(taken.looks).length === 0 ? 'directive' : 'property';
     const given = value(at(by, input.name));
+    let looks: IrBinding[] | null = null;
     if (taken !== null) {
       const alone = newReading(walk.reading.tools, NO_MEMBERS, walk.reading.sheets);
       const host = { properties: taken.looks, listeners: {} };
       const { bound } = readHost(host, tag, alone, new Map([[taken.member, given]]));
-      if (alone.misses === 0)
-        return { directive: taken.directive, member: taken.member, value: given, looks: bound };
+      if (alone.misses === 0) looks = bound;
     }
-    if (!own) miss(walk.reading, `[${input.name}]`, source, at(by, input.name));
+    if (!own && looks === null) miss(walk.reading, `[${input.name}]`, source, at(by, input.name));
+    if (taken !== null)
+      return { directive: taken.directive, member: taken.member, value: given, looks: looks ?? [] };
     const name = isComponent || !own ? input.name : mapped;
     return { target: 'property', name, value: given };
   });
@@ -297,12 +299,10 @@ function templateOf(walk: Walk, node: TmplAstTemplate, locals: Scope, where: str
   );
   const beside = bound - inputs.length + node.attributes.length;
   const outlet = inputs.find((each) => FRAMEWORK_OUTLETS.includes(each.name));
-  // A template outlet of one of the template's own parts, or of a choice: drawn in place.
+  // A template outlet of one of the template's own parts: drawn in place.
   if (outlet?.name === 'ngTemplateOutlet' && bound === 1) {
     const drawn = fragmentName(walk, outlet);
     if (drawn !== null) return [plain(walk, { kind: 'draw', fragment: drawn })];
-    const chosen = chosenOutlet(walk, outlet, use);
-    if (chosen !== null) return chosen;
   }
   const given = contextOf(walk, inputs, beside, use, (held, scope) =>
     nodesOf(walk, held, scope, where),
@@ -324,7 +324,8 @@ function templateOf(walk: Walk, node: TmplAstTemplate, locals: Scope, where: str
     const placed = heldOutlet(walk, node.tagName ?? '', inputs, beside, use);
     if (placed !== null) return placed;
   }
-  return [unknownNode(walk, node, { ...use, readBy: 'property' })];
+  const views = viewsOf(walk, node, use, (scope) => nodesOf(walk, node.children, scope, where));
+  return [views ?? unknownNode(walk, node, { ...use, readBy: 'property' })];
 }
 
 function nodesOf(walk: Walk, nodes: TmplAstNode[], outer: Scope, where: string): IrNode[] {
@@ -342,7 +343,10 @@ function nodesOf(walk: Walk, nodes: TmplAstNode[], outer: Scope, where: string):
     if (node instanceof parser.TmplAstText)
       return node.value.trim() === '' ? [] : [plain(walk, { kind: 'text', value: node.value })];
     if (node instanceof parser.TmplAstBoundText)
-      return textOf(walk, node.value, { ...use, readBy: 'text' });
+      return textOf(walk, node.value, { ...use, readBy: 'text' }, [
+        node !== nodes[0],
+        node !== nodes.at(-1),
+      ]);
     if (node instanceof parser.TmplAstElement) return elementOf(walk, node, locals);
     if (node instanceof parser.TmplAstContent) {
       const select = node.selector === '*' ? null : node.selector;

@@ -2,14 +2,14 @@
 // read by calling it (a signal, an input, a model), what a class emits (an output) as a stream a
 // library of streams takes and pipes through its operators, and an input's text read as a switch or
 // a number; and which signals an effect read, so it runs again once one changes (`after` of the
-// runtime). Part of the runtime's one script: `markRead`, `changed` and `checking` are the
+// runtime). Part of the runtime's one script: `lost`, `markRead`, `changed` and `checking` are the
 // runtime's.
 
 /** The framework's values, a part of the class runtime's script. */
 export const VALUES = `const SIGNAL = Symbol('signal');
 const SET = Symbol('given');
 const TO = Symbol('to');
-/** A required input or model no one gave: reading it marks the check under way. */
+/** A required input or model no one gave: reading it throws, as in the framework. */
 const UNSET = Symbol('unset');
 /** On a signal whose value a failed step may have set: reading it marks the check under way. */
 const LOST = Symbol('lost');
@@ -122,9 +122,8 @@ function settable(initial, transform, model) {
   let value = initial;
   const read = readable(() => {
     noteRead(read);
-    if (value !== UNSET) return value;
-    markRead();
-    return undefined;
+    if (value === UNSET) throw lost();
+    return value;
   });
   read[VERSION] = 0;
   read[SET] = (next) => {

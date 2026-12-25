@@ -196,6 +196,25 @@ const LISTS = packageOf(
         'ctx = computed(() => ({\n    $implicit: this.rows(),\n    size: this.size(),\n    extra: this._extra\n  }), ...ngDevMode ? [{ debugName: "ctx" }] : []);',
       ],
     ),
+    // Dots whose outlets draw what the user gives, or else a template of the dots' own.
+    declaration(
+      'class TinyDots',
+      'Component',
+      [
+        ...drawn(
+          'wd-dots',
+          [
+            '<ng-template #dot let-at><i class="wd-dots__dot">{{ at }}</i></ng-template>',
+            '<ng-template #line><b class="wd-dots__line"></b></ng-template>',
+            '@for (row of rows; track row) {<ng-template [ngTemplateOutlet]="mark || dot" [ngTemplateOutletContext]="{ $implicit: row }" />}',
+            '<ng-template [ngTemplateOutlet]="foot || line" />',
+          ].join(''),
+        ),
+        'inputs: { rows: "rows", mark: "mark", foot: "foot" }',
+        'host: { classAttribute: "wd-dots" }',
+      ],
+      ['rows = [];', 'mark = null;', 'foot = null;'],
+    ),
     // A pair whose context is a call of a method of two statements: not read.
     declaration(
       'class TinyPair',
@@ -219,6 +238,7 @@ const LISTS = packageOf(
   ],
   [
     'TinyBoard',
+    'TinyDots',
     'TinyList',
     'TinyMenu',
     'TinyNest',
@@ -335,6 +355,20 @@ test('a context that reads a field the class computes as an object reads its key
     /<ul class="wd-stack__pile" data-size="big"><li>Apple<\/li><li>Pear<\/li><\/ul>/,
     copy,
   );
+});
+
+test("an outlet of a value or else the template's own part draws that part while the value is empty, with its context when it has one", async () => {
+  // Failed while such an outlet was read as a member of the class: it stood open, drawing nothing.
+  assert.deepEqual(componentIn(IR, 'TinyDots').open, []);
+  const copy = await copyOf('TinyDots', '<TinyDots rows={["Apple", "Pear"]} />');
+  assert.match(
+    copy,
+    /<i class="wd-dots__dot">Apple<\/i><i class="wd-dots__dot">Pear<\/i><b class="wd-dots__line"><\/b>/,
+    copy,
+  );
+  const given = await copyOf('TinyDots', '<TinyDots mark="Mark" foot="Foot" rows={["Apple"]} />');
+  assert.match(given, /MarkFoot/, given);
+  assert.doesNotMatch(given, /wd-dots__/, given);
 });
 
 test('a context that calls a method of more than one statement stays open', () => {

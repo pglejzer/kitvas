@@ -14,12 +14,13 @@
 // that element before the class, which is given them when it asks (`hostedOn`), and the mark of
 // the element finds them made. Until it is used, a directive adds nothing. A pipe of the package the
 // view uses is made once for each place of the view, inside the copy (`piped`). Part of the runtime's one script: `started`,
-// `giveInputs`, `connect`, `run`, `rechecked`, `kept`, `viewed`, `later`, `changed`, `drawing` and `handTo` are the
+// `giveInputs`, `connect`, `run`, `rechecked`, `kept`, `viewed`, `later`, `changed`, `drawing`, `valueOf` and `handTo` are the
 // runtime's; a copy's own element keeps its classes the same way (`keepClasses`, `noted`).
 
 /**
  * The key, among what the view gives a directive, of the function that answers the classes the
- * directive's host binds, given the directive made on the element: no input can be named so.
+ * directive's host binds, given the directive made on the element and what reads a member of it by
+ * its value (`valueOf`): no input can be named so.
  */
 export const HOST_CLASSES = '[class]';
 
@@ -186,7 +187,7 @@ const hosted = new WeakMap();
 /** The classes the host of the directive made binds, as that directive answers them. */
 function hostClasses(classesOf, made) {
   try {
-    return String(classesOf(made) ?? '').split(' ').filter((name) => name !== '');
+    return String(classesOf(made, (name) => valueOf(made, name)) ?? '').split(' ').filter((name) => name !== '');
   } catch {
     // A class the directive's code cannot answer yet adds nothing.
     return [];

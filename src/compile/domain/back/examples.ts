@@ -331,7 +331,13 @@ function standingOf(
     // Held whole by the run, its original is the parts it stood in with what each held: the copy
     // stands in them too, as the run stood it, behind the text the run stood it behind (`held`).
     const lead = theirs?.held ? fillerOf(component, all) : '';
-    const stood = theirs?.whole ? stoodIn(component, element, shownAs, all, catalog, lead) : null;
+    // It is given what it starts with, as in the run, unless it is given that already (`fed`, or
+    // what the example sets): the parts around it may read it.
+    const starts = Object.entries(byParent === null ? (component.stand.starts ?? {}) : {}).filter(
+      ([input]) => !Object.hasOwn(filled.values, input),
+    );
+    const started = withProps(element, propsOf(component, Object.fromEntries(starts)));
+    const stood = theirs?.whole ? stoodIn(component, started, shownAs, all, catalog, lead) : null;
     return {
       title,
       code: `${stood?.code ?? placed(shownAs, element)}${beside.map((one) => `<${one} />`).join('')}`,
@@ -375,8 +381,9 @@ const drawnIn = (
 /**
  * The examples of a component (`standingOf`). One that stands alone (in no part, held by none,
  * drawn by no other's code) and that another component's own template draws may draw nothing
- * alone: only what that template gives it shows it. So its first example's mount also holds the
- * first example of the first such component (`drawnIn`), with no root marked, as the stand the run
+ * alone, or throw there: only what that template gives it shows it. So its first example's mount
+ * also holds the first example of the first such component (`drawnIn`), with no root marked and with
+ * the service that draws it, if one does, as the stand the run
  * mounts in place of one that draws nothing alone (`held`). Held whole there by the run, its
  * original is that component with it, and its copy is that component's example: its copy draws
  * the part as its template does. One that only a view's code draws (`stand.within`), which the run
@@ -415,6 +422,7 @@ export function examplesOf(
       ...seen.mount.imports.filter((one) => one.name !== component.name),
     ],
     ...(seen.mount.provides === undefined ? {} : { provides: seen.mount.provides }),
+    ...(seen.mount.service === undefined ? {} : { service: seen.mount.service }),
   };
   const stood = drawn(0)?.whole ? { code: seen.code, imports: seen.imports } : {};
   const example: Example = { ...first, ...stood, mount: { ...first.mount, held } };

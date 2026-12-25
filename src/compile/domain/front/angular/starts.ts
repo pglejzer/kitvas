@@ -1,4 +1,5 @@
-// What a class throws without when it starts, the inputs its declaration requires, the inputs it
+// What a class throws without when it starts, the directive that gives it, the inputs its
+// declaration requires, the inputs it
 // reads through as objects, and the value its stand gives each: the members the class's start asks
 // for, read from the class's own code and from the method of a part it hands
 // itself to, and for an input the simplest value of the type the declaration files say the class
@@ -179,17 +180,27 @@ function handedTo(
   );
 }
 
+/** A content query's first match the framework throws without once it is read. */
+const REQUIRED_MATCH = /([\w$]+) = contentChild\.required\(/g;
+
 /**
- * The members the class throws without when it starts, in reading order. In each start hook and
- * each method a hook calls on the class: each member the test of an `if` reads in one that holds a
- * `throw`, each member a call of one of its module's functions that throw is given, each member
- * the method of a part of the package (`all`) it hands itself to throws without (`handedTo`), and
- * each input whose field it reads a member of before anything gives one (readThrough). A getter or
- * a method read there stands for the members it reads too.
+ * The members the class throws without when it starts, in reading order: each content query's first
+ * match it requires (`REQUIRED_MATCH`), then, in each start hook and each method a hook calls on the
+ * class: each member the test of an `if` reads in one that holds a `throw`, each member a call of
+ * one of its module's functions that throw is given, but an input that starts with a value of its
+ * own, each member the method of a part of the package (`all`) it hands itself to throws without
+ * (`handedTo`), and each input whose field it reads a member of before anything gives one
+ * (readThrough). A getter or a method read there stands for the members it reads too.
  */
 export function thrownWithout(declared: Declared, all: readonly Declared[]): string[] {
   const throwing = declared.throwers.map((name) => new RegExp(`(?<![\\w$.])${pattern(name)}\\(`));
-  const asked = new Set<string>();
+  const valued = new Set(
+    declared.inputs.flatMap(({ name, initial }) =>
+      initial === null || initial === 'null' ? [] : [name],
+    ),
+  );
+  const code = declared.bodies.join('\n');
+  const asked = new Set(Array.from(code.matchAll(REQUIRED_MATCH), ([, name = '']) => name));
   for (const hook of STARTS) {
     const start = methodOf(declared.bodies, hook);
     const called = [...start.matchAll(/\bthis\.([\w$]+)\(/g)].map(([, name = '']) =>
@@ -200,14 +211,39 @@ export function thrownWithout(declared: Declared, all: readonly Declared[]): str
         ? [...method.matchAll(/\bif \((.*)\)/g)].map(([, test = '']) => test)
         : [];
       const given = method.split('\n').filter((line) => throwing.some((call) => call.test(line)));
-      for (const text of [...tests, ...given])
-        for (const name of readIn(declared, text)) asked.add(name);
+      for (const name of tests.flatMap((text) => readIn(declared, text))) asked.add(name);
+      for (const name of given.flatMap((text) => readIn(declared, text)))
+        if (!valued.has(name)) asked.add(name);
       for (const [, field = '', name = ''] of method.matchAll(HANDED))
         for (const member of handedTo(declared, all, field, name)) asked.add(member);
       for (const name of readThrough(declared, method)) asked.add(name);
     }
   }
   return [...asked];
+}
+
+/**
+ * The directive of the package that gives the first match of a content query the class of
+ * `declared` throws without when it starts (`thrown`): the first, not itself, that gives what that
+ * query asks for. A directive stands on a plain element and needs nothing of its own. Null when
+ * there is none.
+ */
+export function requiresOf(
+  declared: Declared,
+  all: readonly Declared[],
+  thrown: readonly string[],
+): string | null {
+  for (const member of thrown) {
+    const query = declared.queries.find(({ name, first }) => first && name === member);
+    const asked = query?.predicate ?? null;
+    if (asked === null) continue;
+    const found = all.find(
+      (one) =>
+        one.kind === 'directive' && one.className !== declared.className && gives(one, asked),
+    );
+    if (found !== undefined) return found.className;
+  }
+  return null;
 }
 
 /** A read through members of a value, one after another: `.a`, `?.a`, `["a"]`, `?.["a"]`. */

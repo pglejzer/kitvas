@@ -3,7 +3,8 @@
 // of its own view, which a view query asks for by the reference name of the `<ng-template>` that
 // holds that view, and the copy draws each part's content where its own elements draw that
 // template, in order. Two shapes: a parent that maps the parts it finds to their templates in its
-// code and draws that list, and one that draws the member of each part it finds in its view. Needs
+// code and draws that list, and one that draws the member of each part it finds in its view; and a
+// part the parent's slot puts on the page too, which then holds nothing there. Needs
 // Chrome, Edge or Chromium; skips when none starts. The packages, the classes and their names are
 // invented.
 
@@ -116,7 +117,42 @@ test("a parent that maps the parts it finds to their templates in its code draws
   assert.doesNotMatch(panes, /<wd-pane[\s>]/, panes);
 });
 
-// Failed for the same two reasons: the thumbs drew an empty item for no slide.
+// Failed while such a part kept its content too: the words showed in the head and in the body.
+test("a part that stands on the page in a parent's slot holds nothing there while the parent draws its template elsewhere", async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const box = await drawnOf(
+    page,
+    [
+      declaration('class TinyHead', 'Component', onlyContent('wd-head', 'words', 'wordsTemplate'), [
+        'wordsTemplate = viewChild("words");',
+      ]),
+      declaration(
+        'class TinyBox',
+        'Component',
+        [
+          ...drawn(
+            'wd-box',
+            '<div class="wd-box__head"><ng-container *ngTemplateOutlet="head()"></ng-container></div><div class="wd-box__body"><ng-content></ng-content></div>',
+          ),
+          every('heads', 'TinyHead'),
+        ],
+        [
+          'heads = contentChildren(TinyHead);',
+          'head = computed(() => this.heads()[0]?.wordsTemplate());',
+        ],
+      ),
+    ],
+    ['TinyHead', 'TinyBox'],
+    'TinyBox',
+    '<TinyBox><TinyHead>Words</TinyHead></TinyBox>',
+    ['TinyHead'],
+  );
+  assert.match(box, /<div class="wd-box__head">Words<\/div>/, box);
+  assert.match(box, /<div class="wd-box__body"><wd-head[^>]*><\/wd-head><\/div>/, box);
+});
+
+// Failed for the same two reasons as the first: the thumbs drew an empty item for no slide.
 test("a parent that draws the template member of each part it finds in its view draws each part's content in its own elements, in order", async (t) => {
   const page = await opened(t);
   if (page === undefined) return;

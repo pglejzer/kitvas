@@ -3,8 +3,8 @@
 // cannot, and a value of carried code shielded so a function of it that throws gives undefined; what
 // a name the template gives reads is the element or the instance itself; and what a listener of the
 // view writes, set on the instance.
-// Part of the runtime's one script: `checked`, `lost`, `changed`, `guarded`, `referenced` and
-// `SIGNAL` are the runtime's.
+// Part of the runtime's one script: `checked`, `lost`, `changed`, `guarded`, `kept`,
+// `referenced` and `SIGNAL` are the runtime's.
 
 /** The answers' part of the class runtime's script. */
 export const ANSWERS = `/** A class is made, never called: it is handed on as it is. */
@@ -55,9 +55,10 @@ function valueOf(instance, name) {
 /**
  * A member the instance holds nothing in, which the run saw holding a value, was set by code outside
  * the class (the one that opens it, a parent, a service), which the copy does not run: the value the
- * run measured stands for it.
+ * run measured stands for it. Never for an input the copy was given: nothing there is what the class
+ * was given, or cleared.
  */
-const orMeasured = (own, measured) => (own === undefined ? measured : own);
+const orMeasured = (own, measured, given) => (own === undefined && !given ? measured : own);
 
 /**
  * Each member of fallback as the instance answers it, or as fallback holds it (what the package's
@@ -66,6 +67,7 @@ const orMeasured = (own, measured) => (own === undefined ? measured : own);
  */
 export function carry(instance, fallback) {
   if (instance === null) return fallback;
+  const { last } = kept.get(instance);
   const answers = {};
   for (const [name, measured] of Object.entries(fallback)) {
     answers[name] =
@@ -85,7 +87,7 @@ export function carry(instance, fallback) {
         : // What a name the template gives reads is the element or the instance itself, as in a
           // loop (named): the same at each drawing, so what is bound to it is not told again.
           (referenced(instance, name, 0) ??
-          orMeasured(shielded(checked(() => valueOf(instance, name), () => measured)), measured));
+          orMeasured(shielded(checked(() => valueOf(instance, name), () => measured)), measured, name in last));
   }
   return answers;
 }

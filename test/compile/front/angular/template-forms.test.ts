@@ -4,7 +4,7 @@
 // kept as a part nothing draws by name; and a
 // template no directive of which draws it in place (a base package's directive hands it to a
 // portal) draws nothing where it stands, its bindings and listeners left to that directive. A
-// template a directive makes its view of in place is not read so. And the classes an element takes
+// template a directive makes its view of in place is drawn there by that directive. And the classes an element takes
 // as it enters and as it leaves, bound, written plain or given by a handler, on an element and on the
 // host, are its motion, never left open; the older animation form still is. The packages are
 // invented (`fixtures/template-forms.ts`, and inline ones).
@@ -73,9 +73,10 @@ test('a template a directive hands to a portal draws nothing where it stands, an
   assert.equal(stateOf(pick), 'done');
 });
 
-test('a template a directive makes its view of in place is not read as drawn somewhere else', () => {
+test('a template a directive of a base makes its view of in place is drawn there by that directive', () => {
   const [only] = componentIn(FORMS_IR, 'TinyShown').template;
-  assert.equal(only?.kind, 'unknown');
+  // Failed while such a template was not read: the node was unknown.
+  assert.equal(only?.kind === 'views' ? only.directive : only?.kind, 'TinyShowWhen');
 });
 
 test('a template bound to an input no source declares is not read as drawn somewhere else', () => {

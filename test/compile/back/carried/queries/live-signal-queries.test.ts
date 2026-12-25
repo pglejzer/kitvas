@@ -1,7 +1,8 @@
 // A query a class declares as a signal (the framework's query functions) is read by calling it: the
 // class runtime gives such a query what it finds as a signal of it, a view query and a content query
-// alike, the first one and a list, in a real page. Needs Chrome, Edge or Chromium; skips when none
-// starts. The packages, the classes and their names are invented.
+// alike, the first one and a list, in a real page; a first one of a copy given nothing finds
+// nothing. Needs Chrome, Edge or Chromium; skips when none starts. The packages, the classes and
+// their names are invented.
 
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -186,6 +187,56 @@ test('a list content query declared as a signal is read by calling it: the class
     '<TinyCase />',
   );
   assert.match(shelf, /<wd-shelf[^>]* data-faces="one,two"/, shelf);
+});
+
+/** A post that looks bare while the content it is given holds no face. */
+const POST = declaration(
+  'class TinyPost',
+  'Component',
+  [
+    ...drawn(
+      'wd-post',
+      '<div class="wd-post-in" [class]="_looks()"><ng-content select="wd-face"></ng-content></div>',
+    ),
+    'queries: [{ propertyName: "_face", first: true, predicate: TinyFace, descendants: true, isSignal: true }]',
+  ],
+  [
+    '_face = contentChild(TinyFace);',
+    '_looks() {',
+    '  const bare = this._face() === undefined;',
+    "  return { 'wd-post-bare': bare, 'wd-post-held': !bare };",
+    '}',
+  ],
+);
+
+test('a first content query declared as a signal finds nothing in a copy given nothing, and the part in one given it', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const lines = ["import { contentChild } from '@tiny/core';", FACE, POST];
+  const exported = ['TinyFace', 'TinyPost'];
+  const bare = await drawnOf(page, lines, exported, 'TinyPost', '<TinyPost />');
+  // Failed while the query stayed unfound in a copy given nothing: what the class answers from it
+  // was lost for good. And failed while a class bound to an object of names gave none.
+  assert.match(bare, /<div class="wd-post-in wd-post-bare"/, bare);
+  const held = await drawnOf(
+    page,
+    [
+      ...lines,
+      declaration(
+        'class TinyFence',
+        'Component',
+        drawn(
+          'wd-fence',
+          '<div class="wd-fence-row" [attr.data-at]="_at()"><wd-post><wd-face label="one"></wd-face></wd-post></div>',
+        ),
+        AT,
+      ),
+    ],
+    [...exported, 'TinyFence'],
+    'TinyFence',
+    '<TinyFence />',
+  );
+  assert.match(held, /<div class="wd-post-in wd-post-held"/, held);
 });
 
 // Failed while a signal list query was a reader no effect noted, filled in place: the effect ran

@@ -11,6 +11,7 @@ import type { Measured } from './measured.ts';
 import {
   attributeValue,
   eventName,
+  ignored,
   inputKey,
   propNames,
   reactAttribute,
@@ -102,22 +103,28 @@ const boundClasses = (emit: Emit, bound: IrBinding[]): string[] =>
 
 /**
  * The classes the host of the directive `name` binds, as a function of the instance made on the
- * element (`HOST_CLASSES`), its members read on that instance; none when its host binds no class.
+ * element (`HOST_CLASSES`) and of what reads a member of it (`value`): a member the host calls is
+ * called on the instance, and its inputs and each other member are read by what they hold, a
+ * signal's value. None when its host binds no class.
  */
 function hostClasses(emit: Emit, name: string): string[] {
   const own = emit.catalog.component(name);
   const looks = own === undefined ? [] : own.host.bound.filter((one) => one.target === 'class');
   if (own === undefined || looks.length === 0) return [];
+  const open = selfMembers(own);
+  const byValue = (names: string[]) =>
+    new Map(names.map((one) => [one, `value(${quote(one)})`] as const));
   const at: Emit = {
     ...emit,
     component: own,
-    props: new Map(),
+    props: byValue(own.props.map((prop) => prop.name)),
     events: new Map(),
-    open: selfMembers(own),
-    looped: new Map(),
+    open,
+    looped: byValue([...open].flatMap(([one, { called }]) => (called ? [] : [one]))),
   };
-  const self = 'self: Record<string, (...args: unknown[]) => unknown>';
-  return [`${quote(HOST_CLASSES)}: (${self}) => cx(${boundClasses(at, looks).join(', ')})`];
+  const given =
+    'self: Record<string, (...args: unknown[]) => unknown>, value: (name: string) => unknown';
+  return [`${quote(HOST_CLASSES)}: (${given}) => cx(${boundClasses(at, looks).join(', ')})`];
 }
 
 /**
@@ -169,6 +176,8 @@ export function fields(
   };
 
   const attributes: string[] = [];
+  const attribute = (name: string, value: string): string[] =>
+    ignored(name) ? [] : [`${key(reactAttribute(name))}: ${value}`];
   for (const [name, value] of Object.entries(item.attributes)) {
     // React takes the chosen option on its select (`chosenOption`), never on the option.
     if (name === 'class' || (item.tag === 'option' && name === 'selected')) continue;
@@ -176,16 +185,16 @@ export function fields(
     const prop = nestedProp(name);
     if (input !== undefined && prop !== undefined)
       out.push(`${key(prop)}: ${JSON.stringify(attributeValue(input, value))}`);
-    else attributes.push(`${key(reactAttribute(name))}: ${quote(value)}`);
+    else attributes.push(...attribute(name, quote(value)));
   }
   for (const binding of item.bound)
     if (binding.target === 'attribute')
-      attributes.push(`${key(reactAttribute(binding.name))}: ${js(emit, binding.value)}`);
+      attributes.push(...attribute(binding.name, js(emit, binding.value)));
   for (const { fact, test } of measured)
     for (const [name, value] of Object.entries<string>(fact.attributes)) {
       const one = quote(value);
       const given = test === '' ? one : `${test} ? ${one} : undefined`;
-      attributes.push(`${MEASURED_NOTE} ${key(reactAttribute(name))}: ${given}`);
+      attributes.push(...attribute(name, given).map((made) => `${MEASURED_NOTE} ${made}`));
     }
   if (attributes.length > 0) out.push(`...attrs({ ${attributes.join(', ')} })`);
 

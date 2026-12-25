@@ -81,6 +81,17 @@ export declare function directed(
 /** The outlet of a copy's view: what its directive's code draws there, or what the copy is given. */
 export declare function outlet(instance: object | null, children: ReactNode): ReactNode;
 
+/**
+ * What the directive of the package a template stands on draws in its place, given its inputs:
+ * children draws the template itself with the context of its view.
+ */
+export declare function drawnBy(
+  carried: Carried,
+  name: string,
+  inputs: Record<string, unknown>,
+  children: (context: unknown) => ReactNode,
+): ReactNode;
+
 /** Each member of fallback as the instance answers it, or as fallback holds it when it cannot. */
 export declare function carry<T extends object>(instance: object | null, fallback: T): T;
 

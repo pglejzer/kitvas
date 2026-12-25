@@ -14,8 +14,8 @@
 // `view-fields.ts`, what the calls read by `view-script.ts`, the calls of each node by
 // `view/nodes.ts`.
 
-import { CONTEXT, type IrComponent, type IrNode } from '../ir.ts';
-import { childLists, drawnFragments, placesOf } from '../ir-walk.ts';
+import type { IrComponent, IrNode } from '../ir.ts';
+import { childLists, placesOf } from '../ir-walk.ts';
 import {
   carriedImports,
   carriedMembers,
@@ -35,7 +35,7 @@ import {
   propNames,
   slotProp,
 } from './names.ts';
-import { group, nodes } from './view/nodes.ts';
+import { defined, group, nodes } from './view/nodes.ts';
 import { fields, selfOf } from './view-fields.ts';
 import { type Bound, type Emit, keptOf, opens, PARENT, quote } from './view-script.ts';
 import type { Within } from './within.ts';
@@ -51,14 +51,6 @@ function slotInBranch(nodes: IrNode[], branched = false): boolean {
     const inBranch = branched || node.kind === 'if' || node.kind === 'switch';
     return childLists(node).some((list) => slotInBranch(list, inBranch));
   });
-}
-
-/** Every named fragment of a template, wherever it stands. */
-function fragments(list: IrNode[]): Extract<IrNode, { kind: 'fragment' }>[] {
-  return list.flatMap((node) => [
-    ...(node.kind === 'fragment' && node.name !== '' ? [node] : []),
-    ...childLists(node).flatMap(fragments),
-  ]);
 }
 
 const TYPES = {
@@ -157,16 +149,7 @@ export function viewOf(
     classes: [...component.host.classes.map(quote), 'className'],
     ref: '("ref" in rest ? rest.ref : undefined)',
   });
-  // A fragment nothing draws by name (one drawn in place with a context) gets no function. One that
-  // draws itself takes the context each of its outlets calls it with.
-  const byName = drawnFragments(component.template);
-  const defined = fragments(component.template)
-    .filter((fragment) => byName.has(fragment.name))
-    .map((fragment) => {
-      const drawn = group(nodes(emit, fragment.children, '    ', []));
-      const takes = drawn.includes(CONTEXT) ? `${CONTEXT}?: unknown` : '';
-      return `  const $${fragment.name} = (${takes}): ReactNode => ${drawn};`;
-    });
+  const functions = defined(emit, component.template).map((one) => `  ${one}`);
   // A selector with no tag of its own stands as a block, or as the tag it is given: a table part too.
   const standsAs = tags.length === 0 ? ['div', ...TABLE_PARTS] : tags;
   // Opened, it draws its parts in place of its element, which the package's sheet may hide, the
@@ -256,7 +239,7 @@ export function viewOf(
         })
       : []),
     ...(kept === null ? [] : [kept]),
-    ...defined,
+    ...functions,
     ...cells,
     ...whenOpen,
     // The parts drawn inside a copy that carries its class find its instance as their parent.

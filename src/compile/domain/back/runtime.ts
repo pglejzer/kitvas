@@ -75,9 +75,13 @@ const MOTION_LIMIT = 4000;
 /** The elements whose entering has started: a ref called again on each drawing starts it once. */
 const entered = new WeakSet<Element>();
 
-/** The class names a motion's bound value gives: a text of names, or a list. */
-const motionClasses = (value: unknown): string[] =>
-  typeof value === 'string' ? value.split(/\\s+/).filter(Boolean) : Array.isArray(value) ? value.filter((one): one is string => typeof one === 'string') : [];
+/** The class names a bound value gives: a text of names, a list, or an object of names, each there while its value holds. */
+const classNames = (value: unknown): string[] => {
+  if (typeof value === 'string') return value.split(/\\s+/).filter(Boolean);
+  if (Array.isArray(value)) return value.flatMap(classNames);
+  if (typeof value !== 'object' || value === null) return [];
+  return Object.entries(value).flatMap(([names, there]) => (there ? classNames(names) : []));
+};
 
 /**
  * Runs \`done\` once the element's motion is over: at the end of an animation or a transition of its
@@ -113,7 +117,7 @@ function leave(node: Element, { leave: classes, onLeave }: { leave?: unknown; on
     onLeave({ target: node, animationComplete: gone });
     return;
   }
-  const names = motionClasses(classes);
+  const names = classNames(classes);
   node.classList.add(...names);
   if (names.length === 0) gone();
   else afterMotion(node, gone);
@@ -137,7 +141,7 @@ export function moving(
       if (entered.has(node)) return;
       entered.add(node);
       motion.onEnter?.({ target: node, animationComplete: () => undefined });
-      const names = motionClasses(motion.enter);
+      const names = classNames(motion.enter);
       node.classList.add(...names);
       if (names.length > 0) afterMotion(node, () => node.classList.remove(...names));
       return;
@@ -165,9 +169,12 @@ export function frag(key: number | null, ...children: ReactNode[]): ReactElement
   return createElement(Fragment, key === null ? null : { key }, ...children);
 }
 
-/** The class names that hold. */
+/**
+ * The class names that hold. What a whole class is bound to is a text, a list of names, or an
+ * object of names, each there while its value holds.
+ */
 export function cx(...parts: unknown[]): string {
-  return parts.filter((one): one is string => typeof one === 'string' && one !== '').join(' ');
+  return classNames(parts).join(' ');
 }
 
 /** A class bound to a value: there while the value holds. */

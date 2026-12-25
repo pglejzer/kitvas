@@ -3,6 +3,7 @@
 
 import type { PackageSource } from '../../../source.ts';
 import { isRecord } from '../literal.ts';
+import { unwrapped } from './decorated.ts';
 
 export type Module = { file: string; text: string };
 
@@ -12,7 +13,7 @@ export function modulesOf(source: PackageSource): Module[] {
     .list('fesm2022')
     .filter((name) => name.endsWith('.mjs') && !/testing|harness/.test(name))
     .map((name) => `fesm2022/${name}`)
-    .map((file) => ({ file, text: spaced(source.read(file) ?? '') }));
+    .map((file) => ({ file, text: unwrapped(spaced(source.read(file) ?? '')) }));
 }
 
 /** A module's text, each leading tab as two spaces: the indent the class reader reads. */

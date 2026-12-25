@@ -108,6 +108,18 @@ const SVG = new Map(
     .map((name) => [name.toLowerCase(), camel(name, /[-:](\w)/g)]),
 );
 
+/** The names of `SVG` that have a dash or a colon, written without it, in lower case. */
+const UNDASHED = new Set(
+  [...SVG.values()].map((name) => name.toLowerCase()).filter((name) => !SVG.has(name)),
+);
+
+/**
+ * True for an attribute a template writes in React's spelling (`strokeWidth`) where SVG has a dash
+ * (`stroke-width`): the source sets it as written, so the page ignores it, and React takes no
+ * spelling of it but the one that would work.
+ */
+export const ignored = (name: string): boolean => UNDASHED.has(name.toLowerCase());
+
 /** Each HTML attribute React spells otherwise than lower case, by its lower-case name. */
 const HTML: Record<string, string> = {
   'accept-charset': 'acceptCharset',
@@ -320,6 +332,10 @@ export function expressions(component: IrComponent): Expression[] {
         walk(node.empty, loops);
       } else if (node.kind === 'slot') walk(node.fallback, loops);
       else if (node.kind === 'fragment') walk(node.children, loops);
+      else if (node.kind === 'views') {
+        for (const expr of Object.values(node.inputs)) read(expr);
+        walk(node.children, loops);
+      }
     }
   };
   bound(component.host, []);

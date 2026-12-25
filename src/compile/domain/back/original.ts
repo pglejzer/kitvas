@@ -310,9 +310,10 @@ function nodes(env: Env, list: IrNode[], mark: string | null): string {
       if (node.kind === 'text') return escapeText(node.value);
       if (node.kind === 'value') return escapeText(shown(valueAtRest(env, node.expr)));
       // A template its user gives is none at rest. Any other node a member holds is built by the
-      // class: no value of the values file draws it.
-      if (node.kind === 'outlet') {
-        if (node.expr.kind === 'read' && node.expr.from === 'slot') return '';
+      // class, a directive's views by the directive's: no value of the values file draws them.
+      if (node.kind === 'outlet' || node.kind === 'views') {
+        if (node.kind === 'outlet' && node.expr.kind === 'read' && node.expr.from === 'slot')
+          return '';
         throw new NeverCompared('content the class builds');
       }
       if (node.kind === 'slot') {

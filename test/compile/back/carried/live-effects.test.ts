@@ -1,7 +1,7 @@
 // A carried class's effect, in a real page: it runs again whenever a signal it read in its last run
 // has changed, as the framework's effects do: an input its parent sets later, a signal read through
-// a computed member that a method writes later; and one that writes what it reads stops. A class's
-// effect first runs before the parts its view draws start, so what they write on it as they start
+// a computed member that a method writes later; one that writes what it reads stops, and one that
+// reads a required input no one gave stops there. A class's effect first runs before the parts its view draws start, so what they write on it as they start
 // stays. A
 // directive's effect does the same: a host directive's, on a signal its host's class sets in a hook,
 // and a view element's, on an input the view binds to a signal set later; a binding directive whose
@@ -114,6 +114,44 @@ test('a part whose effect on an input sets its open state opens once its parent 
     'TinyTip',
   );
   assert.match(tip, /<div class="wd-tip-body">/, tip);
+});
+
+test('an effect that reads a required input no one gave stops there, as in the framework: it writes nothing', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const crate = await drawnOf(
+    page,
+    [
+      "import { ElementRef, effect, inject, input } from '@tiny/core';",
+      declaration(
+        'class TinyCrate',
+        'Component',
+        [
+          ...drawn('wd-crate', '<i class="wd-crate-in" [attr.data-at]="_at()"></i>'),
+          'inputs: { load: { classPropertyName: "load", publicName: "load", isSignal: true, isRequired: true, transformFunction: null } }',
+        ],
+        [
+          '_host = inject(ElementRef).nativeElement;',
+          'load = input.required();',
+          'constructor() {',
+          '  effect(() => {',
+          "    this._host.setAttribute('data-started', 'yes');",
+          "    this._host.setAttribute('data-load', String(this.load()));",
+          '  });',
+          '}',
+          '_at() {',
+          '  const at = 1;',
+          '  return at;',
+          '}',
+        ],
+      ),
+    ],
+    ['TinyCrate'],
+    'TinyCrate',
+  );
+  assert.match(crate, /<wd-crate[^>]* data-started="yes"/, crate);
+  // Failed while such an input read as undefined there: the effect went on with it.
+  assert.doesNotMatch(crate, /data-load=/, crate);
 });
 
 test('an effect that reads a signal through a computed member runs again once a method writes that signal, and what it writes shows', async (t) => {

@@ -56,10 +56,14 @@ type Read = Pick<IrComponent, 'slots' | 'template' | 'open' | 'counts' | 'why' |
 /** A version's major number; NaN when it names none. */
 const major = (version: string): number => Number.parseInt(version, 10);
 
-/** An alternative an element answers by its attribute names alone (no class asked). */
-const byAttributes = (one: Alternative, tag: string, has: ReadonlySet<string>): boolean =>
+/**
+ * An alternative an element answers by its attribute names (no class asked), or by its tag alone
+ * when that is a custom element's: what a plain tag's alternative asks with it may be left out of
+ * it (`:not(…)`).
+ */
+const byNames = (one: Alternative, tag: string, has: ReadonlySet<string>): boolean =>
   one.classes.length === 0 &&
-  one.attributes.length > 0 &&
+  (one.attributes.length > 0 || one.tag?.includes('-') === true) &&
   (one.tag === null || one.tag === tag.toLowerCase()) &&
   one.attributes.every((name) => has.has(name));
 
@@ -74,7 +78,7 @@ function matchersOf(drawn: Declared[], directives: Declared[]): Matchers {
   const matching = (tag: string, attributes: string[]): Declared[] => {
     const has = new Set(attributes.map((name) => name.toLowerCase()));
     return asked.flatMap(({ declared, list }) =>
-      list.some((one) => byAttributes(one, tag, has)) ? [declared] : [],
+      list.some((one) => byNames(one, tag, has)) ? [declared] : [],
     );
   };
   return {
@@ -127,7 +131,7 @@ function matchersOf(drawn: Declared[], directives: Declared[]): Matchers {
           ...declared.hostDirectives.map((name) => [name, {}] as const),
         ]),
       ),
-    outlet: (tag, name) => matching(tag, [name]).some((declared) => declared.viewContainer),
+    outlet: (tag, ...names) => matching(tag, names).some((declared) => declared.viewContainer),
     hostOf: (tag, attributes) => {
       const found = matching(tag, attributes);
       const bound = new Set(found.flatMap((declared) => Object.keys(declared.host.properties)));
@@ -225,6 +229,19 @@ function readOf(context: Context, declared: Declared, tags: string[]): Read {
   };
 }
 
+/**
+ * A component's styles with its own element (`:host`, `:host(.a)`) named by its tag: a copy draws
+ * that element with no shadow tree, where `:host` matches nothing. Only the tag of a custom element
+ * is the component's alone; with any other the styles stay as written.
+ */
+function hostNamed(styles: string[], tags: string[]): string[] {
+  const [tag] = tags;
+  if (tags.length !== 1 || !tag?.includes('-')) return styles;
+  return styles.map((css) =>
+    css.replace(/:host(\(|(?![\w-]))/g, (_all, open: string) => (open ? `${tag}:is(` : tag)),
+  );
+}
+
 function componentOf(context: Context, declared: Declared): IrComponent {
   const list = alternatives(declared.selector);
   // The framework's template is never an element of the page: a directive on it has no tag.
@@ -269,7 +286,7 @@ function componentOf(context: Context, declared: Declared): IrComponent {
     }),
     slots: read.slots,
     template: read.template,
-    styles: declared.styles,
+    styles: hostNamed(declared.styles, host),
     scoping: declared.scoping,
     open: read.open,
     definitions: definitionsOf(declared, read.open),

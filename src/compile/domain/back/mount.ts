@@ -70,11 +70,12 @@ export type CompiledMount = {
   /**
    * Only for one that may be held (`stand.holder`): the example standing in that part, with the
    * classes it uses and the services an application gives them; and for the first example of one
-   * another component's template draws: that component's example, no root marked (`examplesOf`);
+   * another component's template draws: that component's example, no root marked (`examplesOf`),
+   * with the service that draws it when one does;
    * and for one that stands in a part that takes text: the example behind that part's name as text
-   * (`fillerOf`). The run stands it so when it draws no area where it stands.
+   * (`fillerOf`). The run stands it so when it draws no area where it stands, or throws there.
    */
-  held?: Pick<CompiledMount, 'markup' | 'imports' | 'provides'>;
+  held?: Pick<CompiledMount, 'markup' | 'imports' | 'provides' | 'service'>;
 };
 
 /** How many parts deep an example stands at most. */
@@ -338,7 +339,8 @@ function providedTo(each: NonNullable<CompiledMount['provides']>): Pick<Compiled
  * element around that template's outlet holds (`onNamed`).
  * A part a trigger opens stands opened, marked as `triggerIn` marks it, its trigger before it all,
  * as the package draws what stands in it only then; the part the example stands in first is given
- * true in the input that shows the example (`stand.shownWhen`). The components the inputs take,
+ * true in the input that shows the example (`stand.shownWhen`), or marked with the method the run
+ * opens it by (`stand.openedBy`), when no trigger opens it. The components the inputs take,
  * those of the example's own (`beside`) first, stand after it all, then the triggers. Around an
  * example whose own element, of `tag`, HTML keeps only in a table, each part stands in the table
  * part it has (`tagAround`). With the tag of the outermost element.
@@ -353,7 +355,7 @@ function wrapped(
   const uses: IrComponent[] = [];
   const opening: IrComponent[] = [];
   const after = new Map(beside.map((one): [string, IrComponent] => [one.name, one]));
-  const { shownWhen } = component.stand;
+  const { shownWhen, openedBy } = component.stand;
   let triggers = '';
   let shown = markup;
   let below = component;
@@ -392,7 +394,9 @@ function wrapped(
       inner === component.name && shownWhen !== undefined ? [[shownWhen, 'true']] : [];
     const bound = bindingsOf(part, [...Object.entries(fed), ...shows]);
     const opened = triggerIn(part, all);
-    const more = `${namesOf(part)}${bound}${refers.more}${opened?.marks ?? ''}`;
+    const called =
+      inner === component.name && openedBy !== undefined ? ` ${OPEN_MARK}="${openedBy}"` : '';
+    const more = `${namesOf(part)}${bound}${refers.more}${opened?.marks ?? called}`;
     shown = elementOf(part, holds, more, outer);
     if (opened !== null) {
       triggers = `${opened.markup}${triggers}`;

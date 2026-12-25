@@ -182,6 +182,43 @@ test("what the class's code cannot work out (a token nothing gives) is drawn as 
   assert.match(unmeasured, /<span class="wd-badge-text"><\/span>/);
 });
 
+// Failed while the class was given only the copy's props: its changes hook never ran, and the cell
+// had none of the classes that hook decides.
+test("a class whose selector asks for the attribute of an input is given the empty text that attribute gives, as the package's render held it, until the copy is given an input the selector asks for", async () => {
+  const lines = [
+    "import * as i0 from '@tiny/core';",
+    declaration(
+      'class TinyCell',
+      'Component',
+      [
+        ...drawn('td[wdEnd],td[wdStart]', '<ng-content></ng-content>'),
+        'inputs: { wdEnd: "wdEnd", wdStart: "wdStart" }',
+        'host: { properties: { "class.wd-cell-end": "_end", "class.wd-cell-start": "_start" } }',
+        'usesOnChanges: true',
+      ],
+      [
+        'wdEnd = false;',
+        'wdStart = false;',
+        '_end = false;',
+        '_start = false;',
+        'ngOnChanges() {',
+        '  this._end = this.wdEnd !== false;',
+        '  this._start = this.wdStart !== false;',
+        '}',
+      ],
+    ),
+  ];
+  const ir = irOfPackage(packageOf('wd-cell', lines, ['TinyCell']));
+  const measured = describeIr(ir, noValues, () => ({
+    html: `<td wdend="" ${SCOPE_MARK}="TinyCell" class="wd-cell-end">Tiny cell</td>\n`,
+    values: { wdEnd: '', wdStart: false, _end: true, _start: false },
+  }));
+  const rest = await copyOf(measured, 'TinyCell', '<TinyCell />');
+  assert.match(rest, /class="wd-cell-end"/, rest);
+  const given = await copyOf(measured, 'TinyCell', '<TinyCell wdStart="4px" />');
+  assert.match(given, /class="wd-cell-start"/, given);
+});
+
 test('a list query holds an empty list from the start: a class that reads it with nothing inside draws a count of none', async () => {
   const drawnRail = await copyOf(
     describeIr(irOfPackage(RAIL), noValues),

@@ -23,7 +23,8 @@ function drawnCopy(value) {
  * The copy's element: the parts drawn inside it find the copy's instance as a parent. While its
  * class waits for it (unmade), the element alone, with nothing inside: a part's class is made
  * after its parent's. A part on a template (partOf) stands whole where its template is drawn, and
- * while it is drawn there (drawnElsewhere), nothing stands here.
+ * while it is drawn there (drawnElsewhere), nothing stands here. A part on the page whose view's
+ * template something draws holds nothing itself: what it is given shows where that is drawn.
  */
 export function asParent(instance, element) {
   const holder = instance === null ? undefined : kept.get(instance);
@@ -33,7 +34,9 @@ export function asParent(instance, element) {
   const own = cloneElement(element, { ref: attacher(holder) });
   // What a template draws somewhere else (Drawn): what its view draws, or the whole part on a template.
   holder.view = holder.template === undefined ? element.props.children : own;
-  return drawnElsewhere(holder) ? null : createElement(PARENTS.Provider, { value: holder.line }, own);
+  if (drawnElsewhere(holder)) return null;
+  const emptied = holder.template === undefined && holder.drawers.size > 0 && holder.node?.isConnected;
+  return createElement(PARENTS.Provider, { value: holder.line }, emptied ? cloneElement(own, {}, null) : own);
 }
 
 /**

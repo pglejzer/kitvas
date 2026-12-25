@@ -11,25 +11,28 @@
 // outlet (`outlet`), whose directive (the first class a view query of the copy's class asks for
 // that asks for that place as it starts) is made there, inside the copy; until its code draws
 // something, the outlet draws what the copy is given to draw there. A place of a class whose copy's
-// view has no outlet shows nothing. Part of the runtime's one script: `started`, `run`, `viewed`,
+// view has no outlet shows nothing; that of a directive a template stands on is `views.ts`'s. Part of the runtime's one script: `started`, `run`, `viewed`,
 // `queriesOf`, `fill`, `kept`, `later`, `changed`, `isClass`, `PARENTS`, `TEMPLATE` and React's functions
 // are the runtime's.
 
 /** The templates' part of the class runtime's script. */
 export const TEMPLATES = `/**
  * What a template of the holder's copy draws wherever it is drawn: that copy's view, inside that
- * copy. The copy of a part that stands on a template draws again once its template is drawn, and
- * once it no longer is: it stands there, or where it is written.
+ * copy. The copy of a part that stands on a template, or on the page, draws again once its template
+ * is drawn, and once it no longer is: what it draws stands there, or where it is written.
  */
 function Drawn({ of }) {
   const [, setTick] = useState(0);
   useLayoutEffect(() => {
     const redraw = () => setTick((tick) => tick + 1);
+    const moved = () => {
+      if (of.template !== undefined || of.node?.isConnected) changed();
+    };
     of.drawers.add(redraw);
-    if (of.template !== undefined) later(changed);
+    later(moved);
     return () => {
       of.drawers.delete(redraw);
-      if (of.template !== undefined) later(changed);
+      later(moved);
     };
   }, [of]);
   return createElement(PARENTS.Provider, { value: of.line }, ...[of.view].flat());
@@ -74,13 +77,13 @@ export function templateOf(value) {
   return Object.values(value).find((one) => isValidElement(one) && one.type === Drawn) ?? value;
 }
 
-/** The place a class's views are drawn in: each view its code makes there, and what shows them. */
+/** The place a class's views are drawn in: each view its code makes there with its context, which the code may write on later, and what shows them. */
 function placeOf() {
   const place = {
     views: [],
     show: null,
-    createEmbeddedView(template) {
-      const view = { template };
+    createEmbeddedView(template, context) {
+      const view = { template, context: context ?? {} };
       place.views.push(view);
       place.show?.();
       return view;

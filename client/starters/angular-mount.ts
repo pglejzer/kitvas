@@ -1,11 +1,12 @@
 // How the Angular starter (`angular.ts`) starts the framework and mounts one example: the package's
 // own provider functions, no zone library, and each example as the template of a component made for
-// it, which can be mounted anew as it stood at rest.
+// it, which can be mounted anew as it stood at rest, or again in what may hold it.
 
 import type * as Core from '@angular/core';
-import { EXAMPLE_MARK } from '../../src/checks/domain/kit/original-page.ts';
+import { EXAMPLE_MARK, SCOPE_MARK } from '../../src/checks/domain/kit/original-page.ts';
 import { PROVIDER_NAME } from '../../src/kit/domain/calls/provider-calls.ts';
 import type { ReferenceExample } from '../../src/kit/ports/package-reference.ts';
+import { boxless } from './boxes.ts';
 import { watch } from './data.ts';
 
 /** Bundled modules by the name they are imported under. */
@@ -191,5 +192,66 @@ export function mount(
   } catch (cause) {
     host.remove();
     return { why: firstLine(cause) };
+  }
+}
+
+/** The first instance of `type` an element of `elements` holds or stands inside, if any. */
+export function instanceIn(
+  { core }: { core: typeof Core },
+  type: Standing['type'],
+  elements: Iterable<Element>,
+): object | undefined {
+  if (type === undefined) return undefined;
+  for (const one of elements) {
+    try {
+      const node = core.getDebugNode(one);
+      const found: unknown = node?.injector.get(type, null, { optional: true });
+      if (typeof found === 'object' && found !== null) return found;
+    } catch {
+      // An element the framework cannot answer for holds none.
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Each example that may be held (`held`) whose stand (its root, or the parts it stands in with it)
+ * has no box with an area (`boxless`), mounted again as `held` gives it, in place of that stand, and
+ * marked so (`one.held`). One its own code only hides draws there, and keeps its stand. One that
+ * threw where it stood is held too, when what holds it draws it: else it keeps the words it threw.
+ * One a service's component holds stands nowhere: the service draws it once the examples are opened.
+ */
+export function heldAgain(
+  core: typeof Core,
+  app: Core.ApplicationRef,
+  modules: Modules,
+  mounted: { example: ReferenceExample; stood: Stood | null; held: boolean }[],
+): void {
+  for (const one of mounted) {
+    const { example, stood } = one;
+    if (example.held === undefined || stood === null) continue;
+    const threw = 'why' in stood;
+    if (!threw) {
+      const root = stood.host.querySelector(`[${SCOPE_MARK}]`);
+      const stand = [...stood.host.children].find((child) => root !== null && child.contains(root));
+      if (!boxless(stand)) continue;
+      stood.leave();
+    }
+    const again = { ...example, ...example.held };
+    if (again.service !== undefined) {
+      one.example = again;
+      one.stood = null;
+      continue;
+    }
+    const holding = mount(core, app, modules, again);
+    if (threw) {
+      if ('why' in holding) continue;
+      if (!instanceIn({ core }, holding.type, holding.host.querySelectorAll('*'))) {
+        holding.leave();
+        continue;
+      }
+    }
+    one.stood = holding;
+    one.held = true;
   }
 }

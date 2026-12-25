@@ -25,6 +25,8 @@ import type {
 import { markupOf, withMark } from './angular-markup.ts';
 import {
   firstLine,
+  heldAgain,
+  instanceIn,
   type Modules,
   mount,
   named,
@@ -34,7 +36,7 @@ import {
   type Standing,
   type Stood,
 } from './angular-mount.ts';
-import { boxless, drawsNothing } from './boxes.ts';
+import { drawsNothing } from './boxes.ts';
 import { type Call, called, feedOf, ownCall } from './calls.ts';
 import { memberOf, NONE } from './data.ts';
 import { hearPage } from './kept.ts';
@@ -52,21 +54,6 @@ const DREW_NOTHING = 'pressing its trigger drew nothing';
 const OPENED_NOTHING = 'opening it drew nothing';
 const NO_PART = 'the package drew no element of the component';
 const NO_METHOD = 'the package has no such method to open it with';
-
-/** The first instance of `type` an element of `elements` holds or stands inside, if any. */
-function instanceIn(page: Page, type: Standing['type'], elements: Element[]): object | undefined {
-  if (type === undefined) return undefined;
-  for (const one of elements) {
-    try {
-      const node = page.core.getDebugNode(one);
-      const found: unknown = node?.injector.get(type, null, { optional: true });
-      if (typeof found === 'object' && found !== null) return found;
-    } catch {
-      // An element the framework cannot answer for holds none.
-    }
-  }
-  return undefined;
-}
 
 /**
  * Each value asked of the component that stands on `root`, by the name it is asked under. A read
@@ -226,9 +213,13 @@ function openedOf(
   return { key, state: 'drawn', html, values: valuesOf(page, type, [root, drawn], reads) };
 }
 
+/** How long a trigger the pointer came over is given to open: it may wait before it does. */
+const HOVER_MS = 1000;
+
 /**
  * An example opened as a person opens it: its trigger focused, then clicked; its original is what
- * the press drew (`openedOf`).
+ * the press drew (`openedOf`). When that drew nothing, the pointer comes over the trigger, which may
+ * open on that alone.
  */
 async function pressedOf(
   page: Page,
@@ -241,7 +232,14 @@ async function pressedOf(
   trigger.focus();
   trigger.click();
   await settle(page.app.whenStable());
-  return () => openedOf(page, example, stood, [before, trigger, root], DREW_NOTHING);
+  const read: Reads = () => openedOf(page, example, stood, [before, trigger, root], DREW_NOTHING);
+  if (read().state === 'drawn') return read;
+  for (const type of ['pointerover', 'pointerenter', 'mouseover', 'mouseenter'])
+    trigger.dispatchEvent(new MouseEvent(type, { bubbles: type.endsWith('over') }));
+  const until = Date.now() + HOVER_MS;
+  while (read().state === 'refused' && Date.now() < until) await settle(page.app.whenStable());
+  await settle(page.app.whenStable());
+  return read;
 }
 
 /**
@@ -281,7 +279,9 @@ function partOf(
       : [...part.querySelectorAll('*')].find(
           (one) => page.core.getDebugNode(one)?.componentInstance instanceof made,
         );
-  const html = withMark(markupOf(part, holder), imports[0]?.name ?? '');
+  const own = markupOf(part, holder);
+  // What stood on a template until opening drew it carries its mark already.
+  const html = part.hasAttribute(SCOPE_MARK) ? own : withMark(own, imports[0]?.name ?? '');
   return { key, state: 'drawn', html, values: valuesOf(page, type, [part, [part]], reads) };
 }
 
@@ -388,29 +388,6 @@ function opening(
     return calledOf(page, example, [stood, marked], () => ownCall(page.core, marked));
   const trigger = stood.host.querySelector(`[${PRESS_MARK}]`);
   return trigger instanceof HTMLElement ? pressedOf(page, example, stood, trigger) : undefined;
-}
-
-/**
- * Each example that may be held (`held`) whose stand (its root, or the parts it stands in with it)
- * has no box with an area (`boxless`), mounted again as `held` gives it, in place of that stand, and
- * marked so (`one.held`). One its own code only hides draws there, and keeps its stand.
- */
-function heldAgain(
-  core: typeof Core,
-  app: Core.ApplicationRef,
-  modules: Modules,
-  mounted: { example: ReferenceExample; stood: Stood | null; held: boolean }[],
-): void {
-  for (const one of mounted) {
-    const { example, stood } = one;
-    if (example.held === undefined || stood === null || 'why' in stood) continue;
-    const root = stood.host.querySelector(`[${SCOPE_MARK}]`);
-    const stand = [...stood.host.children].find((child) => root !== null && child.contains(root));
-    if (!boxless(stand)) continue;
-    stood.leave();
-    one.stood = mount(core, app, modules, { ...example, ...example.held });
-    one.held = true;
-  }
 }
 
 /**

@@ -90,6 +90,19 @@ test('a part another component draws is mounted alone, with the first such compo
   });
 });
 
+test('drawn by a component a service draws, it is held with that service', () => {
+  const service = { name: 'Shades', from: ENTRY, method: 'show', gives: 'text' as const };
+  const served = {
+    ...BLIND,
+    props: [input('open', 'boolean', 'false')],
+    stand: { ...BLIND.stand, service },
+  };
+  const [atRest] = examplesOf('Slats', undefined, [SLATS, served, SHUTTER]);
+  // Failed while the stand kept only the text the service is given: the run mounted that text, and
+  // the blind that draws the slats stood nowhere.
+  assert.deepEqual(atRest?.mount.held?.service, service);
+});
+
 test('only its first example has that stand, and the component that draws it has none', () => {
   const [, dense] = examplesOf('Slats');
   assert.equal(dense?.title, 'dense');

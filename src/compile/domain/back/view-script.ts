@@ -3,6 +3,7 @@
 
 import type { IrBinding, IrComponent, IrExpr, IrListener, IrMotion, IrNode } from '../ir.ts';
 import { KEPT_ITEM, OPEN_PROP } from '../ir.ts';
+import { fragmentNamed } from '../ir-walk.ts';
 import { MADE, makesClass } from './carried/carried.ts';
 import type { Measured } from './measured.ts';
 import type { Catalog } from './names.ts';
@@ -58,7 +59,8 @@ export type Emit = {
   held: Measured['members'];
   /**
    * The names the loop under way gives its own elements, each with the script that reads it at that
-   * turn of the loop: a read of such a name inside the loop is the element of the same turn.
+   * turn of the loop: a read of such a name inside the loop is the element of the same turn. In the
+   * classes a directive's host binds, each member read and not called, with what reads its value.
    */
   looped: ReadonlyMap<string, string>;
 };
@@ -161,15 +163,18 @@ const pipeAt = (emit: Emit, name: string, given: string): string =>
     ? 'undefined'
     : `piped($carried, ${madeOf(emit)}, ${quote(name)}, ${quote(given)})`;
 
+/** A member the class answers, read and not called: from what stands for it (`looped`), or `self`. */
+const member = (emit: Emit, name: string): string => emit.looped.get(name) ?? `self.${name}`;
+
 function read(emit: Emit, expr: Extract<IrExpr, { kind: 'read' }>): string {
   if (expr.from === 'prop') {
     const local = emit.props.get(expr.name);
     if (local === undefined) return 'undefined';
-    // An input the carried class answers (`heldInputs`), never the open state a method may share
+    // An input the carried class answers (`carriedMembers`), never the open state a method may share
     // its name with.
     const { gives } = emit.component.stand;
     return emit.open.has(expr.name) && Object.hasOwn(gives, expr.name)
-      ? `self.${expr.name}`
+      ? member(emit, expr.name)
       : local;
   }
   if (expr.from === 'event') return emit.events.get(expr.name) ?? 'undefined';
@@ -183,6 +188,10 @@ function read(emit: Emit, expr: Extract<IrExpr, { kind: 'read' }>): string {
   if (expr.name === emit.component.stand.queried?.member) return KEPT;
   const turn = emit.looped.get(expr.name);
   if (turn !== undefined) return turn;
+  // The template's own `<ng-template #name>` given on as a value: what it draws, a node also while
+  // it draws nothing.
+  if (fragmentNamed(emit.component.template, expr.name) !== undefined)
+    return `frag(null, $${expr.name}())`;
   const held = emit.open.get(expr.name);
   if (held === undefined) return `undefined /* open: ${aside(expr.name)} */`;
   // A member the view calls anywhere is a function in the behaviour: read bare, it is called.
@@ -218,7 +227,7 @@ export function js(emit: Emit, expr: IrExpr): string {
   // The null of a member the copy's carried class answers is read from its instance.
   if (expr.kind === 'literal')
     return expr.member !== undefined && emit.open.has(expr.member)
-      ? `self.${expr.member}`
+      ? member(emit, expr.member)
       : JSON.stringify(expr.value);
   if (expr.kind === 'read') return read(emit, expr);
   if (expr.kind === 'member') return `get(${js(emit, expr.object)}, ${quote(expr.name)})`;
