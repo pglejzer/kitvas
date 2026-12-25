@@ -6,13 +6,33 @@ import { LAYER_MARK, SOURCE_MARK } from '../../src/checks/domain/kit/top-layer.t
 /** The popover each element opened as its source. */
 const opened = new WeakMap<Element, Element>();
 
-/** From now on the source of each popover the page's code opens is known: no page tells it later. */
-export function hearSources(): void {
+/** The text the page's code gave each sheet it made without an element. */
+const given = new WeakMap<CSSStyleSheet, string>();
+
+/**
+ * From now on it is known what no page tells later: the source of each popover the page's code
+ * opens, and the text of each sheet it makes.
+ */
+export function hearPage(): void {
   const { showPopover } = HTMLElement.prototype;
   HTMLElement.prototype.showPopover = function (options) {
     if (options?.source) opened.set(options.source, this);
     showPopover.call(this, options);
   };
+  const { replaceSync } = CSSStyleSheet.prototype;
+  CSSStyleSheet.prototype.replaceSync = function (text) {
+    given.set(this, text);
+    replaceSync.call(this, text);
+  };
+}
+
+/**
+ * The text of a sheet as it was written: a rule the browser writes out loses a shorthand with a
+ * variable in it once a longhand of it follows. Only rules put in one by one have no such text.
+ */
+export function textOf(sheet: CSSStyleSheet): string {
+  const written = given.get(sheet) ?? sheet.ownerNode?.textContent;
+  return written || Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n');
 }
 
 /** What a `blob:` address holds, as a data URL: only the page that made the address knows it. */
@@ -27,10 +47,26 @@ function dataOf(address: string): string {
   return `data:${request.getResponseHeader('Content-Type')};base64,${btoa(bytes.join(''))}`;
 }
 
+/** What a keyframe tells of itself, beside the properties it sets. */
+const OF_FRAME = new Set(['offset', 'computedOffset', 'easing', 'composite']);
+
+/** The style an element has from animations its page's code made, which hold it once they are over. */
+function heldStyle(own: Element): [string, string][] {
+  const style = getComputedStyle(own);
+  return own
+    .getAnimations()
+    .filter((one) => one.constructor === Animation && one.playState === 'finished')
+    .flatMap(({ effect }) => (effect as KeyframeEffect).getKeyframes())
+    .flatMap((frame) => Object.keys(frame))
+    .filter((name) => !OF_FRAME.has(name))
+    .map((name) => [name, Reflect.get(style, name) as string]);
+}
+
 /** Puts on `copy`, the copy of `own` in the markup, what `own` shows and its markup does not tell. */
 export function keepShown(own: Element, copy: Element): void {
   if (own.scrollTop !== 0) copy.setAttribute('data-kv-prop-scroll-top', String(own.scrollTop));
   if (own.scrollLeft !== 0) copy.setAttribute('data-kv-prop-scroll-left', String(own.scrollLeft));
+  for (const [name, value] of heldStyle(own)) Reflect.set((copy as HTMLElement).style, name, value);
   // Markup shows the first option of a list where nothing is chosen.
   if (own instanceof HTMLSelectElement && own.selectedIndex < 0)
     copy.setAttribute('data-kv-prop-selected-index', '-1');

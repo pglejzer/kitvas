@@ -63,6 +63,8 @@ type Page = import('playwright-core').Page;
 
 /** As a visit waits for one page. */
 const PAGE_TIMEOUT_MS = 15_000;
+/** A page a part holds only to hear its size has heard it by the read, and no original holds one. */
+const NO_BLANK = 'object[data="about:blank"]{display:none!important}';
 /** A whole measure: the load, the shot and a few controls take seconds. */
 export const MEASURE_TIMEOUT_MS = 60_000;
 /** Elements the facts walk indexes: an example is far smaller. */
@@ -275,7 +277,7 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
     selector: CONTROLS,
     cap: input.controls,
     id: STYLE_ID,
-    motion: MOTION_OFF,
+    motion: `${MOTION_OFF}${NO_BLANK}`,
   });
   await page.evaluate(cancelEndless);
   await page.mouse.move(...AWAY);

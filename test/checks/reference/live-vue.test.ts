@@ -116,7 +116,7 @@ customElements.define('tiny-chip', class extends HTMLElement {
   connectedCallback() {
     const own = this.attachShadow({ mode: 'open' });
     const sheet = new CSSStyleSheet();
-    sheet.replaceSync(':host { color: teal; }');
+    sheet.replaceSync(':host { background: var(--ground); background-clip: padding-box; }');
     own.adoptedStyleSheets = [sheet];
     const page = new CSSStyleSheet();
     page.replaceSync('.chip { gap: 5px; }');
@@ -129,6 +129,23 @@ export const TinyChip = defineComponent({
 });
 
 export const TinySensed = () => h('div', ['Sensed', h('object', { type: 'text/html', data: 'about:blank' })]);
+
+export const TinyRise = defineComponent({
+  setup() {
+    const box = ref();
+    onMounted(() => box.value.animate([{ opacity: 0, translate: '0 40px' }, { opacity: 1, translate: '0 8px' }], { duration: 40, fill: 'both' }));
+    return () => h('div', { ref: box, style: { opacity: 0.01 } }, 'Risen');
+  },
+});
+
+customElements.define('tiny-rise', class extends HTMLElement {
+  connectedCallback() {
+    const own = this.attachShadow({ mode: 'open' });
+    own.innerHTML = '<b>Risen</b>';
+    own.firstChild.animate([{ opacity: 0 }, { opacity: 0.5 }], { duration: 600, fill: 'both' });
+  }
+});
+export const TinyRiser = () => h('tiny-rise');
 
 export const TinyPane = () => [h('p', { class: 'pane' }, 'Pane'), h('style', '.pane { gap: 3px }')];
 `;
@@ -273,7 +290,7 @@ test('what an element draws in its own tree is part of its markup, with the shee
   if (one === undefined) return;
   assert.match(
     one.html,
-    /<tiny-chip><template shadowrootmode="open"><style>b \{ gap: 2px; \}<\/style><style>:host \{ color: teal; \}<\/style><b><slot><\/slot><\/b><\/template>/,
+    /<tiny-chip><template shadowrootmode="open"><style>b \{ gap: 2px; \}<\/style><style>:host \{ background: var\(--ground\); background-clip: padding-box; \}<\/style><b><slot><\/slot><\/b><\/template>/,
   );
 });
 
@@ -282,6 +299,20 @@ test('a blank page an element holds to hear its size is no part of what is kept'
   const one = await exampleOf(t, 'TinySensed');
   if (one === undefined) return;
   assert.equal(one.html, '<div>Sensed</div>');
+});
+
+// Failed while such an element was kept as it stands before it rose: faint, and in another place.
+test('what an animation of the page’s code holds once it is over is kept as the element’s style', async (t) => {
+  const one = await exampleOf(t, 'TinyRise');
+  if (one === undefined) return;
+  assert.equal(one.html, '<div style="opacity: 1; translate: 0px 8px;">Risen</div>');
+});
+
+// Failed while only the motion in the page's own tree was waited for.
+test('an element that moves in its own tree is kept as it stands once it has come in', async (t) => {
+  const one = await exampleOf(t, 'TinyRiser');
+  if (one === undefined) return;
+  assert.match(one.html, /<b style="opacity: 0\.5;">Risen<\/b>/);
 });
 
 // Failed while the page the run writes lost what hears a press let go outside the window: the button

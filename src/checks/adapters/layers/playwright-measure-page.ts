@@ -255,7 +255,10 @@ export function readPlaced(original: boolean): Pick<MeasuredFrame, 'outlines' | 
     if (place !== '' && (!original || element.hasAttribute('data-kv-scope'))) {
       hosts.push({ place, element: path, value: style.display });
     }
-    const children = Array.from(element.children);
+    // The browser's own answer, as `readLayers` asks for it.
+    const children = Array.from(
+      Reflect.get(Element.prototype, 'children', element) as Element['children'],
+    );
     children.forEach((child, index) => {
       const tag = child.tagName.toLowerCase();
       const twins = children.filter((other) => other.tagName === child.tagName);

@@ -4,7 +4,7 @@
 
 import { EXAMPLE_MARK } from '../../src/checks/domain/kit/original-page.ts';
 import { boxless } from './boxes.ts';
-import { keepShown } from './kept.ts';
+import { keepShown, textOf } from './kept.ts';
 
 /** The elements of a body that draw nothing, wherever a package puts them. */
 const NOT_DRAWN = new Set(['SCRIPT', 'STYLE', 'LINK', 'TEMPLATE', 'NOSCRIPT']);
@@ -56,10 +56,11 @@ function copyOf(root: Element): Element {
 function treeOf(tree: ShadowRoot): Element {
   const template = document.createElement('template');
   template.setAttribute('shadowrootmode', 'open');
-  const own = Array.from(tree.querySelectorAll('style'), ({ sheet }) => sheet);
+  // A sheet the tree's own element holds always is one: the element stands in the page.
+  const own = Array.from(tree.querySelectorAll('style'), ({ sheet }) => sheet as CSSStyleSheet);
   for (const sheet of [...own, ...tree.adoptedStyleSheets]) {
     const style = document.createElement('style');
-    style.textContent = Array.from(sheet?.cssRules ?? [], (rule) => rule.cssText).join('\n');
+    style.textContent = textOf(sheet);
     template.content.append(style);
   }
   for (const one of tree.childNodes) {

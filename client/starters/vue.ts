@@ -7,7 +7,7 @@ import type * as Vue from 'vue';
 import { EXAMPLE_MARK } from '../../src/checks/domain/kit/original-page.ts';
 import type { ReferenceDrawn, Started } from '../../src/kit/ports/package-reference.ts';
 import { firstLine } from './angular-mount.ts';
-import { hearSources } from './kept.ts';
+import { hearPage } from './kept.ts';
 import { settleIn } from './settle.ts';
 import { sheetsOf } from './sheets.ts';
 import { besideOf, htmlOf, movedIn } from './vue-markup.ts';
@@ -65,7 +65,7 @@ export async function start(
   key: string,
   render: Vue.RenderFunction,
 ): Promise<Started> {
-  hearSources();
+  hearPage();
   const sheets = sheetsOf(NO_SHEETS, new Set(document.querySelectorAll('style')));
   const host = document.body.appendChild(document.createElement('div'));
   host.setAttribute(EXAMPLE_MARK, key);

@@ -36,7 +36,7 @@ import {
 import { boxless, drawsNothing } from './boxes.ts';
 import { type Call, called, feedOf, ownCall } from './calls.ts';
 import { memberOf, NONE } from './data.ts';
-import { hearSources } from './kept.ts';
+import { hearPage } from './kept.ts';
 import { settle, settleIn } from './settle.ts';
 import { sheetsOf } from './sheets.ts';
 import { type Opened, type Stand, walkOf, withStates } from './walked.ts';
@@ -431,7 +431,7 @@ export async function start(
   input: StartInput,
   calls: Record<string, () => unknown>,
 ): Promise<Started> {
-  hearSources();
+  hearPage();
   const core = framework['@angular/core'] as unknown as typeof Core;
   const platform = framework['@angular/platform-browser'] as unknown as typeof Platform;
   // The kit's sheets stand in the page before the framework adds its own.

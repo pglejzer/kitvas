@@ -22,9 +22,9 @@ import type { FactsWindow } from './playwright-facts-walk.ts';
 
 type Page = import('playwright-core').Page;
 
-/** What a person can point at or focus. */
+/** What a person can point at or focus. A blank page in a part only hears its size. */
 export const CONTROLS =
-  'a[href], button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="link"], [role="menuitem"], [role="option"], [role="switch"], [role="checkbox"], [role="radio"]';
+  'a[href], button, input, select, textarea, summary, [tabindex]:not(object[data="about:blank"]), [role="button"], [role="tab"], [role="link"], [role="menuitem"], [role="option"], [role="switch"], [role="checkbox"], [role="radio"]';
 const STYLE_ID = 'kitvas-states-style';
 
 type StatesStore = { controls: Element[]; style: HTMLStyleElement };

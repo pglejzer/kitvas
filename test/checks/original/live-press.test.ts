@@ -254,6 +254,46 @@ test('an element of a kept state is drawn in its own tree', async (t) => {
   });
 });
 
+// Failed while such an element was asked itself: nothing it had drawn was read.
+test('what an element drew is read though its own code answers for its children', async (t) => {
+  await inSession(t, async (session) => {
+    const own = ['children', 'childNodes'].map(
+      (key) =>
+        `Object.defineProperty(document.querySelector('tiny-field'), '${key}', { value: [] });`,
+    );
+    const page = writePage(
+      join(tempDir('kitvas-press-'), 'answers.html'),
+      'input { outline: 2px solid red; }',
+      `<div id="root"><tiny-field><p><input /></p></tiny-field></div><script>${own.join('')}</script>`,
+    );
+    const { frames } = await measureOf(session, page);
+    const rest = frames.find(({ state }) => state === 'rest');
+    assert.ok(rest?.facts.nodes.some(({ tag }) => tag === 'input'));
+    assert.deepEqual(
+      rest?.outlines.map(({ element }) => element),
+      ['tiny-field > p > input'],
+    );
+  });
+});
+
+// Failed while the pages some packages put in a part to hear its size were pointed at: the markup
+// kept of an original has none.
+test('a blank page in a part is no element and no control of it', async (t) => {
+  await inSession(t, async (session) => {
+    const page = writePage(
+      join(tempDir('kitvas-press-'), 'blank.html'),
+      '',
+      '<div id="root"><p>Go<object tabindex="-1" type="text/html" data="about:blank"></object></p></div>',
+    );
+    const { frames } = await measureOf(session, page);
+    assert.deepEqual(
+      frames.map(({ state }) => state),
+      ['rest'],
+    );
+    assert.ok(!frames[0]?.facts.nodes.some(({ tag }) => tag === 'object'));
+  });
+});
+
 // Failed while a copy was read with focus on a control whose code gives it up at once: the state
 // kept of the original stands with focus nowhere, and nothing is read of it.
 test('focus a control gives up on a timer is no state of it', async (t) => {

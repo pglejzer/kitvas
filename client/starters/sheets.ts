@@ -3,6 +3,7 @@
 // the sheet of the one before it, so the sheets are kept before each mount anew and read last.
 
 import { isRecord } from '../../src/shared/values/guards.ts';
+import { textOf } from './kept.ts';
 
 /**
  * The text of each of `sheets` (the style elements the run added, in page order) that the
@@ -41,9 +42,7 @@ export function sheetsOf(
     },
     read() {
       const sheets = added();
-      const adopted = document.adoptedStyleSheets.map((sheet) =>
-        Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n'),
-      );
+      const adopted = document.adoptedStyleSheets.map(textOf);
       const texts = [...sheets.map((sheet) => sheet.textContent ?? ''), ...adopted];
       const gone = [...kept].filter((text) => !texts.includes(text));
       return {

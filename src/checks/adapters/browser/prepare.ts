@@ -119,9 +119,25 @@ export function releaseOnBody(): void {
   addEventListener('mouseup', hear, true);
 }
 
+/**
+ * Runs in the page before its own code: the page's animations count those of elements in a tree of
+ * their own, which the browser leaves out. Whoever waits for motion or ends it asks for them all.
+ */
+export function knowAllMotion(): void {
+  const { getAnimations } = Document.prototype;
+  const ofTrees = (within: Document | ShadowRoot): Animation[] =>
+    [...within.querySelectorAll('*')].flatMap(({ shadowRoot }) =>
+      shadowRoot === null ? [] : [...shadowRoot.getAnimations(), ...ofTrees(shadowRoot)],
+    );
+  Document.prototype.getAnimations = function () {
+    return [...getAnimations.call(this), ...ofTrees(this)];
+  };
+}
+
 /** Before any page opens in the context. */
 export async function prepare(context: Context): Promise<void> {
   await context.addInitScript(watchWaits);
   await context.addInitScript(quietErrors);
   await context.addInitScript(releaseOnBody);
+  await context.addInitScript(knowAllMotion);
 }
