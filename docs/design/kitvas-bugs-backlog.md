@@ -6,7 +6,7 @@ Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: w
 
 ## Rules of the backlog
 
-- **Ids.** A finding has an id `KB-NNN`, in the order of the list. It keeps the id when it is fixed. The three known from before are `KP-1` to `KP-3` (named only here). A new finding takes the highest `KB` number ever used plus one; a number is never used twice, also after its entry is removed. A finding with several parts names them with a letter; the parts are listed under "Findings with parts".
+- **Ids.** A finding has an id `KB-NNN`, in the order of the list. It keeps the id when it is fixed. A new finding takes the highest `KB` number ever used plus one; a number is never used twice, also after its entry is removed. A finding with several parts names them with a letter; the parts are listed under "Findings with parts".
 - **Kinds.**
   - `bug`: kitvas does something wrong, the case was reproduced and the cause was read in the code, or in two rules that contradict each other.
   - `limitation`: kitvas works as written, and what is wanted cannot be said or seen with it: a capability, a rule or a check is missing.
