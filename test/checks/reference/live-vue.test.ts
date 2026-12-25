@@ -18,8 +18,8 @@ import { NO_BROWSER } from '../adapters/site.ts';
 /**
  * A field that turns itself on when it is pressed, and a sheet it keeps open over the page; a list
  * that asks for its rows; a sheet that a press on it closes, and a panel that is that sheet in a
- * narrow window, which it hears of a little later; a button that counts on while it is held, and works long after a press; and a pane
- * that draws its own sheet.
+ * narrow window, which it hears of a little later; a button that counts on while it is held, and works long after a press; a box
+ * fixed off the window that says what a press reached; and a pane that draws its own sheet.
  */
 const KIT = `import { defineComponent, h, onMounted, ref, Teleport } from 'vue';
 
@@ -84,6 +84,15 @@ export const TinyStep = defineComponent({
       work();
     };
     return () => h('button', { onMousedown: press, title: tick.value }, String(count.value));
+  },
+});
+
+export const TinyFloat = defineComponent({
+  setup() {
+    const hit = ref('');
+    const press = (event) => (hit.value = event.target.localName);
+    const style = 'position: fixed; left: 0; top: -100px';
+    return () => h('div', { tabindex: 0, title: hit.value, onMousedown: press }, [h('div', { style }, [h('button', 'Go')])]);
   },
 });
 
@@ -178,6 +187,23 @@ test('an example that draws otherwise in a narrow window and closes on a press k
     ],
   );
   assert.match(one.states?.[0]?.html ?? '', /Sheet/);
+});
+
+// Failed while the box stayed where it is fixed: the pointer never reached it, so nothing was said
+// of its states, and in a window that shows it the press reached the button in its middle.
+test('an example whose one root is fixed to the window is walked in the page’s flow, as the judge reads it', async (t) => {
+  const one = await exampleOf(t, 'TinyFloat');
+  if (one === undefined) return;
+  assert.match(one.html, /position: fixed/);
+  const pressed = one.states?.filter(({ state, control }) => state === 'active' && control === 0);
+  assert.deepEqual(
+    pressed?.map(({ html, width }) => [width, /title="(\w*)"/.exec(html)?.[1]]),
+    [
+      [1280, 'div'],
+      [390, 'div'],
+    ],
+  );
+  assert.ok(pressed?.every(({ html }) => html.includes('position: fixed')));
 });
 
 // Failed while the page the run writes lost what hears a press let go outside the window: the button

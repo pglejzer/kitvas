@@ -35,6 +35,7 @@ type Page = import('playwright-core').Page;
 
 const STYLE_ID = 'kitvas-walk-style';
 const ALONE_ID = 'kitvas-walk-alone';
+const FLOW_ID = 'kitvas-walk-flow';
 const AWAY: [number, number] = [-10, -10];
 
 /** What a function of the page answered, or its own words; `null` when the page has none. */
@@ -278,6 +279,35 @@ function standBack(): void {
   }
 }
 
+/**
+ * Runs in the page: where the one root of the example (`standRoots` of the judge's page) is fixed to
+ * the window, it stands in the page's flow, as the judge's page stands it, by a rule under `id`: its
+ * markup says nothing of it. One the flow gives no area keeps its fixed place.
+ */
+function standFixed({ within, id }: { within: string; id: string }): void {
+  const sized = (one: Element): boolean => {
+    const box = one.getBoundingClientRect();
+    return box.width > 0 && box.height > 0;
+  };
+  const rootsIn = (some: Element[]): Element[] =>
+    some.flatMap((one) =>
+      getComputedStyle(one).display === 'contents' || !sized(one)
+        ? rootsIn([...one.children])
+        : [one],
+    );
+  const [own, ...others] = rootsIn([...document.querySelectorAll(within)]);
+  if (own === undefined || others.length > 0) return;
+  if (getComputedStyle(own).position !== 'fixed') return;
+  let path = '';
+  for (let at = own; at.parentElement !== null && !at.matches(within); at = at.parentElement)
+    path = ` > :nth-child(${[...at.parentElement.children].indexOf(at) + 1})${path}`;
+  const style = document.createElement('style');
+  style.id = id;
+  style.textContent = `:is(${within})${path} { position: relative !important; inset: auto !important; }`;
+  document.head.append(style);
+  if (!sized(own)) style.remove();
+}
+
 /** Runs in the page: no element of the example `within` names has focus. */
 function blurWithin(within: string): void {
   const active = document.activeElement;
@@ -321,6 +351,7 @@ async function walkExample(page: Page, example: Example, cap: number): Promise<v
     // What opening drew stands in the page's flow as the judge's page holds it, not in the pane its
     // code drew it in, at the pane's size.
     await page.evaluate(standOut, `[${OPENED_MARK}="${key}"]`);
+    await page.evaluate(standFixed, { within, id: FLOW_ID });
     // Moved, an element starts its entrance again: that is put at its end, as it stood before.
     await page.evaluate(finishEntrances);
     // Nothing of it has focus as its walk begins, as on the judge's page: focus that opening gave
@@ -329,6 +360,13 @@ async function walkExample(page: Page, example: Example, cap: number): Promise<v
     await page.evaluate(blurWithin, within);
     await page.evaluate(settle);
     if (!(await page.evaluate(beginExample, { key, selector }))) return;
+    // The tools `prepareStates` keeps a control by, over the page as the example stands in it now;
+    // what the walk of its nodes answers is not needed here.
+    const walked = await page.evaluateHandle(walkNodes, {
+      cap: Number.MAX_SAFE_INTEGER,
+      root: 'page' as const,
+    });
+    await walked.dispose();
     const count = await page.evaluate(prepareStates, {
       selector,
       cap,
@@ -342,7 +380,8 @@ async function walkExample(page: Page, example: Example, cap: number): Promise<v
     await page.mouse.move(...AWAY).catch(() => undefined);
     await page.evaluate(endStates).catch(() => undefined);
     await page.evaluate(standBack).catch(() => undefined);
-    await page.evaluate(ruled, { id: ALONE_ID, rule: null }).catch(() => undefined);
+    for (const id of [FLOW_ID, ALONE_ID])
+      await page.evaluate(ruled, { id, rule: null }).catch(() => undefined);
   }
 }
 
@@ -379,13 +418,6 @@ export async function walkStates(
         await page.evaluate(timersOver, 1000);
         await page.evaluate(settle);
       }
-      // The tools `prepareStates` keeps a control by, over every element the page holds now; what
-      // the walk itself answers is not needed here.
-      const walked = await page.evaluateHandle(walkNodes, {
-        cap: Number.MAX_SAFE_INTEGER,
-        root: 'page' as const,
-      });
-      await walked.dispose();
       for (const example of some) {
         if (dropped.has(example.key)) continue;
         // One the time does not reach here is dropped, as one whose walk failed: what an earlier
