@@ -108,15 +108,17 @@ const project = tempProject(['vue'], {
     '',
   ].join('\n'),
   'kit/Frame.tsx': [
-    "import { onReact, type Untyped } from 'kitvas-vue';",
+    "import { onReact, type Unsaid } from 'kitvas-vue';",
     "import type { DefineComponent } from 'vue';",
     '',
     '// A package that ships no types: the import of its component is `any`.',
     'const Own = JSON.parse("{}");',
     'declare const Typed: DefineComponent<{ open?: boolean }>;',
+    "declare const Paired: DefineComponent<{ open?: boolean; 'onUpdate:visible'?: (value: boolean) => void }>;",
     "type Declared = { 'visible'?: boolean; 'src': string };",
-    "export const Frame = onReact<typeof Own, 'foot', 'update:visible', Untyped<typeof Own, Declared>>(Own);",
-    'export const Known = onReact<typeof Typed, never, never, Untyped<typeof Typed, Declared>>(Typed);',
+    "export const Frame = onReact<typeof Own, 'foot', 'update:visible', Unsaid<typeof Own, Declared>>(Own);",
+    'export const Known = onReact<typeof Typed, never, never, Unsaid<typeof Typed, Declared>>(Typed);',
+    'export const Pair = onReact<typeof Paired, never, never, Unsaid<typeof Paired, Declared>>(Paired);',
     '',
   ].join('\n'),
   'field/src/tsx/index.tsx': [
@@ -347,7 +349,7 @@ test('a prop only the run knows is taken with its type, and one the types know k
   );
 });
 
-test('a component without types takes the props it declares when it runs, one with types its own alone', async () => {
+test('a component without types takes the props it declares when it runs, one with types its own and those it tells the change of', async () => {
   const read = createTypeReader({ roots: [PLUGIN_ROOT] })(project, undefined, project);
   const { exports } = await read({ kind: 'repo', modules: ['kit/Frame.tsx'] });
   const own = (name: string) =>
@@ -363,6 +365,11 @@ test('a component without types takes the props it declares when it runs, one wi
     ['foot', true],
   ]);
   assert.deepEqual(own('Known'), [['open', true]]);
+  assert.deepEqual(own('Pair'), [
+    ['open', true],
+    ['onUpdateVisible', true],
+    ['visible', true],
+  ]);
 });
 
 test('a component takes children where its types or its code draw them, or neither can say', async () => {

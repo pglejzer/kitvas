@@ -299,7 +299,7 @@ test("a folder's component hands the props its bases declare at run time to its 
   );
   assert.equal(
     lineOf(),
-    "export const Field = onReact<typeof Own, never, never, Untyped<typeof Own, { 'label'?: string; " +
+    "export const Field = onReact<typeof Own, never, never, Unsaid<typeof Own, { 'label'?: string; " +
       "'model-value'?: string | number; 'open': boolean; 'items'?: unknown[] | object; " +
       "'format'?: { call(...args: unknown[]): unknown }['call']; 'day'?: unknown; " +
       "'extra'?: unknown }>, 'Field' | 'default'>(Own);",
@@ -310,7 +310,7 @@ test("a folder's component hands the props its bases declare at run time to its 
     [],
     {},
   );
-  assert.doesNotMatch(textOf(plain, 'components/Rule.tsx') ?? '', /Untyped/);
+  assert.doesNotMatch(textOf(plain, 'components/Rule.tsx') ?? '', /Unsaid/);
 });
 
 test('the slots a template draws replace those of the code that runs, a form as every name it has', () => {

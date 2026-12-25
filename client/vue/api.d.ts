@@ -252,8 +252,18 @@ export type OnReact<
     >
 >;
 
-/** `Declared`, the props a package's component declares at run time, where the package has no types of it. */
-export type Untyped<C, Declared> = 0 extends 1 & C ? Declared : unknown;
+/**
+ * What the types of `C` do not say of `Declared`, the props it declares at run time: all of them where
+ * the package ships no types of it, else each prop whose change it tells of (`onUpdate:x` with no `x`),
+ * as `v-model:x` takes both.
+ */
+export type Unsaid<C, Declared> = 0 extends 1 & C
+  ? Declared
+  : {
+      [K in keyof Declared as `onUpdate:${K & string}` extends keyof PropsOf<C>
+        ? K
+        : never]: Declared[K];
+    };
 
 /**
  * `Drawn` names the slots the component's code draws, `*` when it may draw any, and `Emitted` the

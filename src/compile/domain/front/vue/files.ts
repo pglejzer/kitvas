@@ -211,12 +211,12 @@ export function vueFiles(
           [importOf(component, 'Own')],
           'Own',
           'Own',
-          `, ${isDeclaring ? `Untyped<typeof Own, ${declaredType(props)}>` : 'unknown'}, ${Array.from(new Set([component.name, component.exported]), nameText).join(' | ')}`,
+          `, ${isDeclaring ? `Unsaid<typeof Own, ${declaredType(props)}>` : 'unknown'}, ${Array.from(new Set([component.name, component.exported]), nameText).join(' | ')}`,
         ];
     const lines = [
       `// Compiled from \`${component.name}\` of ${of}.`,
       ...imports,
-      `import { onReact${isDeclaring ? ', type Untyped' : ''} } from 'kitvas-vue';`,
+      `import { onReact${isDeclaring ? ', type Unsaid' : ''} } from 'kitvas-vue';`,
       "import './vue-app';",
       '',
       `export const ${name} = onReact<typeof ${types}, ${slots}, ${events}${more}>(${own});`,
