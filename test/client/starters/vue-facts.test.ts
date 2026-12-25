@@ -197,18 +197,10 @@ test('props are every declared one, and defaults the plain values', () => {
     },
   }).components;
 
-  assert.deepEqual(card?.props, [
-    'tone',
-    'extra',
-    'size',
-    'endless',
-    'open',
-    'flat',
-    'loud',
-    'items',
-    'label',
-    'any',
-  ]);
+  assert.deepEqual(
+    card?.props.map((prop) => prop.name),
+    ['tone', 'extra', 'size', 'endless', 'open', 'flat', 'loud', 'items', 'label', 'any'],
+  );
   assert.deepEqual(card?.defaults, {
     tone: 'quiet',
     size: 2,
@@ -336,7 +328,7 @@ test('a component whose code names no content is drawn once, and the slots it as
   });
 });
 
-test('the props a base or a mixin declares are kept with their run-time types, its own are not', () => {
+test('every prop is kept with its run-time types, and the names of those a base or a mixin declares', () => {
   const [field, plain] = read({
     TinyField: {
       extends: {
@@ -350,13 +342,15 @@ test('the props a base or a mixin declares are kept with their run-time types, i
     TinyPlain: { props: { label: String }, setup },
   }).components;
 
-  assert.deepEqual(field?.inherited, [
+  assert.deepEqual(field?.inherited, ['name', 'size', 'modelValue', 'open', 'day', 'extra']);
+  assert.deepEqual(field?.props, [
     { name: 'name', types: ['String', 'Number'], required: true },
     { name: 'size', types: ['Number'], required: false },
     { name: 'modelValue', types: [''], required: false },
     { name: 'open', types: ['Boolean'], required: false },
     { name: 'day', types: ['Date'], required: false },
     { name: 'extra', types: [''], required: false },
+    { name: 'label', types: ['String'], required: false },
   ]);
   assert.deepEqual(plain?.inherited, []);
 });

@@ -154,13 +154,13 @@ const TYPE_OF = new Map([
   ['Function', "{ call(...args: unknown[]): unknown }['call']"],
 ]);
 
-/** The props the bases of a component declare at run time, as a type: the types may not reach a base. */
-function inheritedType({ inherited }: VueFacts['components'][number]): string {
-  const props = inherited.map(({ name, types, required }) => {
+/** Props a component declares at run time, as a type. */
+function declaredType(props: VueFacts['components'][number]['props']): string {
+  const members = props.map(({ name, types, required }) => {
     const type = types.map((one) => TYPE_OF.get(one) ?? 'unknown').join(' | ');
     return `'${name}'${required ? '' : '?'}: ${type || 'unknown'}`;
   });
-  return `{ ${props.join('; ')} }`;
+  return `{ ${members.join('; ')} }`;
 }
 
 /**
@@ -188,8 +188,11 @@ export function vueFiles(
     const [slots, events] = [new Set([...drawn, ...content]), component.events].map(
       (names) => Array.from(names, nameText).join(' | ') || 'never',
     );
-    // TypeScript reads no `.vue` file: its types stand in a file of the kit.
-    // A package may type its slots only where it registers the component for templates.
+    const { props, inherited } = component;
+    const isDeclaring = file === undefined && props.length > 0;
+    // TypeScript reads no `.vue` file: its types stand in a file of the kit, and may not reach a base.
+    // A package may type its slots only where it registers the component for templates, and may ship
+    // no types of the component at all.
     const [of, imports, types, own, more] = file
       ? [
           file.path,
@@ -199,19 +202,21 @@ export function vueFiles(
           ],
           'Types',
           'Own as never',
-          component.inherited.length > 0 ? `, ${inheritedType(component)}` : '',
+          inherited.length > 0
+            ? `, ${declaredType(props.filter((one) => inherited.includes(one.name)))}`
+            : '',
         ]
       : [
           `${source.name} ${source.version}`,
           [importOf(component, 'Own')],
           'Own',
           'Own',
-          `, unknown, ${Array.from(new Set([component.name, component.exported]), nameText).join(' | ')}`,
+          `, ${isDeclaring ? `Untyped<typeof Own, ${declaredType(props)}>` : 'unknown'}, ${Array.from(new Set([component.name, component.exported]), nameText).join(' | ')}`,
         ];
     const lines = [
       `// Compiled from \`${component.name}\` of ${of}.`,
       ...imports,
-      "import { onReact } from 'kitvas-vue';",
+      `import { onReact${isDeclaring ? ', type Untyped' : ''} } from 'kitvas-vue';`,
       "import './vue-app';",
       '',
       `export const ${name} = onReact<typeof ${types}, ${slots}, ${events}${more}>(${own});`,

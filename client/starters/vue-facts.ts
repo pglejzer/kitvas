@@ -234,19 +234,6 @@ function askedOf(component: object, vue: Vue, context: AppContext): string[] {
 const isBoolean = (type: unknown): boolean =>
   type === Boolean || (Array.isArray(type) && type.includes(Boolean));
 
-/** The props a component's bases and mixins declare, with the names of their types. */
-function inheritedOf(value: object): VueFacts['components'][number]['inherited'] {
-  const { extends: base, mixins } = value as Fields;
-  return Array.from(declaredOf({ extends: base, mixins }, 'props'), ([name, rule]) => {
-    const type = isRecord(rule) ? rule.type : rule;
-    return {
-      name,
-      types: [type].flat().map((one) => (typeof one === 'function' ? one.name : '')),
-      required: isRecord(rule) && rule.required === true,
-    };
-  });
-}
-
 function componentOf(
   name: string,
   from: string,
@@ -254,6 +241,7 @@ function componentOf(
   value: object,
 ): VueFacts['components'][number] {
   const declared = declaredOf(value, 'props');
+  const { extends: base, mixins } = value as Fields;
   const defaults: VueFacts['components'][number]['defaults'] = {};
   for (const [prop, rule] of declared) {
     if (isRecord(rule) && 'default' in rule) {
@@ -269,8 +257,15 @@ function componentOf(
     name,
     from,
     exported,
-    props: [...declared.keys()],
-    inherited: inheritedOf(value),
+    props: Array.from(declared, ([prop, rule]) => {
+      const type = isRecord(rule) ? rule.type : rule;
+      return {
+        name: prop,
+        types: [type].flat().map((one) => (typeof one === 'function' ? one.name : '')),
+        required: isRecord(rule) && rule.required === true,
+      };
+    }),
+    inherited: [...declaredOf({ extends: base, mixins }, 'props').keys()],
     defaults,
     slots: slotsOf(value),
     events: [...declaredOf(value, 'emits').keys()],

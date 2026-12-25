@@ -10,8 +10,8 @@ const component = (name: string, from: string, exported = name, slots: string[] 
   name,
   from,
   exported,
-  props: [],
-  inherited: [] as VueFacts['components'][number]['inherited'],
+  props: [] as VueFacts['components'][number]['props'],
+  inherited: [] as string[],
   defaults: {},
   slots,
   events: [] as string[],
@@ -264,7 +264,7 @@ test('a component of a folder runs its own file, its types from the kit, one ask
   assert.doesNotMatch(textOf(own, 'components/vue-app.ts') ?? '', /component1/);
 });
 
-test("a folder's component hands the props its bases declare at run time to its type, a package's does not", () => {
+test("a folder's component hands the props its bases declare at run time to its type, a package's all it declares, for one without types", () => {
   const path = 'src/ui/Field.vue';
   const from = `../../${path}`;
   const folder = {
@@ -274,7 +274,9 @@ test("a folder's component hands the props its bases declare at run time to its 
   };
   const field = {
     ...component('Field', `C:/shop/${path}`, 'default'),
-    inherited: [
+    inherited: ['model-value', 'open', 'items', 'format', 'day', 'extra'],
+    props: [
+      { name: 'label', types: ['String'], required: false },
       { name: 'model-value', types: ['String', 'Number'], required: false },
       { name: 'open', types: ['Boolean'], required: true },
       { name: 'items', types: ['Array', 'Object'], required: false },
@@ -297,8 +299,18 @@ test("a folder's component hands the props its bases declare at run time to its 
   );
   assert.equal(
     lineOf(),
-    "export const Field = onReact<typeof Own, never, never, unknown, 'Field' | 'default'>(Own);",
+    "export const Field = onReact<typeof Own, never, never, Untyped<typeof Own, { 'label'?: string; " +
+      "'model-value'?: string | number; 'open': boolean; 'items'?: unknown[] | object; " +
+      "'format'?: { call(...args: unknown[]): unknown }['call']; 'day'?: unknown; " +
+      "'extra'?: unknown }>, 'Field' | 'default'>(Own);",
   );
+  const plain = vueFiles(
+    SOURCE,
+    facts({ components: [component('Rule', 'acme-widgets')] }),
+    [],
+    {},
+  );
+  assert.doesNotMatch(textOf(plain, 'components/Rule.tsx') ?? '', /Untyped/);
 });
 
 test('the slots a template draws replace those of the code that runs, a form as every name it has', () => {

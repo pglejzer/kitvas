@@ -252,6 +252,9 @@ export type OnReact<
     >
 >;
 
+/** `Declared`, the props a package's component declares at run time, where the package has no types of it. */
+export type Untyped<C, Declared> = 0 extends 1 & C ? Declared : unknown;
+
 /**
  * `Drawn` names the slots the component's code draws, `*` when it may draw any, and `Emitted` the
  * events it declares, as Vue has them. `Inherited` holds the props its bases declare at run time,

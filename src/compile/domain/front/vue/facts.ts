@@ -8,10 +8,10 @@ export type VueFacts = {
     from: string;
     /** The name `from` exports it under: `name` for most, `default` or another spelling for some. */
     exported: string;
-    /** Every prop it declares at run time, its `extends` and `mixins` counted, as declared. */
-    props: string[];
-    /** Those its `extends` and `mixins` declare, with the names of the constructors each takes; '' where it names none. */
-    inherited: { name: string; types: string[]; required: boolean }[];
+    /** Every prop it declares at run time, its `extends` and `mixins` counted, as declared, with the names of the constructors it takes; '' where it names none. */
+    props: { name: string; types: string[]; required: boolean }[];
+    /** The names of those its `extends` and `mixins` declare. */
+    inherited: string[];
     /** The defaults that are plain values. */
     defaults: Record<string, string | number | boolean>;
     /** The slots its code draws by a name written out, its `extends` and `mixins` counted; `*` when it may draw any. */

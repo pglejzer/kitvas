@@ -107,6 +107,18 @@ const project = tempProject(['vue'], {
     '>(Own);',
     '',
   ].join('\n'),
+  'kit/Frame.tsx': [
+    "import { onReact, type Untyped } from 'kitvas-vue';",
+    "import type { DefineComponent } from 'vue';",
+    '',
+    '// A package that ships no types: the import of its component is `any`.',
+    'const Own = JSON.parse("{}");',
+    'declare const Typed: DefineComponent<{ open?: boolean }>;',
+    "type Declared = { 'visible'?: boolean; 'src': string };",
+    "export const Frame = onReact<typeof Own, 'foot', 'update:visible', Untyped<typeof Own, Declared>>(Own);",
+    'export const Known = onReact<typeof Typed, never, never, Untyped<typeof Typed, Declared>>(Typed);',
+    '',
+  ].join('\n'),
   'field/src/tsx/index.tsx': [
     "import { Field } from '@kit';",
     '',
@@ -333,6 +345,24 @@ test('a prop only the run knows is taken with its type, and one the types know k
       ['src/tsx/index.tsx', 5],
     ],
   );
+});
+
+test('a component without types takes the props it declares when it runs, one with types its own alone', async () => {
+  const read = createTypeReader({ roots: [PLUGIN_ROOT] })(project, undefined, project);
+  const { exports } = await read({ kind: 'repo', modules: ['kit/Frame.tsx'] });
+  const own = (name: string) =>
+    exports
+      .find((one) => one.name === name)
+      ?.signatures.at(-1)
+      ?.filter((prop) => !prop.fromReact && !['className', 'style'].includes(prop.name))
+      .map((prop) => [prop.name, prop.optional]);
+  assert.deepEqual(own('Frame'), [
+    ['visible', true],
+    ['src', false],
+    ['onUpdateVisible', true],
+    ['foot', true],
+  ]);
+  assert.deepEqual(own('Known'), [['open', true]]);
 });
 
 test('a component takes children where its types or its code draw them, or neither can say', async () => {

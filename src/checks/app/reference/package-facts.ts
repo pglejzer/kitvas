@@ -22,10 +22,10 @@ const FactsSchema = z.strictObject({
       name: z.string(),
       from: z.string(),
       exported: z.string(),
-      props: z.array(z.string()),
-      inherited: z.array(
+      props: z.array(
         z.strictObject({ name: z.string(), types: z.array(z.string()), required: z.boolean() }),
       ),
+      inherited: z.array(z.string()),
       defaults: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
       slots: z.array(z.string()),
       events: z.array(z.string()),
