@@ -18,7 +18,8 @@ import { NO_BROWSER } from '../adapters/site.ts';
 /**
  * A field that turns itself on when it is pressed, and a sheet it keeps open over the page; a list
  * that asks for its rows; a sheet that a press on it closes, and a panel that is that sheet in a
- * narrow window; and a pane that draws its own sheet.
+ * narrow window; a button that counts on while it is held, and works long after a press; and a pane
+ * that draws its own sheet.
  */
 const KIT = `import { defineComponent, h, onMounted, ref, Teleport } from 'vue';
 
@@ -60,6 +61,7 @@ export const TinySwitch = defineComponent({
 export const TinyStep = defineComponent({
   setup() {
     const count = ref(0);
+    const tick = ref(0);
     let wait;
     let again;
     const release = () => {
@@ -67,14 +69,18 @@ export const TinyStep = defineComponent({
       clearInterval(again);
       document.body.removeEventListener('mouseup', release);
     };
-    const press = (event) => {
-      event.preventDefault();
-      event.stopImmediatePropagation();
+    const press = () => {
       count.value += 1;
       document.body.addEventListener('mouseup', release);
-      wait = setTimeout(() => (again = setInterval(() => (count.value += 1), 100)), 500);
+      wait = setTimeout(() => (again = setInterval(() => (count.value += 1), 100)), 300);
+      const until = performance.now() + 450;
+      const work = () => {
+        tick.value += 1;
+        if (performance.now() < until) setTimeout(work, 20);
+      };
+      work();
     };
-    return () => h('button', { onMousedown: press }, String(count.value));
+    return () => h('button', { onMousedown: press, title: tick.value }, String(count.value));
   },
 });
 
@@ -171,10 +177,11 @@ test('an example that draws otherwise in a narrow window and closes on a press k
   assert.match(one.states?.[0]?.html ?? '', /Sheet/);
 });
 
-// The walk let go outside the window, and the button went on as if it were still held.
+// Failed while the page the run writes lost what hears a press let go outside the window: the button
+// went on, as if it were still held, whenever its pressed state took longer to read than its wait.
 test('a button that repeats while it is held stops once the walk lets it go', async (t) => {
   const one = await exampleOf(t, 'TinyStep');
   if (one === undefined) return;
-  const texts = one.states?.map(({ state, width, html }) => `${state} ${width} ${html}`);
-  assert.deepEqual(texts, []);
+  const shown = one.states?.map(({ html }) => html.replace(/<[^>]*>/g, ''));
+  assert.deepEqual(shown, ['1', '1', '1', '1']);
 });

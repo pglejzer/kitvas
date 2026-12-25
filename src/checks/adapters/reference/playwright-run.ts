@@ -8,7 +8,7 @@ import { join, parse, sep } from 'node:path';
 import { pageAddress } from '../../../shared/index.ts';
 import type { PageRun, PageRunReport, PageStarted } from '../../ports/browser.ts';
 import { routeFromDisk } from '../browser/disk-pages.ts';
-import { fixedClock, prepare } from '../browser/prepare.ts';
+import { fixedClock, prepare, releaseOnBody } from '../browser/prepare.ts';
 import { firstLine } from '../images/playwright-images.ts';
 import { type Called, endIn, type WalkWindow, walkStates } from './playwright-walk.ts';
 
@@ -88,6 +88,8 @@ export async function runScript(
     // name and reads the sheets it links, as the judge's pages do.
     await page.goto(pageAddress(join(input.dir, sep)));
     await page.setContent(BLANK);
+    // Written anew, the page keeps no listener `prepare` gave it.
+    await page.evaluate(releaseOnBody);
     for (const content of input.css) await page.addStyleTag({ content });
     await page.addScriptTag({ content: input.script });
     const failed = (called: Extract<Called, { ok: false }>): PageRunReport => ({
