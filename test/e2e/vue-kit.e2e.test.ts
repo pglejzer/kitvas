@@ -100,7 +100,7 @@ test('a Vue package becomes a kit whose examples look as the package draws them'
       'every component has an example',
     );
     assert.match(
-      readFileSync(join(kitDir, 'components', 'app.ts'), 'utf8'),
+      readFileSync(join(kitDir, 'components', 'vue-app.ts'), 'utf8'),
       /app\.use\(createWidgets\(\)\)/,
       "the kit's app gives the package its plugin",
     );
