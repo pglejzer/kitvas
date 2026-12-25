@@ -226,8 +226,8 @@ export function addRead(
 
 /**
  * The values of the copy `element` and of everything inside it (`readValue`): each element id
- * once, the outermost fiber first. A prop gives its name, a child its index among the children,
- * at most `reads` of them, whose strings hold at most `text` characters together.
+ * once, the outermost fiber first. A prop gives its name, a child its index among the children
+ * (a list code computes is one child), at most `reads` of them, whose strings hold at most `text` characters together.
  */
 export function readCopy(element: unknown, bounds: ReadBounds): CopyRead[] {
   const start = fiberOf(element);
@@ -247,7 +247,8 @@ export function readCopy(element: unknown, bounds: ReadBounds): CopyRead[] {
     seen.add(id);
     for (const [slot, value] of Object.entries(props)) {
       if (slot === 'children') {
-        const items: unknown[] = Array.isArray(value) ? value : [value];
+        // The renderer freezes the children code writes one by one; a list it is handed is one child.
+        const items = Array.isArray(value) && Object.isFrozen(value) ? value : [value];
         items.forEach((item, index) => {
           if (index <= bounds.child) addRead(reads, id, index, item, at);
         });
