@@ -48,7 +48,7 @@ test('a global constant typed by a module is a value, its relative module told f
   assert.deepEqual(components, {});
 });
 
-test('an entry of the global components, an exported constant and a constant of a .vue file are components', () => {
+test('an entry of the global components, wrapped in a type or not, an exported constant and a constant of a .vue file are components', () => {
   const { values, components } = read({
     'components.d.ts': [
       "declare module 'vue' {",
@@ -56,6 +56,7 @@ test('an entry of the global components, an exported constant and a constant of 
       "    BaseCard: typeof import('./src/base/Card.vue')['default']",
       "    'AcmeButton': typeof import('@acme/parts/es')['AcmeButton']",
       "    LateCard: LateComponent<typeof import('./src/base/Card.vue')['default']>",
+      "    DeepCard: Late<Kept<typeof import('./src/base/Card.vue')['default']>>",
       '  }',
       '}',
       'declare global {',
@@ -71,6 +72,7 @@ test('an entry of the global components, an exported constant and a constant of 
   assert.deepEqual(components, {
     AcmeNote: '~/src/Note.vue default',
     BaseCard: '~/src/base/Card.vue default',
+    LateCard: '~/src/base/Card.vue default',
     AcmeButton: '@acme/parts/es AcmeButton',
     NoteRow: '~/src/NoteRow.vue default',
     NoteList: '~/src/NoteList.vue default',

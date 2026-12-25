@@ -6,6 +6,7 @@ import { dirname, join, sep } from 'node:path';
 import type { Plugin, ResolveResult } from 'esbuild';
 import { PLUGIN_ROOT, packageDirFrom, readGlobalNames } from '../../shared/index.ts';
 import type { BundleInput } from '../ports/bundler.ts';
+import { type BuildNames, nuxtNames } from './nuxt-names.ts';
 import { realPath } from './real-path.ts';
 import { type VueFilesOptions, vueFilesPlugin } from './vue-files.ts';
 
@@ -97,18 +98,20 @@ export function vueNames(
   project: string | undefined,
   vue: BundleInput['vue'],
   files: Omit<VueFilesOptions, 'project' | 'values'> | undefined,
-): { alias: Record<string, string>; plugins: Plugin[]; define: Record<string, string> } {
+): BuildNames {
   const dir = project === undefined ? undefined : packageDirFrom(project, 'vue');
   if (project === undefined || dir === undefined) return { alias: {}, plugins: [], define: {} };
+  const nuxt = nuxtNames(project);
   return {
-    alias: { 'kitvas-vue': join(RUNTIME, vue === 'own' ? 'own.ts' : 'index.ts') },
+    alias: { 'kitvas-vue': join(RUNTIME, vue === 'own' ? 'own.ts' : 'index.ts'), ...nuxt.alias },
     plugins: [
       vuePlugin(project, dir, vue),
       routerPlugin,
       ...(files === undefined
         ? []
         : [vueFilesPlugin({ ...files, project, values: readGlobalNames(project).values })]),
+      ...nuxt.plugins,
     ],
-    define: FLAGS,
+    define: { ...FLAGS, ...nuxt.define },
   };
 }

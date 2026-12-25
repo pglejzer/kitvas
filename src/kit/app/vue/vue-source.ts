@@ -3,7 +3,7 @@
 
 import { isAbsolute, join, relative } from 'node:path';
 import type { VueFacts, VueFolder, VueFolderFiles, VueWords } from '../../../compile/index.ts';
-import { KitvasError, readGlobalNames } from '../../../shared/index.ts';
+import { isNuxtUnprepared, KitvasError, readGlobalNames } from '../../../shared/index.ts';
 import { type KitSource, PROJECT_PATH } from '../../domain/contract.ts';
 import type { KitCompiler } from '../../ports/kit-compiler.ts';
 import type { PackageFacts } from '../../ports/package-facts.ts';
@@ -61,6 +61,8 @@ async function readPackage(
   return { source, from: { type: 'npm', package: name, version }, styles, words, facts };
 }
 
+const UNPREPARED =
+  'Nuxt has not written yet what the names in its files stand for. Run `npx nuxt prepare` in the project once, then try again.';
 const BAD_PATH = 'its path holds a space or another character a kit does not take';
 
 async function readFolder(
@@ -72,6 +74,7 @@ async function readFolder(
 ): Promise<VueSource | undefined> {
   const found = await deps.compiler.vueFolder(project, path, slashed(relative(project, dir)));
   if (found === undefined) return undefined;
+  if (isNuxtUnprepared(project)) throw refuse(UNPREPARED);
   const components = found.components.filter((one) => PROJECT_PATH.test(one.path));
   const at = `${slashed(project)}/`;
   const names = Object.fromEntries(components.map((one) => [`${at}${one.path}`, one.name]));

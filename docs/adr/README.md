@@ -188,3 +188,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0181](0181-a-kits-tokens-are-read-from-its-drawn-pages.md) | A kit's tokens are read from its drawn pages | 2026-12-24 | accepted |
 | [0182](0182-a-kept-page-with-nothing-of-the-component-is-final.md) | A kept page with nothing of the component is final | 2026-12-24 | accepted |
 | [0183](0183-a-build-configuration-is-read-as-text.md) | A build configuration is read as text | 2026-12-24 | accepted |
+| [0184](0184-nuxts-own-code-runs-in-the-page.md) | Nuxt's own code runs in the page | 2026-12-25 | accepted |

@@ -1,6 +1,7 @@
 // The project's root file, read off TypeScript's syntax tree through the package's unstable sync
 // API: the file that makes the React root (`createRoot(…)` then `.render(<…>)`, `hydrateRoot(…, <…>)`)
-// or whose default export renders `<html>`; of a Vue application, the file that calls `createApp`.
+// or whose default export renders `<html>`; of a Vue application, the file that calls `createApp`, or
+// the Nuxt configuration that names its sheets.
 // A text test picks the files worth parsing; only those join a small project of their own, kept in
 // kitvas's cache folder.
 
@@ -12,6 +13,7 @@ import {
   ownPath,
   pathInside,
   pathTargets,
+  readNuxtConfig,
   readProjectResolve,
   typesDir,
 } from '../../shared/index.ts';
@@ -264,6 +266,21 @@ export function createRootReader({ roots }: { roots: string[] }): ReadProjectRoo
     const home = realpathSync.native(project);
     const disk = createProjectFiles(home);
     const decoder = new TextDecoder();
+    const { paths } = readProjectResolve(home, undefined);
+    const ownFile = (specifier: string): string | undefined =>
+      pathTargets(paths, specifier)
+        .flatMap((target) => pathInside(home, target) ?? [])
+        .find((path) => disk.readBytes(path) !== undefined);
+    if (framework === 'vue') {
+      const nuxt = readNuxtConfig((path) => {
+        const bytes = disk.readBytes(path);
+        return bytes && decoder.decode(bytes);
+      });
+      if (nuxt !== undefined && nuxt.css.length > 0) {
+        const styles = nuxt.css.map((sheet) => ownFile(sheet) ?? sheet);
+        return { file: nuxt.file, elements: [], styles };
+      }
+    }
     const candidates = disk
       .walk('', { skip: ['node_modules', '.*'], cap: FILES_MAX })
       .filter((path) => SCRIPT.test(path) && !TYPES.test(path))
@@ -279,11 +296,6 @@ export function createRootReader({ roots }: { roots: string[] }): ReadProjectRoo
     const configFile = ownPath(join(dir, 'tsconfig.json'));
     mkdirSync(dir, { recursive: true });
     const absolute = (path: string): string => slashes(join(home, path));
-    const { paths } = readProjectResolve(home, undefined);
-    const ownFile = (specifier: string): string | undefined =>
-      pathTargets(paths, specifier)
-        .flatMap((target) => pathInside(home, target) ?? [])
-        .find((path) => disk.readBytes(path) !== undefined);
     const config = {
       // Syntax only: no library, no module followed.
       compilerOptions: {

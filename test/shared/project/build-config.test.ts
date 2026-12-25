@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { buildConfigIn } from '../../../src/shared/project/build-config.ts';
+import { buildConfigIn, readNuxtConfig } from '../../../src/shared/project/build-config.ts';
 import { readProjectResolve } from '../../../src/shared/project/resolve.ts';
 import { tempDir } from '../../helpers/tmp.ts';
 
@@ -121,6 +121,52 @@ test('the text of the first Sass block that has one is taken, never that of anot
 test('a configuration with neither says nothing', () => {
   assert.deepEqual(buildConfigIn('export default { plugins: [] };'), { alias: [], sassBefore: '' });
   assert.deepEqual(buildConfigIn(''), { alias: [], sassBefore: '' });
+});
+
+/** What the configuration of Nuxt says in a project whose one file is `file`. */
+const nuxtIn = (text: string, file = 'nuxt.config.ts') =>
+  readNuxtConfig((path) => (path === file ? text : undefined));
+
+test("the sheets and the public settings of Nuxt's configuration are read, without what is not written out", () => {
+  const text = `import { shared } from './shared';
+  // defineNuxtConfig({ css: ['old.css'] })
+  export default defineNuxtConfig({
+    vite: { css: { devSourcemap: true } },
+    css: ['~/look/main.css', /* 'old.css', */ "acme-ui/dark.css", shared.sheet],
+    runtimeConfig: {
+      secret: 'never',
+      public: {
+        club: 'Fern [north] {1}', // the name
+        "since": 1987,
+        rate: -0.5,
+        open: true,
+        closes: null,
+        key: process.env.CLUB_KEY,
+        tone: pick('calm'),
+        ...shared.settings,
+        plots: { rows: [1, [2, 'x'], shared.row], picked: [1, 2][0] },
+      },
+    },
+  });`;
+  assert.deepEqual(nuxtIn(text), {
+    file: 'nuxt.config.ts',
+    css: ['~/look/main.css', 'acme-ui/dark.css'],
+    publicConfig: {
+      club: 'Fern [north] {1}',
+      since: 1987,
+      rate: -0.5,
+      open: true,
+      closes: null,
+      plots: { rows: [1, [2, 'x']] },
+    },
+  });
+  assert.deepEqual(nuxtIn("export default { css: ['a.css'] };", 'nuxt.config.js')?.css, ['a.css']);
+  assert.deepEqual(nuxtIn(''), { file: 'nuxt.config.ts', css: [], publicConfig: {} });
+});
+
+test("another tool's configuration says nothing of Nuxt's", () => {
+  const text = "export default { css: ['a.css'], runtimeConfig: { public: { club: 'Fern' } } };";
+  assert.equal(nuxtIn(text, 'vite.config.ts'), undefined);
 });
 
 test('of the file on disk only a target that is there, and is no package, counts', () => {

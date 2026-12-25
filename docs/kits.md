@@ -134,6 +134,7 @@ kitvas kit compile acme
 - Your Sass variables become the kit's tokens, and slots and events say what they hand over.
 - What your application gives its components comes too: the router, the store, the translations and whatever else `createApp` registers, the page-wide styles of the root component, and the names your build gives without an import.
 - In a draft the router starts at `/` and keeps its address in memory, so a link marks its page as the current one and never leaves the draft.
+- In a Nuxt 3 or 4 project (`--from code:app/components`), Nuxt's own functions and components run too, with your plugins and your public runtime configuration. Run `npx nuxt prepare` in the project once before.
 - Your build configuration is read as text, never run, for its aliases and the Sass put before each sheet.
 - Not read: `lang="tsx"` and `lang="jsx"` scripts, and a path with a space. A change to a file outside the folder does not start a new compile by itself.
 - A folder with no `.vue` file is written by an agent, as above.

@@ -361,6 +361,42 @@ test('a project with no call of `createApp` gives nothing', () => {
   assert.deepEqual(found, []);
 });
 
+test('a project of Nuxt is given its plugins that run in a page and its public configuration', () => {
+  const project = tempProject({
+    '.nuxt/types/plugins.d.ts': [
+      'type NuxtAppInjections =',
+      '  InjectionType<typeof import("../../node_modules/nuxt/dist/pages/runtime/plugins/router.js")> &',
+      '  InjectionType<typeof import("../../node_modules/nuxt/dist/head/runtime/plugins/unhead.client.js")> &',
+      '  InjectionType<typeof import("../../app/plugins/audit.server")> &',
+      '  InjectionType<typeof import("../../app/plugins/club")>',
+    ].join('\n'),
+    'nuxt.config.ts':
+      "export default defineNuxtConfig({ runtimeConfig: { secret: 'x', public: { club: 'Fern' } } });\n",
+    'app/app.vue': '<style>body { margin: 0 }</style>\n',
+    // The call of another tool of the project: no application of Nuxt.
+    'src/main.ts': "import router from './router';\ncreateApp(App).use(router);\n",
+  });
+  const way = '../../../..';
+  const head = `${way}/node_modules/nuxt/dist/head/runtime/plugins/unhead.client.js`;
+  assert.deepEqual(
+    folderApplication(createProjectFiles(project), way, () => []),
+    {
+      uses: [
+        {
+          imports: [
+            "import { nuxt } from 'kitvas-nuxt';",
+            `import plugin1 from "${head}";`,
+            `import plugin2 from "${way}/app/plugins/club";`,
+          ],
+          consts: [],
+          given: 'nuxt({ config: {"club":"Fern"}, plugins: [plugin1, plugin2] })',
+        },
+      ],
+      sheets: `${way}/app/app.vue`,
+    },
+  );
+});
+
 test('of two files that call the same provider the first by path gives the call', () => {
   const from = (tone: string): string =>
     `import { provideAcme } from '${PACKAGE}';\nexport const config = provideAcme('${tone}');\n`;

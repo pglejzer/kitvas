@@ -7,6 +7,7 @@ import { applicationOf, appUses } from '../domain/calls/app-calls.ts';
 import { providerCalls } from '../domain/calls/provider-calls.ts';
 import type { ProviderCall } from '../ports/package-reference.ts';
 import type { ProjectSetup } from '../ports/project-files.ts';
+import { nuxtApplication } from './vue/nuxt-application.ts';
 
 /** What the reading asks of the project's files. */
 export type SourceFiles = Pick<ProjectSetup, 'walk' | 'readBytes' | 'packageVersion'>;
@@ -53,17 +54,18 @@ export function projectAppUses(disk: SourceFiles, project: string, pkg: string):
 }
 
 /**
- * All the project's application is given, in the first source file by path that calls `createApp`,
- * each as something `use` takes, and in `sheets` the file of its root component when that file has
- * a sheet that dresses every page. `project` as `projectAppUses` takes it, `aliased` as
- * `applicationOf` does.
+ * All the project's application is given, by Nuxt or in the first source file by path that calls
+ * `createApp`, each as something `use` takes, and in `sheets` the file of its root component when
+ * that file has a sheet that dresses every page. `project` as `projectAppUses` takes it, `aliased`
+ * as `applicationOf` does.
  */
 export function folderApplication(
   files: SourceFiles,
   project: string,
   aliased: (specifier: string) => string[],
 ): { uses: AppUse[]; sheets: string | undefined } {
-  const { uses, roots } = applicationOf(sourcesOf(files, project), aliased);
+  const { uses, roots } =
+    nuxtApplication(files, project) ?? applicationOf(sourcesOf(files, project), aliased);
   const sheets = roots.find((root) => {
     // A root outside the project has no bytes here.
     const bytes = files.readBytes(root.slice(project.replaceAll('\\', '/').length + 1));

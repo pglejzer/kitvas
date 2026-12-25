@@ -9,7 +9,8 @@ import type { GlobalNames } from '../../shared/index.ts';
 import { escapeRegExp } from './missing-package.ts';
 import { realPath } from './real-path.ts';
 
-const WORD = /[\w$]+/g;
+/** A name, or another word of a script. */
+export const WORD = /[\w$]+/g;
 
 /** What a free name becomes in a text that is only read. */
 const MARK = '__kitvas_given_';

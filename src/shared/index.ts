@@ -12,6 +12,7 @@ export * from './env/version.ts';
 export * from './errors/errors.ts';
 export * from './i18n/i18n.ts';
 export type * from './issues/issue.ts';
+export { isNuxtUnprepared, readNuxtConfig } from './project/build-config.ts';
 export * from './project/global-names.ts';
 export * from './project/public-env.ts';
 export * from './project/resolve.ts';

@@ -126,6 +126,7 @@ export const RUNTIME_FILES: readonly string[] = [
     'vue/instance/reads.ts',
     'vue/instance/schedule.ts',
     'vue/instance/watch.ts',
+    'vue/nuxt.ts',
     'vue/vue.ts',
   ].map((file) => join(PLUGIN_ROOT, 'client', file)),
   ...[

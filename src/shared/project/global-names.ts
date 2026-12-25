@@ -17,8 +17,8 @@ export type GlobalNames = {
 /** The folders such a file stands in, beside the project's own folder. */
 const FOLDERS = ['src', 'types', '.nuxt'];
 
-/** `typeof import('<module>')['<export>']`, or with a dot. */
-const EXPORT = String.raw`typeof\s+import\(\s*['"]([^'"]+)['"]\s*\)\s*(?:\.\s*([\w$]+)|\[\s*['"]([\w$]+)['"]\s*\])`;
+/** `typeof import('<module>')['<export>']`, or with a dot; as it is or in one type that wraps it. */
+const EXPORT = String.raw`(?:[\w$]+<\s*)?typeof\s+import\(\s*['"]([^'"]+)['"]\s*\)\s*(?:\.\s*([\w$]+)|\[\s*['"]([\w$]+)['"]\s*\])`;
 const CONSTANT = new RegExp(
   String.raw`(\bexport\s+(?:declare\s+)?)?\b(?:const|let|var)\s+([\w$]+)\s*:\s*${EXPORT}`,
   'g',

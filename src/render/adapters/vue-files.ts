@@ -55,13 +55,16 @@ const SCRIPT_BLOCK = /<script\b[\s\S]*?<\/script>/g;
 /** An import of a name: neither a relative path nor an absolute one. */
 const NAMED_IMPORT = /(\bfrom\s*|\bimport\s*\(?\s*)(['"])([^'"./\n][^'"\n]*)\2/g;
 
+/** A module of Nuxt's build (`nuxt-names.ts`): a file the project's patterns lead to holds its types alone. */
+const OF_NUXT_BUILD = /^#(?:imports$|components$|build\/)/;
+
 /** The endings Vue tries for a file that holds types. */
 const TYPE_ENDINGS = ['', '.ts', '.tsx', '.d.ts'];
 
 /** Vue's message with the piece of the file under it: the file, the line and the marks below it. */
 const FRAMED = /^([\s\S]+?)\n\n(.+)\n(?:.*\n)*?(\d+) *\|.*\n {3}\| {2}( *)\^/;
 
-const isFile = (file: string): boolean =>
+export const isFile = (file: string): boolean =>
   statSync(file, { throwIfNoEntry: false })?.isFile() === true;
 
 const readText: Read = (file) => {
@@ -78,6 +81,7 @@ const readText: Read = (file) => {
  */
 function nearImports(text: string, file: string, paths: ScssLookup['paths']): string {
   return text.replace(NAMED_IMPORT, (whole, before: string, quote: string, name: string) => {
+    if (OF_NUXT_BUILD.test(name)) return whole;
     for (const target of pathTargets(paths, name).flatMap((path) => [path, `${path}/index`])) {
       const ending = TYPE_ENDINGS.find((each) => isFile(target + each));
       if (ending === undefined) continue;

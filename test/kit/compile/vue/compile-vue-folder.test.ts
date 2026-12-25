@@ -252,6 +252,15 @@ test('a folder with no .vue file is not read, and a kit whose folder lost them a
   );
 });
 
+test('a Nuxt project that was never prepared is refused with what to run, and one that was is read', async () => {
+  const config = { 'nuxt.config.ts': 'export default defineNuxtConfig({});\n' };
+  const project = shop(config);
+  await assert.rejects(makeKit(project, folderOf(['Button'])), refusal('npx nuxt prepare'));
+  assert.equal(existsSync(kitDir(project)), false);
+  const prepared = shop({ ...config, '.nuxt/tsconfig.json': '{}\n' });
+  assert.ok(await makeKit(prepared, folderOf(['Button'])));
+});
+
 test('a file that does not run is left out with why, by its path in the project', async () => {
   const project = shop();
   const why = 'Could not resolve "absent"';

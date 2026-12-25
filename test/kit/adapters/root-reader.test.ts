@@ -116,6 +116,21 @@ test("a Vue application's root is the file that calls createApp of vue, with its
   assert.equal((await read(project))?.file, 'src/main.tsx');
 });
 
+test("the sheets of a Nuxt project are those its configuration names, by the project's own patterns", async () => {
+  const project = tempDir('kitvas-root-');
+  const css = "['~/look/main.css', 'shapes-ui/dark.css']";
+  writeText(join(project, 'nuxt.config.ts'), `export default defineNuxtConfig({ css: ${css} });\n`);
+  writeText(join(project, 'app', 'look', 'main.css'), 'p { margin: 0; }\n');
+  const paths = { '~/*': ['./app/*'] };
+  writeText(join(project, 'tsconfig.json'), JSON.stringify({ compilerOptions: { paths } }));
+  assert.deepEqual(await reader(project, project, 'vue'), {
+    file: 'nuxt.config.ts',
+    elements: [],
+    styles: ['app/look/main.css', 'shapes-ui/dark.css'],
+  });
+  assert.equal(await read(project), undefined);
+});
+
 test('a hydrateRoot call is a root; a prop that is an expression or a local name is open', async () => {
   const project = tempDir('kitvas-root-');
   writeText(

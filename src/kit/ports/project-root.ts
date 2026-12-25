@@ -1,7 +1,7 @@
 // What the kit module reads from the person's project's root file: the file that makes the React
 // root (`createRoot(…).render(…)`, `hydrateRoot(…, …)`) or the layout whose default export renders
 // `<html>`, with the providers around the application and the style sheets it imports; of a Vue
-// application, the file that calls `createApp`, with its sheets alone.
+// application, the file that calls `createApp` or the Nuxt configuration, with its sheets alone.
 // The domain keeps the shapes (`domain/described/root-facts.ts`); the port offers them to the reader.
 
 import type { RootFacts } from '../domain/described/root-facts.ts';
