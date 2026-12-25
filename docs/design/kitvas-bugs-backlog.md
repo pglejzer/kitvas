@@ -1,6 +1,6 @@
 # kitvas bugs: the backlog in 13 groups
 
-Date: 2026-12-02, rows added up to 2026-12-17. Covers the 2 findings of `kitvas-bugs.md` that are not yet fixed and confirmed (count of 2026-12-25): 0 open, and 2 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 1 of them are in the groups below; `KB-310` and `KB-330` have no row yet. Group 00 holds the 3 known from before.
+Date: 2026-12-02, rows added up to 2026-12-17. Covers the 1 findings of `kitvas-bugs.md` that are not yet fixed and confirmed (count of 2026-12-25): 0 open, and 1 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 0 of them are in the groups below; `KB-310` and `KB-330` have no row yet. Group 00 holds the 3 known from before.
 
 Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: what was seen, where, the cause, the code and the wanted fix. A finding that is fixed, committed and confirmed is removed from both files (git keeps it; the 200 removed on 2026-12-06 are in `602158b:docs/design/kitvas-bugs.md`, the 12 removed after `0f83428` in `0f83428:docs/design/kitvas-bugs.md`, the 43 removed after `20647ef` in `20647ef:docs/design/kitvas-bugs.md`, the 101 removed after `31074491` in `31074491:docs/design/kitvas-bugs.md`). This file adds what that list lacks: the groups, which findings share a cause, what kind each one is, what depends on what, and what must be true before a group is called done.
 
@@ -34,13 +34,13 @@ Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: w
 | 06 Validation accuracy | 0 | 0 | 0 | 0 | 0 | 0 |
 | 07 Validation coverage | 0 | 0 | 0 | 0 | 0 | 0 |
 | 08 Visual editor and studio | 0 | 0 | 0 | 0 | 0 | 0 |
-| 09 Agent orchestration and workflow | 0 | 1 | 0 | 1 | 0 | 0 |
+| 09 Agent orchestration and workflow | 0 | 0 | 0 | 0 | 0 | 0 |
 | 10 Built-in kitvas UI | 0 | 0 | 0 | 0 | 0 | 0 |
 | 11 Assets, embedding and sandbox | 0 | 0 | 0 | 0 | 0 | 0 |
 | 12 Full regression and release | 0 | 0 | 0 | 0 | 0 | 0 |
-| **All** | **0** | **1** | **0** | **1** | **0** | **0** |
+| **All** | **0** | **0** | **0** | **0** | **0** | **0** |
 
-The kind columns count every finding of the group, open and to confirm together (1).
+The kind columns count every finding of the group, open and to confirm together (0).
 
 ## Order and what depends on what
 
@@ -181,10 +181,8 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 
 | Id | Finding | Kind | Notes |
 | --- | --- | --- | --- |
-| KB-032 | Compose: one maker per section, with no rule for a big section | limitation · to confirm | fixed in code (2026-12-08, rule text); needs an eval case |
 
 **Acceptance.**
-- `KB-032`: the compose skill says when a section gets more than one maker, and who writes the contract between them.
 - Reassess after the compiler: the learn skill's steps 7b and 10 change with it.
 
 **Measure.** Eval cases pass for each of the three.
