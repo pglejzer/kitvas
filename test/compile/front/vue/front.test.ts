@@ -131,3 +131,15 @@ test('a sheet only the manifest declares is taken when an exports key covers it'
 
   assert.deepEqual(vueStyles(source), [`${NAME}/dist/index.css`]);
 });
+
+test('a package that names no sheet has the largest of its finished build, never a form of another', () => {
+  const files = {
+    'dist/reset.css': 'a{}',
+    'dist/widgets.css': 'a{} b{}',
+    'dist/widgets.rtl.css': 'a{} b{} c{}',
+    'dist/tile/more.css': 'a{} b{} c{} d{}',
+  };
+
+  assert.deepEqual(vueStyles(packageOf({}, files)), [`${NAME}/dist/widgets.css`]);
+  assert.deepEqual(vueStyles(packageOf({ exports: { '.': './index.mjs' } }, files)), []);
+});

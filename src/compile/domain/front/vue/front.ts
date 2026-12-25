@@ -3,7 +3,7 @@
 
 import type { PackageSource } from '../../source.ts';
 import { isRecord } from '../angular/literal.ts';
-import { rootStyles } from '../react/modules.ts';
+import { importable, rootStyles } from '../react/modules.ts';
 
 type Manifest = Record<string, unknown>;
 
@@ -162,6 +162,21 @@ export function vueModules(source: PackageSource): string[] {
   return main ? [source.name, ...others] : others;
 }
 
+/**
+ * The largest sheet right in `dist/` that an import reaches, as the whole is larger than its parts;
+ * one with two endings (`.min.css`, `.rtl.css`) is another form of a sheet.
+ */
+function builtStyle(source: PackageSource): string[] {
+  const manifest = manifestOf(source);
+  const size = (path: string): number => source.read(path)?.length ?? 0;
+  const [largest] = source
+    .list('dist')
+    .filter((name) => /^[^.]+\.css$/.test(name) && importable(manifest, `./dist/${name}`))
+    .map((name) => `dist/${name}`)
+    .sort((a, b) => size(b) - size(a));
+  return largest === undefined ? [] : [`${source.name}/${largest}`];
+}
+
 /** The specifiers of the package's own sheet or sheets that an application imports. */
 export function vueStyles(source: PackageSource): string[] {
   const own = source.name.slice(source.name.lastIndexOf('/') + 1);
@@ -187,6 +202,8 @@ export function vueStyles(source: PackageSource): string[] {
   if (subpaths === undefined) {
     for (const file of source.list('')) if (isWhole(file)) take(file, file);
   }
-  // None named for the package: the sheet its manifest declares.
-  return found.size > 0 ? [...found.values()] : rootStyles(source);
+  if (found.size > 0) return [...found.values()];
+  // None named for the package: the sheet its manifest declares, else the one of its build.
+  const declared = rootStyles(source);
+  return declared.length > 0 ? declared : builtStyle(source);
 }
