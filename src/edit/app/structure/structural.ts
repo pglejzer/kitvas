@@ -198,7 +198,8 @@ async function insertElement(
   if (!('moved' in inserted)) return inserted;
   // A copy from another section brings its class rules. Its own section keeps them: the copied
   // element may still use them there, and after a cut an unused rule harms nothing.
-  const rules = home === anchor.file ? [] : copyRules(work, home, anchor.file, source, brings);
+  const landed = { file: anchor.file, applied: inserted };
+  const rules = home === anchor.file ? [] : copyRules(work, home, landed, source, brings);
   if (!Array.isArray(rules)) return rules;
   // In its skeleton, the copy is the element made, not the skeleton's top.
   const held =

@@ -180,7 +180,7 @@ function intoThing(sourceScss: string, targetScss: string) {
     sourceScss,
     targetScss,
     subtree: spanOf(STATS, CARD),
-    thing: [DELTA],
+    thing: { brings: [DELTA], around: ['card1'] },
   });
 }
 
@@ -229,7 +229,7 @@ test('a copy into a thing takes the rules of what it brings along, the nested on
     source: CARD,
     fromScss: STATS_SCSS,
     targetScss: THING_SCSS,
-    thing: [DELTA],
+    thing: { brings: [DELTA], around: ['card1'] },
   });
   assert.deepEqual(copied, { targetScss: THING_OUT });
 });
