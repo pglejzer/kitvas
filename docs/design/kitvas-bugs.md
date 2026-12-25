@@ -1,6 +1,6 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-25):** 0 open · 5 fixed in code, to confirm in the lab · 0 fixed, not committed · 377 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-25):** 0 open · 4 fixed in code, to confirm in the lab · 0 fixed, not committed · 378 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
@@ -54,13 +54,6 @@ Each entry is fixed in code with a named test and waits only for its case to be 
 - **Code:** the skill files above (and `evals/` cases that read the round count, if any).
 - Fixed in code (2026-12-08), rule text: after every capped fix loop the skill tells the person what is left (how many, which look false) and asks whether to run one more round, and so on; the cap is where it stops on its own. In `skills/compose/SKILL.md` step 8, `skills/rework/SKILL.md` step 5, `skills/craft/SKILL.md` (the look rounds) and `skills/learn/SKILL.md` step 10 (steps 8 and 11, `written.md` and `compiled.md` point to it). No test in the gate covers the rule text; not closed: needs an eval case, which the owner runs.
 - Confirm: an eval case where findings are left after the cap, and the answer asks.
-
-### KB-069 · A `code` kit's original cannot hold a state that only a DOM property sets
-
-- **Seen:** while learning Angular Material 22.3.0 (2026-12-01): an indeterminate checkbox is set by a DOM property, and a framework adds classes on focus or press (`mat-focused`, `cdk-keyboard-focused`) that a static original cannot show, so a faithful copy differed from its original in exactly those states.
-- **Fix:** part a (plan 40, 2026-12-02): `data-kv-prop-<name>` sets a DOM property once the page has loaded ("a named DOM property is set before the page is measured, and its attribute is gone", `test/checks/original/page.test.ts`). A state only the copy's script sets is no longer held against a static original. Part b (2026-12-09, written kits; the compiled side was closed by ADR 0129): an original names the classes the framework adds while focus is inside with `data-kv-focus-class="<class>"`; the original page's loader adds them on focus, removes them on blur and removes the attribute; rule W55 says so (`src/checks/domain/kit/original-page.ts`).
-- **Closed:** "a focus class named on an element is added on focus and removed on blur, and its attribute is gone" (`test/checks/original/page.test.ts`); "a class named by data-kv-focus-class stands while focus is inside: the original focus frame equals a copy that shows the look with :focus-within" (`test/checks/original/live-measure.test.ts`). Eval: `evals/learn/code-family`, grader `focus-class`.
-- **Confirm:** on a written kit with a focus class, `kit verify`: the focus step no longer differs where the framework adds the class.
 
 ## Fixed
 

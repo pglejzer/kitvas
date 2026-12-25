@@ -1,6 +1,6 @@
 # kitvas bugs: the backlog in 13 groups
 
-Date: 2026-12-02, rows added up to 2026-12-17. Covers the 5 findings of `kitvas-bugs.md` that are not yet fixed and confirmed (count of 2026-12-25): 0 open, and 5 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 3 of them are in the groups below; `KB-310` and `KB-330` have no row yet. Group 00 holds the 3 known from before.
+Date: 2026-12-02, rows added up to 2026-12-17. Covers the 4 findings of `kitvas-bugs.md` that are not yet fixed and confirmed (count of 2026-12-25): 0 open, and 4 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 2 of them are in the groups below; `KB-310` and `KB-330` have no row yet. Group 00 holds the 3 known from before.
 
 Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: what was seen, where, the cause, the code and the wanted fix. A finding that is fixed, committed and confirmed is removed from both files (git keeps it; the 200 removed on 2026-12-06 are in `602158b:docs/design/kitvas-bugs.md`, the 12 removed after `0f83428` in `0f83428:docs/design/kitvas-bugs.md`, the 43 removed after `20647ef` in `20647ef:docs/design/kitvas-bugs.md`, the 101 removed after `31074491` in `31074491:docs/design/kitvas-bugs.md`). This file adds what that list lacks: the groups, which findings share a cause, what kind each one is, what depends on what, and what must be true before a group is called done.
 
@@ -30,7 +30,7 @@ Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: w
 | 02 Universal component IR and kit contract | 0 | 0 | 0 | 0 | 0 | 0 |
 | 03 Cross-framework compiler and learning engine | 0 | 0 | 0 | 0 | 0 | 0 |
 | 04 Themes, styles and rendering | 0 | 0 | 0 | 0 | 0 | 0 |
-| 05 Component fidelity and verification | 0 | 1 | 0 | 1 | 0 | 0 |
+| 05 Component fidelity and verification | 0 | 0 | 0 | 0 | 0 | 0 |
 | 06 Validation accuracy | 0 | 0 | 0 | 0 | 0 | 0 |
 | 07 Validation coverage | 0 | 0 | 0 | 0 | 0 | 0 |
 | 08 Visual editor and studio | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -38,9 +38,9 @@ Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: w
 | 10 Built-in kitvas UI | 0 | 0 | 0 | 0 | 0 | 0 |
 | 11 Assets, embedding and sandbox | 0 | 0 | 0 | 0 | 0 | 0 |
 | 12 Full regression and release | 0 | 0 | 0 | 0 | 0 | 0 |
-| **All** | **0** | **3** | **0** | **3** | **0** | **0** |
+| **All** | **0** | **2** | **0** | **2** | **0** | **0** |
 
-The kind columns count every finding of the group, open and to confirm together (3).
+The kind columns count every finding of the group, open and to confirm together (2).
 
 ## Order and what depends on what
 
@@ -141,7 +141,6 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 
 | Id | Finding | Kind | Same cause | Notes |
 | --- | --- | --- | --- | --- |
-| KB-069 | An original cannot hold a state that only a DOM property sets | limitation · to confirm | | fixed in code: part a, property-only states; part b (2026-12-09), `data-kv-focus-class`; not seen in the lab |
 
 **Acceptance.** The judge passes what is right and names what is wrong.
 - A state in which the copy's own script changed the markup under the root (a class, an attribute, an inline style, a child element), while the original has no script, is named as advice ("the original has no script for this state"), never as a difference. A state the copy shows through CSS alone is still compared, so a wrong hover or focus rule is still found. The report lists the states not compared.
@@ -227,7 +226,6 @@ It is the last gate.
 
 | Finding | Parts |
 | --- | --- |
-| KB-069 | a: a state only a DOM property sets. b: the states a framework sets at run time. |
 
 ## Reassess after the compiler
 
