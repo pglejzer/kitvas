@@ -627,6 +627,34 @@ test('a part kept with no box is tried with the value its parent chooses by writ
   );
 });
 
+// Failed while the word itself was written: the package refused a word for a list.
+test('a parent that chooses its parts by a list is given the value in one (FoldText)', () => {
+  const folds = unit('Folds', {
+    props: [
+      { name: 'modelValue', type: 'array' },
+      { name: 'onUpdateModelValue', type: 'callback' },
+    ],
+  });
+  const fold = unit('Fold', {
+    props: [{ name: 'value', type: 'string', required: true }],
+    opening: '<Fold value="value">',
+  });
+  const kit = [folds, fold, unit('FoldText')];
+  const trial = first(kit, { Folds: boxOf('Folds'), Fold: boxOf('Fold') });
+  trial.set('FoldText', [
+    {
+      example: ex('<Folds><Fold value="value"><FoldText>Fold text</FoldText></Fold></Folds>', []),
+      chain: ['Folds', 'Fold'],
+      drawing: drawing({ shown: true, clean: true, classed: ['FoldText'] }),
+    },
+  ]);
+  assert.ok(
+    codesOf(boxRound(kit, trial, NOTHING), 'FoldText').includes(
+      '<Folds modelValue={["value"]}><Fold value="value"><FoldText>Fold text</FoldText></Fold></Folds>',
+    ),
+  );
+});
+
 test('a component that shows a box, or that is open, is given no other form (Choice, Count)', () => {
   const kit = [CHOICE, COUNT];
   const rendered = drawing({

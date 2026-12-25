@@ -56,8 +56,8 @@ const choiceOf = (c: DescribedComponent): string | undefined =>
 /**
  * `example` of `c` in `chain` with one part chosen: the innermost of them with a `value` that is no
  * choice of its own, and each wrapper around it that chooses a part, hold the same value (the one
- * the part writes, else a word), as a part whose value its parent does not hold stays closed. Null
- * when there is no such pair.
+ * the part writes, else a word; in a list for one that chooses by a list), as a part whose value its
+ * parent does not hold stays closed. Null when there is no such pair.
  */
 export function withChoice(
   chain: DescribedComponent[],
@@ -74,8 +74,11 @@ export function withChoice(
     one === c ? example.code : (one.opening ?? '');
   const [, value = '"value"'] =
     /\svalue=("[^"]*"|\{[^{}]*\})/.exec(tagOf(part.name, codeOf(part))) ?? [];
-  const given = (one: DescribedComponent, name: string): string =>
-    withAttrs(one.name, withoutAttr(one.name, codeOf(one), name), ` ${name}=${value}`);
+  const given = (one: DescribedComponent, name: string): string => {
+    const listed = one.props.some((p) => p.name === name && p.type === 'array');
+    const held = listed ? `{[${value.replace(/^\{|\}$/g, '')}]}` : value;
+    return withAttrs(one.name, withoutAttr(one.name, codeOf(one), name), ` ${name}=${held}`);
+  };
   const wrappers = chain.map((one, i) => {
     const name = i === at ? 'value' : i < at ? choiceOf(one) : undefined;
     return name === undefined || one.opening === null ? one : { ...one, opening: given(one, name) };
