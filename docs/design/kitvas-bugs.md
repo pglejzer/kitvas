@@ -1,6 +1,6 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-25):** 0 open · 12 fixed in code, to confirm in the lab · 0 fixed, not committed · 370 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-25):** 0 open · 11 fixed in code, to confirm in the lab · 0 fixed, not committed · 371 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
@@ -13,14 +13,6 @@ None is open.
 ## Fixed in code, to confirm in the lab
 
 Each entry is fixed in code with a named test and waits only for its case to be seen gone in the lab (or checked by hand). When it is seen, and the fix is committed, the entry is removed from this file.
-
-### KB-378 · A check says a picture could not be loaded when the page itself stopped asking for it
-
-- **Seen:** 2026-12-25, on a copy of `kitvas-showcase` while the studio built it again and again: 3 of 13 checks named one picture ("could not be loaded (net::ERR_ABORTED)"), and every file was there.
-- **Cause:** a request the page gives up (a picture whose source changed, a page that closed) ends as failed in the browser too, and the check and the trial of a kit's examples took it for a missing file.
-- Fixed in code (2026-12-25): such a request is no failed one (`onFailed`, `src/checks/adapters/browser/disk-pages.ts`). A file that is not there is answered 404 and still told. Test: "a request the page itself gave up is no failed request" (`test/checks/adapters/browser/disk-pages.test.ts`).
-- Confirm: the same checks beside the studio's builds name no picture.
-
 
 ### KB-330 · A code hand-off could not take away the files its result made unneeded
 
