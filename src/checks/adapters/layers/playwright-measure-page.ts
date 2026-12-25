@@ -39,32 +39,33 @@ export function standMoved(): void {
 }
 
 /**
- * Runs in the page: each root of the example (the first elements with a box under the root, through
- * elements of `display: contents` and elements with no size) that is fixed to the window stands in
+ * Runs in the page: the one root of the example (the first elements with a box under the root,
+ * through elements of `display: contents` and elements with no size), fixed to the window, stands in
  * the page instead, as its copy does. A fixed part deeper in a component is fixed on both pages and
- * stays so.
+ * stays so, and so does a root beside others: a script may have put them around it.
  */
 export function standRoots(): void {
   const sized = (one: Element): boolean => {
     const box = one.getBoundingClientRect();
     return box.width > 0 && box.height > 0;
   };
-  const visit = (parent: Element): void => {
-    for (const element of parent.children) {
-      if (getComputedStyle(element).display === 'contents' || !sized(element)) visit(element);
-      else if (element instanceof HTMLElement && getComputedStyle(element).position === 'fixed') {
-        element.style.setProperty('position', 'relative', 'important');
-        element.style.setProperty('inset', 'auto', 'important');
-        // Nothing in flow gives it an area in the page: it keeps its fixed place.
-        if (!sized(element)) {
-          element.style.removeProperty('position');
-          element.style.removeProperty('inset');
-        }
-      }
-    }
-  };
+  const rootsIn = (parent: Element): Element[] =>
+    [...parent.children].flatMap((element) =>
+      getComputedStyle(element).display === 'contents' || !sized(element)
+        ? rootsIn(element)
+        : [element],
+    );
   const root = document.getElementById('root');
-  if (root !== null) visit(root);
+  const [own, ...others] = root === null ? [] : rootsIn(root);
+  if (!(own instanceof HTMLElement) || others.length > 0) return;
+  if (getComputedStyle(own).position !== 'fixed') return;
+  own.style.setProperty('position', 'relative', 'important');
+  own.style.setProperty('inset', 'auto', 'important');
+  // Nothing in flow gives it an area in the page: it keeps its fixed place.
+  if (!sized(own)) {
+    own.style.removeProperty('position');
+    own.style.removeProperty('inset');
+  }
 }
 
 /** Runs in the page: the markup under the root, held against the markup at rest. */

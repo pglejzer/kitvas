@@ -645,6 +645,22 @@ test('an element the code moved out of an empty root stands back before the root
   });
 });
 
+// Failed while each fixed root was stood: the frame a script had put around the step stayed behind.
+test('a fixed root beside another keeps its fixed place, where the other stands around it', async (t) => {
+  await inSession(t, async (session) => {
+    const css = [
+      '.wd-frame, .wd-step { top: 120px; left: 40px; width: 200px; height: 48px; }',
+      '.wd-frame { position: absolute; background: #e8e6ee; }',
+      '.wd-step { position: fixed; font: 14px/20px Arial, sans-serif; }',
+    ].join('\n');
+    const body = '<div id="root"><div class="wd-frame"></div><div class="wd-step">Step</div></div>';
+    const page = writePage(join(tempDir('kitvas-measure-'), 'step.html'), css, body);
+    const { nodes } = (await measureOf(session, page)).frames[0]?.facts ?? { nodes: [] };
+    const step = nodes.find((node) => node.text?.characters === 'Step');
+    assert.deepEqual(step?.box, [40, 120, 200, 48]);
+  });
+});
+
 // Failed while a fixed root with nothing in flow was stood in the page: its height came from an
 // auto-height parent, so it had no area and the page was told to draw nothing.
 test('a fixed root with nothing in flow keeps its fixed place', async (t) => {
