@@ -12,6 +12,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, parse } from 'node:path';
 import { ownPath, pageAddress } from '../../../shared/index.ts';
 import { FOCUS_MARK, POINT_MARK, pinnedFrame } from '../../domain/kit/original-page.ts';
+import { openLayers } from '../../domain/kit/top-layer.ts';
 import { layerFacts } from '../../domain/page/layer-parse.ts';
 import { LAYER_SVG_MAX, LAYER_TEXT_MAX, LAYERS_NODE_CAP } from '../../domain/page/layers.ts';
 import type { Measure, MeasuredFrame, MeasureReport, MeasureState } from '../../ports/browser.ts';
@@ -209,6 +210,7 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
   page.on('pageerror', (error) => errors.push(error.message));
   await openPage(page, `${pageAddress(input.page)}${input.search}`);
   await page.addStyleTag({ content: FRAME });
+  await page.evaluate(openLayers);
   await page.evaluate(timersOver, 1000);
   await page.evaluate(settle, true);
   await page.evaluate(fontsReady);
@@ -225,9 +227,15 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
     );
     if (kept === undefined) return false;
     await page.evaluate(swapIn, kept.html);
+    await page.evaluate(openLayers);
     await page.evaluate(standRoots);
     await page.evaluate(scrollSwapped);
     return true;
+  };
+
+  const swapBack = async (): Promise<void> => {
+    await page.evaluate(swapOut);
+    await page.evaluate(openLayers);
   };
 
   // Where the run kept its rest at this width, that stands from the start, before the page is
@@ -295,7 +303,7 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
           await page.evaluate(focusMarked, { mark: FOCUS_MARK, press: false });
         }
         await read('hover', at, over);
-        if (over) await page.evaluate(swapOut);
+        if (over) await swapBack();
       }
       const pressed = await swap('active', at);
       const before = await page.evaluateHandle(scrolls);
@@ -316,7 +324,7 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
       // What the blur closes finishes later: focus is given on what it ended in.
       await page.evaluate(timersOver);
       await page.evaluate(settle, true);
-      if (pressed) await page.evaluate(swapOut);
+      if (pressed) await swapBack();
     }
     await page.keyboard.press('Shift');
     const given = await swap('focus', at);
@@ -333,7 +341,7 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
       // The package's code took the example off the page or hid it whole: no control is left, as on
       // its copy's page.
       const gone = !(await page.evaluate(hasExtent));
-      await page.evaluate(swapOut);
+      await swapBack();
       if (gone) break;
     }
   }

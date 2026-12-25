@@ -96,6 +96,14 @@ export const TinyFloat = defineComponent({
   },
 });
 
+export const TinyMenu = defineComponent({
+  setup() {
+    const menu = ref();
+    const open = () => menu.value.showPopover();
+    return () => h('div', [h('button', { onFocus: open }, 'Open'), h('div', { ref: menu, popover: 'manual' }, 'Menu')]);
+  },
+});
+
 export const TinyPane = () => [h('p', { class: 'pane' }, 'Pane'), h('style', '.pane { gap: 3px }')];
 `;
 
@@ -204,6 +212,15 @@ test('an example whose one root is fixed to the window is walked in the page’s
     ],
   );
   assert.ok(pressed?.every(({ html }) => html.includes('position: fixed')));
+});
+
+// Failed while the state was not kept: no markup tells that the browser shows the menu.
+test('a state tells what code opened above the page', async (t) => {
+  const one = await exampleOf(t, 'TinyMenu');
+  if (one === undefined) return;
+  assert.doesNotMatch(one.html, /data-kv-layer/);
+  const open = one.states?.filter(({ html }) => html.includes('data-kv-layer="popover"'));
+  assert.deepEqual([...new Set(open?.map(({ state }) => state))], ['active', 'focus']);
 });
 
 // Failed while the page the run writes lost what hears a press let go outside the window: the button

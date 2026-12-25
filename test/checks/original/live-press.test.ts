@@ -164,3 +164,32 @@ document.querySelector('button').onpointerdown = ({ target }) => {
     );
   });
 });
+
+// Failed while only markup was put in the page: it cannot open them, so the browser hid the
+// popover and drew the dialog in the page.
+test('what code opened above the page stands open, at rest, in a kept state and after it', async (t) => {
+  await inSession(t, async (session) => {
+    const held = (more = '') =>
+      `<div${more}><div popover="manual" data-kv-layer="popover"><p>Menu</p></div><dialog open data-kv-layer="modal"><button type="button">Go</button></dialog></div>`;
+    const page = writePage(
+      join(tempDir('kitvas-press-'), 'layers.html'),
+      'dialog { max-height: 40px; } dialog:modal { opacity: 0.5; }',
+      `<div id="root">${held()}</div>`,
+    );
+    const kept = { state: 'hover' as const, control: 0, html: held(' title="on"'), width: 1280 };
+    const { frames } = await measureOf(session, page, [kept]);
+    const seen = frames.map(({ state, focus, facts }) => [
+      state,
+      facts.nodes.some(({ text }) => text?.characters === 'Menu'),
+      facts.nodes.find(({ tag }) => tag === 'dialog')?.opacity,
+      focus?.element ?? null,
+    ]);
+    assert.deepEqual(seen.slice(0, 2), [
+      ['rest', true, 0.5, null],
+      ['hover', true, 0.5, null],
+    ]);
+    assert.ok(
+      seen.length > 2 && seen.every(([, menu, opacity]) => menu === true && opacity === 0.5),
+    );
+  });
+});

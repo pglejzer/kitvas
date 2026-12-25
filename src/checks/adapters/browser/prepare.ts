@@ -6,14 +6,16 @@ type Context = import('playwright-core').BrowserContext;
 /**
  * Runs in the page before its own code: counts the DOM changes and knows the timers still to run,
  * so `settle(true)` can tell a page where only the look changes from one that is still working.
- * A timer of 200 ms or more set while `hold` is on runs once it is off (`holdTimers`): longer than
- * a click lasts, it is where a button begins to repeat what it does.
+ * A timer of 300 ms or more set while `hold` is on runs once it is off (`holdTimers`), and so does
+ * one of 200 ms or more another such timer sets: a button that repeats what it does.
  */
 export function watchWaits(): void {
   /** Each timer still to run, with when it is due; `held`: one `hold` keeps back while it is on. */
   const timers = new Map<number, { at: number; held: boolean }>();
   /** What came due while they are held; null while they are not. */
   let late: (() => void)[] | null = null;
+  /** While a timer set under `hold` runs. */
+  let inStep = false;
   const set = window.setTimeout.bind(window);
   const clear = window.clearTimeout.bind(window);
   const waits = {
@@ -31,7 +33,8 @@ export function watchWaits(): void {
     },
   };
   window.setTimeout = ((work: TimerHandler, ms?: number, ...rest: unknown[]) => {
-    const isHeld = late !== null && Number(ms) >= 200;
+    const inHold = late !== null;
+    const isHeld = inHold && Number(ms) >= (inStep ? 200 : 300);
     const run = (): void => {
       if (!timers.has(id)) return;
       if (isHeld && late !== null) {
@@ -39,7 +42,9 @@ export function watchWaits(): void {
         return;
       }
       timers.delete(id);
+      inStep = inHold;
       if (typeof work === 'function') work(...rest);
+      inStep = false;
     };
     const id: number = set(run, ms);
     timers.set(id, { at: performance.now() + (Number(ms) || 0), held: isHeld });

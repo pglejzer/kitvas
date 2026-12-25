@@ -185,7 +185,7 @@ test('a state read after a panel came in: what its animation ends with is waited
   }
 });
 
-test('a long timer set while the pointer is held down waits until it is let go, and none runs that was cleared', async (t) => {
+test('a long timer set while the pointer is held down, and a step it repeats, waits until it is let go, and none runs that was cleared', async (t) => {
   if (session === undefined) return t.skip(NO_BROWSER);
   const ran = await read(
     [
@@ -198,15 +198,18 @@ test('a long timer set while the pointer is held down waits until it is let go, 
       '  holdTimers(true);',
       "  setTimeout(() => ran.push('short'), 100);",
       "  setTimeout(() => ran.push('long'), 300);",
-      "  const repeat = setTimeout(() => ran.push('repeat'), 250);",
+      "  const repeat = setTimeout(() => ran.push('repeat'), 300);",
+      "  const step = () => { ran.push('step'); steps = setTimeout(step, 200); };",
+      '  let steps = setTimeout(step, 200);',
       '  await frames(450);',
       "  ran.push('up');",
       '  clearTimeout(repeat);',
+      '  clearTimeout(steps);',
       '  holdTimers(false);',
       '  await frames(60);',
     ].join('\n'),
     false,
     'ran',
   );
-  assert.equal(ran, 'short,set before,up,long');
+  assert.equal(ran, 'short,step,set before,up,long');
 });
