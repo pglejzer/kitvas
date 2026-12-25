@@ -56,6 +56,7 @@ export const drawing = (over: Partial<Drawing> = {}): Drawing => ({
   missing: [],
   misses: {},
   provides: {},
+  through: {},
   inner: {},
   // A mark given has a box, unless `drawn` says otherwise.
   drawn: Object.keys(over.tags ?? {}),

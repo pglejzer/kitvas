@@ -110,6 +110,27 @@ test('a part that throws on one context after another stands in what provides ea
   assert.equal(partRound(kit, trial, NOTHING).size, 0);
 });
 
+// Failed while the holder of a context was the component others draw: alone it gives nothing.
+test('a part that needs what a component others draw provides stands in the one that draws it (MenuItem)', () => {
+  const kit = ['MenuRoot', 'MenuContent', 'MenuItem', 'Veil'].map((name) => unit(name));
+  const item = '<MenuItem>Menu item</MenuItem>';
+  const content = '<MenuRoot open><MenuContent>Menu content</MenuContent></MenuRoot>';
+  const drew = {
+    ...gives('MenuContent', []),
+    provides: { Veil: [3] },
+    through: { MenuContent: [3] },
+  };
+  const trial: Trial = new Map([
+    ['MenuRoot', [tried('<MenuRoot open>Menu root</MenuRoot>', [], gives('MenuRoot', [2]))]],
+    ['MenuContent', [tried(content, ['MenuRoot'], drew)]],
+    ['Veil', [tried('<Veil>Veil</Veil>', [], gives('Veil', []))]],
+    ['MenuItem', [tried(item, [], threwOn('MenuItem', 3))]],
+  ]);
+  assert.deepEqual(codesOf(partRound(kit, trial, NOTHING), 'MenuItem'), [
+    `<MenuRoot open><MenuContent>${item}</MenuContent></MenuRoot>`,
+  ]);
+});
+
 test('a part stands in the example its provider was kept in, with what stands beside that one (NoteAction)', () => {
   const kit = ['NoteProvider', 'NoteView', 'NoteRoot', 'NoteAction'].map((name) => unit(name));
   const action = '<NoteAction>Note action</NoteAction>';

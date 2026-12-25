@@ -49,6 +49,10 @@ const PARTS = [
   "  return createElement('section', rest, createElement(Lining, null, children));",
   '}',
   '',
+  'export function Chest({ children, ...rest }: Holds) {',
+  '  return createElement(Drawer, rest, children);',
+  '}',
+  '',
   'export function Matte({ children, ...rest }: Holds) {',
   "  return createElement(TintContext.Provider, { value: 'plain' }, createElement('div', rest, children));",
   '}',
@@ -152,6 +156,7 @@ const look = partsPage(PARTS, [
       imports: ['Shelf', 'Drawer', 'Swatch'],
     },
   ),
+  part('Chest', { code: '<Chest><Swatch /></Chest>', imports: ['Chest', 'Swatch'] }),
   part('Matte', { code: '<Matte><Swatch /></Matte>', imports: ['Matte', 'Swatch'] }),
   part('Swatch', { code: '<Swatch />', imports: ['Swatch'] }),
   part('Ledger', { code: '<Ledger />', imports: ['Ledger'] }),
@@ -240,8 +245,19 @@ test('a provider inside an inner component the kit does not export is listed und
   const deep = await look('Drawer.1');
   if (deep === undefined) return t.skip(NO_BROWSER);
   assert.deepEqual(deep.contexts.provides, { Drawer: [1] });
+  assert.deepEqual(deep.contexts.through, {});
   // Under two holders, each context goes to the kit component nearest above its provider.
   assert.deepEqual((await look('Drawer.2'))?.contexts.provides, { Shelf: [0], Drawer: [1] });
+});
+
+// Failed while the drawer alone was listed: nothing said that a chest gives what its drawer does.
+test('what a kit component another one draws provides is listed under the one the example writes too', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const chest = await look('Chest.1');
+  if (chest === undefined) return t.skip(NO_BROWSER);
+  assert.deepEqual(chest.contexts.provides, { Drawer: [1] });
+  assert.deepEqual(chest.contexts.through, { Chest: [1] });
 });
 
 test('a context with a provider above is not missing, even when the provider gives the default', {

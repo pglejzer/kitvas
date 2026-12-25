@@ -197,6 +197,7 @@ export function drawing(
             missing: [],
             misses: {},
             provides: {},
+            through: {},
             inner: {},
             unresolved: 0,
             lightness: 1,

@@ -73,7 +73,8 @@ export type InspectReport = {
    * text; the same on every page of one catalog. `missing`: the contexts read
    * with no provider above, in read order. `misses`: each kit name to those of them read in that kit
    * component or in anything it draws or holds. `provides`: each kit name to the contexts whose
-   * provider stands nearest under that kit component in the drawn tree. `rendered`: each kit name
+   * provider stands nearest under that kit component in the drawn tree. `through`: each kit name an
+   * example writes to those a kit component it draws itself provides. `rendered`: each kit name
    * React mounted to the lower-case tag of its first host element in layout, `#text` when a text
    * of it stands before that, `''` when nothing of it is in layout. Empty on any other page.
    */
@@ -81,6 +82,7 @@ export type InspectReport = {
     missing: number[];
     misses: Record<string, number[]>;
     provides: Record<string, number[]>;
+    through: Record<string, number[]>;
     rendered: Record<string, string>;
   };
   /**

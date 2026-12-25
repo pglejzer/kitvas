@@ -100,6 +100,7 @@ const MISSED: Drawing = {
   missing: [],
   misses: {},
   provides: {},
+  through: {},
   inner: {},
   content: false,
   text: '',

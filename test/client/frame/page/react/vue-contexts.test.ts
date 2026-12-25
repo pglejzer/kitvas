@@ -11,7 +11,7 @@ import { part, partsPage } from './parts-page.ts';
 const TEST_MS = 120_000;
 
 /**
- * `Bay` provides the lane, a symbol, and `Crate` throws without it. `Press` provides the ink, a
+ * `Bay` provides the lane, a symbol, `Quay` draws one, and `Crate` throws without the lane. `Press` provides the ink, a
  * string, through its option; `Label` reads it with a default, after a symbol that says nothing of
  * itself; `Stamp` reads the ink, then the lane, through its option; `Hoist` looks for the lane itself
  * among what its instance is provided. `Sign` reads what the application
@@ -27,12 +27,18 @@ const PARTS = [
   "const LANE = Symbol('lane');",
   "app.provide('site', 'home');",
   '',
-  'export const Bay = onReact({',
+  'const OwnBay = {',
   "  name: 'Bay',",
   '  setup(_: unknown, { slots }) {',
   "    provide(LANE, 'north');",
   "    return () => h('ul', slots.default?.());",
   '  },',
+  '};',
+  'export const Bay = onReact(OwnBay);',
+  '',
+  'export const Quay = onReact({',
+  "  name: 'Quay',",
+  '  setup: (_: unknown, { slots }) => () => h(OwnBay, null, slots),',
   '});',
   '',
   'export const Crate = onReact({',
@@ -109,6 +115,7 @@ const look = partsPage(
       { code: '<Bay><Press><Label /></Press></Bay>', imports: ['Bay', 'Press', 'Label'] },
       { code: '<Bay><Dye /></Bay>', imports: ['Bay', 'Dye'] },
     ),
+    part('Quay', { code: '<Quay><Crate>Plums</Crate></Quay>', imports: ['Quay', 'Crate'] }),
     part('Crate', { code: '<Crate>Pears</Crate>', imports: ['Crate'] }),
     part(
       'Press',
@@ -144,6 +151,18 @@ async function keys(): Promise<{ lane: number; ink: number } | undefined> {
   assert.ok(lane !== undefined && ink !== undefined && lane !== ink);
   return { lane, ink };
 }
+
+// Failed while the bay alone was listed: nothing said that a quay gives what its bay does.
+test('a key a part provides that another one draws is listed under the one the example writes too', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const ids = await keys();
+  if (ids === undefined) return t.skip(NO_BROWSER);
+  const quay = await look('Quay.1');
+  assert.deepEqual(quay?.contexts.provides, { Bay: [ids.lane] });
+  assert.deepEqual(quay?.contexts.through, { Quay: [ids.lane] });
+  assert.deepEqual((await look('Bay.1'))?.contexts.through, {});
+});
 
 test('an inject with nothing above is missed under the id its provider has on another page', {
   timeout: TEST_MS,

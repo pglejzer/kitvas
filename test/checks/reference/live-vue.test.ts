@@ -57,6 +57,27 @@ export const TinySwitch = defineComponent({
   },
 });
 
+export const TinyStep = defineComponent({
+  setup() {
+    const count = ref(0);
+    let wait;
+    let again;
+    const release = () => {
+      clearTimeout(wait);
+      clearInterval(again);
+      document.body.removeEventListener('mouseup', release);
+    };
+    const press = (event) => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      count.value += 1;
+      document.body.addEventListener('mouseup', release);
+      wait = setTimeout(() => (again = setInterval(() => (count.value += 1), 100)), 500);
+    };
+    return () => h('button', { onMousedown: press }, String(count.value));
+  },
+});
+
 export const TinyPane = () => [h('p', { class: 'pane' }, 'Pane'), h('style', '.pane { gap: 3px }')];
 `;
 
@@ -148,4 +169,12 @@ test('an example that draws otherwise in a narrow window and closes on a press k
     ],
   );
   assert.match(one.states?.[0]?.html ?? '', /Sheet/);
+});
+
+// The walk let go outside the window, and the button went on as if it were still held.
+test('a button that repeats while it is held stops once the walk lets it go', async (t) => {
+  const one = await exampleOf(t, 'TinyStep');
+  if (one === undefined) return;
+  const texts = one.states?.map(({ state, width, html }) => `${state} ${width} ${html}`);
+  assert.deepEqual(texts, []);
 });

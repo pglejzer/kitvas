@@ -37,6 +37,8 @@ export type Drawing = {
   misses: Record<string, number[]>;
   /** Kit name to the ids of the contexts whose provider stands nearest under it in the drawn tree. */
   provides: Record<string, number[]>;
+  /** Kit name written in the example to the ids of the contexts a kit component it draws provides. */
+  through: Record<string, number[]>;
   /** Kit name to the distinct tags (lower case) of the elements inside its element. */
   inner: Record<string, string[]>;
   /** The kit names whose mark has a box. */
@@ -108,7 +110,7 @@ export type Round = {
   chosen: Map<string, Tried>;
   tags: Map<string, string>;
   inner: Map<string, string[]>;
-  /** Context id to the components some clean drawing lists as providing it, in kit order, each once. */
+  /** Context id to the components that provide it (`providingOf`), in kit order, each once. */
   providing: Map<number, string[]>;
   /** The components some chosen chain holds. */
   inChains: Set<string>;
@@ -130,6 +132,28 @@ export function firstRound(components: DescribedComponent[]): Map<string, Varian
   return round;
 }
 
+/**
+ * Each context's id to the components that provide it in some clean drawing, in kit order, each once:
+ * the ones an example wrote there; for a context that only comes from a component others draw
+ * themselves, the ones an example wrote around it, as that one alone gives nothing.
+ */
+function providingOf(components: DescribedComponent[], trial: Trial): Map<number, string[]> {
+  const clean = components.flatMap((c) => (trial.get(c.name) ?? []).filter((t) => t.drawing.clean));
+  const listed = (idsOf: (one: Tried) => [string, number[]][]): Map<number, string[]> => {
+    const found = new Map<number, Set<string>>();
+    for (const [name, ids] of clean.flatMap(idsOf)) {
+      for (const id of ids) found.set(id, (found.get(id) ?? new Set()).add(name));
+    }
+    const inOrder = (names: Set<string>): string[] =>
+      components.flatMap((c) => (names.has(c.name) ? [c.name] : []));
+    return new Map([...found].map(([id, names]) => [id, inOrder(names)]));
+  };
+  const written = listed(({ example, drawing }) =>
+    Object.entries(drawing.provides).filter(([name]) => example.imports.includes(name)),
+  );
+  return new Map([...listed(({ drawing }) => Object.entries(drawing.through)), ...written]);
+}
+
 /** What the trial so far says of the kit (`unmarked`: the components written with no mark). */
 export function roundOf(
   components: DescribedComponent[],
@@ -146,22 +170,7 @@ export function roundOf(
     (trial.get(name) ?? []).flatMap((t) => (t.drawing.shown ? [t.drawing] : []));
   const tags = tagsOf(components, trial);
   const inner = firstOf(components, trial, (drawing) => drawing.inner);
-  const clean = components.flatMap((c) =>
-    (trial.get(c.name) ?? []).flatMap((t) => (t.drawing.clean ? [t.drawing] : [])),
-  );
-  // Context id to the components some clean drawing lists as providing it, in kit order, each once.
-  const provided = new Map<string, Set<number>>();
-  for (const d of clean) {
-    for (const [n, ids] of Object.entries(d.provides)) {
-      const all = provided.get(n) ?? new Set<number>();
-      for (const id of ids) all.add(id);
-      provided.set(n, all);
-    }
-  }
-  const providing = new Map<number, string[]>();
-  for (const n of names) {
-    for (const id of provided.get(n) ?? []) providing.set(id, [...(providing.get(id) ?? []), n]);
-  }
+  const providing = providingOf(components, trial);
   const shapeOf = (c: DescribedComponent): Shape => {
     const tag = tags.get(c.name);
     const held = tag !== undefined && NO_TEXT.has(tag) ? c.bare : c.alone;
