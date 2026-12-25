@@ -46,6 +46,14 @@ test('image: src and alt stay kit props of a component with the attributes of an
   assert.equal(boxCode([src]), `<Box src="${SRC_SAMPLE}" />`);
 });
 
+test('a string that names a class, or what classes begin with, is one word a selector can hold', () => {
+  const names = ['className', 'contentClass', 'prefixCls', 'iconPrefix', 'prefix'];
+  assert.equal(
+    boxCode(names.map((name) => required(name, TEXT))),
+    '<Box className="class-name" contentClass="content-class" prefixCls="prefix-cls" iconPrefix="icon-prefix" prefix="prefix" />',
+  );
+});
+
 test('a string named `tag` is the name of an element the page knows', () => {
   assert.equal(boxCode([required('tag', TEXT)]), '<Box tag="div" />');
 });

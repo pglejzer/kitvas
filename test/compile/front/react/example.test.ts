@@ -136,7 +136,7 @@ test('example: every required prop is listed and written, styling names too; one
     { name: 'kind', type: 'string' },
   ]);
   assert.ok(snippet.open.includes('props.className'));
-  assert.equal(snippet.example?.code, '<Snippet className="class name" value="value" />');
+  assert.equal(snippet.example?.code, '<Snippet className="class-name" value="value" />');
 });
 
 test('a shared style prop a component requires is listed by it, required', () => {

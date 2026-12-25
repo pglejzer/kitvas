@@ -25,6 +25,9 @@ export const DATE_SAMPLE = '2026-01-15';
 /** A string that names a date: `date`, `startDate`, or a past participle with `At`. */
 const NAMES_DATE = /^date$|Date$|(?:ed|sent|paid|seen)At$/;
 
+/** A string that names a class, or what a package's classes begin with. */
+const NAMES_CLASS = /(?:^class|Class)(?:Name)?$|(?:Cls|Prefix)$/;
+
 /**
  * The sample of the DOM's `File`: a small image with its type, as a part that previews it reads the
  * type. The `\u003c` and `\u003e` stand for the angle brackets in the code it writes, so the written
@@ -43,6 +46,8 @@ function textOf(name: string): string {
   if (NAMES_DATE.test(name)) return DATE_SAMPLE;
   // The page knows no element of another name.
   if (name === 'tag') return 'div';
+  // Its code may write it into a selector.
+  if (NAMES_CLASS.test(name)) return inWords(name).replaceAll(' ', '-');
   return name === 'id' || name.endsWith('Id') ? 'id' : inWords(name);
 }
 
