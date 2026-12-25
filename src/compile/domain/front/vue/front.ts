@@ -70,6 +70,10 @@ function ownFile(subpaths: [string, unknown][] | undefined, subpath: string): st
   return targetOf(value)?.replaceAll('*', () => part);
 }
 
+/** The file of the package an import of `specifier` in an application reaches. */
+export const importedFile = (source: PackageSource, specifier: string): string | undefined =>
+  ownFile(subpathsOf(manifestOf(source)), `.${specifier.slice(source.name.length)}`);
+
 /**
  * Follows the main entry through the package's own files, breadth first, until one imports from
  * `vue` or from another framework.

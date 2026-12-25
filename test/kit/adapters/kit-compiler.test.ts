@@ -73,6 +73,12 @@ test('a Vue package answers its modules and sheets, each sheet as the file its i
     peerDependencies: { vue: '^3.4.0', 'plain-css': '^2.0.0' },
     exports: { '.': './dist/index.mjs', './styles': './dist/index.css' },
   });
+  // Only a module's import reaches this sheet, and a server is given another file than a page.
+  const forPage = { import: { node: './dist/index.mjs', default: './dist/index.css' } };
+  install('vue-frames', {
+    peerDependencies: { vue: '^3.4.0' },
+    exports: { '.': './dist/index.mjs', './css': forPage },
+  });
   install('react-tiles', { peerDependencies: { react: '^19.0.0' }, main: 'dist/index.mjs' });
   const compiler = createKitCompiler();
 
@@ -87,6 +93,10 @@ test('a Vue package answers its modules and sheets, each sheet as the file its i
   const css = 'node_modules/vue-tiles/dist/index.css';
   assert.equal(compiler.sheetFile(project, 'vue-tiles/styles'), css);
   assert.equal(compiler.sheetFile(project, css), css);
+  assert.equal(
+    compiler.sheetFile(project, 'vue-frames/css'),
+    'node_modules/vue-frames/dist/index.css',
+  );
   assert.equal(compiler.sheetFile(project, 'src/app.css'), 'src/app.css');
 });
 

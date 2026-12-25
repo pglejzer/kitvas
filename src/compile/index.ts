@@ -49,7 +49,13 @@ export { inWords } from './domain/front/react/words.ts';
 export type { VueFacts } from './domain/front/vue/facts.ts';
 export { type AppUse, type VueFolderFiles, vueFiles } from './domain/front/vue/files.ts';
 export { readVueFolder, type VueFolder } from './domain/front/vue/folder.ts';
-export { peersOf, readsVue, vueModules, vueStyles } from './domain/front/vue/front.ts';
+export {
+  importedFile,
+  peersOf,
+  readsVue,
+  vueModules,
+  vueStyles,
+} from './domain/front/vue/front.ts';
 export { type VueWords, vueWords } from './domain/front/vue/words.ts';
 export * from './domain/ir.ts';
 export type * from './ports/source.ts';

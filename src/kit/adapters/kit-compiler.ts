@@ -3,13 +3,14 @@
 // compiled view and carried script parsed once more, so a view that does not parse, or whose
 // carried class leads to a script that does not, is left out with all that draw it.
 
-import { readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { join, posix, relative, resolve, sep } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, posix, resolve, sep } from 'node:path';
 import {
   type AngularParser,
   type Compiled,
   compilePackage,
   describeSource,
+  importedFile,
   type PackageSource,
   type Parsers,
   peersOf,
@@ -29,7 +30,6 @@ import {
   pathTargets,
   readGlobalNames,
   readProjectResolve,
-  resolveDep,
 } from '../../shared/index.ts';
 import { dropFailed } from '../domain/compiled-entry.ts';
 import { majorVersion, packageOf } from '../domain/sources.ts';
@@ -235,15 +235,10 @@ export function createKitCompiler(): KitCompiler {
     },
     sheetFile(project, specifier) {
       const name = packageOf(specifier);
-      const dir = packageDirFrom(project, name);
-      if (dir === undefined) return specifier;
-      try {
-        // The resolver follows links, so the package's folder is held to the same place.
-        const inside = relative(realpathSync(dir), resolveDep(specifier, [project]));
-        return `node_modules/${name}/${inside.replaceAll('\\', '/')}`;
-      } catch {
-        return `node_modules/${specifier}`;
-      }
+      const source = installed(project, createProjectFiles(project), name)?.source;
+      if (source === undefined) return specifier;
+      const file = importedFile(source, specifier);
+      return `node_modules/${file === undefined ? specifier : `${name}/${file}`}`;
     },
   };
 }
