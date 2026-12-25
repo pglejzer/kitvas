@@ -1,7 +1,7 @@
 // The directives an element of a copy's view makes by its attributes alone, in a real page: one of
 // the package, matched by a bare attribute with no input bound, is made on its element and writes
-// on it; so is one of a base package, whose module the kit carries; and the classes its host binds
-// read what its inputs and its signals hold. Needs Chrome, Edge or Chromium; skips when none
+// on it; so is one of a base package, whose module the kit carries; and the classes and styles its
+// host binds read what its inputs and its signals hold. Needs Chrome, Edge or Chromium; skips when none
 // starts. The packages, the classes and their names are invented.
 
 import assert from 'node:assert/strict';
@@ -111,14 +111,14 @@ test('a directive of a base package an element matches by a bare attribute is ma
   assert.match(tile, /<div class="wd-tile-body"[^>]* data-glint="on"/, tile);
 });
 
-/** A wick: a class for its one input, two for its two states, and an object of names. */
+/** A wick: a class for its one input, two for its two states, an object of names, and three styles. */
 const WICK = declaration(
   'class TinyWick',
   'Directive',
   [
     'selector: "[wd-wick]"',
     'inputs: { round: "round" }',
-    'host: { properties: { "class": "_looks()", "class.wd-wick-flat": "!round", "class.wd-wick-lit": "lit()", "class.wd-wick-out": "out()" } }',
+    'host: { properties: { "class": "_looks()", "class.wd-wick-flat": "!round", "class.wd-wick-lit": "lit()", "class.wd-wick-out": "out()", "style.line-height": "\'inherit\'", "style.color": "lit() ? \'red\' : null", "style.opacity": "out() ? 0.5 : null" } }',
   ],
   [
     'round = false;',
@@ -134,7 +134,7 @@ const WICK = declaration(
   ],
 );
 
-test("the classes a directive's host binds read an input and a signal by what each holds, and an object of names by the ones that hold", async (t) => {
+test("the classes and styles a directive's host binds read an input and a signal by what each holds, and an object of names by the ones that hold", async (t) => {
   const page = await opened(t);
   if (page === undefined) return;
   const tile = await tileOf(
@@ -158,4 +158,6 @@ test("the classes a directive's host binds read an input and a signal by what ea
   // Failed while an input read as nothing (`wd-wick-flat` stood there), a signal as the function
   // that reads it (`wd-wick-lit` too), and an object of names gave no class.
   assert.match(tile, /<div class="wd-tile-body wd-wick-long wd-wick-out"/, tile);
+  // Failed while only the classes a host binds were carried: the body had no style.
+  assert.match(tile, /<div [^>]*style="line-height: inherit; opacity: 0\.5;"/, tile);
 });

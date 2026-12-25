@@ -34,6 +34,9 @@ test('the space between two values, or between a value and the node beside it, i
   assert.equal(heldBy('{{ done }} <i>of</i> {{ all }}'), '{done} <of> {all}');
 });
 
-test('a space at the end of what an element holds is left out', () => {
-  assert.equal(heldBy('<b> {{ done }} </b>'), '<{done}>');
+test('a space at each end of a bound text is kept, one for a line break and its indent', () => {
+  // Failed while a blank end was left out: "<{done}>", narrower by a space where a sheet draws a
+  // box after the text.
+  assert.equal(heldBy('<b> {{ done }} </b>'), '< {done} >');
+  assert.equal(heldBy('<b>\n    {{ done }}\n  </b>'), '< {done} >');
 });

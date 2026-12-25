@@ -3,19 +3,19 @@
 
 import type { Ir, IrComponent, IrNode, IrOpen, IrState, Rest } from '../ir.ts';
 import { OPEN_PROP } from '../ir.ts';
-import { childLists, stateOf } from '../ir-walk.ts';
+import { drawnLists, stateOf } from '../ir-walk.ts';
 import { type Head, type Host, headsOf, stylesHost } from '../owners.ts';
-import { literal } from './at-rest.ts';
 import { behaviourOf } from './behaviour.ts';
-import { carriedFiles, carriedMembers, leftOpen } from './carried/carried.ts';
+import { bareInputs, carriedFiles, carriedMembers, leftOpen } from './carried/carried.ts';
+import { type CompiledProp, propsOf } from './describe/props.ts';
 import type { Example } from './examples.ts';
 import { copyOf, examplesOf, fillMarker, measuredBy, openValues } from './examples.ts';
 import { type Drawn, type Measured, measuredOf, namedIn, openedOf, unbound } from './measured.ts';
 import type { CompiledMount } from './mount.ts';
 import type { Catalog } from './names.ts';
-import { eventName, lookProps, memberOfKey, openMembers, propNames, slotProp } from './names.ts';
+import { eventName, memberOfKey, openMembers, propNames } from './names.ts';
 import { RUNTIME } from './runtime.ts';
-import { takesChildren, viewOf } from './view.ts';
+import { viewOf } from './view.ts';
 import { withinOf } from './within.ts';
 
 /** The first line of a behaviour skeleton nobody filled: a file that starts with it is written again. */
@@ -24,13 +24,6 @@ export const SKELETON =
 
 /** A file of the kit, by its path from the kit's folder. */
 export type CompiledFile = { path: string; text: string };
-
-export type CompiledProp = {
-  name: string;
-  type: 'boolean' | 'number' | 'string' | 'enum' | 'node' | 'callback';
-  values?: string[];
-  default?: string | number | boolean;
-};
 
 export type CompiledExample = {
   title: string;
@@ -43,6 +36,7 @@ export type CompiledExample = {
   mount: CompiledMount;
 };
 
+export type { CompiledProp } from './describe/props.ts';
 export type { CompiledMount } from './mount.ts';
 export type { CompiledRead } from './reads.ts';
 
@@ -155,48 +149,9 @@ function controlsOf(list: IrNode[], into: string[] = []): string[] {
       !into.includes(node.tag)
     )
       into.push(node.tag);
-    for (const children of childLists(node)) controlsOf(children, into);
+    for (const children of drawnLists(node)) controlsOf(children, into);
   }
   return into;
-}
-
-/** The props of the kit's entry: the inputs, the tag, the slots, the children and the events. */
-function propsOf(component: IrComponent): CompiledProp[] {
-  const names = propNames(component);
-  const look = lookProps(component);
-  const inputs = component.props.flatMap((prop): CompiledProp[] => {
-    const name = names.get(prop.name) ?? prop.name;
-    const initial = literal(prop.initial);
-    const compared = [...(look.get(prop.name) ?? [])];
-    if (prop.kind === 'boolean') {
-      const first = typeof initial === 'boolean' ? { default: initial } : {};
-      return [{ name, type: 'boolean', ...first }];
-    }
-    if (prop.kind === 'number') {
-      const first = typeof initial === 'number' ? { default: initial } : {};
-      return [{ name, type: 'number', ...first }];
-    }
-    const first = typeof initial === 'string' ? { default: initial } : {};
-    if (compared.length > 0) {
-      const values = [...new Set([...(typeof initial === 'string' ? [initial] : []), ...compared])];
-      return [{ name, type: 'enum', values, ...first }];
-    }
-    // A value of a kind the source does not say, compared with nothing: not offered to the editor.
-    return prop.kind === 'string' ? [{ name, type: 'string', ...first }] : [];
-  });
-  const tags = component.host.tags;
-  const tag: CompiledProp[] =
-    tags.length > 1 ? [{ name: 'tag', type: 'enum', values: tags, default: tags[0] ?? 'div' }] : [];
-  const slots = component.slots.flatMap((slot): CompiledProp[] =>
-    slot.name === null ? [] : [{ name: slotProp(slot.name), type: 'node' }],
-  );
-  const children: CompiledProp[] = takesChildren(component)
-    ? [{ name: 'children', type: 'node' }]
-    : [];
-  const events = component.events.map(
-    (event): CompiledProp => ({ name: eventName(event.source), type: 'callback' }),
-  );
-  return [...inputs, ...tag, ...slots, ...children, ...events];
 }
 
 function pairsOf(component: IrComponent): CompiledComponent['pairs'] {
@@ -285,11 +240,14 @@ export function describeIr(
   // What its instance held once opened answers in its view's open state.
   const copies = new Map<string, IrComponent>();
   const opened = new Map<string, Record<string, unknown>>();
+  const bare = new Map<string, string[]>();
   for (const component of all) {
     if (!component.exported || stateOf(component) === 'not-compiled') continue;
     const theirs = (index: number): Drawn | undefined => drawn?.(component.name, index);
-    copies.set(component.name, copyOf(component, theirs));
-    opened.set(component.name, openedOf(component, measuredBy(component, theirs)));
+    const examples = measuredBy(component, theirs, byName);
+    copies.set(component.name, copyOf(component, theirs, byName));
+    opened.set(component.name, openedOf(component, examples));
+    bare.set(component.name, bareInputs(component, examples));
   }
   // One that was not compiled has no view: a component that draws it draws its element as it is.
   const catalog: Catalog = {
@@ -311,7 +269,7 @@ export function describeIr(
     const theirs = (index: number): Drawn | undefined => drawn?.(name, index);
     const own = examplesOf(component, catalog, openValues(values(name)), byName, theirs);
     shown.set(name, own);
-    const each = measuredBy(component, theirs).map(({ set, drawn: one }, index) => ({
+    const each = measuredBy(component, theirs, byName).map(({ set, drawn: one }, index) => ({
       traced: own.examples[index]?.traced ?? null,
       drawn: one,
       open: set[OPEN_PROP] === true,
@@ -340,6 +298,7 @@ export function describeIr(
       measured.get(component.name),
       opened.get(component.name) ?? {},
       within,
+      bare.get(component.name) ?? [],
     );
     views.set(component.name, view.code);
     draws.set(
@@ -421,7 +380,7 @@ export function describeIr(
       host: { tags: component.host.tags, role: component.host.attributes.role ?? null },
       controls: controlsOf(component.template),
       scoped: component.scoping !== 'none',
-      props: propsOf(copies.get(name) ?? component),
+      props: propsOf(copies.get(name) ?? component, catalog),
       pairs: pairsOf(component),
       examples: own.examples.map(({ title, code, imports, original, notCompared, mount }) => ({
         title,

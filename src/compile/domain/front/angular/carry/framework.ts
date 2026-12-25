@@ -7,6 +7,7 @@ const STAND_INS: Record<string, string> = {
   inject: 'reach',
   signal: 'cell',
   isSignal: 'isSignal',
+  SIGNAL: 'SIGNAL',
   computed: 'derived',
   linkedSignal: 'linked',
   contentChild: 'unfound',
@@ -16,10 +17,12 @@ const STAND_INS: Record<string, string> = {
   output: 'sender',
   effect: 'after',
   untracked: 'unwatched',
+  createComponent: 'create',
   EventEmitter: 'Emitter',
   QueryList: 'Found',
   InjectionToken: 'Token',
   Injector: 'INJECTOR',
+  EnvironmentInjector: 'INJECTOR',
   ElementRef: 'HOST',
   ChangeDetectorRef: 'REDRAW',
   DestroyRef: 'ENDS',
@@ -27,13 +30,14 @@ const STAND_INS: Record<string, string> = {
   DOCUMENT: 'PAGE',
   TemplateRef: 'TEMPLATE',
   ViewContainerRef: 'PLACE',
+  IterableDiffers: 'DIFFERS',
   booleanAttribute: 'flag',
   numberAttribute: 'count',
 };
 
 /**
  * The hooks the framework calls, by when: once its inputs change, as it starts (before its first
- * drawing), at each check of it (once it has started, then before each later drawing), once it and
+ * drawing; the last of them once its content has started), at each check of it (once it has started, then before each later drawing), once it and
  * its content are drawn (its view's check after its view starts), after each later drawing (its
  * content's check, then its view's), and as it ends.
  */
@@ -45,6 +49,15 @@ export const HOOKS = {
   checked: ['ngAfterContentChecked', 'ngAfterViewChecked'],
   end: 'ngOnDestroy',
 };
+
+/** What of a class runs with no press: its constructor, its effects with it, and these hooks. */
+export const STARTS = new Set([
+  'constructor',
+  HOOKS.changes,
+  HOOKS.check,
+  ...HOOKS.start,
+  ...HOOKS.shown,
+]);
 
 /** The names of the days and the months in the default locale, narrow, short, wide (and shortest). */
 const DAYS = [
@@ -113,13 +126,15 @@ const ENGLISH = {
  * what runs after
  * the next drawing (a function, or its phases in order, each given what the one before returned)
  * once the drawing is done, a throw ending only that work as the framework's does, an effect after
- * drawing run so once the class's effects have run, a function
- * that only passes on, a forward reference, worked out where it is read, and its differs of a list,
- * whose differ reports no change: a copy draws its parts from what it is given, never by its
- * class's code from a list's changes. Its contexts of security, by their numbers: a table a module
+ * drawing run so once the class's effects have run, what runs after every drawing run so after each
+ * of its copy, a function that only passes on, and a forward reference, worked out where it is read. Its contexts of security, by their numbers: a table a module
  * builds from them at its top is a table, not a lost value whose every read throws. Its sanitizer,
  * whose trust methods give back the value they are given: what a page shows for trusted markup. Its
  * platform checks, which compare the platform id they are given with theirs: a page is the browser.
+ * Its check for a development build, which a copy never is: a warning a class asks it for is left out.
+ * Its application, which never ends and takes the view of a component made in no place (`create` of
+ * the runtime draws it; one made for its styles alone has no copy, and its styles in the kit's
+ * sheets).
  * And what its own pipes read of it: whether a value is a promise or a stream, and the locale's data.
  */
 const OWN = [
@@ -130,15 +145,17 @@ const OWN = [
   "export const PendingTasks = new Token('PendingTasks', { factory: () => ({ add: () => () => {}, run: (work) => { work(); } }) });",
   "export const Renderer2 = new Token('Renderer2', { factory: () => ({ listen: (target, name, heard, options) => { const at = { window, document, body: document.body }[target] ?? target; at.addEventListener(name, heard, options); return () => at.removeEventListener(name, heard, options); }, createElement: (name, space) => (space ? document.createElementNS(space === 'svg' ? 'http://www.w3.org/2000/svg' : space, name) : document.createElement(name)), createText: (value) => document.createTextNode(value), createComment: (value) => document.createComment(value), appendChild: (parent, child) => parent.appendChild(child), insertBefore: (parent, child, before) => parent.insertBefore(child, before), removeChild: (parent, child) => child.remove(), parentNode: (node) => node.parentNode, nextSibling: (node) => node.nextSibling, setAttribute: (element, name, value) => element.setAttribute(name, value), removeAttribute: (element, name) => element.removeAttribute(name), addClass: (element, name) => element?.classList.add(name), removeClass: (element, name) => element?.classList.remove(name), setStyle: (element, name, value, flags) => { if (flags) element.style.setProperty(name, value, flags & 1 ? 'important' : ''); else element.style[name] = value; }, removeStyle: (element, name) => element.style.removeProperty(name), setProperty: (element, name, value) => { element[name] = value; }, setValue: (node, value) => { node.nodeValue = value; } }) });",
   "export const RendererFactory2 = new Token('RendererFactory2', { factory: () => ({ createRenderer: () => Renderer2.factory() }) });",
-  "export const afterNextRender = (work) => { const later = setTimeout(() => { try { if (typeof work === 'function') return work(); let value; for (const phase of ['earlyRead', 'write', 'mixedReadWrite', 'read']) if (work[phase]) value = work[phase](value); } catch {} }, 0); return { destroy: () => clearTimeout(later) }; };",
+  "export const afterNextRender = (work) => afterDrawing(() => { try { if (typeof work === 'function') return work(); let value; for (const phase of ['earlyRead', 'write', 'mixedReadWrite', 'read']) if (work[phase]) value = work[phase](value); } catch {} });",
   'export const afterRenderEffect = (work) => after(() => afterNextRender(work));',
+  'export const afterEveryRender = (work) => everyDrawing(() => afterNextRender(work));',
   'export const makeEnvironmentProviders = (providers) => providers;',
   'export const forwardRef = (refer) => refer();',
   'export const SecurityContext = { NONE: 0, HTML: 1, STYLE: 2, SCRIPT: 3, URL: 4, RESOURCE_URL: 5 };',
-  "export const IterableDiffers = new Token('IterableDiffers', { factory: () => ({ find: () => ({ create: () => ({ diff: () => null }) }) }) });",
   "export const DomSanitizer = new Token('DomSanitizer', { factory: () => Object.fromEntries(['Html', 'Style', 'Script', 'Url', 'ResourceUrl'].map((kind) => ['bypassSecurityTrust' + kind, (value) => value])) });",
+  "export const ApplicationRef = new Token('ApplicationRef', { factory: () => ({ onDestroy: () => () => {}, attachView: () => {} }) });",
   "export const isPlatformBrowser = (id) => id === 'browser';",
   "export const isPlatformServer = (id) => id === 'server';",
+  'export const isDevMode = () => false;',
   "export const ɵisPromise = (value) => typeof value?.then === 'function';",
   "export const ɵisSubscribable = (value) => typeof value?.subscribe === 'function';",
   `export const ɵLocaleDataIndex = ${JSON.stringify(Object.fromEntries(Object.keys(ENGLISH).map((name, at) => [name, at])))};`,
@@ -154,8 +171,9 @@ export const CARRIED_NAMES = new Set([
 
 /** The text of `framework.js`, which imports the runtime from `runtime`. */
 export function frameworkText(runtime: string): string {
-  const used = [...new Set([...Object.values(STAND_INS), 'Token'])].sort();
-  const offered = Object.entries(STAND_INS).map(([name, own]) => `${own} as ${name}`);
+  const own = ['Token', 'everyDrawing', 'afterDrawing'];
+  const used = [...new Set([...Object.values(STAND_INS), ...own])].sort();
+  const offered = Object.entries(STAND_INS).map(([name, given]) => `${given} as ${name}`);
   return [
     "// Written by kitvas: the framework's objects a carried class reads, on the kit's runtime.",
     `import { ${used.join(', ')} } from '${runtime}';`,

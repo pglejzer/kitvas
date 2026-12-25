@@ -60,7 +60,21 @@ const FOLD_HEAD = component('FoldHead', {
   stand: { from: ENTRY, opens: ['<wd-fold-head'], gives: {}, inside: 'Fold' },
 });
 
-const PACKAGE = [RANGE, RANGE_START, RANGE_END, FOLD, FOLD_HEAD];
+/** A frame that cannot start without its field, which stands alone too and goes into its slot. */
+const FRAME_PLAIN = component('Frame', {
+  selector: 'wd-frame',
+  host: { tags: ['wd-frame'], classes: ['wd-frame'] },
+  slots: [{ name: 'field', select: '[wdFrameField]' }],
+  template: [element('div', 'wd-frame__body', [slot('field')])],
+});
+const FRAME = { ...FRAME_PLAIN, stand: { ...FRAME_PLAIN.stand, requires: 'FrameField' } };
+const FRAME_FIELD = component('FrameField', {
+  selector: 'input[wdFrameField]',
+  host: { tags: ['input'], classes: ['wd-frame-field'] },
+  stand: { from: ENTRY, opens: ['<input wdFrameField'], gives: {}, inside: null },
+});
+
+const PACKAGE = [RANGE, RANGE_START, RANGE_END, FOLD, FOLD_HEAD, FRAME, FRAME_FIELD];
 
 /** The example of `name` at rest. */
 function atRest(name: string): CompiledExample {
@@ -102,6 +116,18 @@ test('the copy of such a component holds the same parts in its slots, and its or
   assert.equal(range.code, '<Range start={<RangeStart />} end={<RangeEnd />} />');
   assert.deepEqual(range.imports, ['Range', 'RangeStart', 'RangeEnd']);
   assert.match(range.original ?? '', /wd-range-start[\s\S]*wd-range__dash[\s\S]*wd-range-end/);
+});
+
+test('the copy of a component that cannot start without a part holds it in the slot that asks for it', () => {
+  const frame = atRest('Frame');
+  assert.equal(
+    frame.mount.markup,
+    '<wd-frame data-kv-scope="Frame"><input wdFrameField></wd-frame>',
+  );
+  // Failed while the copy held the part as its children, which a view with no default slot drops.
+  assert.equal(frame.code, '<Frame field={<><FrameField></FrameField></>} />');
+  assert.deepEqual(frame.imports, ['Frame', 'FrameField']);
+  assert.match(frame.original ?? '', /wd-frame__body[\s\S]*wd-frame-field/);
 });
 
 test('a component that also takes content of its own stands and is drawn without its parts', () => {

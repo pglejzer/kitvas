@@ -1,5 +1,5 @@
-// A template and a host through the source's own parser (`parseTemplate`, from the parser the front
-// end is handed) into IR nodes. A part that is not understood is an `unknown` node with its source.
+// A template and a host through the source's own parser (`parseTemplate`) into IR nodes. A part that
+// is not understood is an `unknown` node with its source.
 
 import type {
   TmplAstBoundAttribute,
@@ -24,11 +24,13 @@ import {
   written,
 } from './names.ts';
 import {
+  bareIn,
   contextOf,
   FRAMEWORK_OUTLETS,
   fragmentName,
   fragmentsOf,
   heldOutlet,
+  keptIn,
   type Outlet,
   outletSlot,
   outletSlots,
@@ -37,21 +39,18 @@ import {
   sourced,
   variablesOf,
 } from './outlets.ts';
-import { definitionsOf, definitionsOnly, drawnElsewhere, inPlace, onlyParts } from './parts.ts';
+import { definitionsOf, definitionsOnly, inPlace, onlyParts } from './parts.ts';
 import { MOTION_SIDES, type Motion, motionOf, statedMotion } from './template/motion.ts';
 import { textOf } from './template/text.ts';
-import { viewsOf } from './template/views.ts';
+import { type DirectiveMatchers, namesOf, viewsOf } from './template/views.ts';
 
 type DirectiveInput = { looks: Record<string, string>; member: string; directive: string };
-/**
- * A binding to an input of a directive the package or a base declares: the directive's, not the element's;
- * `looks`, the bindings of the directive's host that read it, which the element holds.
- */
+/** A binding to a directive's input; `looks`, its host's bindings that read it, or a part's own. */
 type Given = { directive: string; member: string; value: IrExpr; looks: IrBinding[] };
 type Directives = Record<string, Record<string, IrExpr>>;
 
 /** What the package's selectors make of an element of a template. */
-export type Matchers = {
+export type Matchers = DirectiveMatchers & {
   /** The component an element is, by its tag, attribute names and plain attributes' values. */
   componentOf(tag: string, attributes: string[], held: Record<string, string>): string | null;
   /**
@@ -59,18 +58,11 @@ export type Matchers = {
    * the input's member, and the directive's class.
    */
   directiveInput(tag: string, attributes: string[], name: string): DirectiveInput | null;
-  /**
-   * The directive the element matches that has the output `name`: its class and the output's
-   * member; null when none has it.
-   */
-  directiveOutput(
-    tag: string,
-    attributes: string[],
-    name: string,
-  ): NonNullable<IrListener['output']> | null;
   /** The directives, the package's and its bases', an element's attributes match, by class: each
    * given the text of each plain attribute (`plain`) named for one of its inputs. */
   directivesOf(tag: string, attributes: string[], plain: Record<string, string>): Directives;
+  /** Whether a directive gives by its own providers a token the class of `component` takes. */
+  feeds(directive: string, component: string): boolean;
   /** Rule 10: a directive matched by the attributes `names` whose class injects ViewContainerRef. */
   outlet(tag: string, ...names: string[]): boolean;
   /**
@@ -90,6 +82,8 @@ export type Walk = {
   outlets: Outlet[];
   /** The template's own `<ng-template #name>` parts, by name. */
   fragments: ReadonlyMap<string, TmplAstTemplate>;
+  /** Those of them the class keeps and may draw itself (`keptIn`). */
+  kept: ReadonlySet<string>;
 };
 
 const LOOP_LOCALS = ['$index', '$first', '$last', '$even', '$odd', '$count'];
@@ -99,7 +93,11 @@ const NO_MATCHERS: Matchers = {
   componentOf: () => null,
   directiveInput: () => null,
   directiveOutput: () => null,
+  directiveNamed: () => null,
+  exportsAs: () => false,
+  drawing: () => null,
   directivesOf: () => ({}),
+  feeds: () => false,
   outlet: () => false,
   hostOf: () => ({ classes: [], attributes: {} }),
 };
@@ -124,7 +122,7 @@ function bindingOf(
   input: TmplAstBoundAttribute,
   tag: string,
   names: string[],
-  isComponent: boolean,
+  component: string | null,
   use: Omit<Use, 'readBy'>,
 ): IrBinding | Given | Motion {
   const { BindingType } = walk.parser;
@@ -162,33 +160,37 @@ function bindingOf(
     if (input.name === 'class' || input.name === 'style')
       return { target: input.name, name: '', value: value(at(input.name)) };
     // The framework sets an `[aria-*]` property of an element as its attribute.
-    if (!isComponent && input.name.startsWith('aria-'))
+    if (component === null && input.name.startsWith('aria-'))
       return { target: 'attribute', name: input.name, value: value(at('attribute', input.name)) };
     // An attribute's spelling stands for the DOM property the registry maps it to (`tabindex` is
-    // `tabIndex`), the name the IR keeps; a component's input keeps the name its parent writes.
-    // A property the element does not have belongs to a directive on it. One its host does not
-    // read changes the directive's behaviour only, never the look at rest (rule 3). When the
-    // package or a base declares the directive, the input is its, as the copy makes its class on the element,
-    // and the element holds its host's bindings of it, read with the bound value in its place. When
-    // they read another name, or none declares it, it is listed as `[name]`, which no member can be named.
+    // `tabIndex`), the name the IR keeps. A component's input keeps the name its parent writes, and
+    // a directive on its tag that declares it is given it too (alone where the component's class
+    // needs that directive there: `feeds`). Any other the element does not have is a directive's: the
+    // element holds its host's bindings of it, read with the bound value, unless they read another
+    // name, which the class of the directive the copy makes there answers. One its host does not read
+    // never changes the look at rest (rule 3). One none declares is listed as `[name]`, no member's.
     const { registry } = walk.reading.tools;
     const mapped = registry.getMappedPropName(input.name);
-    const own = isComponent || registry.hasProperty(tag, mapped, []);
-    const taken = own ? null : walk.matchers.directiveInput(tag, names, input.name);
-    const by = taken !== null && Object.keys(taken.looks).length === 0 ? 'directive' : 'property';
+    const native = registry.hasProperty(tag, mapped, []);
+    const plainly = native && component === null;
+    const taken = plainly ? null : walk.matchers.directiveInput(tag, names, input.name);
+    const fed = component !== null && walk.matchers.feeds(taken?.directive ?? '', component);
+    const own = native || (component !== null && !fed);
+    const unread = taken !== null && Object.keys(taken.looks).length === 0;
+    const by = !own && unread ? 'directive' : 'property';
     const given = value(at(by, input.name));
-    let looks: IrBinding[] | null = null;
-    if (taken !== null) {
-      const alone = newReading(walk.reading.tools, NO_MEMBERS, walk.reading.sheets);
-      const host = { properties: taken.looks, listeners: {} };
-      const { bound } = readHost(host, tag, alone, new Map([[taken.member, given]]));
-      if (alone.misses === 0) looks = bound;
+    const name = own && component === null ? mapped : input.name;
+    const binding: IrBinding = { target: 'property', name, value: given };
+    if (taken === null) {
+      if (!own) miss(walk.reading, `[${input.name}]`, source, at(by, input.name));
+      return binding;
     }
-    if (!own && looks === null) miss(walk.reading, `[${input.name}]`, source, at(by, input.name));
-    if (taken !== null)
-      return { directive: taken.directive, member: taken.member, value: given, looks: looks ?? [] };
-    const name = isComponent || !own ? input.name : mapped;
-    return { target: 'property', name, value: given };
+    const { directive, member } = taken;
+    if (own) return { directive, member, value: given, looks: [binding] };
+    const alone = newReading(walk.reading.tools, NO_MEMBERS, walk.reading.sheets);
+    const host = { properties: taken.looks, listeners: {} };
+    const { bound } = readHost(host, tag, alone, new Map([[member, given]]));
+    return { directive, member, value: given, looks: alone.misses === 0 ? bound : [] };
   });
 }
 
@@ -232,12 +234,10 @@ function containerOf(walk: Walk, node: TmplAstElement, locals: Scope, where: str
   const directed = Object.keys(walk.matchers.directivesOf('ng-container', attributes, {})).length;
   if (node.inputs.length + node.outputs.length + directed === 0)
     return nodesOf(walk, node.children, locals, where);
-  const more =
-    node.inputs.length + node.outputs.length + node.references.length + node.children.length;
-  const others = more - node.inputs.length + attributes.length;
+  const more = node.outputs.length + node.references.length + node.children.length;
   const placed =
-    outletSlot(walk, 'ng-container', attributes, more) ??
-    heldOutlet(walk, 'ng-container', node.inputs, others, use);
+    outletSlot(walk, 'ng-container', attributes, node.inputs, more) ??
+    heldOutlet(walk, 'ng-container', node.inputs, more + attributes.length, use);
   return placed ?? [unknownNode(walk, node, { ...use, readBy: 'property' })];
 }
 
@@ -250,11 +250,7 @@ function elementOf(walk: Walk, node: TmplAstElement, locals: Scope): IrNode[] {
   const use = { where, locals };
   const names = [...node.attributes, ...node.inputs].map((each) => each.name);
   const component = walk.matchers.componentOf(tag, names, attributes);
-  // The name the template gives the element itself (one with an export name reads a directive).
-  const ref = node.references.find((one) => one.value === '')?.name;
-  const read = node.inputs.map((input) =>
-    bindingOf(walk, input, tag, names, component !== null, use),
-  );
+  const read = node.inputs.map((input) => bindingOf(walk, input, tag, names, component, use));
   const directives = walk.matchers.directivesOf(tag, names, attributes);
   for (const one of read)
     if ('directive' in one)
@@ -272,7 +268,7 @@ function elementOf(walk: Walk, node: TmplAstElement, locals: Scope): IrNode[] {
       return [made === null ? listener : { ...listener, output: made }];
     }),
     children: nodesOf(walk, node.children, locals, where),
-    ...(ref === undefined ? {} : { ref }),
+    ...namesOf(walk, tag, names, component, node.references),
     ...(Object.keys(directives).length === 0 ? {} : { directives }),
     ...(motion === undefined ? {} : { motion }),
   });
@@ -310,22 +306,23 @@ function templateOf(walk: Walk, node: TmplAstTemplate, locals: Scope, where: str
   if (given !== null) return given;
   if (node.tagName === 'ng-template' && node.references.length === 0) {
     const attributes = node.attributes.map((each) => each.name);
-    const more = bound + node.outputs.length + node.variables.length + node.children.length;
-    const others = more - node.inputs.length + attributes.length;
+    const held = node.outputs.length + node.variables.length + node.children.length;
+    const more = node.templateAttrs.length + held;
     const placed =
-      outletSlot(walk, 'ng-template', attributes, more) ??
-      heldOutlet(walk, 'ng-template', node.inputs, others, use);
+      outletSlot(walk, 'ng-template', attributes, node.inputs, more) ??
+      heldOutlet(walk, 'ng-template', node.inputs, more + attributes.length, use);
     if (placed !== null) return placed;
-    // One no directive draws in place is a part drawn somewhere else: nothing here.
-    if (drawnElsewhere(walk, node)) return plain(walk, []);
   }
   // An outlet on a container's own line draws the node its value holds, as the bound form.
   if (outlet !== undefined && node.templateAttrs.includes(outlet)) {
     const placed = heldOutlet(walk, node.tagName ?? '', inputs, beside, use);
     if (placed !== null) return placed;
   }
-  const views = viewsOf(walk, node, use, (scope) => nodesOf(walk, node.children, scope, where));
-  return [views ?? unknownNode(walk, node, { ...use, readBy: 'property' })];
+  const listen = (output: TmplAstBoundEvent) => listenerOf(walk, output, use);
+  const views = viewsOf(walk, node, use, listen, (scope) =>
+    nodesOf(walk, node.children, scope, where),
+  );
+  return views ?? [unknownNode(walk, node, { ...use, readBy: 'property' })];
 }
 
 function nodesOf(walk: Walk, nodes: TmplAstNode[], outer: Scope, where: string): IrNode[] {
@@ -343,10 +340,7 @@ function nodesOf(walk: Walk, nodes: TmplAstNode[], outer: Scope, where: string):
     if (node instanceof parser.TmplAstText)
       return node.value.trim() === '' ? [] : [plain(walk, { kind: 'text', value: node.value })];
     if (node instanceof parser.TmplAstBoundText)
-      return textOf(walk, node.value, { ...use, readBy: 'text' }, [
-        node !== nodes[0],
-        node !== nodes.at(-1),
-      ]);
+      return textOf(walk, node.value, { ...use, readBy: 'text' });
     if (node instanceof parser.TmplAstElement) return elementOf(walk, node, locals);
     if (node instanceof parser.TmplAstContent) {
       const select = node.selector === '*' ? null : node.selector;
@@ -425,12 +419,14 @@ function parse(
 
 /**
  * A template's nodes and slots, and whether it is only parts (`onlyParts`), which are then drawn
- * where the component stands. One the parser refuses is one unknown part, with `why`.
+ * where the component stands. One the parser refuses is one unknown part, with `why`. `asked`: the
+ * reference names the view queries of its class ask for.
  */
 export function readTemplate(
   template: string,
   reading: Reading,
   matchers: Matchers,
+  asked: string[],
 ): { nodes: IrNode[]; slots: Slots; why: string | null; parts: boolean } {
   const { parser } = reading.tools;
   const { nodes, why } = parse(parser, template);
@@ -447,7 +443,10 @@ export function readTemplate(
     slots: [],
     outlets: [],
     fragments: fragmentsOf(parser, nodes),
+    kept: new Set(),
   };
+  reading.templates = bareIn(walk);
+  walk.kept = keptIn(walk, nodes, asked);
   const read = nodesOf(walk, nodes, NO_LOCALS, 'template');
   outletSlots(walk);
   const parts = onlyParts(parser, nodes);
@@ -486,9 +485,10 @@ export function readHost(
     slots: [],
     outlets: [],
     fragments: new Map(),
+    kept: new Set(),
   };
   const names = element.attributes.map((each) => each.name);
-  const read = element.inputs.map((input) => bindingOf(walk, input, tag, names, false, use));
+  const read = element.inputs.map((input) => bindingOf(walk, input, tag, names, null, use));
   const heard = element.outputs.map((output) => listenerOf(walk, output, use));
   const motion = motionOf([...read, ...heard]);
   return {

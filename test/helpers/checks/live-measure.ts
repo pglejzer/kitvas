@@ -55,12 +55,15 @@ export function writePage(file: string, css: string, body: string): string {
 
 /**
  * One page measured as the step measures an original: no query, at 1280 px, four controls;
- * `states` are those a run kept of it, when it kept any.
+ * `states` are those a run kept of it, when it kept any; `clicks` the controls a copy is clicked on;
+ * `heard` what is visited besides the controls.
  */
 export async function measureOf(
   session: BrowserSession,
   page: string,
   states?: Measure['states'],
+  clicks?: Measure['clicks'],
+  heard?: Measure['heard'],
 ): Promise<Measured> {
   assert.ok(session.measure, 'this session measures');
   const report = await session.measure({
@@ -71,6 +74,8 @@ export async function measureOf(
     shot: page.replace(/\.html$/, '.png'),
     controls: 4,
     ...(states === undefined ? {} : { states }),
+    ...(clicks === undefined ? {} : { clicks }),
+    ...(heard === undefined ? {} : { heard }),
   });
   if (report.state === 'empty') assert.fail('the page draws nothing');
   if (report.state === 'failed') assert.fail(report.error);

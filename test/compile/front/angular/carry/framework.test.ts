@@ -38,27 +38,11 @@ test("a module beside one of the framework's own is the framework; one beside a 
   assert.equal(ofFramework(core, './_part.mjs', packs, keyOf(1, 'fesm2022/_part.mjs')), true);
   assert.equal(ofFramework(core, './_part.mjs', packs, keyOf(0, 'fesm2022/_part.mjs')), false);
   assert.equal(ofFramework(core, '@tiny/common', packs, undefined), true);
-});
-
-interface Differs {
-  factory: () => {
-    find: (list: unknown[]) => {
-      create: (track?: unknown) => { diff: (list: unknown[]) => unknown };
-    };
-  };
-}
-
-// Failed while the framework's differs were not carried: a class that asked for them lost that
-// field and the differ it makes of them, and its later read of the differ, outside any step, threw
-// on the page.
-test("the framework's differs are carried: a differ made of them reports no change in any list", async () => {
-  assert.ok(CARRIED_NAMES.has('IterableDiffers'));
-  const loaded = (await import(asModule(frameworkOnBareRuntime()))) as { IterableDiffers: Differs };
-  const differ = loaded.IterableDiffers.factory()
-    .find([])
-    .create((_at: number, item: unknown) => item);
-  assert.equal(differ.diff([]), null);
-  assert.equal(differ.diff(['one', 'two', 'three']), null);
+  // Failed while a stand-in's name taken from a package of the framework that is read beside it was
+  // that package's own: a class that cleans an address asked an empty class for it.
+  const read = [...packs, pack('@tiny/common')];
+  assert.equal(ofFramework(core, '@tiny/common', read, keyOf(2, 'fesm2022/main.mjs')), true);
+  assert.equal(ofFramework(core, 'wd-kit', read, keyOf(0, 'fesm2022/main.mjs')), false);
 });
 
 // Failed while the framework's platform id was not carried: a class that asked for it lost that
@@ -128,6 +112,14 @@ test("what the framework's own pipes ask of it is carried: whether a value is a 
     '¤#,##0.00',
     '#E0',
   ]);
+});
+
+// Failed while the framework's check for a development build was not carried: a class that asked it
+// before it warned of a picture it could not load threw in that handler, and the throw ended the copy.
+test("the framework's check for a development build is carried, and says a copy is none", async () => {
+  assert.ok(CARRIED_NAMES.has('isDevMode'));
+  const loaded = (await import(asModule(frameworkOnBareRuntime()))) as { isDevMode: () => boolean };
+  assert.equal(loaded.isDevMode(), false);
 });
 
 // Failed while the framework's contexts of security were not carried: a table a module built from

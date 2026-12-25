@@ -3,7 +3,8 @@
 // styles and nothing to draw is a sheet; one made for a newer Angular than the parser, or whose
 // template the parser refuses, is not compiled and says why.
 
-import type { Ir, IrComponent, IrOpen } from '../../ir.ts';
+import type { Ir, IrComponent, IrExpr, IrOpen } from '../../ir.ts';
+import type { IrTakes } from '../../ir-takes.ts';
 import { type Head, headsOf, stylesHost } from '../../owners.ts';
 import { type Alternative, alternatives, fit } from '../../selector.ts';
 import type { AngularParser, PackageSource } from '../../source.ts';
@@ -11,9 +12,10 @@ import { namedSheets } from '../vue/front.ts';
 import { templateSlots, unasked } from './asked.ts';
 import { openedByCode } from './by-code.ts';
 import { carriedOf } from './carry/carry.ts';
+import { broughtBy } from './host.ts';
 import { definitionOf, pattern } from './members.ts';
 import { newReading, type Tools } from './names.ts';
-import { fromHolder } from './needs.ts';
+import { drawersOf, feeds, fromHolder, viewedIn } from './needs.ts';
 import {
   type Declared,
   type DeclaredService,
@@ -23,9 +25,11 @@ import {
 } from './read-package.ts';
 import { fedByServices } from './service.ts';
 import { readSheets, type Sheets } from './sheets.ts';
-import { attributesAtRest, placeOf, standOf } from './stand.ts';
+import { attributesAtRest, placeOf, standOf, UNNAMED } from './stand.ts';
 import { type Matchers, readHost, readTemplate } from './template.ts';
 import { callOf, type Declarations, declarationsOf, opened, triggerOf } from './trigger.ts';
+import { withItems } from './types/items.ts';
+import { takesOf } from './types/takes.ts';
 
 /** The package the front end reads, and the packages its classes extend or its templates use. */
 export type FrontInput = { source: PackageSource; bases: PackageSource[] };
@@ -42,16 +46,21 @@ type Context = {
    * what opens a part, and the types of the members its stand gives.
    */
   triggers: { drawn: Declared[]; declarations: Declarations };
+  /** What the declaration files say a declaration's inputs and outputs take. */
+  takes: (declared: Declared) => IrTakes;
   /** The classes others inject that the package offers: a stand names those the run must give. */
   services: readonly DeclaredService[];
 };
 
 /**
  * What reading a declaration's host and template gives; `parts`: the template is only parts its
- * class draws somewhere else.
+ * class draws somewhere else; `inPlace`: the open names read where the component stands.
  */
 type Read = Pick<IrComponent, 'slots' | 'template' | 'open' | 'counts' | 'why' | 'pipes'> &
-  Pick<IrComponent['host'], 'bound' | 'listeners' | 'motion'> & { parts: boolean };
+  Pick<IrComponent['host'], 'bound' | 'listeners' | 'motion'> & {
+    parts: boolean;
+    inPlace: Set<string>;
+  };
 
 /** A version's major number; NaN when it names none. */
 const major = (version: string): number => Number.parseInt(version, 10);
@@ -112,6 +121,17 @@ function matchersOf(drawn: Declared[], directives: Declared[]): Matchers {
       }
       return null;
     },
+    directiveNamed: (tag, attributes, name) =>
+      matching(tag, attributes).find((one) => one.exportAs.includes(name))?.className ?? null,
+    exportsAs: (component, name) =>
+      components.some((one) => one.className === component && one.exportAs.includes(name)),
+    drawing: (tag, attributes) => {
+      const [only, another] = matching(tag, attributes).filter(
+        (one) => one.viewContainer || one.handsOn,
+      );
+      if (only === undefined || another !== undefined) return null;
+      return { directive: only.className, elsewhere: !only.viewContainer };
+    },
     // A directive's host directives stand on its element after it, given nothing: the class runtime
     // makes them with it, and its mark finds them made.
     directivesOf: (tag, attributes, plain) =>
@@ -122,15 +142,21 @@ function matchersOf(drawn: Declared[], directives: Declared[]): Matchers {
             Object.fromEntries(
               declared.inputs
                 .filter((input) => Object.hasOwn(plain, input.source))
-                .map(
-                  (input) =>
-                    [input.name, { kind: 'literal', value: plain[input.source] ?? '' }] as const,
-                ),
+                .map((input) => {
+                  const text = plain[input.source] ?? '';
+                  const value = input.asBoolean ? text !== 'false' : text;
+                  return [input.name, { kind: 'literal', value }] as const;
+                }),
             ),
           ] as const,
-          ...declared.hostDirectives.map((name) => [name, {}] as const),
+          ...declared.hostDirectives.map(({ name }) => [name, {}] as const),
         ]),
       ),
+    feeds: (name, component) => {
+      const giver = directives.find((one) => one.className === name);
+      const taker = components.find((one) => one.className === component);
+      return giver !== undefined && taker !== undefined && feeds(giver, taker);
+    },
     outlet: (tag, ...names) => matching(tag, names).some((declared) => declared.viewContainer),
     hostOf: (tag, attributes) => {
       const found = matching(tag, attributes);
@@ -171,6 +197,7 @@ function readOf(context: Context, declared: Declared, tags: string[]): Read {
       counts: { parts: 1, written: 0 },
       why,
       parts: false,
+      inPlace: new Set(),
     };
   }
   const own = (name: string): boolean => declared.inputs.some((input) => input.name === name);
@@ -211,12 +238,27 @@ function readOf(context: Context, declared: Declared, tags: string[]): Read {
     [...declared.styles, ...owners.flatMap((owner) => owner.declared.styles)],
     context.shared,
   );
-  const reading = newReading(context.tools, members, sheets);
-  const onHost = readHost(declared.host, tags[0] ?? 'div', reading);
-  const read =
-    declared.template === null
-      ? { nodes: [], slots: [], why: null, parts: false }
-      : readTemplate(declared.template, reading, context.matchers);
+  const readBy = () => {
+    const reading = newReading(context.tools, members, sheets);
+    const onHost = readHost(declared.host, tags[0] ?? 'div', reading);
+    const read =
+      declared.template === null
+        ? { nodes: [], slots: [], why: null, parts: false }
+        : readTemplate(declared.template, reading, context.matchers, declared.viewRefs);
+    return { reading, onHost, read };
+  };
+  let made = readBy();
+  // A field only the view writes is a state too, though no line of the class sets it: read again
+  // as one, as what the view reads before the write took it for a constant.
+  const wrote = [...made.reading.wrote].filter((name) => constants.has(name));
+  if (wrote.length > 0) {
+    for (const name of wrote) {
+      states.set(name, constants.get(name) ?? 'null');
+      constants.delete(name);
+    }
+    made = readBy();
+  }
+  const { reading, onHost, read } = made;
   return {
     ...onHost,
     slots: [...read.slots, ...templates.map(({ slot }) => slot)],
@@ -225,6 +267,7 @@ function readOf(context: Context, declared: Declared, tags: string[]): Read {
     counts: { parts: reading.parts, written: reading.written },
     why: read.why,
     parts: read.parts,
+    inPlace: reading.inPlace,
     ...(reading.pipes.size === 0 ? {} : { pipes: [...reading.pipes] }),
   };
 }
@@ -242,6 +285,25 @@ function hostNamed(styles: string[], tags: string[]): string[] {
   );
 }
 
+/**
+ * What a component binds to its host directives, by name: to each input it hands on, its own input
+ * of the name it gives that one, as the framework gives a value to both.
+ */
+const handedOn = (context: Context, declared: Declared): Record<string, Record<string, IrExpr>> =>
+  Object.fromEntries(
+    declared.hostDirectives.map(({ name, inputs }) => {
+      const directive = context.drawn.find((one) => one.declared.className === name)?.declared;
+      const bound = (directive?.inputs ?? []).flatMap((input): [string, IrExpr][] => {
+        // Its public name stands at an even place, the name its host gives it after it.
+        const at = inputs.findIndex((one, place) => place % 2 === 0 && one === input.source);
+        const own = declared.inputs.find((one) => at !== -1 && one.source === inputs[at + 1]);
+        if (own === undefined) return [];
+        return [[input.name, { kind: 'read', from: 'prop', name: own.name }]];
+      });
+      return [name, Object.fromEntries(bound)];
+    }),
+  );
+
 function componentOf(context: Context, declared: Declared): IrComponent {
   const list = alternatives(declared.selector);
   // The framework's template is never an element of the page: a directive on it has no tag.
@@ -252,6 +314,21 @@ function componentOf(context: Context, declared: Declared): IrComponent {
   const inSvg = tags.length === 0 && /<svg:\w/.test(template) && !/<svg[\s/>]/.test(template);
   const host = inSvg ? ['svg'] : [...new Set(tags)];
   const read = readOf(context, declared, host);
+  // A directive the component's one tag alone matches stands on its element wherever it is written.
+  // One that one of several matches stands there while the component is drawn with that tag.
+  const tagged = declared.kind === 'component' ? host : [];
+  const alone = tagged.length === 1 ? (tagged[0] ?? '') : '';
+  const beside = context.matchers.hostOf(alone, []);
+  const { onTag, bound } = broughtBy(
+    tagged.length > 1 ? tagged : [],
+    declared.host,
+    read.bound,
+    context.matchers,
+  );
+  const directives: Record<string, Record<string, IrExpr>> = {
+    ...handedOn(context, declared),
+    ...context.matchers.directivesOf(alone, [], {}),
+  };
   const made: IrComponent = {
     name: declared.className,
     selector: declared.selector,
@@ -260,26 +337,23 @@ function componentOf(context: Context, declared: Declared): IrComponent {
     why: read.why,
     host: {
       tags: host,
-      classes: declared.host.classes,
-      attributes: declared.host.attributes,
-      bound: read.bound,
+      classes: [...new Set([...declared.host.classes, ...beside.classes])],
+      attributes: { ...beside.attributes, ...declared.host.attributes },
+      bound: [...read.bound, ...bound],
       listeners: read.listeners,
-      ...(declared.hostDirectives.length === 0
-        ? {}
-        : {
-            directives: Object.fromEntries(
-              declared.hostDirectives.map((one) => [one, {}] as const),
-            ),
-          }),
+      ...(Object.keys(directives).length === 0 ? {} : { directives }),
+      ...(Object.keys(onTag).length === 0 ? {} : { onTag }),
       ...(read.motion === undefined ? {} : { motion: read.motion }),
     },
-    props: declared.inputs.map(({ name, source, kind, initial }) => ({
+    props: declared.inputs.map(({ name, source, kind, initial, transformed }) => ({
       name,
       source,
       kind,
       initial,
+      ...(transformed ? { transformed } : {}),
     })),
     events: declared.outputs,
+    takes: context.takes(declared),
     state: declared.outputs.flatMap((output) => {
       const prop = declared.inputs.find((input) => `${input.source}Change` === output.source);
       return prop === undefined ? [] : [{ prop: prop.name, event: output.name }];
@@ -298,7 +372,7 @@ function componentOf(context: Context, declared: Declared): IrComponent {
       host,
       context.drawn.map((one) => one.declared),
       context.triggers.declarations,
-      new Set(read.open.map((one) => one.name)),
+      read.inPlace,
       context.tools,
       read.slots,
       context.services,
@@ -306,6 +380,9 @@ function componentOf(context: Context, declared: Declared): IrComponent {
   };
   if (!read.parts) return made;
   const { drawn, declarations } = context.triggers;
+  // A part a parent draws from its template shows as that parent draws it: no directive opens it,
+  // though one on the parent's own view may take it.
+  if (drawersOf(declared, drawn).length > 0) return opened(made, null, undefined);
   const call = callOf(declared.className, declarations);
   return opened(made, triggerOf(declared, drawn, declarations, call !== undefined), call);
 }
@@ -319,8 +396,12 @@ function ir(input: FrontInput, parser: AngularParser): Ir {
   const pkg = readPackage(input.source, input.bases);
   const sheets = [...pkg.declared.filter(isSheet), ...pkg.loads];
   const imported = namedSheets(input.source);
+  // One with no selector another declaration extends: no markup writes it, only what extends it.
+  const isBase = (one: Declared): boolean =>
+    one.selector === '' ||
+    (one.selector === UNNAMED && pkg.declared.some(({ base }) => base === one.className));
   const drawn = pkg.declared.filter(
-    (one) => one.selector !== '' && !isSheet(one) && !unasked(one, pkg.declared),
+    (one) => !isBase(one) && !isSheet(one) && !unasked(one, pkg.declared),
   );
   const directives = [...pkg.declared, ...pkg.based].filter(
     (one) => one.kind === 'directive' && one.selector !== '',
@@ -329,6 +410,7 @@ function ir(input: FrontInput, parser: AngularParser): Ir {
     (one) => one.kind === 'component' && one.selector !== '' && !isSheet(one),
   );
   const matchers = matchersOf([...drawn, ...offered], directives);
+  const declarations = declarationsOf(pkg.types);
   // The components the templates read draw, by name.
   const named = new Set<string>();
   const context: Context = {
@@ -346,10 +428,13 @@ function ir(input: FrontInput, parser: AngularParser): Ir {
         return name;
       },
     },
-    triggers: { drawn, declarations: declarationsOf(pkg.types) },
+    triggers: { drawn, declarations },
+    takes: takesOf(drawn, declarations),
     services: pkg.services,
   };
-  const made = drawn.map((one) => componentOf(context, one));
+  const made = drawn.map((one) =>
+    withItems(viewedIn(componentOf(context, one), one, drawn), one, declarations),
+  );
   // Each base's component a template read draws, its own template read in turn: a part of the
   // kit, which the package does not offer.
   const parts: IrComponent[] = [];
@@ -359,7 +444,6 @@ function ir(input: FrontInput, parser: AngularParser): Ir {
     );
   for (let one = next(); one !== undefined; one = next())
     parts.push({ ...componentOf(context, one), exported: false });
-  const { declarations } = context.triggers;
   const byCode = [
     ...fedByServices(
       openedByCode(made, drawn, pkg.services, declarations),
@@ -370,7 +454,8 @@ function ir(input: FrontInput, parser: AngularParser): Ir {
     ...parts,
   ];
   // The package's own class code, and its bases', answers each open member it can in the copies.
-  const carried = carriedOf([input.source, ...input.bases], byCode);
+  const free = new Set(pkg.free.map(({ name }) => name));
+  const carried = carriedOf([input.source, ...input.bases], byCode, free);
   return {
     source: { package: pkg.name, version: pkg.version },
     technology: 'angular',
@@ -381,7 +466,7 @@ function ir(input: FrontInput, parser: AngularParser): Ir {
     sheets: sheets.map((one) => ({ name: one.className, css: one.styles.join('\n') })),
     skipped: [
       ...pkg.declared
-        .filter((one) => one.selector === '' && !isSheet(one))
+        .filter((one) => isBase(one) && !isSheet(one))
         .map((one) => ({ name: one.className, why: 'a base class with no selector' })),
       ...pkg.declared
         .filter((one) => unasked(one, pkg.declared))

@@ -16,7 +16,10 @@ export type Bound = {
   bound: IrBinding[];
   listeners: IrListener[];
   ref?: string;
+  reads?: Record<string, string>;
   directives?: Record<string, Record<string, IrExpr>>;
+  /** Only on the host: the directives each of its several tags brings (`host.onTag`). */
+  onTag?: Record<string, string[]>;
   motion?: IrMotion;
 };
 
@@ -28,6 +31,8 @@ export type Emit = {
   catalog: Catalog;
   /** Names of the components the view draws. */
   draws: Set<string>;
+  /** Whether what is written stands in the content of a part of the view (`inPart`). */
+  inPart: boolean;
   /**
    * What the package's own render held on an element beyond the source: the root, or a node; and
    * what only its elements at one index of a loop held.
@@ -67,6 +72,9 @@ export type Emit = {
 
 /** The prop a parent names itself to a part it draws by, so the part draws what it measured. */
 export const PARENT = 'kvParent';
+
+/** The view's name of the parts an element in the content of one is written in (`inPart`). */
+export const AROUND = '$around';
 
 /** The view's name of the open state (`OPEN_PROP`). */
 export const opens = (emit: Emit): string => emit.props.get(OPEN_PROP) ?? OPEN_PROP;
@@ -151,7 +159,7 @@ export const test = (emit: Emit, expr: IrExpr): string =>
   expr.kind === 'literal' ? `(${js(emit, expr)} as unknown)` : js(emit, expr);
 
 /** The instance of the class the copy makes; null when it makes none. */
-const madeOf = (emit: Emit): string => (makesClass(emit.component) ? MADE : 'null');
+export const madeOf = (emit: Emit): string => (makesClass(emit.component) ? MADE : 'null');
 
 /**
  * The pipe the copy makes inside it for each place of its view that names one, as the framework
@@ -185,13 +193,15 @@ function read(emit: Emit, expr: Extract<IrExpr, { kind: 'read' }>): string {
     return tags.length === 1 ? quote(tags[0] ?? 'div') : 'tag';
   }
   if (expr.from === 'this') return madeOf(emit);
+  // The template's own `<ng-template #name>` given on as a value: what it draws, a node also while
+  // it draws nothing. One that stands in a part the front end could not read draws nothing.
+  if (expr.from === 'template')
+    return fragmentNamed(emit.component.template, expr.name) === undefined
+      ? 'undefined'
+      : `frag(null, $${expr.name}())`;
   if (expr.name === emit.component.stand.queried?.member) return KEPT;
   const turn = emit.looped.get(expr.name);
   if (turn !== undefined) return turn;
-  // The template's own `<ng-template #name>` given on as a value: what it draws, a node also while
-  // it draws nothing.
-  if (fragmentNamed(emit.component.template, expr.name) !== undefined)
-    return `frag(null, $${expr.name}())`;
   const held = emit.open.get(expr.name);
   if (held === undefined) return `undefined /* open: ${aside(expr.name)} */`;
   // A member the view calls anywhere is a function in the behaviour: read bare, it is called.
@@ -201,14 +211,18 @@ function read(emit: Emit, expr: Extract<IrExpr, { kind: 'read' }>): string {
 function call(emit: Emit, expr: Extract<IrExpr, { kind: 'call' }>): string {
   const args = expr.args.map((arg) => js(emit, arg));
   const callee = expr.callee;
-  // `changed.emit(value)` calls the callback prop.
+  // `changed.emit(value)` calls the callback prop; where the copy makes its class, the class's own
+  // output sends it, to all that hear it: the callback prop is one of them.
   if (
     callee.kind === 'member' &&
     callee.name === 'emit' &&
     callee.object.kind === 'read' &&
     callee.object.from === 'event'
-  )
-    return `${js(emit, callee.object)}?.(${args.join(', ')})`;
+  ) {
+    const heard = js(emit, callee.object);
+    if (!makesClass(emit.component)) return `${heard}?.(${args.join(', ')})`;
+    return `emits(${[MADE, quote(callee.object.name), heard, ...args].join(', ')})`;
+  }
   if (callee.kind === 'read' && callee.from === 'open' && emit.open.has(callee.name))
     return `self.${callee.name}(${args.join(', ')})`;
   // A method keeps its receiver: `position.indexOf('below')` is called on `position`.
@@ -243,6 +257,7 @@ export function js(emit: Emit, expr: IrExpr): string {
   if (expr.kind === 'call') return call(emit, expr);
   if (expr.kind === 'unary') {
     if (expr.op === '!') return `!${test(emit, expr.arg)}`;
+    if (expr.op === 'typeof') return `typeof ${test(emit, expr.arg)}`;
     // `-x` is `0 - x`; `+x` is `1 * x`, a number as `Number(x)` is.
     return expr.op === '-'
       ? `math('-', 0, ${js(emit, expr.arg)})`
@@ -251,10 +266,18 @@ export function js(emit: Emit, expr: IrExpr): string {
   if (expr.kind === 'binary') {
     const right = js(emit, expr.right);
     // A write to a member of the class the copy makes is set on its instance, by the member's own
-    // name: its setter runs where it has one, and the copies draw again.
-    if (expr.op === '=' && expr.member !== undefined && makesClass(emit.component))
-      return `write(${MADE}, ${quote(expr.member)}, ${right})`;
+    // name: its setter runs where it has one, and the copies draw again. One to a place of a value
+    // (`list[at] = x`, `item.name = x`) is set on that value the same way.
+    if (expr.op === '=' && makesClass(emit.component)) {
+      const to = expr.left;
+      if (expr.member !== undefined) return `write(${MADE}, ${quote(expr.member)}, ${right})`;
+      if (to.kind === 'member') return `write(${js(emit, to.object)}, ${quote(to.name)}, ${right})`;
+      if (to.kind === 'index')
+        return `write(${js(emit, to.object)}, ${js(emit, to.key)}, ${right})`;
+    }
     const left = js(emit, expr.left);
+    // The null of a member no class answers in this copy: what stands in for it is the value.
+    if (expr.op === '??' && left === 'null') return right;
     if (expr.op === '&&' || expr.op === '||' || expr.op === '??')
       return `((${left} as unknown) ${expr.op} ${right})`;
     if (expr.op === '===' || expr.op === '!==')
@@ -266,7 +289,7 @@ export function js(emit: Emit, expr: IrExpr): string {
   }
   if (expr.kind === 'conditional')
     return `(${test(emit, expr.test)} ? ${js(emit, expr.yes)} : ${js(emit, expr.no)})`;
-  // In parentheses, as a body `{}` would be a block.
+  // An object or a list the template writes is marked as one (`written`).
   if (expr.kind === 'object') {
     const entries = [
       ...(expr.spreads ?? []).map((one) => `...(${js(emit, one)} as unknown as object)`),
@@ -274,14 +297,14 @@ export function js(emit: Emit, expr: IrExpr): string {
         ([name, value]) => `${quote(name)}: ${js(emit, value)}`,
       ),
     ];
-    return `({${entries.join(', ')}})`;
+    return `written({${entries.join(', ')}})`;
   }
   // A spread item adds the elements of its list; a missing one adds none.
   if (expr.kind === 'array') {
     const items = expr.items.map(({ value, spread }) =>
       spread ? `...list(${js(emit, value)})` : js(emit, value),
     );
-    return `[${items.join(', ')}]`;
+    return `written([${items.join(', ')}])`;
   }
   return `undefined /* not read: ${aside(expr.source)} */`;
 }

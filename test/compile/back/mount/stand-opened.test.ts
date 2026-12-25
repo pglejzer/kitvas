@@ -166,8 +166,3 @@ test('a lazy template stands in its parent marked with the method that opens it'
     '<wd-crate data-kv-open="open"><ng-template wdCrateContent><div data-kv-scope="CrateContent">Held</div></ng-template></wd-crate>',
   );
 });
-
-test('a component a trigger opens stands at rest as before when its own example sets nothing', () => {
-  // Only what stands in it opens it: its own example at rest has no trigger.
-  assert.equal(atRest(MENU, 'Menu').markup, '<wd-menu data-kv-scope="Menu">Menu</wd-menu>');
-});

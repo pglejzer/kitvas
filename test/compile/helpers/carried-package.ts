@@ -12,8 +12,8 @@
 // the panel its input takes, and a link that stands in the nav reads the panel through it. Tabs
 // keep the tabs they are given and mark the one they pick, though their view draws no tab; piped
 // tabs hear their list's changes through an operator made as a library of streams makes one. Steps
-// keep steps that stand off the page, and a pressed head picks its step. The packages, the classes
-// and their names are invented.
+// keep steps that stand off the page, and a pressed head picks its step. Leaves draw the template
+// of each leaf they find. The packages, the classes and their names are invented.
 
 import type { PackageSource } from '../../../src/compile/ports/source.ts';
 import { declaration, declared, drawn, packageOf, packageWith, typesOf } from './inline-package.ts';
@@ -738,4 +738,56 @@ export const PIPED_TABS = tabsOf(
     '}',
   ],
   'this._allTabs.changes.pipe(startFrom(this._allTabs))',
+);
+
+/**
+ * Leaves that draw each leaf's template they find by a getter of the leaf's class, on an element a
+ * directive that takes the leaf stands on. A leaf's view is two templates: one of its head, and one
+ * of its content, which its view query keeps.
+ */
+export const LEAVES = packageWith(
+  'wd-leaves',
+  'wd-leaves',
+  [
+    "import * as i0 from '@tiny/core';",
+    "import { contentChildren } from '@tiny/core';",
+    declaration(
+      'class TinyLeaf',
+      'Component',
+      [
+        ...drawn(
+          'wd-leaf',
+          '<ng-template #head><ng-content select="[wdLeafHead]"></ng-content></ng-template><ng-template #body><ng-content></ng-content></ng-template>',
+        ),
+        'viewQueries: [{ propertyName: "bodyTemplate", first: true, predicate: ["body"], descendants: true, static: true }]',
+      ],
+      ['bodyTemplate;', 'get shown() {', '  return this.bodyTemplate;', '}'],
+    ),
+    declaration(
+      'class TinyLeafMark',
+      'Directive',
+      ['selector: "[wdLeafMark]"', 'inputs: { leaf: "wdLeafMark" }'],
+      ['leaf;'],
+    ),
+    declaration(
+      'class TinyLeaves',
+      'Component',
+      [
+        ...drawn(
+          'wd-leaves',
+          '@for (leaf of leaves(); track $index) {<div class="wd-leaves__leaf" [wdLeafMark]="leaf"><ng-container *ngTemplateOutlet="leaf.shown"></ng-container></div>}',
+        ),
+        'queries: [{ propertyName: "leaves", predicate: TinyLeaf, descendants: true, isSignal: true }]',
+      ],
+      ['leaves = contentChildren(TinyLeaf);'],
+    ),
+  ],
+  ['TinyLeaf', 'TinyLeafMark', 'TinyLeaves'],
+  typesOf(
+    [
+      ...declared('TinyLeaf', [], 'cmp', 'wd-leaf'),
+      ...declared('TinyLeafMark', ['leaf: TinyLeaf;'], 'dir', '[wdLeafMark]'),
+    ],
+    ['TinyLeaf', 'TinyLeafMark'],
+  ),
 );

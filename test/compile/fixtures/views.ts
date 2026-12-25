@@ -66,6 +66,19 @@ const SAYS = packageOf(
       ],
       ['render = null;', 'value = 0;'],
     ),
+    // Its template calls the function it is given.
+    declaration(
+      'class TinyMeter',
+      'Component',
+      [
+        ...drawn(
+          'wd-meter',
+          '<div class="wd-meter__in"><ng-container *wdSays="wording; let word">{{ word(value) }}</ng-container></div>',
+        ),
+        'inputs: { wording: "wording", value: "value" }',
+      ],
+      ['wording = null;', 'value = 0;'],
+    ),
     // Its class takes the next of what it says a moment after each, `last` times.
     declaration(
       'class TinyTurns',
@@ -100,7 +113,7 @@ const SAYS = packageOf(
       ],
     ),
   ],
-  ['TinySays', 'TinyTag', 'TinyCell', 'TinyTurns'],
+  ['TinySays', 'TinyTag', 'TinyCell', 'TinyMeter', 'TinyTurns'],
 );
 
 const WHEN = packageOf(

@@ -62,3 +62,21 @@ test('a first value with an escape inside its quotes is a literal, kept as writt
   assert.equal(initialOf(lines, 'dot', new Map()), "'\\u00b7'");
   assert.equal(initialOf(lines, 'plain', new Map()), '"x"');
 });
+
+// Failed while only a signal written on one line was read: the copy's input started at nothing.
+test('a signal whose options stand on lines of their own starts at its first argument', () => {
+  const lines = [
+    '  side = input("end", {',
+    '    alias: "wdSide"',
+    '  });',
+    '  open = model(false, ...(ngDevMode ? [{',
+    '    debugName: "open"',
+    '  }] : []));',
+    '  step = input(stepOf(1), {',
+    '    alias: "wdStep"',
+    '  });',
+  ].join('\n');
+  assert.equal(initialOf(lines, 'side', new Map()), '"end"');
+  assert.equal(initialOf(lines, 'open', new Map()), 'false');
+  assert.equal(initialOf(lines, 'step', new Map()), null);
+});

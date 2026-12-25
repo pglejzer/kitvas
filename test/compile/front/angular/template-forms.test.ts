@@ -2,8 +2,8 @@
 // is a value the class is given is that value where the outlet stands; a container of a column's
 // definition that holds only the templates of its cells draws nothing where it stands, each cell
 // kept as a part nothing draws by name; and a
-// template no directive of which draws it in place (a base package's directive hands it to a
-// portal) draws nothing where it stands, its bindings and listeners left to that directive. A
+// template a base package's directive hands to a portal is kept as shown elsewhere, its bindings and
+// listeners that directive's. A
 // template a directive makes its view of in place is drawn there by that directive. And the classes an element takes
 // as it enters and as it leaves, bound, written plain or given by a handler, on an element and on the
 // host, are its motion, never left open; the older animation form still is. The packages are
@@ -59,18 +59,20 @@ test("a container of a column's definition holding only its cells' templates dra
   assert.notEqual(stateOf(column), 'not-compiled');
 });
 
-test('a template a directive hands to a portal draws nothing where it stands, and leaves nothing open', () => {
+test('a template a directive hands to a portal is kept as shown elsewhere, and leaves no look open', () => {
   const pick = componentIn(FORMS_IR, 'TinyPick');
   assert.deepEqual(
     everyNode(pick.template).filter((node) => node.kind === 'unknown'),
     [],
   );
+  // Failed while the template was read as nothing: the copy had no panel to show.
   assert.deepEqual(
-    pick.template.map((node) => node.kind),
-    ['element'],
+    pick.template.map((node) =>
+      node.kind === 'views' ? node.elsewhere?.listeners.length : node.kind,
+    ),
+    ['element', 1],
   );
-  assert.deepEqual(pick.open, []);
-  assert.equal(stateOf(pick), 'done');
+  assert.equal(stateOf(pick), 'behaviour');
 });
 
 test('a template a directive of a base makes its view of in place is drawn there by that directive', () => {

@@ -5,7 +5,7 @@
 // and each member that component's own view reads.
 
 import type { IrComponent, IrExpr, IrNode, Rest } from '../ir.ts';
-import { childLists, placesOf } from '../ir-walk.ts';
+import { drawnLists, placesOf } from '../ir-walk.ts';
 import {
   callKey,
   callSets,
@@ -101,8 +101,8 @@ function outermost(list: string[][]): string[][] {
 }
 
 /**
- * The fields the look reads on each open member or each prop (`from`), by name, outside a
- * listener: a path inside a longer one is left out, and a method called on a value is no field,
+ * The fields the look reads on each open member or each prop (`from`), by name, and those the view
+ * gives a directive of, which the measured value answers too; none a listener reads: a path inside a longer one is left out, and a method called on a value is no field,
  * but for one called on each part the component's code keeps (`keptCalls`).
  */
 export function fieldsOf(component: IrComponent, from: Rooted['from']): Map<string, string[][]> {
@@ -110,8 +110,8 @@ export function fieldsOf(component: IrComponent, from: Rooted['from']): Map<stri
   const add = (member: string, path: string[]): void => {
     paths.set(member, [...(paths.get(member) ?? []), path]);
   };
-  for (const { expr, look, loops } of expressions(component)) {
-    if (!look) continue;
+  for (const { expr, look, given, loops } of expressions(component)) {
+    if (!look && !given) continue;
     const methods = new Set<IrExpr>();
     each(expr, (inner) => {
       if (inner.kind === 'call') methods.add(inner.callee);
@@ -246,7 +246,7 @@ function nestedReads(
         if (!repeated) once.push(node);
       }
       const again = repeated || ['for', 'fragment', 'views'].includes(node.kind);
-      for (const children of childLists(node)) walk(children, again);
+      for (const children of drawnLists(node)) walk(children, again);
     }
   };
   walk(component.template, false);

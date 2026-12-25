@@ -140,15 +140,19 @@ test('a copy that makes its class works the input out from its instance, and giv
       : undefined,
   );
   const view = compiled.files.find((file) => file.path === 'components/MadeMonth.tsx')?.text ?? '';
-  // The instance answers the member, and null answers where the class did not start.
-  assert.ok(view.includes('...carry($made, { _dates: null as unknown })'), view);
+  // The instance answers the member, and null answers where the class did not start; it answers the
+  // input the source tells no first value of too, and what the copy is given where it did not.
+  assert.ok(
+    view.includes('...carry($made, { _dates: null as unknown, shown: shown as unknown })'),
+    view,
+  );
   const note = "/* Measured in the package's own render. */";
-  const worked = 'math("-", send(self._dates, "getDate", shown), 1)';
+  const worked = 'math("-", send(self._dates, "getDate", self.shown), 1)';
   assert.ok(view.includes(`active: self._dates === null ? ${note} 2 : ${worked}`), view);
   // With no measured value the binding is worked out alone: a method of null gives nothing.
   const bare = describeIr(irOf([made, BODY]), noValues);
   const alone = bare.files.find((file) => file.path === 'components/MadeMonth.tsx')?.text ?? '';
-  assert.ok(alone.includes('active: math("-", send(self._dates, "getDate", shown), 1)'), alone);
+  assert.ok(alone.includes(`active: ${worked}`), alone);
 });
 
 test('a nested component drawn in a loop, or in two places, is not read', () => {

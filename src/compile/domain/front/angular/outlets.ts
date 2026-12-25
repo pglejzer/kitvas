@@ -75,7 +75,10 @@ function everyNode(parser: AngularParser, nodes: TmplAstNode[]): TmplAstNode[] {
   });
 }
 
-/** Every `<ng-template #name>` of a template, at any depth, by name. */
+/**
+ * Every `<ng-template #name>` of a template, at any depth, by name: one with an export name reads a
+ * directive on the template, never the template.
+ */
 export const fragmentsOf = (
   parser: AngularParser,
   nodes: TmplAstNode[],
@@ -83,7 +86,7 @@ export const fragmentsOf = (
   new Map(
     everyNode(parser, nodes).flatMap((node): [string, TmplAstTemplate][] =>
       node instanceof parser.TmplAstTemplate && node.tagName === 'ng-template'
-        ? node.references.map((reference) => [reference.name, node])
+        ? node.references.filter((one) => one.value === '').map((one) => [one.name, node])
         : [],
     ),
   );
@@ -108,12 +111,33 @@ function outletsIn(walk: Walk, nodes: TmplAstNode[]): string[] {
   });
 }
 
+/** Each `<ng-template #name>` that holds nothing else on its tag: its name reads as that template. */
+export const bareIn = (walk: Walk): Set<string> =>
+  new Set(
+    [...walk.fragments].flatMap(([name, one]) =>
+      one.attributes.length + one.inputs.length === 0 ? [name] : [],
+    ),
+  );
+
+/**
+ * Each `<ng-template #name>` with `let-` names that an outlet of the template draws and that a view
+ * query of its class asks for by name (`asked`): its code may draw it with a context of its own.
+ */
+export const keptIn = (walk: Walk, nodes: TmplAstNode[], asked: string[]): Set<string> =>
+  new Set(
+    outletsIn(walk, nodes).filter(
+      (name) => asked.includes(name) && walk.fragments.get(name)?.variables.length !== 0,
+    ),
+  );
+
 /**
  * Whether drawing `<ng-template #name>` reaches an outlet of it again, through the templates of its
  * own it draws by name too. The framework draws such a template anew at each outlet, with that
- * outlet's context: the copy draws it as a function of its context, called by each.
+ * outlet's context: the copy draws it as a function of its context, called by each. So does one the
+ * class keeps (`keptIn`), whose code calls it too.
  */
 function drawsItself(walk: Walk, name: string): boolean {
+  if (walk.kept.has(name)) return true;
   const seen = new Set<string>();
   const reaches = (from: string): boolean => {
     seen.add(from);
@@ -151,9 +175,13 @@ export const variablesOf = (walk: Walk, locals: Scope, node: TmplAstTemplate): S
     ? fromContext(locals, node, CONTEXT)
     : withVariables(locals, node);
 
-/** The name of the slot `<ng-content select>` draws: its selector's first word, once in `taken`. */
+/**
+ * The name of the slot `<ng-content select>` draws: its selector's first word, or the attribute it
+ * asks of a tag (`div[title]`), once in `taken`.
+ */
 export function slotName(select: string, taken: IrComponent['slots']): string {
-  const word = /[A-Za-z][\w-]*/.exec(select.replace(/^:not\([^)]*\)/, ''))?.[0] ?? 'slot';
+  const asked = select.replace(/^(?::not\([^)]*\)|[A-Za-z][\w-]*(?=\[))/, '');
+  const word = /[A-Za-z][\w-]*/.exec(asked)?.[0] ?? 'slot';
   const camel = word.replace(/-+(\w)/g, (_all, letter: string) => letter.toUpperCase());
   let name = camel;
   for (let n = 2; taken.some((slot) => slot.name === name); n += 1) name = `${camel}${n}`;
@@ -162,53 +190,58 @@ export function slotName(select: string, taken: IrComponent['slots']): string {
 
 type SlotNode = Extract<IrNode, { kind: 'slot' }>;
 
-/** An outlet's slot node, its directive's attribute, and how many slots stood before it. */
-export type Outlet = { attribute: string; node: SlotNode; at: number };
+/**
+ * An outlet's slot node, its directive's attribute, how many slots stood before it, and whether its
+ * directive is given values there (`<ng-template nodeOutlet [data]="item">`).
+ */
+export type Outlet = { attribute: string; node: SlotNode; at: number; given: boolean };
 
 /**
  * Rule 10: an outlet with nothing else on it (`<ng-container cellOutlet>`, a nameless
- * `<ng-template portalOutlet>`) is where the parent's content is drawn: a slot, marked as an
- * outlet, as what stands inside the element is never drawn there (`outletSlots`). It is a
- * directive's attribute, no input of it is bound there, and its class injects ViewContainerRef.
- * Null for anything else.
+ * `<ng-template portalOutlet>`) but values of its directive's inputs (`inputs`) is where the
+ * parent's content is drawn: a slot, marked as an outlet, as what stands inside the element is
+ * never drawn there (`outletSlots`). It is a directive's attribute, whose class injects
+ * ViewContainerRef. Null for anything else.
  */
 export function outletSlot(
   walk: Walk,
   tag: string,
   attributes: string[],
+  inputs: TmplAstBoundAttribute[],
   more: number,
 ): IrNode[] | null {
   const [only] = attributes;
   if (more > 0 || attributes.length !== 1 || only === undefined) return null;
   if (!walk.matchers.outlet(tag, only)) return null;
+  const names = [only, ...inputs.map((each) => each.name)];
+  if (inputs.some((each) => walk.matchers.directiveInput(tag, names, each.name) === null))
+    return null;
   const node = plain<SlotNode>(walk, { kind: 'slot', name: null, fallback: [] });
-  walk.outlets.push({ attribute: only, node, at: walk.slots.length });
+  walk.outlets.push({ attribute: only, node, at: walk.slots.length, given: inputs.length > 0 });
   return [node];
 }
 
 /**
  * The slots of the outlets of a template read whole. The outlets of one directive are the default
- * slot, where the first stands, unless the content took it before. The outlets of several are each
- * a slot of its own, named for its directive's attribute, as each draws only what the parent
- * builds there.
+ * slot, where the first stands, unless the content took it before; of several, so are those given
+ * values, which draw the parts of the content. Any other is a slot of its own, named for its
+ * directive's attribute, as each draws only what the parent builds there.
  */
 export function outletSlots(walk: Walk): void {
-  const [first] = walk.outlets;
-  if (first === undefined) return;
   const firsts = walk.outlets.filter(
     (one, at) => walk.outlets.findIndex((other) => other.attribute === one.attribute) === at,
   );
-  if (firsts.length === 1) {
-    const taken = walk.slots.findIndex((slot) => slot.select === null);
-    if (taken >= 0 && taken < first.at) return;
-    if (taken >= 0) walk.slots.splice(taken, 1);
-    walk.slots.splice(first.at, 0, { name: null, select: null, outlet: true });
-    return;
-  }
-  for (const one of walk.outlets) one.node.name = one.attribute;
+  const own = firsts.length === 1 ? firsts[0] : firsts.find((one) => one.given);
+  for (const one of walk.outlets)
+    if (one.attribute !== own?.attribute) one.node.name = one.attribute;
   // From the last, so each earlier place stays where it was.
-  for (const { attribute, at } of firsts.reverse())
-    walk.slots.splice(at, 0, { name: attribute, select: null, outlet: true });
+  for (const one of firsts.reverse()) {
+    const taken = one === own ? walk.slots.findIndex((slot) => slot.name === null) : -1;
+    if (taken >= 0 && taken < one.at) continue;
+    if (taken >= 0) walk.slots.splice(taken, 1);
+    const name = one === own ? null : one.attribute;
+    walk.slots.splice(one.at, 0, { name, select: null, outlet: true });
+  }
 }
 
 /**

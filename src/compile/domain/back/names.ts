@@ -16,7 +16,7 @@ export type Catalog = {
 
 /** The helpers of the kit's `compiled` module a view may import, by the names it calls them. */
 export const HELPERS =
-  'el beside part frag cx when attrs props styles text get call send list partsIn add loose math held moving'.split(
+  'el beside part frag cx when attrs props styles text get call send list written partsIn add loose math held moving thenGiven keyed'.split(
     ' ',
   );
 
@@ -71,6 +71,10 @@ export const attributeValue = (
 /** A component's name as the text an example puts in it: `CardHeader` reads as `Card header`. */
 export const label = (name: string): string =>
   name.replace(/([a-z0-9])([A-Z])/g, (_all, a: string, b: string) => `${a} ${b.toLowerCase()}`);
+
+/** The text each example gives each input made for one (`stand.texts`): the input's name. */
+export const wordsOf = ({ stand }: IrComponent): Record<string, string> =>
+  Object.fromEntries((stand.texts ?? []).map((name) => [name, label(name)]));
 
 /**
  * Each SVG attribute React spells otherwise than lower case, by its lower-case name: React takes a
@@ -242,44 +246,55 @@ export function cellParts(
 /** The prop a part that stands for a column is asked for one of its cells by (`cellParts`). */
 export const CELL = 'cell';
 
+/** React's handler of each event of an element, by the event's name: `mouseover` is `onMouseOver`. */
 const EVENTS: Record<string, string> = {
-  click: 'onClick',
+  ...Object.fromEntries(
+    [
+      'Click AuxClick ContextMenu Wheel Scroll ScrollEnd KeyDown KeyUp KeyPress Focus Blur Input',
+      'BeforeInput Change Submit Reset Invalid Select Copy Cut Paste Load Error Toggle',
+      'CompositionStart CompositionUpdate CompositionEnd MouseDown MouseUp MouseEnter MouseLeave',
+      'MouseMove MouseOver MouseOut PointerDown PointerUp PointerMove PointerEnter PointerLeave',
+      'PointerOver PointerOut PointerCancel TouchStart TouchMove TouchEnd TouchCancel Drag DragStart',
+      'DragEnter DragOver DragLeave DragEnd Drop AnimationStart AnimationIteration AnimationEnd',
+      'TransitionRun TransitionStart TransitionEnd TransitionCancel',
+    ]
+      .join(' ')
+      .split(' ')
+      .map((name) => [name.toLowerCase(), `on${name}`]),
+  ),
   dblclick: 'onDoubleClick',
-  keydown: 'onKeyDown',
-  keyup: 'onKeyUp',
-  focus: 'onFocus',
-  blur: 'onBlur',
   focusin: 'onFocus',
   focusout: 'onBlur',
-  input: 'onInput',
-  change: 'onChange',
-  mousedown: 'onMouseDown',
-  mouseup: 'onMouseUp',
-  mouseenter: 'onMouseEnter',
-  mouseleave: 'onMouseLeave',
-  mousemove: 'onMouseMove',
-  pointerdown: 'onPointerDown',
-  pointerup: 'onPointerUp',
-  touchstart: 'onTouchStart',
-  animationstart: 'onAnimationStart',
-  animationend: 'onAnimationEnd',
-  transitionend: 'onTransitionEnd',
-  scroll: 'onScroll',
-  submit: 'onSubmit',
-  paste: 'onPaste',
-  contextmenu: 'onContextMenu',
 };
 
-/** The React handler of a DOM event; null for one React has no prop for (a key filter, a window). */
+/** The events that stay on their element on a page, and climb to its parents in React. */
+export const STAYS = new Set(['focus', 'blur', 'load', 'error']);
+
+/**
+ * The event a listener hears, and the keys it runs for when its name filters them (`keyed`):
+ * `keydown.shift.tab` is `keydown` for `shift.tab`.
+ */
+export function heardAs(name: string): { event: string; keys?: string } {
+  const [, event = name, keys] = /^((?:\w+:)?key(?:down|up))\.(.+)$/.exec(name) ?? [];
+  return keys === undefined ? { event } : { event, keys };
+}
+
+/** The React handler of a DOM event; null for one React has no prop for (one of the window). */
 export const reactEvent = (event: string): string | null => EVENTS[event] ?? null;
 
 /** A loop of a template: each item of its list drawn by its children. */
 export type Loop = Extract<IrNode, { kind: 'for' }>;
 
-/** An expression of a component, how it is read, and the loops it stands in, the outermost first. */
-export type Expression = { expr: IrExpr; look: boolean; loops: readonly Loop[] };
+/**
+ * An expression of a component, how it is read, and the loops it stands in, the outermost first.
+ * `given`: only for one a directive on an element is given.
+ */
+export type Expression = { expr: IrExpr; look: boolean; loops: readonly Loop[]; given?: true };
 
-/** Every expression of a component with how it is read: `look` is false inside a listener. */
+/**
+ * Every expression of a component with how it is read: `look` is false inside a listener, for what a
+ * directive is given, and in a template shown elsewhere.
+ */
 export function expressions(component: IrComponent): Expression[] {
   const found: Expression[] = [];
   const bound = (
@@ -299,7 +314,8 @@ export function expressions(component: IrComponent): Expression[] {
     for (const expr of [enter, leave]) if (expr) found.push({ expr, look: true, loops });
     for (const expr of [onEnter, onLeave]) if (expr) found.push({ expr, look: false, loops });
     for (const inputs of Object.values(item.directives ?? {}))
-      for (const expr of Object.values(inputs)) found.push({ expr, look: false, loops });
+      for (const expr of Object.values(inputs))
+        found.push({ expr, look: false, loops, given: true });
   };
   const walk = (nodes: IrNode[], loops: readonly Loop[]): void => {
     const read = (expr: IrExpr): void => {
@@ -333,8 +349,14 @@ export function expressions(component: IrComponent): Expression[] {
       } else if (node.kind === 'slot') walk(node.fallback, loops);
       else if (node.kind === 'fragment') walk(node.children, loops);
       else if (node.kind === 'views') {
-        for (const expr of Object.values(node.inputs)) read(expr);
+        const before = found.length;
+        const { beside = {}, listeners = [] } = node.elsewhere ?? {};
+        for (const inputs of [node.inputs, ...Object.values(beside)])
+          for (const expr of Object.values(inputs)) read(expr);
+        for (const { handler } of listeners) read(handler);
         walk(node.children, loops);
+        // Nothing of a template shown elsewhere shows at rest.
+        if (node.elsewhere !== undefined) for (const one of found.slice(before)) one.look = false;
       }
     }
   };

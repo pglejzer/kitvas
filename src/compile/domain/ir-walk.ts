@@ -20,37 +20,62 @@ export function childLists(node: IrNode): IrNode[][] {
   return [];
 }
 
+/** The lists of nodes a node holds that may draw where it stands: none of a template shown elsewhere. */
+export const drawnLists = (node: IrNode): IrNode[][] =>
+  node.kind === 'views' && node.elsewhere !== undefined ? [] : childLists(node);
+
+/** Whether a template holds one shown elsewhere, wherever it stands. */
+export const showsElsewhere = (nodes: IrNode[]): boolean =>
+  nodes.some(
+    (node) =>
+      (node.kind === 'views' && node.elsewhere !== undefined) ||
+      childLists(node).some(showsElsewhere),
+  );
+
 /** The classes of the directives the elements of a template make, and those its templates stand on. */
 function directivesIn(nodes: IrNode[]): string[] {
   return nodes.flatMap((node) => [
-    ...(node.kind === 'element' ? Object.keys(node.directives ?? {}) : []),
-    ...(node.kind === 'views' ? [node.directive] : []),
+    ...(node.kind === 'element' || node.kind === 'component'
+      ? Object.keys(node.directives ?? {})
+      : []),
+    ...(node.kind === 'views'
+      ? [node.directive, ...Object.keys(node.elsewhere?.beside ?? {})]
+      : []),
     ...childLists(node).flatMap(directivesIn),
   ]);
 }
 
 /**
  * The classes of the directives a component's copy makes, once each: those on its host first, as
- * the framework makes them before the rest, then those the elements of its template make; then the
- * pipes its view uses, which it makes too.
+ * the framework makes them before the rest, those one of its tags brings among them, then those the
+ * elements of its template make; then the pipes its view uses, which it makes too.
  */
 export const directivesMade = (component: IrComponent): string[] => [
   ...new Set([
     ...Object.keys(component.host.directives ?? {}),
+    ...Object.values(component.host.onTag ?? {}).flat(),
     ...directivesIn(component.template),
     ...(component.pipes ?? []),
   ]),
 ];
 
-/** The names a template gives its elements and components (`#name`), wherever they stand. */
+/** The names a template gives its elements, components and directives, wherever they stand. */
 export function refsIn(nodes: IrNode[]): string[] {
   return nodes.flatMap((node) => [
-    ...((node.kind === 'element' || node.kind === 'component') && node.ref !== undefined
-      ? [node.ref]
+    ...(node.kind === 'element' || node.kind === 'component'
+      ? [...(node.ref === undefined ? [] : [node.ref]), ...Object.keys(node.reads ?? {})]
       : []),
+    ...(node.kind === 'views' ? Object.keys(node.elsewhere?.reads ?? {}) : []),
     ...childLists(node).flatMap(refsIn),
   ]);
 }
+
+/** The names a template gives the instances of its components, wherever they stand. */
+export const partRefs = (nodes: IrNode[]): string[] =>
+  nodes.flatMap((node) => [
+    ...(node.kind === 'component' && node.ref !== undefined ? [node.ref] : []),
+    ...childLists(node).flatMap(partRefs),
+  ]);
 
 /** The inputs a component's host and template read, by name, each with whether they write it too. */
 export function inputsRead(component: IrComponent): Map<string, boolean> {
@@ -69,15 +94,33 @@ export function inputsRead(component: IrComponent): Map<string, boolean> {
   return found;
 }
 
-/** The names of the fragments a template draws, or hands a directive to draw, by name. */
+/** The inputs a component's template reads a member of (`items.length`), by name. */
+export function inputsAsked(component: IrComponent): Set<string> {
+  const found = new Set<string>();
+  const visit = (part: unknown): void => {
+    if (typeof part !== 'object' || part === null) return;
+    const expr = part as IrExpr;
+    if (expr.kind === 'member' && expr.object.kind === 'read' && expr.object.from === 'prop')
+      found.add(expr.object.name);
+    for (const inner of Object.values(part)) visit(inner);
+  };
+  visit(component.template);
+  return found;
+}
+
+/**
+ * The names of the fragments a template draws by name, hands a directive to draw, or reads as a
+ * value.
+ */
 export function drawnFragments(nodes: IrNode[]): Set<string> {
   const drawn = new Set<string>();
-  const visit = (list: IrNode[]): void => {
-    for (const node of list) {
-      if (node.kind === 'draw') drawn.add(node.fragment);
-      if (node.kind === 'views') for (const name of node.fragments) drawn.add(name);
-      for (const children of childLists(node)) visit(children);
-    }
+  const visit = (part: unknown): void => {
+    if (typeof part !== 'object' || part === null) return;
+    const one = part as IrNode | IrExpr;
+    if (one.kind === 'draw') drawn.add(one.fragment);
+    if (one.kind === 'views') for (const name of one.fragments) drawn.add(name);
+    if (one.kind === 'read' && one.from === 'template') drawn.add(one.name);
+    for (const inner of Object.values(part)) visit(inner);
   };
   visit(nodes);
   return drawn;
@@ -95,13 +138,16 @@ export function fragmentNamed(list: IrNode[], name: string): IrNode[] | undefine
   return undefined;
 }
 
-/** The place of each node of a template, in its order from 1: 0 is the component's host. */
+/**
+ * The place of each node of a template drawn where the component stands, in its order from 1: 0 is
+ * the component's host.
+ */
 export function placesOf(component: IrComponent): Map<IrNode, number> {
   const places = new Map<IrNode, number>();
   const walk = (list: IrNode[]): void => {
     for (const node of list) {
       places.set(node, places.size + 1);
-      for (const children of childLists(node)) walk(children);
+      for (const children of drawnLists(node)) walk(children);
     }
   };
   walk(component.template);

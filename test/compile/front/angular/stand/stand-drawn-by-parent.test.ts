@@ -60,6 +60,9 @@ const BASE = packageWith(
         'ngOnInit() {',
         '  this._checkWays();',
         '}',
+        'ngAfterContentChecked() {',
+        '  this._def = this._defs.first;',
+        '}',
         '_checkWays() {',
         '  if (typeof ngDevMode === "undefined" || ngDevMode) {',
         '    let ways = 0;',
@@ -238,81 +241,87 @@ const GRID = packageWith(
  * field whose input takes the pick. A drop whose content query asks for the same option, and whose
  * class sets from it only a member nothing binds; a button whose input takes the drop.
  */
-const PICK = packageWith(
-  '@tiny/pick',
-  'pick',
-  [
-    declaration('class TinyPickOption', 'Component', [
-      ...drawn(
-        'wd-pick-option',
-        '<span class="wd-pick-option__text"><ng-content></ng-content></span>',
-      ),
-      'host: { attributes: { role: "option" }, classAttribute: "wd-pick-option" }',
-    ]),
-    declaration(
-      'class TinyPick',
-      'Component',
-      [
-        ...drawn(
-          'wd-pick',
-          '<ng-template let-fieldId="id"><div class="wd-pick__panel" role="listbox" [class.wd-pick__panel--shown]="shown"><ng-content></ng-content></div></ng-template>',
-        ),
-        'host: { classAttribute: "wd-pick" }',
-        'queries: [{ propertyName: "options", predicate: TinyPickOption, descendants: true }]',
-      ],
-      [
-        'shown = false;',
-        'options;',
-        'ngAfterContentInit() {',
-        '  this.shown = !!this.options.length;',
-        '}',
-      ],
-    ),
-    declaration('class TinyPickField', 'Directive', [
-      'selector: "input[wdPickFor]"',
-      'inputs: { pick: "wdPickFor" }',
-    ]),
-    declaration(
-      'class TinyDrop',
-      'Component',
-      [
-        ...drawn(
-          'wd-drop',
-          '<ng-template><div class="wd-drop__panel" role="menu"><ng-content></ng-content></div></ng-template>',
-        ),
-        'host: { classAttribute: "wd-drop" }',
-        'queries: [{ propertyName: "_items", predicate: TinyPickOption, descendants: true }]',
-      ],
-      [
-        '_items;',
-        '_count = 0;',
-        'ngAfterContentInit() {',
-        '  this._count = this._items.length;',
-        '}',
-      ],
-    ),
-    declaration('class TinyDropButton', 'Directive', [
-      'selector: "button[wdDropFor]"',
-      'inputs: { drop: "wdDropFor" }',
-    ]),
-  ],
-  ['TinyDrop', 'TinyDropButton', 'TinyPick', 'TinyPickField', 'TinyPickOption'],
-  typesOf(
+const PICK = pickOf('options', []);
+
+/** The same package, the pick's query filling the field `query`, its class with `members` too. */
+function pickOf(query: string, members: string[]): ReturnType<typeof packageWith> {
+  return packageWith(
+    '@tiny/pick',
+    'pick',
     [
-      ...declared('TinyPickOption', [], 'cmp', 'wd-pick-option'),
-      ...declared('TinyPick', ['shown: boolean;'], 'cmp', 'wd-pick'),
-      ...declared(
-        'TinyPickField',
-        ['get pick(): TinyPick;', 'set pick(pick: TinyPick);'],
-        'dir',
-        'input[wdPickFor]',
+      declaration('class TinyPickOption', 'Component', [
+        ...drawn(
+          'wd-pick-option',
+          '<span class="wd-pick-option__text"><ng-content></ng-content></span>',
+        ),
+        'host: { attributes: { role: "option" }, classAttribute: "wd-pick-option" }',
+      ]),
+      declaration(
+        'class TinyPick',
+        'Component',
+        [
+          ...drawn(
+            'wd-pick',
+            '<ng-template let-fieldId="id"><div class="wd-pick__panel" role="listbox" [class.wd-pick__panel--shown]="shown"><ng-content></ng-content></div></ng-template>',
+          ),
+          'host: { classAttribute: "wd-pick" }',
+          `queries: [{ propertyName: "${query}", predicate: TinyPickOption, descendants: true }]`,
+        ],
+        [
+          'shown = false;',
+          `${query};`,
+          ...members,
+          'ngAfterContentInit() {',
+          '  this.shown = !!this.options.length;',
+          '}',
+        ],
       ),
-      ...declared('TinyDrop', [], 'cmp', 'wd-drop'),
-      ...declared('TinyDropButton', ['drop: TinyDrop;'], 'dir', 'button[wdDropFor]'),
+      declaration('class TinyPickField', 'Directive', [
+        'selector: "input[wdPickFor]"',
+        'inputs: { pick: "wdPickFor" }',
+      ]),
+      declaration(
+        'class TinyDrop',
+        'Component',
+        [
+          ...drawn(
+            'wd-drop',
+            '<ng-template><div class="wd-drop__panel" role="menu"><ng-content></ng-content></div></ng-template>',
+          ),
+          'host: { classAttribute: "wd-drop" }',
+          'queries: [{ propertyName: "_items", predicate: TinyPickOption, descendants: true }]',
+        ],
+        [
+          '_items;',
+          '_count = 0;',
+          'ngAfterContentInit() {',
+          '  this._count = this._items.length;',
+          '}',
+        ],
+      ),
+      declaration('class TinyDropButton', 'Directive', [
+        'selector: "button[wdDropFor]"',
+        'inputs: { drop: "wdDropFor" }',
+      ]),
     ],
     ['TinyDrop', 'TinyDropButton', 'TinyPick', 'TinyPickField', 'TinyPickOption'],
-  ),
-);
+    typesOf(
+      [
+        ...declared('TinyPickOption', [], 'cmp', 'wd-pick-option'),
+        ...declared('TinyPick', ['shown: boolean;'], 'cmp', 'wd-pick'),
+        ...declared(
+          'TinyPickField',
+          ['get pick(): TinyPick;', 'set pick(pick: TinyPick);'],
+          'dir',
+          'input[wdPickFor]',
+        ),
+        ...declared('TinyDrop', [], 'cmp', 'wd-drop'),
+        ...declared('TinyDropButton', ['drop: TinyDrop;'], 'dir', 'button[wdDropFor]'),
+      ],
+      ['TinyDrop', 'TinyDropButton', 'TinyPick', 'TinyPickField', 'TinyPickOption'],
+    ),
+  );
+}
 
 /** How the component `name` of `source` stands, as the front end reads it beside `bases`. */
 const standIn = (
@@ -334,6 +343,59 @@ test('a component whose content query asks for a definition stands with the pack
   for (const name of ['TinyRow', 'TinyNestedRow', 'TinyRowDef', 'TinyRowPadding']) {
     assert.equal(Object.hasOwn(standIn(ROWS, [BASE], name), 'defines'), false, name);
   }
+});
+
+/**
+ * A board that hands what its query finds to a part from its template alone: its class never reads
+ * it. Its line takes the board, and it reads the sizes it may take as a list.
+ */
+const BOARD = packageWith(
+  '@tiny/board',
+  'board',
+  [
+    declaration(
+      'class TinyLineDef',
+      'Directive',
+      ['selector: "[wdLineDef]"'],
+      ['template = inject(TemplateRef);'],
+    ),
+    declaration(
+      'class TinyLine',
+      'Directive',
+      ['selector: "wd-line"'],
+      ['_board = inject(TinyBoard);'],
+    ),
+    declaration(
+      'class TinyBoard',
+      'Component',
+      [
+        ...drawn(
+          'wd-board',
+          '<ng-content></ng-content><wd-pane [line]="_def ? _def.template : null"></wd-pane>',
+        ),
+        'inputs: { sizes: "sizes" }',
+        'queries: [{ propertyName: "_def", first: true, predicate: TinyLineDef, descendants: true }]',
+      ],
+      ['_def;'],
+    ),
+  ],
+  ['TinyBoard', 'TinyLine', 'TinyLineDef'],
+  typesOf(
+    [
+      ...declared('TinyLineDef', [], 'dir', '[wdLineDef]'),
+      ...declared('TinyLine', [], 'dir', 'wd-line'),
+      ...declared('TinyBoard', ['sizes: number[];'], 'cmp', 'wd-board'),
+    ],
+    ['TinyBoard', 'TinyLine', 'TinyLineDef'],
+  ),
+);
+
+test('a component that only hands on the definition its query finds draws no part from it', () => {
+  // Failed while the query alone decided: its example was given a list of sizes as its items and
+  // three lines, which the package never drew.
+  assert.equal(Object.hasOwn(standIn(BOARD, [], 'TinyBoard'), 'defines'), false);
+  // The line stands in the board whose class it takes, as any part does.
+  assert.equal(standIn(BOARD, [], 'TinyLine').inside, 'TinyBoard');
 });
 
 test('the part a definition holds stands within the component that defines it; another part does not', () => {
@@ -366,6 +428,9 @@ test('a component whose part takes its context variables is still opened by the 
 
 test('a content query that asks for a component of the package names that part in the stand', () => {
   assert.equal(Reflect.get(standIn(PICK, [], 'TinyPick'), 'asks'), 'TinyPickOption');
+  // Failed while the class was to read the query itself: this one reads it through an accessor.
+  const through = pickOf('_given', ['get options() {', '  return this._given;', '}']);
+  assert.equal(Reflect.get(standIn(through, [], 'TinyPick'), 'asks'), 'TinyPickOption');
   // A query that asks for a definition names no part, nor does a component with no query.
   assert.equal(Object.hasOwn(standIn(ROWS, [BASE], 'TinyTree'), 'asks'), false);
   assert.equal(Object.hasOwn(standIn(PICK, [], 'TinyPickOption'), 'asks'), false);

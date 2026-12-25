@@ -6,7 +6,7 @@
 // runtime's.
 
 /** The framework's values, a part of the class runtime's script. */
-export const VALUES = `const SIGNAL = Symbol('signal');
+export const VALUES = `export const SIGNAL = Symbol('signal');
 const SET = Symbol('given');
 const TO = Symbol('to');
 /** A required input or model no one gave: reading it throws, as in the framework. */
@@ -34,8 +34,13 @@ function watched(seen, work) {
 /** What read gives, its signals not taken as read by the effect under way. */
 export const unwatched = (read) => watched(null, read);
 
+/** A value read by calling it, with its node: how many times it was given a value. */
 function readable(read) {
-  read[SIGNAL] = true;
+  read[SIGNAL] = {
+    get version() {
+      return read[VERSION] ?? 0;
+    },
+  };
   return read;
 }
 
@@ -70,18 +75,26 @@ export function cell(initial, options) {
 
 /**
  * A value that follows its source (a function, or an object with source and computation): what is
- * set holds until the source changes, then the value is worked out from the source again.
+ * set holds until the source changes, then the value is worked out from the source again. A source
+ * that makes a new list or object each time it is read has not changed while the signals it read have
+ * not, as the framework works it out again only then.
  */
 export function linked(spec) {
   const { source, computation = (value) => value } = typeof spec === 'function' ? { source: spec } : spec;
   let seen = UNSET;
   let value;
+  let sources = new Map();
   const follow = () => {
-    const next = source();
-    if (Object.is(next, seen)) return;
-    value = computation(next, seen === UNSET ? undefined : { source: seen, value });
-    seen = next;
-    read[VERSION] += 1;
+    const now = new Map();
+    const next = watched(now, source);
+    for (const signal of now.keys()) noteRead(signal);
+    const same = now.size > 0 && now.size === sources.size && [...now].every(([signal, version]) => sources.has(signal) && sources.get(signal) === version);
+    if (!same && !Object.is(next, seen)) {
+      value = computation(next, seen === UNSET ? undefined : { source: seen, value });
+      seen = next;
+      read[VERSION] += 1;
+    }
+    sources = now;
   };
   const read = readable(() => {
     follow();
@@ -108,14 +121,16 @@ export function linked(spec) {
 export const derived = (compute) => readable(() => compute());
 
 /**
- * A query for one part, until the runtime gives it what it finds (fill): reading it gives nothing
- * and marks the check under way, as a lost member does.
+ * A query for one part, a required one too: until the runtime sets what it finds (fill), reading it
+ * gives nothing and marks the check under way, as a lost member does. An effect that read it runs
+ * again once it holds a part.
  */
-export const unfound = () =>
-  readable(() => {
-    markRead();
-    return undefined;
-  });
+export const unfound = () => {
+  const read = cell(undefined);
+  read[LOST] = true;
+  return read;
+};
+unfound.required = unfound;
 
 /** A value read by calling it that its copy's props set; or, for a model, its own code too. */
 function settable(initial, transform, model) {
@@ -155,6 +170,9 @@ twoWay.required = () => settable(UNSET, undefined, true);
  */
 class Stream {
   ['@@observable']() {
+    return this;
+  }
+  asObservable() {
     return this;
   }
   lift(operator) {
@@ -215,23 +233,25 @@ function subscriberOf(observer) {
   return subscriber;
 }
 
-/** What a class emits: the copy's callback prop hears it, and each that subscribes. */
+/**
+ * What a class emits: the copy's callback props hear it, by the output each is for (a class may give
+ * one stream under two), and each that subscribes.
+ */
 export class Emitter extends Stream {
   constructor() {
     super();
     this.listeners = [];
-    this[TO] = null;
+    this[TO] = new Map();
   }
   emit(value) {
-    if (typeof this[TO] === 'function') this[TO](value);
-    for (const listen of [...this.listeners]) listen(value);
+    for (const listen of this.observers) listen(value);
   }
   next(value) {
     this.emit(value);
   }
   /** All that hear it: a class emits nothing where none does. */
   get observers() {
-    return typeof this[TO] === 'function' ? [this[TO], ...this.listeners] : this.listeners;
+    return [...this[TO].values(), ...this.listeners];
   }
   subscribe(next) {
     const listen = typeof next === 'function' ? next : (value) => next?.next?.(value);

@@ -54,8 +54,8 @@ const served = (tag: string, service: string): IrComponent['stand'] => ({
 });
 
 /**
- * What the package drew of the open example of `name`, a component a service draws (its only
- * example); nothing of any other.
+ * What the package drew of the open example of `name`, a component a service draws or a trigger
+ * opens (its only example); nothing of any other.
  */
 const openDrawn =
   (name: string, html: string, values: Record<string, unknown> = {}) =>
@@ -119,10 +119,8 @@ test('the move is drawn in the open state of a component a trigger opens too', a
   });
   // What the press drew, once settled: the hidden element moved into the live region.
   const settled = `<div ${SCOPE_MARK}="Sheet" class="wd-sheet__panel"><div aria-live="polite"><div>Sheet</div></div></div>`;
-  // Its open example is its second, after the one at rest.
-  const pressed = (one: string, index: number): Drawn | undefined =>
-    one === 'Sheet' && index === 1 ? { html: `${settled}\n`, values: {} } : undefined;
-  const compiled = describeIr(irOf([sheet]), noValues, pressed);
+  // Closed it draws nothing: its open example is its only one.
+  const compiled = describeIr(irOf([sheet]), noValues, openDrawn('Sheet', settled));
   const expected =
     '<div class="wd-sheet__panel"><div aria-live="polite"><div aria-hidden="true">Sheet</div></div></div>';
   const shown = await drawCopy(compiled, 'Sheet', titled(compiled, 'Sheet', 'open'));

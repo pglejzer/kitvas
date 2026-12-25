@@ -3,7 +3,7 @@
 // holding what the run's mount gave it (`wrapped` of `mount.ts`), in the copy's form.
 
 import type { IrComponent } from '../ir.ts';
-import { onNamed } from './in-place.ts';
+import { onNamed, placedIn } from './in-place.ts';
 import { heldIn, standsIn, upOf } from './mount.ts';
 import type { Catalog } from './names.ts';
 import { otherForms, propNames, slotProp } from './names.ts';
@@ -75,9 +75,10 @@ function alikeOf(component: IrComponent): string {
  * holds its rows written out, the one inside in its place (`rowsWritten`); its column draws nothing
  * in a copy, so a cell stands in none, and one that stands for the column stands as the cells it
  * gives (`standsAs`), given the column's name. Around an example whose own element, of `tag`, HTML keeps
- * only in a table, each part stands in the table part it has (`tagAround`), as in the run.
- * `before`: the text it stands behind in the part it stands in first, as the run stood it
- * (`fillerOf` of `mount.ts`).
+ * only in a table, each part stands in the table part it has (`tagAround`), as in the run, and one
+ * that draws its content in a table part holds the parts between (`placedIn`).
+ * `before`: the code of what it stands behind in the part it stands in first, as the run stood it
+ * (`fillerOf` of `mount/filler.ts`).
  */
 export function stoodIn(
   component: IrComponent,
@@ -94,7 +95,8 @@ export function stoodIn(
   const named: string[] = [];
   // One that stands for a column is given, as in the run, the column's name.
   const fed = component.stand.asColumn ? propsOf(component, columnsGiven(component, all)) : '';
-  let stood = `${before}${withProps(element, fed)}`;
+  const like = standsAs(component, tag);
+  let stood = `${before}${placedIn(around[0], like, withProps(element, fed), all)}`;
   let below = held;
   for (const part of around) {
     if (holdsCell(part, all, below.name)) continue;
@@ -106,7 +108,7 @@ export function stoodIn(
     // A part it only takes from (`stand.around`) draws no definition of the one inside it.
     const up = upOf(below, all);
     if ((up?.part === part && up.definition) || itself) stood = stood.repeat(texts.length);
-    const table = tagAround(part, standsAs(component, tag));
+    const table = tagAround(part, like);
     const tagged = table === (part.host.tags[0] ?? 'div') ? '' : ` tag=${JSON.stringify(table)}`;
     const rows = rowsWritten(part, all, catalog, texts, table, { name: below.name, code: stood });
     const made = partsHeld(part, all);

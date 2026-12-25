@@ -3,9 +3,11 @@
 // and its constructor and the hooks the framework calls as it starts, changes and ends run one
 // statement at a time, so a statement that fails loses only what it may set on the instance.
 
-import { HOOKS } from './framework.ts';
+import type { IrComponent } from '../../../ir.ts';
+import { inputsAsked, inputsRead } from '../../../ir-walk.ts';
+import { HOOKS, STARTS } from './framework.ts';
 import type { Module } from './module.ts';
-import { closing, ID, pieces, type Span } from './script.ts';
+import { closing, ID, listed, pieces, type Span } from './script.ts';
 
 /** The hooks the framework calls: each runs one statement at a time. */
 const STEPPED_HOOKS = new Set([HOOKS.changes, ...HOOKS.start, ...HOOKS.shown, HOOKS.end]);
@@ -122,6 +124,17 @@ export function effectsIn(code: string, chain: Shaped[]): string[] {
 
 /** A member written on an instance other than the code's own: `a.b = …`, not `this.b = …`. */
 const WRITTEN = new RegExp(String.raw`(?<!\bthis\s*)\.\s*(${ID})\s*=(?![=>])`, 'gu');
+/** A name in quotes with a value after it, as code gives what it writes by a computed key. */
+const WRITTEN_BY_NAME = new RegExp(String.raw`[([]\s*(["'])(${ID})\1\s*,`, 'gu');
+
+/**
+ * Each member `code` writes on an instance it holds, not on its own: plainly, or by its name
+ * (`panel.set('wide', value)`, `['wide', () => value]`).
+ */
+export const writtenOn = (code: string): string[] => [
+  ...[...code.matchAll(WRITTEN)].map(([, name = '']) => name),
+  ...[...code.matchAll(WRITTEN_BY_NAME)].map(([, , name = '']) => name),
+];
 
 /**
  * Each field the classes of `modules` write on an instance they hold, not on their own: the way a
@@ -132,7 +145,7 @@ export function writtenIn(modules: Module[]): Set<string> {
     modules.flatMap((module) =>
       [...module.declared.values()]
         .filter((one) => one.kind === 'class')
-        .flatMap((one) => [...one.code.matchAll(WRITTEN)].map(([, name = '']) => name)),
+        .flatMap((one) => writtenOn(one.text)),
     ),
   );
 }
@@ -157,6 +170,7 @@ export function itemOf(module: Module, name: string): string | undefined {
   const keeps = new Set(
     [...own.matchAll(KEEPS)].flatMap(([, on, member = '']) => (on === name ? [member] : [])),
   );
+  if (keeps.size === 0) return undefined;
   for (const { code } of module.declared.values())
     for (const [, on, kept = '', member] of code.matchAll(ON_KEPT))
       if (on === name && keeps.has(kept)) return member;
@@ -183,12 +197,32 @@ export function readsIn(code: string, chain: Shaped[]): Set<string> {
   return found;
 }
 
+/** A first value that is a list with nothing in it, a field's own or a signal input's. */
+const EMPTY_LIST = /^\s*(?:input\s*\(\s*)?\[\s*\]/u;
+
 /**
- * Which inputs of `read` (each with whether the view writes it) are written after they are given: by
- * the view, or by the classes of `chain`, where any code but the input's own setter sets the member
- * or what its getter reads, however far.
+ * A field whose first value code makes: a call, a new object, a function or what another member
+ * holds. A signal input is read by the value it is given first.
  */
-export function inputsWritten(read: ReadonlyMap<string, boolean>, chain: Shaped[]): string[] {
+const MADE_FIRST =
+  /^[^=]*=\s*(?:(?:input|model)\s*\(\s*)?(?!(?:input|model)\b)(?:new\b|this\b|[\w$.]+\s*(?:\(|=>)|\([^)]*\)\s*=>)/u;
+
+/**
+ * Which inputs the view of `component` reads its class may hold otherwise than they are given: those
+ * written after they are given, by the view, or by the classes of `chain`, where any code but the
+ * input's own setter sets the member or what its getter reads, however far; those that start at a
+ * value the class's code makes (`MADE_FIRST`), as an id it asks for or a function is; and those the view reads a
+ * member of that start as an empty list, which has a length where a copy given none holds nothing.
+ */
+export function inputsHeld(component: IrComponent, chain: Shaped[]): string[] {
+  const asked = inputsAsked(component);
+  const startsEmpty = (input: string): boolean =>
+    chain.some(({ code, members }) =>
+      members.some(
+        ({ name, isStatic, value, span }) =>
+          name === input && !isStatic && value >= 0 && EMPTY_LIST.test(code.slice(value, span.end)),
+      ),
+    );
   const written = (input: string): boolean => {
     const holds = readsIn(definitionIn(chain, input, ['get']) ?? '', chain).add(input);
     const others = chain.flatMap(({ code, members }) =>
@@ -198,25 +232,29 @@ export function inputsWritten(read: ReadonlyMap<string, boolean>, chain: Shaped[
     );
     return effectsIn(others.join('\n'), chain).some((name) => holds.has(name));
   };
-  return [...read].filter(([name, byView]) => byView || written(name)).map(([name]) => name);
+  const made = (input: string): boolean =>
+    MADE_FIRST.test(definitionIn(chain, input, ['field']) ?? '');
+  return [...inputsRead(component)].flatMap(([name, byView]) =>
+    byView || made(name) || written(name) || (asked.has(name) && startsEmpty(name)) ? [name] : [],
+  );
 }
 
 /**
- * A write on the page: a style written on an element (`.style.top = …`, `.style[name] = …`), or
- * an element put into it by one of the DOM's own calls, whatever it is called on.
+ * A write on the page: a style written on an element (`.style.top = …`, `.style[name] = …`, the
+ * framework's `setStyle`), an attribute set, or an element put into it by one of the DOM's own calls, whatever it is called on.
  */
 const WRITES = new RegExp(
-  String.raw`\.\s*(?:style\s*(?:\.\s*${ID}|\[[^\]]*\]+)\s*=(?![=>])|(?:appendChild|insertBefore|append|prepend|insertAdjacentElement|insertAdjacentHTML|replaceChildren)\s*\()`,
+  String.raw`\.\s*(?:style\s*(?:\.\s*${ID}|\[[^\]]*\]+)\s*=(?![=>])|(?:setStyle|setAttribute|appendChild|insertBefore|append|prepend|insertAdjacentElement|insertAdjacentHTML|replaceChildren)\s*\()`,
   'u',
 );
 
 /**
- * Whether the hooks the framework calls as a class (`chain[0]`, then each class it extends) starts
- * or once it is drawn write on the page (`WRITES`), at its own element or a part's, there or in the
+ * Whether what the framework runs of a class (`chain[0]`, then each class it extends) as it starts,
+ * checks it or has drawn it (`STARTS`) writes on the page (`WRITES`), at its own element or a part's, there or in the
  * methods and getters they reach on the instance (`readsIn`): the class makes part of the page.
  */
 export function writesPage(chain: Shaped[]): boolean {
-  return [...HOOKS.start, ...HOOKS.shown].some((hook) => {
+  return [...STARTS].some((hook) => {
     const code = definitionIn(chain, hook, ['method']);
     if (code === undefined) return false;
     const reached = [...readsIn(code, chain)].map(
@@ -284,6 +322,8 @@ const PROVIDERS = /\bproviders\s*:\s*\[/u;
 const QUERIES = /\bqueries\s*:\s*\[/u;
 const VIEW_QUERIES = /\bviewQueries\s*:\s*\[/u;
 const HOST_DIRECTIVES = /\bhostDirectives\s*:\s*\[/u;
+const INPUTS = /\binputs\s*:\s*\{/u;
+const TRANSFORM = /^transformFunction\s*:\s*/u;
 
 /** The lists of the framework's own static declaration of a class a copy keeps, by their name. */
 const KEPT_LISTS = [
@@ -306,18 +346,43 @@ function listAt(code: string, list: RegExp, from: number, to: number): Span | nu
  * it, each worked out when the runtime asks: the providers it lists (`$providers`), for a part
  * drawn inside the copy that asks for one, its content queries (`$queries`), which the runtime
  * gives the copies drawn inside it, and its view queries (`$viewQueries`), which it gives what the
- * copy's own view draws; nothing of a list it lacks. And the classes the framework makes on its
- * host with it (`$hostDirectives`), by their own names, which its module imports as well.
+ * copy's own view draws; nothing of a list it lacks. The classes the framework makes on its
+ * host with it (`$hostDirectives`), by their own names, which its module imports as well. And the
+ * transform of each input that has one (`$transforms`), those of the classes it extends too.
  */
 function declaredOf(text: string, code: string, span: Span): string {
   const hosted = namedBy(code, text, span, [HOST_DIRECTIVES], 'directive');
+  const made = transformsIn(code, text, span);
   return [
     ...KEPT_LISTS.flatMap(({ list, as }) => {
       const at = listAt(code, list, span.start, span.end);
       return at === null ? [] : [`static ${as} = () => (${text.slice(at.start, at.end)});`];
     }),
     ...(hosted.length === 0 ? [] : [`static $hostDirectives = () => [${hosted.join(', ')}];`]),
+    ...(made.length === 0
+      ? []
+      : [`static $transforms = () => ({ ...super.$transforms?.(), ${made.join(', ')} });`]),
   ].join(' ');
+}
+
+/**
+ * The transform of each input the framework's declaration of a class gives one, as `member:
+ * transform`: the third of the input's list, or its `transformFunction` (null for a signal input,
+ * whose own call holds it).
+ */
+function transformsIn(code: string, text: string, span: Span): string[] {
+  const at = listAt(code, INPUTS, span.start, span.end);
+  if (at === null) return [];
+  return listed(code, at.start + 1, at.end - 1).flatMap((one) => {
+    const [, name, open = ''] =
+      /^([\w$]+)\s*:\s*([[{])/u.exec(code.slice(one.start, one.end)) ?? [];
+    if (name === undefined) return [];
+    const from = code.indexOf(open, one.start) + 1;
+    const parts = listed(code, from, one.end - 1).map((part) => text.slice(part.start, part.end));
+    const given = open === '[' ? parts[2] : parts.find((part) => TRANSFORM.test(part));
+    const transform = given?.replace(TRANSFORM, () => '') ?? 'null';
+    return transform === 'null' ? [] : [`${name}: ${transform}`];
+  });
 }
 
 /**
@@ -342,6 +407,16 @@ export const queriedIn = (code: string, text: string, span: Span): string[] =>
 export const askedIn = (code: string, text: string, span: Span): string[] =>
   namedBy(code, text, span, [QUERIES, VIEW_QUERIES], 'predicate');
 
+/** What a class's code asks for from around its own element: `inject(X)`, unless `self: true`. */
+const TAKEN = new RegExp(
+  String.raw`${UNBOUND}inject\(\s*(?:forwardRef\(\(\) => )?(?:${ID}\.)?(${ID})(?![\w$.])(?![^)]*\bself: true)`,
+  'gu',
+);
+
+/** Each class or token the masked code of a class asks for (`TAKEN`). */
+export const takenIn = (code: string): string[] =>
+  [...code.matchAll(TAKEN)].map(([, name = '']) => name);
+
 /** The token each provider of the framework's declaration of a class gives. */
 export const givenIn = (code: string, text: string, span: Span): string[] =>
   namedBy(code, text, span, [PROVIDERS], 'provide');
@@ -351,17 +426,41 @@ export const givenIn = (code: string, text: string, span: Span): string[] =>
  * bound under: the member at `span` of its code (strings masked).
  */
 export function inputsIn(code: string, span: Span): string[] {
-  const at = listAt(code, /\binputs\s*:\s*\{/u, span.start, span.end);
+  const at = listAt(code, INPUTS, span.start, span.end);
   if (at === null) return [];
   return [...code.slice(at.start + 1, at.end - 1).matchAll(/(?:^|[{,])\s*([\w$]+)\s*:/gu)].map(
     ([, name = '']) => name,
   );
 }
 
+/** What `read` finds in the framework's declaration of a class (its static `ɵ…` members). */
+export const declaredIn = (
+  { shaped, text }: { shaped: Shaped; text: string },
+  read: typeof queriedIn,
+): string[] =>
+  shaped.members
+    .filter((one) => one.isStatic && one.name.startsWith('ɵ'))
+    .flatMap((one) => read(shaped.code, text, one.span));
+
+const EFFECT = /(?<![\p{ID_Continue}$.])effect\s*\(/u;
+
+/**
+ * A statement (`code`, its strings masked) with the options of the effect it starts left out: the
+ * copy's effect runs with the copy, so where it was to run, which may not be carried, loses nothing.
+ */
+function effectAlone(text: string, code: string): string {
+  const call = EFFECT.exec(code);
+  if (call === null) return text;
+  const open = call.index + call[0].length - 1;
+  const [run, options] = listed(code, open + 1, closing(code, open));
+  if (run === undefined || options === undefined) return text;
+  return text.slice(0, run.end) + text.slice(options.end);
+}
+
 /**
  * A constructor or a hook with each statement of its body a step of its own (`$step`, `$fail`,
- * `$done`): one that throws, or reads a member already lost, loses what it may set
- * (`effectsIn`). A `const` or `let` at the body's top becomes a `var`, so the later steps still
+ * `$done`), an effect it starts with no options (`effectAlone`): one that throws, or reads a member
+ * already lost, loses what it may set (`effectsIn`). A `const` or `let` at the body's top becomes a `var`, so the later steps still
  * read it. A constructor starts its steps with `$settle`, which loses the fields that failed so
  * far; a derived one only after its `super(…)`, and one with no `super(…)` at its top stays as
  * written.
@@ -390,7 +489,7 @@ function stepped(
     const own = code.slice(one.start, one.end);
     if (DECLARES.test(own)) return statement;
     const names = JSON.stringify(effectsIn(own, chain));
-    const body = statement.replace(BLOCK_SCOPED, 'var');
+    const body = effectAlone(statement, own).replace(BLOCK_SCOPED, 'var');
     return `$step(); try { ${body} } catch { $fail(); } finally { $done(this, ${names}); }`;
   });
   const settle = as === 'hook' ? [] : ['$settle(this);'];

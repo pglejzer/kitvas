@@ -1,14 +1,15 @@
 // What a class throws without when it starts, the directive that gives it, the inputs its
 // declaration requires, the inputs it
-// reads through as objects, and the value its stand gives each: the members the class's start asks
+// reads through as objects, itself or in a part its template hands them to, and the value its
+// stand gives each: the members the class's start asks
 // for, read from the class's own code and from the method of a part it hands
 // itself to, and for an input the simplest value of the type the declaration files say the class
 // reads it as. Read only: nothing of the package runs.
 
-import { gives } from './asked.ts';
-import { balancedAt, definitionOf, pattern } from './members.ts';
+import { gives, readIn } from './asked.ts';
+import { balancedAt, pattern } from './members.ts';
 import type { Declared } from './read-package.ts';
-import { type Declarations, memberType, unaliased } from './trigger.ts';
+import { type Declarations, memberType, parted, unaliased } from './trigger.ts';
 
 /**
  * The hooks the framework calls as a component starts: as its inputs are set, then once its inputs,
@@ -22,33 +23,11 @@ const STARTS = ['ngOnChanges', 'ngOnInit', 'ngAfterContentInit', 'ngAfterViewIni
  */
 const LIST = /^(?:readonly )?[\w$.]+(?:<.+>)?\[\]$|^Iterable<.+>$/;
 
-/**
- * The members of a union type, split where `|` stands outside every bracket; the `>` of `=>`
- * closes none.
- */
-function unionOf(type: string): string[] {
-  const members: string[] = [];
-  let depth = 0;
-  let from = 0;
-  for (let at = 0; at < type.length; at += 1) {
-    const char = type.charAt(at);
-    if ('(<[{'.includes(char)) depth += 1;
-    else if (')]}'.includes(char) || (char === '>' && type.charAt(at - 1) !== '='))
-      depth = Math.max(0, depth - 1);
-    else if (char === '|' && depth === 0) {
-      members.push(type.slice(from, at));
-      from = at + 1;
-    }
-  }
-  members.push(type.slice(from));
-  return members.map((one) => one.trim()).filter((one) => one !== '');
-}
-
 /** True when a type is a list, or a union one member of which is. */
-export const holdsList = (type: string): boolean => unionOf(type).some((one) => LIST.test(one));
+export const holdsList = (type: string): boolean => parted(type, '|').some((one) => LIST.test(one));
 
 /** The answer of a function type, `(…) => answer`; null for any other type. */
-function answerOf(type: string): string | null {
+export function answerOf(type: string): string | null {
   if (!type.startsWith('(')) return null;
   let depth = 0;
   for (let at = 0; at < type.length; at += 1) {
@@ -93,13 +72,16 @@ function simplestOf(type: string, values: ReadonlyMap<string, string>): string |
     const value = simplestOf(answer, FIRST);
     return value === null ? null : `() => ${value}`;
   }
-  for (const one of unionOf(type)) {
+  for (const one of parted(type, '|')) {
     const value = values.get(one) ?? (LIST.test(one) ? '[]' : undefined);
     if (value !== undefined) return value;
     if (LITERAL.test(one)) return one.replaceAll('"', () => "'");
   }
   return null;
 }
+
+/** The simplest value of a type a class starts with, or reads an item's member as. */
+export const simplest = (type: string): string | null => simplestOf(type, TRUTHY);
 
 /** The text of the method `name` in the class's body or a base's, the first that has it; ''. */
 function methodOf(bodies: string[], name: string): string {
@@ -111,31 +93,37 @@ function methodOf(bodies: string[], name: string): string {
   return '';
 }
 
-/** The members `text` reads, each getter or method of the class there with the members it reads. */
-function readIn(declared: Declared, text: string): string[] {
-  const read = (part: string): string[] =>
-    [...part.matchAll(/\bthis\.([\w$]+)/g)].map(([, name = '']) => name);
-  return read(text).flatMap((name) => {
-    const defined = definitionOf(declared.bodies, name) ?? '';
-    // A getter or a method opens a body on its first line; a field is a value.
-    return /\) \{$/.test(defined.split('\n')[0] ?? '') ? [name, ...read(defined)] : [name];
-  });
+/** How often `code` gives `field` a value. */
+const givesTo = (field: string, code: string): number =>
+  code.match(new RegExp(`\\bthis\\.${pattern(field)} = `, 'g'))?.length ?? 0;
+
+/** How often the class gives a value to `field`, declared without one; 0 for any other field. */
+function givenIn(declared: Declared, field: string): number {
+  const body = declared.bodies.join('\n');
+  const bare = new RegExp(`^[ \\t]*${pattern(field)};$`, 'm').test(body);
+  return bare ? givesTo(field, body) : 0;
 }
 
-/**
- * The input whose setter alone gives `field` a value: a field declared without one that no other
- * code of the class assigns. Null for any other field.
- */
+/** Whether `code`, of the class, alone gives `field` a value: a field declared without one. */
+function onlyIn(declared: Declared, field: string, code: string): boolean {
+  const all = givenIn(declared, field);
+  return all > 0 && givesTo(field, code) === all;
+}
+
+/** The input whose setter alone gives `field` a value, as `onlyIn` asks. Null for any other field. */
 function setterOf(declared: Declared, field: string): string | null {
-  const body = declared.bodies.join('\n');
-  if (!new RegExp(`^[ \\t]*${pattern(field)};$`, 'm').test(body)) return null;
-  const assigned = new RegExp(`\\bthis\\.${pattern(field)} = `, 'g');
-  const count = (code: string): number => code.match(assigned)?.length ?? 0;
-  const all = count(body);
-  const input = declared.inputs.find(
-    (one) => count(methodOf(declared.bodies, `set ${one.name}`)) === all,
-  );
-  return all === 0 || input === undefined ? null : input.name;
+  const all = givenIn(declared, field);
+  if (all === 0) return null;
+  const sets = (name: string): boolean =>
+    givesTo(field, methodOf(declared.bodies, `set ${name}`)) === all;
+  return declared.inputs.find(({ name }) => sets(name))?.name ?? null;
+}
+
+/** The text of the method `hook`, then of each method of the class it calls. */
+function withCalled(declared: Declared, hook: string): string[] {
+  const start = methodOf(declared.bodies, hook);
+  const called = Array.from(start.matchAll(/\bthis\.([\w$]+)\(/g), ([, name = '']) => name);
+  return [start, ...[...new Set(called)].map((name) => methodOf(declared.bodies, name))];
 }
 
 /**
@@ -202,11 +190,7 @@ export function thrownWithout(declared: Declared, all: readonly Declared[]): str
   const code = declared.bodies.join('\n');
   const asked = new Set(Array.from(code.matchAll(REQUIRED_MATCH), ([, name = '']) => name));
   for (const hook of STARTS) {
-    const start = methodOf(declared.bodies, hook);
-    const called = [...start.matchAll(/\bthis\.([\w$]+)\(/g)].map(([, name = '']) =>
-      methodOf(declared.bodies, name),
-    );
-    for (const method of [start, ...called]) {
+    for (const method of withCalled(declared, hook)) {
       const tests = /\bthrow\b/.test(method)
         ? [...method.matchAll(/\bif \((.*)\)/g)].map(([, test = '']) => test)
         : [];
@@ -277,45 +261,168 @@ function objectOf(paths: string[][]): string {
 const NOTHING = String.raw`(?:;| = input\((?:\)|void 0\b|\.\.\.ngDevMode \? \[void 0\b))`;
 
 /**
+ * An input as a template or a class reads it: a field, or a signal that is called. A word of a
+ * longer name (`wd-node-box`) is none.
+ */
+const readOf = (name: string): string => `${pattern(name)}(?![\\w$-])(?:\\(\\))?`;
+
+/**
  * Each read of the input `name` as the class draws: in its template and host bindings, and in the
- * expression of each member read there that only returns.
+ * expression of each member read there that only returns. The input handed on whole, to another
+ * part's input or as a member of an object (`{ $implicit: name }`), is read by who takes it, and a
+ * key or a bound attribute of its name reads nothing: none is a read here.
  */
 function drawnReads(declared: Declared, name: string): Chain[] {
   const view = [declared.template ?? '', ...Object.values(declared.host.properties)].join('\n');
   const named = new Set([...view.matchAll(/(?<![\w$.])[\w$]+/g)].map(([one]) => one));
   const code = [...named].flatMap((one) => declared.returns[one]?.expression ?? []).join('\n');
-  const read = `${pattern(name)}(?:\\(\\))?`;
-  return [...chainsOf(view, `(?<![\\w$.])${read}`), ...chainsOf(code, `\\bthis\\.${read}`)];
+  const read = readOf(name);
+  const handed = new RegExp(
+    `(?<=\\[(?!ngIf\\])[\\w$.]+\\]="|[{,]\\s*[\\w$]+: )${read}!?(?=["},]|\\s*\\})|(?<=[{,;]\\s*)${pattern(name)}(?=: )|(?<=[[(])${pattern(name)}(?=[)\\]]+=")`,
+    'g',
+  );
+  const own = view.replace(handed, () => '');
+  return [...chainsOf(own, `(?<![\\w$.-])${read}`), ...chainsOf(code, `\\bthis\\.${read}`)];
+}
+
+/** `method` without the functions it makes, which run later. */
+function runNow(method: string): string {
+  let text = method;
+  for (let at = text.indexOf('=> {'); at !== -1; at = text.indexOf('=> {', at + 1))
+    text = text.slice(0, at + 2) + text.slice(at + 3 + balancedAt(text, at + 3).length);
+  return text.replace(/=> .*/g, () => '=>');
+}
+
+/**
+ * The code the class runs as it starts, whatever it is given: each start hook but the one of its
+ * changes, and each method of the class one calls, that one's calls too.
+ */
+function startCode(declared: Declared): string {
+  const run = new Set(STARTS.filter((hook) => hook !== 'ngOnChanges'));
+  const code: string[] = [];
+  for (const method of run) {
+    const text = runNow(methodOf(declared.bodies, method));
+    code.push(text);
+    for (const [, called = ''] of text.matchAll(/\bthis\.([\w$]+)\(/g)) run.add(called);
+  }
+  return code.join('\n');
+}
+
+/** An element of a template: its tag, and its attributes. */
+const ELEMENT = /<([\w-]+)((?:\s+[^\s"=<>]+(?:="[^"]*")?)*)/g;
+
+/** One alternative of a selector made of a tag and attributes by name: `li[wdItem]`. */
+const ALTERNATIVE = /^([\w-]*)((?:\[[\w-]+\])*)$/;
+
+/**
+ * Each element of the template of `declared`: its attributes' text, and those of `all` it makes,
+ * the ones whose selector takes it by its tag and the names of its attributes.
+ */
+export function partsWritten(
+  declared: Declared,
+  all: readonly Declared[],
+): { attributes: string; parts: Declared[] }[] {
+  const asked = all.flatMap((one) =>
+    one.selector.split(',').flatMap((each) => {
+      const [whole = '', tag = '', names = ''] = ALTERNATIVE.exec(each.trim()) ?? [];
+      return whole === '' ? [] : [{ one, tag, names: names.split(/[[\]]+/).filter(Boolean) }];
+    }),
+  );
+  return [...(declared.template ?? '').matchAll(ELEMENT)].map(([, tag = '', attributes = '']) => {
+    const bare = attributes.replace(/"[^"]*"/g, () => '');
+    const written = new Set(bare.match(/[\w-]+/g));
+    const parts = asked.filter(
+      (each) => ['', tag].includes(each.tag) && each.names.every((name) => written.has(name)),
+    );
+    return { attributes, parts: parts.map(({ one }) => one) };
+  });
+}
+
+/**
+ * The object a part of the class's template reads the input `name` through, handed on whole to an
+ * input of that part (`[row]="name"`): the first part's that does (`objectsOf`). Undefined when
+ * none does.
+ */
+function handedObject(
+  declared: Declared,
+  name: string,
+  all: readonly Declared[],
+): string | undefined {
+  const bound = new RegExp(`\\[([\\w$]+)\\]="${readOf(name)}!?"`, 'g');
+  if ((declared.template ?? '').search(bound) === -1) return undefined;
+  const others = all.filter((one) => one.className !== declared.className);
+  for (const { attributes, parts } of partsWritten(declared, others)) {
+    const sources = Array.from(attributes.matchAll(bound), ([, source = '']) => source);
+    for (const part of parts) {
+      const inputs = part.inputs.filter((input) => sources.includes(input.source));
+      const [object] = Object.values(objectsOf({ ...part, inputs }, others));
+      if (object !== undefined) return object;
+    }
+  }
+  return undefined;
 }
 
 /**
  * Each input the class reads through as an object of objects as it draws, with that object, when
  * what it holds otherwise throws on those reads: the empty text the framework gives it for the
  * selector's attribute of its public name (`[wdRow]`), read two members deep; nothing, read a
- * member deep outright. A read whose holder is read on its own there (tested) throws on neither.
- * The object holds every member of each read but its last.
+ * member deep outright, there or as the class starts (`startCode`), or by a part its template
+ * hands it to (`handedObject`, of `all`). A read whose holder is read on its own (tested) throws on
+ * neither. The object holds every member of each read but its last.
  */
-export function objectsOf(declared: Declared): Record<string, string> {
+export function objectsOf(declared: Declared, all: readonly Declared[]): Record<string, string> {
   const code = declared.bodies.join('\n');
   return Object.fromEntries(
     declared.inputs.flatMap((input): [string, string][] => {
-      const reads = drawnReads(declared, input.name);
-      const tested = (holder: string[]): boolean =>
+      const drawn = drawnReads(declared, input.name);
+      const tested = (reads: Chain[], holder: string[]): boolean =>
         reads.some(({ members }) => members.join('.') === holder.join('.'));
+      const through = (reads: Chain[]): [string, string][] => [
+        [input.name, objectOf(reads.map(({ members }) => members.slice(0, -1)))],
+      ];
       const named = new RegExp(`\\[${pattern(input.source)}\\]`).test(declared.selector);
-      const text =
-        named && reads.some(({ members }) => members.length > 1 && !tested(members.slice(0, 1)));
+      const text = ({ members }: Chain): boolean =>
+        members.length > 1 && !tested(drawn, members.slice(0, 1));
+      if (named && drawn.some(text)) return through(drawn);
       const empty =
         new RegExp(`^[ \\t]*${pattern(input.name)}${NOTHING}`, 'm').test(code) &&
         !new RegExp(`\\bthis\\.${pattern(input.name)} = `).test(code);
-      const nothing =
-        empty &&
-        !tested([]) &&
-        reads.some(({ members, outright }) => outright && members.length > 0);
-      if (!text && !nothing) return [];
-      return [[input.name, objectOf(reads.map(({ members }) => members.slice(0, -1)))]];
+      if (!empty || tested(drawn, [])) return [];
+      const started = chainsOf(startCode(declared), `\\bthis\\.${readOf(input.name)}`);
+      const reads = tested(started, []) ? drawn : [...drawn, ...started];
+      if (reads.some(({ members, outright }) => outright && members.length > 0))
+        return through(reads);
+      const object = tested(started, []) ? undefined : handedObject(declared, input.name, all);
+      return object === undefined ? [] : [[input.name, object]];
     }),
   );
+}
+
+/**
+ * The first input that starts with a literal, given that literal, when the class draws through a
+ * field only its hook of changes fills, itself or in a method it calls: the framework runs that
+ * hook only once an input is bound. The field is read through outright, there or by a part the
+ * template hands it to (`handedObject`, of `all`). Empty for any other class.
+ */
+export function changedOf(declared: Declared, all: readonly Declared[]): Record<string, string> {
+  const code = withCalled(declared, 'ngOnChanges').join('\n');
+  const started = startCode(declared);
+  const through = (field: string): boolean => {
+    const reads = drawnReads(declared, field);
+    if (reads.some(({ members }) => members.length === 0)) return false;
+    return (
+      reads.some(({ outright }) => outright) || handedObject(declared, field, all) !== undefined
+    );
+  };
+  const unfilled = [...code.matchAll(/\bthis\.([\w$]+) = /g)].some(
+    ([assigned, field = '']) =>
+      onlyIn(declared, field, code) && !started.includes(assigned) && through(field),
+  );
+  if (!unfilled) return {};
+  for (const { name, initial } of declared.inputs)
+    if (initial !== null && (/^(?:true|false)$/.test(initial) || LITERAL.test(initial)))
+      return { [name]: initial.replaceAll('"', () => "'") };
+  return {};
 }
 
 /** A signal input's type, `InputSignal<T>` or `ModelSignal<T>`: what it holds. */
@@ -332,7 +439,7 @@ export function requiredOf(declared: Declared, declarations: Declarations): Reco
       const type = input.required ? memberType(declared.className, input.name, declarations) : null;
       if (type === null) return [];
       const held = unaliased(SIGNAL.exec(type)?.[1] ?? type, declarations);
-      const value = simplestOf(held, TRUTHY);
+      const value = simplest(held);
       return value === null ? [] : [[input.name, value]];
     }),
   );
@@ -352,7 +459,7 @@ export function startsOf(
   for (const name of thrown) {
     if (!inputs.has(name)) continue;
     const type = memberType(declared.className, name, declarations);
-    const value = type === null ? null : simplestOf(type, TRUTHY);
+    const value = type === null ? null : simplest(type);
     if (value !== null) return { [name]: value };
   }
   return {};

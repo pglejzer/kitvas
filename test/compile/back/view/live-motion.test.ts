@@ -1,7 +1,7 @@
 // An element's motion, drawn in a real page: an element made with entering classes holds them until
 // its animation ends, or for no time when it has none; an element removed with leaving classes stays
 // in the page with them until its animation ends; a handler of either is called with the element and
-// a function that ends it. The class writes what it saw on its host, and keeps the page changing
+// a function that ends it, beside the leaving classes where it has both. The class writes what it saw on its host, and keeps the page changing
 // for a while, so the drawing is read once every motion is over. Skips when this machine has no
 // browser. The package, the classes and their names are invented.
 
@@ -69,19 +69,25 @@ async function drawnOf(
 const SEEN = (name: string): string =>
   `root.setAttribute('data-${name}', root.querySelector('.wd-box')?.className ?? 'gone');`;
 
+/** Writes them as the hooks of the view run, and in the frame it is first painted in. */
+const FIRST = `${SEEN('made')} requestAnimationFrame(() => { ${SEEN('first')} });`;
+
 /** A sheet whose `name` class runs a short animation. */
 const ANIMATED = (name: string): string =>
   `.${name} { animation: wd-turn 120ms linear; } @keyframes wd-turn { from { opacity: 0.2; } to { opacity: 1; } }`;
 
-// Failed while the entering binding was left open: the element never held its entering classes.
+// Failed while the entering binding was left open: the element never held its entering classes. Then
+// failed while they were there as the hooks of the view ran: a part that measures itself in one
+// measured the size its entrance begins with, where the framework gives them once every hook has run.
 test('an element made with entering classes holds them until its animation ends', async (t) => {
   if (session === undefined) return t.skip(NO_BROWSER);
   const html = await drawnOf(
     session,
     `<div class="wd-box" [animate.enter]="'wd-in'"><span>x</span></div>`,
     ANIMATED('wd-in'),
-    SEEN('first'),
+    FIRST,
   );
+  assert.match(html, /data-made="wd-box"/, html);
   assert.match(html, /data-first="wd-box wd-in"/, html);
   assert.match(html, /<div class="wd-box">/, html);
 });
@@ -92,10 +98,26 @@ test('an element made with entering classes and no animation holds them for no t
     session,
     `<div class="wd-box" [animate.enter]="'wd-in wd-soft'"><span>x</span></div>`,
     '',
-    SEEN('first'),
+    FIRST,
   );
   assert.match(html, /data-first="wd-box wd-in wd-soft"/, html);
   assert.match(html, /<div class="wd-box">/, html);
+});
+
+// Failed while the classes came off at the next frame, when nothing ran yet: the class moved the
+// element with no transition, so the end it waits for never came.
+test('an element holds entering classes that give it a transition while the class moves it some frames later', async (t) => {
+  if (session === undefined) return t.skip(NO_BROWSER);
+  const html = await drawnOf(
+    session,
+    `<div class="wd-box" [animate.enter]="'wd-in'"><span>x</span></div>`,
+    '.wd-box { position: relative; left: 0; } .wd-in { transition: left 120ms linear; }',
+    `const box = root.querySelector('.wd-box');
+     box.addEventListener('transitionend', () => root.setAttribute('data-ended', 'yes'));
+     setTimeout(() => { box.style.left = '40px'; }, 60);`,
+  );
+  assert.match(html, /data-ended="yes"/, html);
+  assert.match(html, /<div class="wd-box"[ >]/, html);
 });
 
 // Failed while the leaving binding was left open: the element went at once, with no leaving class.
@@ -126,6 +148,46 @@ test('a handler of leaving is called with the element, which stays until the han
     ],
   );
   assert.match(html, /data-leaving="wd-box wd-held"/, html);
+  assert.doesNotMatch(html, /<div class="wd-box/, html);
+});
+
+/** A handler of leaving that ends it, and says so on the host, once the element hears `event`. */
+const ENDED_BY = (event: string, added = ''): string[] => [
+  '_gone(event) {',
+  '  const box = event.target;',
+  `  box.addEventListener('${event}', () => {`,
+  "    this._host.setAttribute('data-told', 'yes');",
+  '    event.animationComplete();',
+  '  });',
+  added,
+  '}',
+];
+
+test('an element a handler of leaving gives a class that moves it goes once that transition ends', async (t) => {
+  if (session === undefined) return t.skip(NO_BROWSER);
+  const html = await drawnOf(
+    session,
+    '@if (_open()) {<div class="wd-box" (animate.leave)="_gone($event)"><span>x</span></div>}',
+    '.wd-box { opacity: 1; } .wd-out { opacity: 0; transition: opacity 120ms linear; }',
+    'setTimeout(() => this._open.set(false));',
+    ENDED_BY('transitionend', "  box.classList.add('wd-out');"),
+  );
+  // Failed while the element, just put back, had no style yet to move from: no transition ran.
+  assert.match(html, /data-told="yes"/, html);
+  assert.doesNotMatch(html, /<div class="wd-box/, html);
+});
+
+test('an element with leaving classes and a handler of leaving holds the classes, whose animation the handler hears end', async (t) => {
+  if (session === undefined) return t.skip(NO_BROWSER);
+  const html = await drawnOf(
+    session,
+    `@if (_open()) {<div class="wd-box" [animate.leave]="'wd-out'" (animate.leave)="_gone($event)"><span>x</span></div>}`,
+    ANIMATED('wd-out'),
+    'setTimeout(() => this._open.set(false));',
+    ENDED_BY('animationend'),
+  );
+  // Failed while a handler took the place of the classes: nothing ran, so nothing ended.
+  assert.match(html, /data-told="yes"/, html);
   assert.doesNotMatch(html, /<div class="wd-box/, html);
 });
 

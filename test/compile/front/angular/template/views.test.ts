@@ -8,7 +8,13 @@ import { test } from 'node:test';
 import type { Ir, IrExpr, IrNode } from '../../../../../src/compile/domain/ir.ts';
 import { childLists } from '../../../../../src/compile/domain/ir-walk.ts';
 import { SAYS_IR, WHEN_IR } from '../../../fixtures/views.ts';
-import { componentIn } from '../../../helpers/inline-package.ts';
+import {
+  componentIn,
+  declaration,
+  drawn,
+  irOfPackage,
+  packageOf,
+} from '../../../helpers/inline-package.ts';
 
 type Views = Extract<IrNode, { kind: 'views' }>;
 
@@ -68,4 +74,71 @@ test('a named template of the component a directive is given is handed as the fu
 test('a directive handed a named template that takes names from its context stays not read', () => {
   const nodes = everyNode(componentIn(WHEN_IR, 'TinyGate').template);
   assert.ok(nodes.some((node) => node.kind === 'unknown'));
+});
+
+/** A shelf that repeats an outlet given each row inside its rail, with a bare outlet beside it. */
+const SHELF_IR = irOfPackage(
+  packageOf(
+    'wd-shelf',
+    [
+      "import * as i0 from '@tiny/core';",
+      "import { TemplateRef, ViewContainerRef, inject } from '@tiny/core';",
+      declaration(
+        'class TinyRepeat',
+        'Directive',
+        ['selector: "[wdRepeat][wdRepeatOf]"', 'inputs: { wdRepeatOf: "wdRepeatOf" }'],
+        [
+          '_place = inject(ViewContainerRef);',
+          '_own = inject(TemplateRef);',
+          'set wdRepeatOf(rows) {',
+          '  this._place.clear();',
+          '  for (const $implicit of rows) this._place.createEmbeddedView(this._own, { $implicit });',
+          '}',
+        ],
+      ),
+      declaration(
+        'class TinyRowOutlet',
+        'Directive',
+        ['selector: "[wdRowOutlet]"', 'inputs: { data: "data" }'],
+        ['_place = inject(ViewContainerRef);', 'data = null;'],
+      ),
+      declaration(
+        'class TinyBareOutlet',
+        'Directive',
+        ['selector: "[wdBareOutlet]"'],
+        ['_place = inject(ViewContainerRef);'],
+      ),
+      declaration(
+        'class TinyShelf',
+        'Component',
+        [
+          ...drawn(
+            'wd-shelf',
+            '<div class="wd-shelf__rail"><ng-container *wdRepeat="let row of rows"><ng-template wdRowOutlet [data]="row"></ng-template></ng-container></div><ng-container wdBareOutlet></ng-container>',
+          ),
+          'inputs: { rows: "rows" }',
+        ],
+        ['rows = [];'],
+      ),
+    ],
+    ['TinyRepeat', 'TinyRowOutlet', 'TinyBareOutlet', 'TinyShelf'],
+  ),
+);
+
+// Failed while such an outlet stood in place of the directive that repeats it: the copy held no list,
+// and drew the whole content once.
+test('an outlet given each item a directive repeats draws the content part by part inside that directive, a bare one beside it a slot of its own', () => {
+  const shelf = componentIn(SHELF_IR, 'TinyShelf');
+  const [rail, bare] = shelf.template;
+  assert.ok(rail?.kind === 'element');
+  const views = viewsIn(SHELF_IR, 'TinyShelf');
+  assert.deepEqual(rail.children, [views]);
+  assert.equal(views.directive, 'TinyRepeat');
+  assert.deepEqual(views.inputs, { wdRepeatOf: prop('rows') });
+  assert.deepEqual(views.children, [{ kind: 'slot', name: null, fallback: [], each: views.given }]);
+  assert.deepEqual(bare, { kind: 'slot', name: 'wdBareOutlet', fallback: [] });
+  assert.deepEqual(shelf.slots, [
+    { name: null, select: null, outlet: true },
+    { name: 'wdBareOutlet', select: null, outlet: true },
+  ]);
 });

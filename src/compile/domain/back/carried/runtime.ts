@@ -10,10 +10,13 @@
 // using it throws.
 
 import { ANSWERS } from './answers.ts';
+import { CREATED } from './created.ts';
+import { DIFFERS } from './differs.ts';
 import { DIRECTIVES } from './directives.ts';
 import { ELEMENT } from './element.ts';
 import { INPUTS } from './inputs.ts';
 import { ITEMS } from './items.ts';
+import { MODELS } from './models.ts';
 import { QUERIES } from './queries.ts';
 import { REACH } from './reach.ts';
 import { REDRAWS } from './redraws.ts';
@@ -26,8 +29,9 @@ import { VIEWS } from './views.ts';
 // read as this file's import by the guard that keeps src/compile free of packages.
 const HEAD = [
   '// Written by the compiler on every run; do not edit.',
-  "import { Fragment, cloneElement, createContext, createElement, isValidElement, useContext, useLayoutEffect, useRef, useState } from 'react';",
+  "import { Children, Fragment, cloneElement, createContext, createElement, isValidElement, useContext, useLayoutEffect, useRef, useState } from 'react';",
   "import { createPortal, flushSync } from 'react-dom';",
+  "import { createRoot } from 'react-dom/client';",
 ];
 
 /** The class runtime's script, written once into a kit whose copies carry a class. */
@@ -185,13 +189,13 @@ ${REDRAWS}
 /** The instances of the copies a copy stands in, the nearest first. */
 const PARENTS = createContext([]);
 /**
- * Each instance's holder: its line (itself, then the instances of the copies its copy stands in),
+ * Each instance's holder, by the instance and by the handle of its element: its line (itself, then the instances of the copies its copy stands in),
  * its host and the element its copy draws (asParent).
  */
 const kept = new WeakMap();
 
 ${REACH}
-
+${DIFFERS}
 ${VALUES}
 
 ${QUERIES}
@@ -226,10 +230,42 @@ export function after(run) {
     runs = 0;
     for (const signal of read.keys()) read.set(signal, signal[VERSION]);
   };
-  const effects = context === null ? null : context.effects;
-  if (effects === null) later(once);
-  else effects.push(once);
+  put(once);
   return { destroy() {} };
+}
+
+/** The instance whose hook runs now: an effect the hook makes is one of its class (put). */
+let hooked = null;
+
+/**
+ * Adds effect to those of the class being made. One a hook of a class makes first runs once the
+ * drawing has ended, then stands with the others of its class; one the root makes runs once then.
+ */
+function put(effect) {
+  if (context !== null && context.effects !== null) {
+    context.effects.push(effect);
+    return;
+  }
+  const own = context === null ? kept.get(hooked)?.effects : undefined;
+  later(() => {
+    effect();
+    own?.push(effect);
+  });
+}
+
+/** Runs work at each drawing of the copy whose class asks for it, its first too, until it is destroyed. */
+export function everyDrawing(work) {
+  let on = true;
+  const each = () => {
+    if (on) work();
+  };
+  each.again = each;
+  put(each);
+  return {
+    destroy() {
+      on = false;
+    },
+  };
 }
 
 const guarded = (work) => {
@@ -242,50 +278,71 @@ const guarded = (work) => {
 
 function run(instance, name, args) {
   const hook = instance[name];
-  if (typeof hook === 'function') guarded(() => hook.apply(instance, args));
+  if (typeof hook !== 'function') return;
+  const before = hooked;
+  hooked = instance;
+  guarded(() => hook.apply(instance, args));
+  hooked = before;
 }
 
 ${INPUTS}
 
 ${ITEMS}
 
-function started(carried, element, inputs, redraw, parents) {
+/** The holder of a class just made, on element, inside parents, its later injects answered by injector when one is given: nothing given to it yet, no hook run (begun). */
+function constructed(carried, element, redraw, parents, injector) {
   const host = element === null ? null : new HOST(element);
-  const holder = { carried, instance: null, last: {}, effects: [], redraw, ref: host, node: null, forward: null, early: [], refs: new Map(), fresh: false, shown: false, directives: [], within: new Set(), view: null, drawers: new Set(), slotted: new Set(), ends: new Set() };
+  // place: where its class's views are drawn, once it asks for it; from: where its class starts (context); first, into: of one made from code, the element it was made on and where it is drawn (createdIn).
+  const holder = { carried, instance: null, place: null, from: null, last: {}, effects: [], redraw, ref: host, node: null, forward: null, early: [], refs: new Map(), reads: new Map(), shows: new Map(), fresh: false, shown: false, asked: false, taken: false, waiting: [], directives: [], within: new Set(), view: null, drawers: new Set(), slotted: new Set(), ends: new Set(), first: null, into: null };
   register(carried.providers);
   const before = context;
-  const own = { host, effects: holder.effects, parents, place: null, holder, type: carried.type, hosted: hostedOn(carried, element, redraw, parents, holder.effects) };
-  context = own;
+  holder.from = { host, effects: holder.effects, parents, holder, type: carried.type, provided: new Map(), injector };
+  hostedOn(carried, element, redraw, parents, holder.effects);
+  context = holder.from;
   try {
     const instance = itemed(new carried.type());
     $settle(instance);
     holder.line = [instance, ...parents];
-    kept.set(instance, holder);
-    holder.instance = instance;
+    kept.set(instance, Object.assign(holder, { instance, made: { ...instance } }));
     templated(holder);
   } catch {
     holder.instance = null;
   } finally {
     context = before;
   }
-  // The place its class asked for as it was made; null when it asked for none.
-  holder.place = own.place;
-  if (holder.instance === null) return holder;
+  if (holder.instance !== null && host !== null) {
+    kept.set(host, holder);
+    bring(holder, broughtTo(holder));
+  }
+  return holder;
+}
+
+/** The class of holder starts: given its first inputs, then its start hooks run. */
+function begun(holder, inputs) {
+  const { instance, carried } = holder;
   giveInputs(holder, inputs, true);
   // A list query holds its list once the first inputs are given, as the framework's does: a setter that waits for the list starts nothing before the class has started.
-  guarded(() => lists(holder.instance));
-  for (const hook of [...carried.hooks.start, carried.hooks.check]) run(holder.instance, hook, []);
+  guarded(() => lists(instance));
+  for (const hook of [...carried.hooks.start, carried.hooks.check]) starts(holder, hook, []);
+}
+
+function started(carried, element, inputs, redraw, parents) {
+  const holder = constructed(carried, element, redraw, parents);
+  if (holder.instance !== null) begun(holder, inputs);
   return holder;
 }
 
 /**
- * The class of holder ends: its end hook runs, then what its code asked to run then (ENDS). A query
- * that holds its instance gives its place to the next part it finds (gone).
+ * The class of holder ends, once: its end hook runs, then what its code asked to run then (ENDS), and
+ * what stands in its place leaves with it. A query that holds its instance gives its place to the next
+ * part it finds (gone).
  */
 function ended(holder) {
+  if (holder.ended) return;
   holder.ended = true;
   if (holder.instance !== null) run(holder.instance, holder.carried.hooks.end, []);
   for (const work of holder.ends) guarded(work);
+  holder.place?.clear();
 }
 
 /** What a class asks for to run work once it ends; the work taken back by what onDestroy returns. */
@@ -299,76 +356,84 @@ const endsOf = (holder) => ({
   },
 });
 
-/** Where the copy being drawn keeps its element while its class waits for it; null when it does not wait (asParent). */
+/** The copy being drawn while its class waits for its element: where it keeps that (drawn), and its carried file; null when it does not wait (asParent). */
 let unmade = null;
-/** The copies whose class was made in the drawing under way, until their hooks run (arrive). */
-const arrived = [];
-
-/**
- * The later hooks of each copy whose class was just made, and its host directives' hooks and first
- * effects, once every part drawn inside them has its own: a part's before those of the copy it stands
- * in; its own effects, which ran as it was made, run again where they need to (again). Their code may
- * write on the class of a copy drawn before, as a part that registers with its parent: the copies
- * draw again once, as the framework checks a view after its content has started.
- */
-function arrive() {
-  for (const holder of arrived.splice(0).sort((a, b) => b.line.length - a.line.length)) {
-    // Its view queries hold what its view marks by now, whatever drew it, before its hooks read them.
-    refreshView(holder);
-    for (const hook of holder.carried.hooks.shown) run(holder.instance, hook, []);
-    // From now on each later drawing of its copy checks it again (rechecked).
-    holder.shown = true;
-    for (const effect of holder.effects) (effect.again ?? effect)();
-  }
-  changed();
-}
 
 /**
  * The instance of a copy's carried class, kept. On a page it is made once the copy's element is
  * drawn, with that element as its host: the first render draws the element alone (asParent), the
  * class is made inside the copies it stands in and given to their queries (found, viewed), and the
- * copy draws again with what it draws inside, so each part's class is made after its parent's.
+ * copy draws again with what it draws inside, so each part's class is made after its parent's. A
+ * prop a person gives the element of another copy is given that copy's instance, as a name of a
+ * template on it stands for it (standing).
  * Where nothing is drawn (no window: a server's render) it is made on the first render, its host
  * what the document there gives. Each render gives it the props that changed and hands its outputs
  * the callbacks (giveInputs, connect), and after it its view queries find what its view marks
  * (refreshView) and, at a later drawing of a class that has started, its checks run (rechecked); as
- * the copy ends, its end hook runs. Null until it is made, and when it could not start.
+ * the copy ends, its end hook runs. The copy that draws a class made from code keeps that one
+ * (HANDED), which stands at once. One that makes components from code (opens) starts, and is given
+ * its later props, once the drawing has ended. model: the props of a copy given a form's value, or
+ * what hears it, which its class is told (modeled). Null until it is made, and when it could not start.
  */
-export function useCarried(carried, tag, inputs, events) {
+export function useCarried(carried, tag, given, events, model) {
   const [, setTick] = useState(0);
   const own = useRef(null);
   const drawn = useRef(null);
   began();
   const parents = useContext(PARENTS);
   const content = useContext(CONTENT);
-  const start = (element) => started(carried, element, inputs, () => setTick((tick) => tick + 1), parents);
+  // A person names a copy by its element (its ref); a copy's own view gives the element its class means.
+  const inputs = parents.every((one) => content.includes(one)) ? Object.fromEntries(Object.entries(given).map(([name, value]) => [name, instances.get(value) ?? value])) : given;
+  const redraw = () => setTick((tick) => tick + 1);
+  const handed = useContext(HANDED);
   if (own.current === null) {
-    if (typeof window === 'undefined') own.current = start(typeof document === 'undefined' ? null : document.createElement(tag));
-  } else if (own.current.instance !== null) giveInputs(own.current, inputs, false);
+    if (typeof window === 'undefined') own.current = started(carried, typeof document === 'undefined' ? null : document.createElement(tag), inputs, redraw, parents);
+    else if (handed?.carried === carried && !parents.includes(handed.instance)) {
+      own.current = handed;
+      handed.redraw = redraw;
+      begun(handed, inputs);
+    }
+  } else if (own.current.instance !== null && !carried.opens) giveInputs(own.current, inputs, false);
   const holder = own.current;
   // What the slots of its view draw is noted anew at each drawing (projected).
   holder?.slotted.clear();
-  unmade = holder === null ? drawn : null;
+  unmade = holder === null ? { drawn, carried } : null;
   if (holder !== null && holder.instance !== null) connect(holder.instance, events);
   useLayoutEffect(() => {
     drawing = false;
     if (holder !== null) {
       refreshView(holder);
       contained(holder, content);
+      if (model !== undefined && holder.instance !== null) modeled(holder, model);
       // A class made in the drawing before may not have started its hooks yet (arrive).
-      if (holder.shown) rechecked(holder.instance, carried.hooks);
+      if (holder.shown) checksAgain(holder);
       // Its effects run again on what changed since they last read it; a host directive's run once.
       for (const effect of holder.effects) effect.again?.();
       // What draws its view's template somewhere else draws it again.
-      for (const redraw of holder.drawers) redraw();
+      for (const again of holder.drawers) again();
+      // One that makes components from code is given its props once this drawing has ended, so what
+      // they draw can be drawn at once.
+      if (carried.opens && holder.shown)
+        later(() => {
+          if (giveInputs(holder, inputs, false)) changed();
+        });
       return;
     }
     // A copy that draws something else in place of its element (an opened panel) has its class
     // made on a detached element of its tag, as where nothing is drawn.
     const node = drawn.current;
+    const [around, next] = [node?.parentNode, node?.nextSibling];
     if (node !== null) keepClasses(node);
-    const made = start(node ?? document.createElement(tag));
+    const made = formed(carried, model, node ?? document.createElement(tag), redraw, parents);
+    if (carried.opens) made.begin = () => begun(made, inputs);
+    else if (made.instance !== null) begun(made, inputs);
     own.current = made;
+    if (node !== null && node.parentNode === null) {
+      // Its class took the element off the page: React takes away itself what it put there, and the
+      // copy stands off the page from its next drawing on (asParent).
+      around.insertBefore(node, next);
+      made.out = document.createElement('div');
+    }
     if (made.instance !== null) {
       if (node !== null) {
         // What its code wrote on the element as it started: kept when the copy draws what is inside.
@@ -377,20 +442,21 @@ export function useCarried(carried, tag, inputs, events) {
         instances.set(node, made.instance);
       }
       found(made.instance, parents, content);
+      arriving(made);
       viewed(made.instance, parents, content);
-      // Its own effects first run now, before the parts its view draws start: the framework runs a
-      // class's effects as it checks its view, before that view's parts start.
-      for (const effect of made.effects) if (effect.again) effect();
-      if (arrived.push(made) === 1) later(arrive);
     }
     made.redraw();
   });
   useLayoutEffect(() => {
     const made = own.current;
     holders.add(made);
+    if (made === handed) arriving(made);
     return () => {
       holders.delete(made);
+      // React takes the element of one made from code away where it put it, wherever the code moved it.
+      if (made.into !== null && made.node !== null) made.into.append(made.node);
       ended(made);
+      later(() => left(parents));
       for (const pipe of pipes.get(made.instance)?.values() ?? []) ended(pipe);
     };
   }, []);
@@ -401,7 +467,11 @@ ${ELEMENT}
 
 ${DIRECTIVES}
 
+${MODELS}
+
 ${TEMPLATES}
+
+${CREATED}
 
 ${VIEWS}
 

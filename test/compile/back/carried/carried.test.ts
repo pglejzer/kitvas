@@ -10,7 +10,13 @@ import { SCOPE_MARK } from '../../../../src/compile/domain/back/original.ts';
 import { describeIr } from '../../../../src/compile/index.ts';
 import { componentOf, noValues } from '../../fixtures/ir.ts';
 import { PAD, RAIL, STEPPER, STEPPER_MODULE, TABS, VIEWS } from '../../helpers/carried-package.ts';
-import { declaration, drawn, irOfPackage, packageOf } from '../../helpers/inline-package.ts';
+import {
+  componentIn,
+  declaration,
+  drawn,
+  irOfPackage,
+  packageOf,
+} from '../../helpers/inline-package.ts';
 import { drawCopy, stopDrawing } from '../../helpers/parity.ts';
 
 after(stopDrawing);
@@ -31,7 +37,10 @@ async function copyOf(compiled: Compiled, name: string, code: string): Promise<s
 test("the view takes what the class's code answers from the carried class, and the skeleton and the description keep only the rest", () => {
   const view = fileIn(COMPILED, 'components/TinyStepper.tsx') ?? '';
   assert.match(view, /^import \$carried from '\.\/TinyStepper\.carried';$/m);
-  assert.match(view, /^import \{ asParent, carry, useCarried \} from '\.\/carried\/runtime';$/m);
+  assert.match(
+    view,
+    /^import \{ apart, asParent, carry, useCarried \} from '\.\/carried\/runtime';$/m,
+  );
   assert.match(view, /^import \{ useTinyStepper \} from '\.\/TinyStepper\.behaviour';$/m);
   assert.match(view, /^ {2}const \$made = useCarried\(\$carried, /m);
   assert.match(view, /\.\.\.carry\(\$made, /);
@@ -66,7 +75,7 @@ test('an element its template names is marked for the carried class, and the vie
   const view = fileIn(compiled, 'components/TinyToolbar.tsx') ?? '';
   assert.match(
     view,
-    /^import \{ asParent, carry, refer, useCarried \} from '\.\/carried\/runtime';$/m,
+    /^import \{ apart, asParent, carry, drawsAgain, refer, useCarried \} from '\.\/carried\/runtime';$/m,
   );
   assert.match(view, /ref: refer\(\$made, "trigger"\)/);
   assert.match(view, /ref: refer\(\$made, "menu"\)/);
@@ -79,7 +88,7 @@ test('an element that makes a directive of the package makes its carried class t
   const view = fileIn(compiled, 'components/TinyPad.tsx') ?? '';
   assert.match(
     view,
-    /^import \{ asParent, carry, directed, named, refer, useCarried \} from '\.\/carried\/runtime';$/m,
+    /^import \{ apart, asParent, carry, directed, named, refer, useCarried \} from '\.\/carried\/runtime';$/m,
   );
   // What is bound is read once the element is drawn; the name the template gives an element reads it.
   assert.match(
@@ -219,6 +228,49 @@ test("a class whose selector asks for the attribute of an input is given the emp
   assert.match(given, /class="wd-cell-start"/, given);
 });
 
+// Failed while the package's render had to hold the empty text in every example: one that sets
+// another input the selector asks for holds none, so the class at rest was given nothing.
+test('the bare attribute gives its empty text at rest though an example that sets another input the selector asks for holds none', async () => {
+  const lines = [
+    "import * as i0 from '@tiny/core';",
+    declaration(
+      'class TinyCell',
+      'Component',
+      [
+        ...drawn('td[wdEnd],td[wdStart]', '<ng-content></ng-content>'),
+        'inputs: { wdEnd: "wdEnd", wdStart: "wdStart" }',
+        `host: { properties: { "class.wd-cell-end": "_end", "class.wd-cell-start": "wdStart === 'on'" } }`,
+        'usesOnChanges: true',
+      ],
+      [
+        'wdEnd = false;',
+        "wdStart = '';",
+        '_end = false;',
+        'ngOnChanges() {',
+        '  this._end = this.wdEnd !== false;',
+        '}',
+      ],
+    ),
+  ];
+  const ir = irOfPackage(packageOf('wd-cell', lines, ['TinyCell']));
+  const measured = describeIr(ir, noValues, (_name, index) =>
+    index === 0
+      ? {
+          html: `<td wdend="" ${SCOPE_MARK}="TinyCell" class="wd-cell-end">Tiny cell</td>\n`,
+          values: { wdEnd: '', wdStart: null, _end: true },
+        }
+      : {
+          html: `<td ${SCOPE_MARK}="TinyCell" class="wd-cell-start">Tiny cell</td>\n`,
+          values: { wdEnd: false, wdStart: 'on', _end: false },
+        },
+  );
+  assert.equal(componentOf(measured, 'TinyCell').examples.length, 2);
+  const rest = await copyOf(measured, 'TinyCell', '<TinyCell />');
+  assert.match(rest, /class="wd-cell-end"/, rest);
+  const given = await copyOf(measured, 'TinyCell', '<TinyCell wdStart="on" />');
+  assert.match(given, /class="wd-cell-start"/, given);
+});
+
 test('a list query holds an empty list from the start: a class that reads it with nothing inside draws a count of none', async () => {
   const drawnRail = await copyOf(
     describeIr(irOfPackage(RAIL), noValues),
@@ -226,6 +278,33 @@ test('a list query holds an empty list from the start: a class that reads it wit
     '<TinyRail />',
   );
   assert.match(drawnRail, /<div class="wd-rail-track" data-count="0"><\/div>/);
+});
+
+// Failed while the view read such an input from the prop alone: not given, it was nothing, and the
+// part it is handed to drew no size.
+test('an input whose first value is no literal is read from the class: the part it is handed to draws what the class starts it with, and what the copy is given', async () => {
+  const lines = [
+    "import * as i0 from '@tiny/core';",
+    declaration('class TinySizes', 'Component', [
+      ...drawn('wd-sizes', '@for (size of sizes; track size) {<i>{{ size }}</i>}'),
+      'inputs: { sizes: "sizes" }',
+    ]),
+    declaration(
+      'class TinyPager',
+      'Component',
+      [
+        ...drawn('wd-pager', '<b>{{ _at() }}</b><wd-sizes [sizes]="sizes"></wd-sizes>'),
+        'inputs: { sizes: "sizes" }',
+      ],
+      ['sizes = [10, 20];', '_at() {', '  const at = 1;', '  return at;', '}'],
+    ),
+  ];
+  const ir = irOfPackage(packageOf('wd-pager', lines, ['TinySizes', 'TinyPager']));
+  assert.equal(componentIn(ir, 'TinyPager').props[0]?.initial, null);
+  const compiled = describeIr(ir, noValues);
+  assert.match(await copyOf(compiled, 'TinyPager', '<TinyPager />'), /<i>10<\/i><i>20<\/i>/);
+  const given = await copyOf(compiled, 'TinyPager', '<TinyPager sizes={[5]} />');
+  assert.match(given, /<wd-sizes[^>]*><i>5<\/i><\/wd-sizes>/);
 });
 
 test('what a class emits is taken as a stream: under the interop key a library of streams reads, it gives itself', async () => {

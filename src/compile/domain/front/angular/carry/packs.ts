@@ -52,8 +52,8 @@ export function coreOf(packs: Pack[]): { specs: Set<string>; modules: Set<string
 }
 
 /**
- * Whether `spec` is another module of the framework: one in the scope of a `core` specifier no pack
- * holds, or, read beside a module of the framework's own pack, the module `at` of that pack.
+ * Whether `spec` is another module of the framework: one in the scope of a `core` specifier, or,
+ * read beside a module of the framework's own pack, the module `at` of that pack.
  */
 export function ofFramework(
   core: ReadonlySet<string>,
@@ -61,9 +61,9 @@ export function ofFramework(
   packs: Pack[],
   at: string | undefined,
 ): boolean {
-  if (at !== undefined) {
-    const own = packs[Number.parseInt(at, 10)];
-    return spec.startsWith('.') && [...core].some((one) => own?.entries.has(one));
+  if (spec.startsWith('.')) {
+    const own = at === undefined ? undefined : packs[Number.parseInt(at, 10)];
+    return [...core].some((one) => own?.entries.has(one));
   }
   const scope = /^@[^/]+\//.exec(spec)?.[0];
   return scope !== undefined && [...core].some((one) => one.startsWith(scope));

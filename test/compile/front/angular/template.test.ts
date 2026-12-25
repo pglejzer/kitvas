@@ -70,13 +70,10 @@ const LAMP = packageOf(
   ['TinyLit', 'TinyLamp'],
 );
 
-test('an input of a directive whose host binding of it reads another member of the directive is given to the directive, and its look stays open', () => {
+test('an input of a directive whose host binding of it reads another member of the directive is given to the directive, whose class answers its look', () => {
   const lamp = componentIn(irOfPackage(LAMP), 'TinyLamp');
-  // A directive's input is listed by a name no member of the class can have.
-  assert.deepEqual(
-    opened(lamp).filter((entry) => entry.name.startsWith('[')),
-    [{ name: '[wdLit]', readBy: 'property', look: true }],
-  );
+  // Failed while it was listed as open: the copy makes the directive's class.
+  assert.deepEqual(opened(lamp), []);
   const [bulb] = lamp.template;
   assert.ok(bulb?.kind === 'element', 'the bulb is an element');
   assert.deepEqual(bulb.bound, []);
@@ -138,31 +135,41 @@ test('an element whose attribute alone matches a directive makes it, with no inp
   assert.equal(mark.directives, undefined);
 });
 
-/** A directive with an input its element sets by a plain attribute. */
+/** A directive whose element sets three inputs by plain attributes: one makes a boolean of it. */
 const KNOB = packageOf(
   'wd-knob',
   [
     declaration(
       'class WdKnob',
       'Directive',
-      ['selector: "[wdKnob]"', 'inputs: { round: ["wdRound", "round"] }'],
-      ['round = false;'],
+      [
+        'selector: "[wdKnob]"',
+        'inputs: { round: ["wdRound", "round", booleanAttribute], flat: ["wdFlat", "flat"], tone: ["wdTone", "tone"] }',
+      ],
+      ['round = false;', 'flat = false;', "tone = '';"],
     ),
     declaration(
       'class WdDial',
       'Component',
-      drawn('wd-dial', '<i class="wd-dial-knob" wdKnob wdRound></i>'),
+      drawn('wd-dial', '<i class="wd-dial-knob" wdKnob wdRound wdFlat wdTone="warm"></i>'),
     ),
   ],
   ['WdKnob', 'WdDial'],
 );
 
-test("a plain attribute named for an input of a directive the element makes gives that input the attribute's text, and stays on the element", () => {
-  // Failed while only a bound input reached a directive: the plain attribute stayed on the element
-  // alone, and the directive kept its own default.
+test("a plain attribute named for an input of a directive the element makes gives that input the attribute's text, or true to one that makes a boolean of it, and stays on the element", () => {
   const [knob] = componentIn(irOfPackage(KNOB), 'WdDial').template;
   assert.ok(knob?.kind === 'element');
-  assert.deepEqual(knob.directives, { WdKnob: { round: { kind: 'literal', value: '' } } });
+  // Failed while only a bound input reached a directive, which kept its own default, and while a
+  // boolean input was given the text: an empty one reads as false. And while one that only starts
+  // as a boolean was given true: the framework gives it the text.
+  assert.deepEqual(knob.directives, {
+    WdKnob: {
+      round: { kind: 'literal', value: true },
+      flat: { kind: 'literal', value: '' },
+      tone: { kind: 'literal', value: 'warm' },
+    },
+  });
   assert.equal(knob.attributes.wdRound, '');
 });
 

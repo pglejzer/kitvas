@@ -116,6 +116,37 @@ test('a part whose effect on an input sets its open state opens once its parent 
   assert.match(tip, /<div class="wd-tip-body">/, tip);
 });
 
+// Failed while only an effect of a constructor was kept: this one ran once, and the count stayed 0.
+test('an effect a hook of the class makes, with its injector, runs again when what it read changes', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const count = await drawnOf(
+    page,
+    [
+      "import { ElementRef, Injector, effect, inject, signal } from '@tiny/core';",
+      declaration('class TinyCount', 'Component', drawn('wd-count', '<i>{{ _at() }}</i>'), [
+        '_host = inject(ElementRef).nativeElement;',
+        '_injector = inject(Injector);',
+        '_typed = signal(0);',
+        'ngAfterContentInit() {',
+        "  effect(() => this._host.setAttribute('data-count', String(this._typed())), { injector: this._injector });",
+        '}',
+        // Later, as a person types.
+        'ngAfterViewInit() {',
+        '  setTimeout(() => this._typed.set(3), 50);',
+        '}',
+        '_at() {',
+        '  const at = 1;',
+        '  return at;',
+        '}',
+      ]),
+    ],
+    ['TinyCount'],
+    'TinyCount',
+  );
+  assert.match(count, /data-count="3"/, count);
+});
+
 test('an effect that reads a required input no one gave stops there, as in the framework: it writes nothing', async (t) => {
   const page = await opened(t);
   if (page === undefined) return;
@@ -188,6 +219,40 @@ test('an effect that reads a signal through a computed member runs again once a 
     'TinyTally',
   );
   assert.match(tally, /<i class="wd-tally-mark" data-seen="6"/, tally);
+});
+
+test('what a class runs after every drawing sees what a later drawing changed, and what it writes shows', async (t) => {
+  // Failed while no such work was carried: the class lost it, and the count kept its first value.
+  const page = await opened(t);
+  if (page === undefined) return;
+  const heap = await drawnOf(
+    page,
+    [
+      "import { ElementRef, afterEveryRender, inject, signal } from '@tiny/core';",
+      declaration(
+        'class TinyHeap',
+        'Component',
+        drawn(
+          'wd-heap',
+          '<i class="wd-heap-mark" [attr.data-seen]="_seen()"></i>@if (_more()) {<b class="wd-heap-more"></b>}',
+        ),
+        [
+          '_host = inject(ElementRef).nativeElement;',
+          '_seen = signal(0);',
+          '_more = signal(false);',
+          'constructor() {',
+          '  afterEveryRender({ read: () => this._seen.set(this._host.children.length) });',
+          '}',
+          'ngAfterViewInit() {',
+          '  setTimeout(() => this._more.set(true), 50);',
+          '}',
+        ],
+      ),
+    ],
+    ['TinyHeap'],
+    'TinyHeap',
+  );
+  assert.match(heap, /<i class="wd-heap-mark" data-seen="2"/, heap);
 });
 
 test('what a method a timer calls 300 ms after the first drawing writes shows: the page is read only once the timers it set have run', async (t) => {

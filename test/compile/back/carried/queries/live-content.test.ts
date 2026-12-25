@@ -1,6 +1,7 @@
 // What a copy that makes its class is given, in a real page: a part given to a slot its view draws
 // only once its content query holds that part is found by the query, and then stands in the slot,
-// once; and a part that stands on a template (its class takes the template) is drawn where an
+// once; the parts given to one whose view has no slot are found too, off the page;
+// and a part that stands on a template (its class takes the template) is drawn where an
 // outlet of the copy that keeps it draws its template, whether the outlet is given the part or the
 // template the part holds, and nowhere else. Needs Chrome, Edge or Chromium; skips when none
 // starts. The packages, the classes and their names are invented.
@@ -112,6 +113,76 @@ test('a part given to a slot the view draws only once its content query holds th
   assert.match(tag, /<span class="wd-tag-text" data-tails="1">/, tag);
 });
 
+// Failed while the content of a copy with no slot in its view was left out: no choice started, the
+// chooser's list stayed empty, and it showed nothing of the value it was told.
+test('the parts given to a copy whose view has no slot are found by its content query, which names the value it is told', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const dial = await drawnOf(
+    page,
+    [
+      declaration(
+        'class TinyChoice',
+        'Component',
+        [
+          ...drawn('wd-choice', '<ng-template><ng-content></ng-content></ng-template>'),
+          'inputs: { label: "label", value: "value" }',
+          'host: { properties: { "attr.data-at": "_at()" } }',
+        ],
+        ["label = '';", 'value = null;', ...AT],
+      ),
+      declaration(
+        'class TinyChooser',
+        'Component',
+        [
+          ...drawn('wd-chooser', '<span class="wd-chooser-shown">{{ _shown }}</span>'),
+          'queries: [{ propertyName: "_choices", predicate: TinyChoice, descendants: true }]',
+        ],
+        [
+          '_choices;',
+          '_value = null;',
+          "_shown = '';",
+          'ngAfterContentInit() {',
+          '  this._choices.changes.subscribe(() => this._name());',
+          '  this._name();',
+          '}',
+          'writeValue(value) {',
+          '  this._value = value;',
+          '  this._name();',
+          '}',
+          'registerOnChange() {}',
+          '_name() {',
+          '  const found = this._choices.toArray().find((one) => one.value === this._value);',
+          "  this._shown = found ? found.label : '';",
+          '}',
+        ],
+      ),
+      declaration(
+        'class TinyDial',
+        'Component',
+        drawn(
+          'wd-dial',
+          '<wd-chooser [ngModel]="at" (ngModelChange)="hear($event)">@for (one of all; track one.value) {<wd-choice [label]="one.label" [value]="one.value"></wd-choice>}</wd-chooser>',
+        ),
+        [
+          'at = 2;',
+          "all = [{ label: 'One', value: 1 }, { label: 'Two', value: 2 }];",
+          'hear(value) {',
+          '  this.at = value;',
+          '}',
+        ],
+      ),
+    ],
+    ['TinyChoice', 'TinyChooser', 'TinyDial'],
+    'TinyDial',
+    '<TinyDial />',
+    [],
+  );
+  assert.match(dial, /<span class="wd-chooser-shown">Two<\/span>/, dial);
+  // The choices stand off the page: the chooser's view draws none of them.
+  assert.doesNotMatch(dial, /<wd-choice\b/, dial);
+});
+
 /**
  * Leaves that keep the leaves they are given and draw, for each, a head and a body. A leaf keeps
  * the caption its content holds: a part that stands on a template, whose class takes that template.
@@ -137,13 +208,13 @@ const leaves = (outlet: string): string[] => [
     'Component',
     [
       ...drawn('wd-leaf', '<ng-template><ng-content></ng-content></ng-template>'),
+      // Its class answers nothing its view reads: it is made as the leaves ask for it, and so are
+      // the parts its own query asks for. Failed while those were not: no caption was found.
       'inputs: { label: "label" }',
-      // Its host reads a member its class answers: the parts its own query asks for make theirs.
-      'host: { properties: { "attr.data-at": "_at()" } }',
       'queries: [{ propertyName: "caption", first: true, predicate: TinyCaption, descendants: true }]',
       'viewQueries: [{ propertyName: "content", first: true, predicate: TemplateRef, descendants: true, static: true }]',
     ],
-    ["label = '';", 'caption;', 'content;', ...AT],
+    ["label = '';", 'caption;', 'content;'],
   ),
   declaration(
     'class TinyLeaves',
@@ -211,4 +282,70 @@ test('a part on a template that a copy keeps is drawn where an outlet is given t
       '<ng-container [ngTemplateOutlet]="leaf.caption.template"></ng-container>',
     ),
   );
+});
+
+/** A shelf that keeps the veil in its content and draws its template only once it is veiled. */
+const SHELF = [
+  "import { TemplateRef, inject } from '@tiny/core';",
+  declaration(
+    'class TinyVeil',
+    'Directive',
+    ['selector: "[wdVeil]"'],
+    ['template = inject(TemplateRef);'],
+  ),
+  declaration(
+    'class TinyShelf',
+    'Component',
+    [
+      ...drawn(
+        'wd-shelf',
+        '<div class="wd-shelf-body" [attr.data-at]="_at()"><ng-content></ng-content></div>@if (veiled) {<div class="wd-shelf-veil"><ng-container [ngTemplateOutlet]="veil.template"></ng-container></div>}',
+      ),
+      'inputs: { veiled: "veiled" }',
+      'queries: [{ propertyName: "veil", first: true, predicate: TinyVeil, descendants: true }]',
+    ],
+    ['veiled = false;', 'veil;', ...AT],
+  ),
+];
+
+// Failed while a part on a template stood where it was written until something drew its template:
+// the shelf's body held the veil's element beside the books.
+test("a part on a template a parent's query holds stands nowhere while the parent's view does not draw its template", async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const shelf = (veiled: string): Promise<string> =>
+    drawnOf(
+      page,
+      SHELF,
+      ['TinyVeil', 'TinyShelf'],
+      'TinyShelf',
+      `<TinyShelf${veiled}>Books<TinyVeil>Dust</TinyVeil></TinyShelf>`,
+      ['TinyVeil'],
+    );
+  const body = /<div class="wd-shelf-body" data-at="1">Books<\/div>/;
+  const bare = await shelf('');
+  assert.match(bare, body, bare);
+  assert.doesNotMatch(bare, /Dust/, bare);
+  const veiled = await shelf(' veiled');
+  assert.match(veiled, body, veiled);
+  assert.match(veiled, /<div class="wd-shelf-veil"><div[^>]*>Dust<\/div><\/div>/, veiled);
+});
+
+/** Writes on the element it stands on the name of each element that is taken off inside it. */
+const NOTES_LEFT =
+  '{(box) => { if (box === null) return; const left = []; new MutationObserver((all) => { for (const one of all) left.push(...[...one.removedNodes].map((node) => node.nodeName)); box.dataset.left = left.join(" "); }).observe(box, { childList: true, subtree: true }); }}';
+
+// Failed while the part's own element stood there: a `div` for a moment, which no table may hold.
+test('while its class waits, a part on a template its parent draws leaves an element there that draws nothing', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const shelf = await drawnOf(
+    page,
+    SHELF,
+    ['TinyVeil', 'TinyShelf'],
+    'TinyShelf',
+    `<section ref=${NOTES_LEFT}><TinyShelf>Books<TinyVeil>Dust</TinyVeil></TinyShelf></section>`,
+    ['TinyVeil'],
+  );
+  assert.match(shelf, /<section data-left="TEMPLATE">/, shelf);
 });

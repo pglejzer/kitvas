@@ -276,6 +276,26 @@ test('a mark on a template that nothing of the package asks for draws nothing, a
   );
 });
 
+test('a component declared with no selector that another one extends is a base class, and is skipped', () => {
+  // The framework names each declared with none the same: one a class extends, one nothing extends.
+  const source = packageOf(
+    'wd-shapes',
+    [
+      declaration('class WdShape', 'Component', drawn('ng-component', '')),
+      declaration('class WdRing extends WdShape', 'Component', drawn('wd-ring', '<i></i>')),
+      declaration('class WdNote', 'Component', drawn('ng-component', '<p>Saved</p>')),
+    ],
+    ['WdNote', 'WdRing', 'WdShape'],
+  );
+  const ir = irOfPackage(source);
+  // Failed while it was compiled: its example stood as an element no page writes, and threw.
+  assert.deepEqual(ir.skipped, [{ name: 'WdShape', why: 'a base class with no selector' }]);
+  assert.deepEqual(
+    ir.components.map((one) => one.name),
+    ['WdRing', 'WdNote'],
+  );
+});
+
 test('an element is the component whose selector asks the value its attribute holds', () => {
   const mark = (name: string, kind: string, path: string): string =>
     declared(name, `[wdMark="${kind}"]`, `<svg:path d="${path}" />`, '{ attributes: {} }');

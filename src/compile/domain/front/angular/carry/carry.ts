@@ -1,94 +1,73 @@
 // The package's own class code carried into the copies of its components. A component's open
 // member its class (or a class it extends) defines without reading anything that cannot be carried
 // is answered by that code in the copy; the copy keeps the measured value for when it fails. One
-// whose hooks style or add to the page carries its class too, as does each part it may hold, and
-// each component a query of a class the copy makes asks for, by its class or a token it gives. What
-// is carried: each class, function and value at a module's top those classes need, from the
-// package and its bases, one file per module (`components/carried/<package>/<module>.js`, kept
-// apart so their names never meet); the framework's few objects on the kit's runtime
-// (`framework.js`); and what every copy's root gives (`root.js`): the classes of the package the
-// root provides, and what each provider function of its entry points that takes no argument gives,
-// as the package's own run is given. Anything else a carried piece names from a module (one of a
-// package neither read nor installed with the package or a base, one of the framework the runtime
-// has no stand-in for) is `$absent`: using it throws, and the runtime loses what the piece would
-// have set.
+// whose hooks style or add to the page carries its class too, as does each part it may hold, and each
+// component a query or the code of a class the copy makes asks for, by its class or a token it gives, one
+// whose hooks make a component from code, and each such component (`makes.ts`). What is carried: each
+// class, function and value at a module's top those classes need, from the package and its bases, one file
+// per module (`components/carried/<package>/<module>.js`, kept apart); the framework's few objects on the kit's runtime
+// (`framework.js`); and what every copy's root gives (`root.js`): the classes the root provides, and
+// what each provider function of its entry points that needs no argument gives. Anything else a
+// carried piece names from a module (one of a package neither read nor installed with the package or a
+// base, one of the framework with no stand-in) is `$absent`: using it throws, and the runtime loses
+// what the piece would have set.
 
-import { CARRIED_RUNTIME, type IrComponent } from '../../../ir.ts';
-import { directivesMade, inputsRead, refsIn } from '../../../ir-walk.ts';
+import { withModel } from '../../../form-model.ts';
+import type { IrComponent } from '../../../ir.ts';
+import { directivesMade, refsIn } from '../../../ir-walk.ts';
 import type { PackageSource } from '../../../source.ts';
 import {
   type CarriedFile,
   carriedText,
-  FRAMEWORK_PATH,
+  DEV_FLAG,
+  moduleText,
   type Placed,
-  relative,
   sharedFiles,
 } from './carried-file.ts';
+import { asksFormControl, FORM_DIRECTIVE, takesFormValue } from './form.ts';
+import type { Found, Kept, Read } from './found.ts';
 import { CARRIED_NAMES } from './framework.ts';
-import { type Declaration, type Module, readModule } from './module.ts';
+import { makesIn } from './makes.ts';
+import { type Declaration, readModule } from './module.ts';
 import { coreOf, joined, keyOf, ofFramework, packageNamed, packOf } from './packs.ts';
 import { rootProvided, takesNone } from './provided.ts';
 import {
   askedIn,
   carriedClass,
+  declaredIn,
   effectsIn,
   givenIn,
+  inputsHeld,
   inputsIn,
-  inputsWritten,
   itemOf,
   queriedIn,
   readsIn,
   type Shaped,
   shapeOf,
+  takenIn,
   writesPage,
   writtenIn,
 } from './rewrite.ts';
 import { ID, masked, namesIn } from './script.ts';
+import { sendsOutput } from './sends.ts';
 
-/** The flag the framework's code reads to know it runs for development: off in a copy. */
-const DEV_FLAG = 'ngDevMode';
 const IDENTIFIER = new RegExp(`^${ID}$`, 'u');
 const BASE = new RegExp(String.raw`^class\s+${ID}\s+extends\s+(${ID})\s*\{`, 'u');
 const EXTENDS = new RegExp(String.raw`^class\s+${ID}\s+extends\b`, 'u');
 const PROVIDER = /^provide[A-Z]/;
 
-type Read = { pack: number; file: string; module: Module };
-type Found =
-  | { kind: 'declared'; key: string; name: string }
-  | { kind: 'framework'; name: string }
-  | { kind: 'installed'; from: string; name: string }
-  | { kind: 'absent' }
-  | { kind: 'global' };
-/** What a module's carried file keeps: its names, and what it takes for each name it reads. */
-type Kept = {
-  names: Set<string>;
-  imports: Map<string, { key: string; name: string }>;
-  framework: Map<string, string>;
-  /** What it takes from a package installed beside the package, as its own code takes it. */
-  installed: Map<string, { from: string; name: string }>;
-  absent: Set<string>;
-  dev: boolean;
-};
-
 const ABSENT: Found = { kind: 'absent' };
 const GLOBAL: Found = { kind: 'global' };
 
-/** What `read` finds in the framework's declaration of a class (its static `ɵ…` members). */
-const declaredIn = (
-  { shaped, text }: { shaped: Shaped; text: string },
-  read: typeof queriedIn,
-): string[] =>
-  shaped.members
-    .filter((one) => one.isStatic && one.name.startsWith('ɵ'))
-    .flatMap((one) => read(shaped.code, text, one.span));
-
 /**
  * Each component of `components` whose package's code can answer an open member, with
- * `carried`, and the carried files they share. `sources`: the package, then its bases.
+ * `carried`, and the carried files they share. `sources`: the package, then its bases. `free`: the
+ * provider functions its types say may be given nothing.
  */
 export function carriedOf(
   sources: PackageSource[],
   components: IrComponent[],
+  free: ReadonlySet<string>,
 ): { components: IrComponent[]; files: CarriedFile[] } {
   const packs = sources.map(packOf);
   const { specs: core, modules: built } = coreOf(packs);
@@ -209,8 +188,8 @@ export function carriedOf(
    * answered either. A name the template gives an element is answered by the element, or the copy
    * drawn there, as the framework reads it ahead of a member; so is a query of a class that draws
    * the templates of the parts it finds (`drawsTemplatesOf`), by the parts it is given, where any
-   * other content query the view reads holds nothing at rest. Then the inputs the view reads that
-   * are written after they are given (`inputsWritten`).
+   * other content query the view reads holds nothing at rest. Then the inputs the class holds
+   * otherwise than they are given (`inputsHeld`).
    */
   const membersOf = (component: IrComponent): string[] => {
     const chain = wholeChainOf(component);
@@ -258,56 +237,90 @@ export function carriedOf(
       }
       return false;
     });
-    return [...answered, ...inputsWritten(inputsRead(component), shapes)];
+    return [...answered, ...inputsHeld(component, shapes)];
   };
 
+  const shapesOf = (one: IrComponent) => wholeChainOf(one)?.map(({ shaped }) => shaped) ?? [];
+  // Those on a plain field whose class asks for the form's directive there: given a form's value,
+  // their copies make it.
+  const forms = [...built].some((at) => declarationOf(at, FORM_DIRECTIVE)?.kind === 'class');
+  const fields = components.filter((one) => forms && asksFormControl(one, shapesOf(one)));
   /**
-   * The directives and pipes the component's copy makes (`directivesMade`) that are classes, each
-   * with the module that declares it: the package's own, or a base's that hands the framework
-   * declarations.
+   * The directives and pipes the component's copy makes (`directivesMade`, and the form's on one of
+   * `fields`) that are classes, each with the module that declares it: the package's own, or a
+   * base's that hands the framework declarations.
    */
-  const directedOf = (component: IrComponent): { key: string; name: string }[] =>
-    directivesMade(component).flatMap((name) => {
+  const directedOf = (component: IrComponent): { key: string; name: string }[] => {
+    const form = fields.includes(component) ? [FORM_DIRECTIVE] : [];
+    return [...directivesMade(component), ...form].flatMap((name) => {
       const own = components.find((one) => one.origin.kind === 'directive' && one.name === name);
       const keys = own === undefined ? [...built] : [homeOf(own)];
       const key = keys.find((at) => declarationOf(at, name)?.kind === 'class');
       return key === undefined ? [] : [{ key, name }];
     });
+  };
   const answered = components.map((component) => ({ component, members: membersOf(component) }));
   const writing = (one: IrComponent | undefined): boolean =>
-    one !== undefined && writesPage(wholeChainOf(one)?.map(({ shaped }) => shaped) ?? []);
-  // A component is carried for the members its class answers, the directives its view makes, or
-  // what its hooks write on the page; so is a part one that does may hold, for its queries,
-  // and what may hold a part whose copy makes its class makes its own, for the part to find it.
+    one !== undefined && writesPage(shapesOf(one));
+  // A component is carried for the members its class answers, the directives its view makes, or what its
+  // hooks write on the page; so is a part such a one may hold, and what may hold a part whose copy does.
   const laid = components.filter(
     (one) => writing(one) || writing(components.find((by) => by.name === one.stand.holder)),
   );
+  // One that takes a form's value makes its class, or the form's directive for it, and hands it that
+  // value; one whose code sends an output makes it too.
+  const modeled = [...components.filter((one) => takesFormValue(shapesOf(one))), ...fields];
+  laid.push(...modeled, ...components.filter((one) => sendsOutput(one, shapesOf(one))));
   const held = answered.filter((one) => one.members.length > 0 || laid.includes(one.component));
   const holders = new Set(held.map((one) => one.component.stand.holder));
   laid.push(...components.filter((one) => holders.has(one.name)));
-  // So is a component a query of a class the copy makes asks for, by its class or a token it gives:
-  // the query finds its instance where the copy draws it.
-  const asked = new Set(
-    answered
-      .filter(({ component, members }) => members.length > 0 || laid.includes(component))
-      .flatMap(({ component }) => wholeChainOf(component) ?? [])
-      .flatMap((one) => declaredIn(one, askedIn)),
+  // So is a component a query of a class a copy makes asks for, by its class or a token it gives:
+  // the query finds its instance where the copy draws it. And so is one the class's code asks for:
+  // the class takes the instance of the copy it stands in. Its copy makes its class then, and asks.
+  const names = components.map((component) => {
+    const own = declarationOf(homeOf(component), component.name);
+    const shaped = own?.kind === 'class' ? [{ shaped: shapedOf(own), text: own.text }] : [];
+    const given = shaped.flatMap((one) => declaredIn(one, givenIn));
+    return { component, names: [component.name, ...given] };
+  });
+  // The components of the package a class's code can make itself.
+  const byClass = new Map(components.map((one) => [`${homeOf(one)} ${one.name}`, one] as const));
+  const drawn = (key: string, name: string): boolean | undefined =>
+    byClass.has(`${key} ${name}`)
+      ? byClass.get(`${key} ${name}`)?.origin.kind === 'component'
+      : undefined;
+  const makes = makesIn({ resolve, declarationOf, chainOf, drawn });
+  /** The components a copy's code can make: its class's, and the directives' its view makes. */
+  const makesOf = (component: IrComponent): IrComponent[] =>
+    [{ key: homeOf(component), name: component.name }, ...directedOf(component)]
+      .flatMap(({ key, name }) => makes(key, name, false))
+      .flatMap(({ key, name }) => byClass.get(`${key} ${name}`) ?? []);
+  const byDirectives = answered.flatMap(({ component }) =>
+    directedOf(component).length > 0 ? [component] : [],
   );
-  const givenBy = (one: IrComponent): string[] => {
-    const own = declarationOf(homeOf(one), one.name);
-    return own?.kind === 'class'
-      ? declaredIn({ shaped: shapedOf(own), text: own.text }, givenIn)
-      : [];
-  };
-  // Whose copies make their classes though they may answer no member: holders (in `laid`) too.
+  // Whose copies make their classes though they may answer no member: holders (in `laid`) too, one a
+  // tag of which brings directives, or whose hooks make a component, and each one made from code.
   const made = new Set([
     ...laid,
-    ...components.filter((one) => [one.name, ...givenBy(one)].some((name) => asked.has(name))),
+    ...components.filter((one) => one.host.onTag || makes(homeOf(one), one.name, true).length > 0),
+    ...byDirectives.flatMap(makesOf),
   ]);
-  const carrying = answered.filter(
-    ({ component, members }) =>
-      members.length > 0 || directedOf(component).length > 0 || made.has(component),
-  );
+  const making = new Set([...held.map((one) => one.component), ...made]);
+  for (const one of making) {
+    const asked = new Set(
+      (wholeChainOf(one) ?? []).flatMap((each) => [
+        ...declaredIn(each, askedIn),
+        ...takenIn(each.shaped.code),
+      ]),
+    );
+    const found = names.filter((each) => each.names.some((name) => asked.has(name)));
+    for (const next of [...found.map(({ component }) => component), ...makesOf(one)]) {
+      made.add(next);
+      making.add(next);
+    }
+  }
+  const carriers = new Set([...making, ...byDirectives]);
+  const carrying = answered.filter(({ component }) => carriers.has(component));
   if (carrying.length === 0) return { components, files: [] };
 
   // What each module keeps, from the classes of the components and the provider functions.
@@ -369,7 +382,7 @@ export function carriedOf(
       const found = exported(keyOf(0, file), name, 0);
       if (found.kind !== 'declared') continue;
       const one = declarationOf(found.key, found.name);
-      if (one?.kind !== 'function' || !takesNone(one.code)) continue;
+      if (one?.kind !== 'function' || !(free.has(name) || takesNone(one.code))) continue;
       if (provided.some((each) => each.key === found.key && each.name === found.name)) continue;
       provided.push({ key: found.key, name: found.name, call: true });
       keep(found.key, found.name);
@@ -407,7 +420,7 @@ export function carriedOf(
     const byName = texts.get(key) ?? new Map<string, { at: number; text: string }>();
     byName.set(name, { at: one.at, text });
     texts.set(key, byName);
-    if (one.kind === 'class' && !unsettled(one) && rootProvided(one.text, shapedOf(one)))
+    if (one.kind === 'class' && !unsettled(one) && rootProvided(one, shapedOf(one), readOf(key)))
       provided.unshift({ key, name, call: false });
     for (const read of namesIn(masked(text))) {
       if (read === name) continue;
@@ -428,41 +441,20 @@ export function carriedOf(
     return `components/carried/${pack}/${(read?.file ?? '').replace(/\.mjs$/, '')}.js`;
   };
   const files: CarriedFile[] = [...kept].map(([key, own]) => {
-    const path = pathOf(key);
     const read = readOf(key);
-    const takes = new Map<string, string[]>();
-    for (const [local, { key: from, name }] of own.imports)
-      takes.set(from, [...(takes.get(from) ?? []), local === name ? name : `${name} as ${local}`]);
-    // The framework's namespace is the stand-ins' module as a whole.
-    const named = [...own.framework].filter(([, name]) => name !== '*');
-    const whole = [...own.framework].filter(([, name]) => name === '*').map(([local]) => local);
-    const framework = named.map(([local, name]) => (local === name ? name : `${name} as ${local}`));
+    const from = `${packs[read?.pack ?? 0]?.name ?? ''}, ${read?.file ?? ''}`;
     const declared = [...(texts.get(key)?.values() ?? [])].sort((a, b) => a.at - b.at);
-    const lines = [
-      `// Carried by kitvas from ${packs[read?.pack ?? 0]?.name ?? ''}, ${read?.file ?? ''}: the package's own code as a copy runs it.`,
-      `import { $absent, $done, $fail, $field, $import, $settle, $step, $value } from '${relative(path, CARRIED_RUNTIME)}';`,
-      ...(framework.length === 0
-        ? []
-        : [`import { ${framework.join(', ')} } from '${relative(path, FRAMEWORK_PATH)}';`]),
-      ...whole.map((local) => `import * as ${local} from '${relative(path, FRAMEWORK_PATH)}';`),
-      ...[...takes].map(
-        ([from, names]) => `import { ${names.join(', ')} } from '${relative(path, pathOf(from))}';`,
+    const path = pathOf(key);
+    return {
+      path,
+      text: moduleText(
+        path,
+        from,
+        own,
+        declared.map((one) => one.text),
+        pathOf,
       ),
-      ...[...own.installed].map(([local, { from, name }]) =>
-        name === '*'
-          ? `import * as ${local} from '${from}';`
-          : `import { ${local === name ? name : `${name} as ${local}`} } from '${from}';`,
-      ),
-      ...[...own.absent].map((name) => `const ${name} = $absent;`),
-      ...(own.dev ? [`const ${DEV_FLAG} = false;`] : []),
-      '',
-      // A module loaded when the code asks is not carried: `$import` loads nothing.
-      ...declared.map((one) => one.text.replace(/(?<![\w$.])import\(/g, () => '$import(')),
-      '',
-      `export { ${[...own.names].join(', ')} };`,
-      '',
-    ];
-    return { path, text: lines.join('\n') };
+    };
   });
 
   const shared = provided.map(({ key, name, call }) => ({ name, path: pathOf(key), call }));
@@ -475,7 +467,7 @@ export function carriedOf(
       const members = byName.get(component);
       if (members === undefined) return component;
       const named = parts.get(component) ?? [];
-      const makes = (directed.get(component) ?? []).map(({ key, name }) => ({
+      const directives = (directed.get(component) ?? []).map(({ key, name }) => ({
         name,
         path: pathOf(key),
       }));
@@ -483,13 +475,22 @@ export function carriedOf(
       const text = carriedText(
         placed(component),
         named.map(placed),
-        makes,
+        directives,
         list,
         component.viewTemplate,
+        makes(homeOf(component), component.name, false).length > 0,
+        component.host.onTag,
+        fields.includes(component) ? FORM_DIRECTIVE : undefined,
       );
-      const own = { members, text, parts: named.map((part) => part.name) };
+      const can = [...new Set(makesOf(component).map((one) => one.name))];
+      const own = {
+        members,
+        text,
+        parts: named.map((part) => part.name),
+        ...(can.length === 0 ? {} : { makes: can }),
+      };
       return {
-        ...component,
+        ...(modeled.includes(component) ? withModel(component) : component),
         carried: made.has(component) ? { ...own, made: true as const } : own,
       };
     }),

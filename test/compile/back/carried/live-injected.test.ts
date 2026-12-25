@@ -2,8 +2,9 @@
 // alone, in a real page: an optional inject of a token no root provider gives, which a provider the
 // kit carries does give there. A binding that calls a method of it is worked out on the instance,
 // so an input of a nested component bound to it follows what the class's code sets. And a class
-// that asks for the tag of its host gets the tag its copy draws, one that asks for its end gets it. Needs Chrome, Edge or Chromium;
-// skips when none starts. The packages, the classes and their names are invented.
+// that asks for the tag of its host gets the tag its copy draws, one that asks for its end gets it,
+// and one that asks for what a directive on its own element provides gets that. Needs Chrome, Edge or
+// Chromium; skips when none starts. The packages, the classes and their names are invented.
 
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -194,4 +195,90 @@ test('a class that asks for its end to run work then keeps what that work sets, 
   const siren = await drawLive(page, compiled, 'TinySiren', { ...first, code: '<TinySiren />' });
   assert.match(siren, /<wd-siren[^>]* data-heard="1"/, siren);
   assert.match(siren, /<i [^>]*data-at="0"/, siren);
+});
+
+/**
+ * A reel that turns at the pace a directive on its own element gives, and a shelf that stands the
+ * reel with that directive and says when it holds nothing. The reel's effect is told to run where
+ * the application does, which the kit does not carry.
+ */
+const REEL = packageOf(
+  'wd-reel',
+  [
+    "import * as i0 from '@tiny/core';",
+    "import { ApplicationRef, ElementRef, InjectionToken, effect, inject, signal } from '@tiny/core';",
+    "const TINY_PACE = new InjectionToken('TINY_PACE');",
+    declaration(
+      'class TinyPace',
+      'Directive',
+      [
+        'selector: "wd-reel[wdPace]"',
+        'inputs: { wdPace: "wdPace" }',
+        'providers: [{ provide: TINY_PACE, useExisting: TinyPace }]',
+      ],
+      ['wdPace = 1;'],
+    ),
+    declaration(
+      'class TinyReel',
+      'Component',
+      drawn('wd-reel', '<i class="wd-reel-in" [attr.data-at]="_at()"></i>'),
+      [
+        '_element = inject(ElementRef);',
+        '_pace = inject(TINY_PACE, { optional: true });',
+        '_turns = signal(0);',
+        'constructor() {',
+        '  const turning = effect(() => {',
+        "    this._element.nativeElement.setAttribute('data-turns', String(this._turns()));",
+        '  }, { injector: inject(ApplicationRef).injector });',
+        '}',
+        'ngOnInit() {',
+        '  this._turns.set(2);',
+        '}',
+        '_at() {',
+        '  const at = this._pace === null ? 0 : this._pace.wdPace;',
+        '  return at;',
+        '}',
+      ],
+    ),
+    declaration(
+      'class TinyShelf',
+      'Component',
+      [
+        ...drawn(
+          'wd-shelf',
+          '@if (reels.length === 0) { <p class="wd-shelf-none">Nothing here</p> } <wd-reel [wdPace]="pace"></wd-reel>',
+        ),
+        'inputs: { reels: "reels", pace: "pace" }',
+      ],
+      ['reels = [];', 'pace = 1;'],
+    ),
+  ],
+  ['TinyPace', 'TinyReel', 'TinyShelf', 'TINY_PACE'],
+);
+
+test("a class is given what a directive on its own element provides, with what the view binds to that directive, and its effect runs though its options are not the kit's", async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const compiled = describeIr(irOfPackage(REEL), noValues);
+  const [first] = componentOf(compiled, 'TinyShelf').examples;
+  assert.ok(first, 'TinyShelf has an example');
+  const code = '<TinyShelf pace={7} reels={["one"]} />';
+  const shelf = await drawLive(page, compiled, 'TinyShelf', { ...first, code });
+  // Failed while no directive was made on a component's element, and while the class asked only the
+  // copies around it: it was given nothing, and its pace was 0.
+  assert.match(shelf, /<i [^>]*data-at="7"/, shelf);
+  // Failed while the effect's options were worked out: they threw, and the effect was lost.
+  assert.match(shelf, /<wd-reel[^>]* data-turns="2"/, shelf);
+  assert.doesNotMatch(shelf, /Nothing here/, shelf);
+});
+
+test('a list input that starts empty has a length in a copy given none', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const compiled = describeIr(irOfPackage(REEL), noValues);
+  const [first] = componentOf(compiled, 'TinyShelf').examples;
+  assert.ok(first, 'TinyShelf has an example');
+  const shelf = await drawLive(page, compiled, 'TinyShelf', { ...first, code: '<TinyShelf />' });
+  // Failed while the input held nothing until it was given: nothing has no length, so not 0 either.
+  assert.match(shelf, /<p class="wd-shelf-none">Nothing here<\/p>/, shelf);
 });

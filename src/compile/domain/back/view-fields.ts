@@ -3,22 +3,40 @@
 // the test it holds by: always, at one index of a loop, while open, or inside one parent. And the
 // line that reads the copy's behaviour, with what the package's instance held (`selfOf`).
 
-import type { IrBinding, IrComponent, IrMotion, IrNode } from '../ir.ts';
-import { refsIn } from '../ir-walk.ts';
+import type { IrBinding, IrComponent, IrExpr, IrListener, IrMotion, IrNode } from '../ir.ts';
+import { refsIn, showsElsewhere } from '../ir-walk.ts';
 import { MADE, makesClass, selfMembers } from './carried/carried.ts';
-import { HOST_CLASSES } from './carried/directives.ts';
+import {
+  HOST_ATTRIBUTES,
+  HOST_CLASSES,
+  HOST_LISTENERS,
+  HOST_STYLES,
+} from './carried/directives.ts';
 import type { Measured } from './measured.ts';
 import {
   attributeValue,
   eventName,
+  heardAs,
   ignored,
   inputKey,
   propNames,
   reactAttribute,
   reactEvent,
+  STAYS,
 } from './names.ts';
 import { calledOnNull } from './reads.ts';
-import { type Bound, type Emit, js, key, opens, PARENT, quote } from './view-script.ts';
+import { broughtTo, heardOnTag, inputsOnTag } from './view/on-tag.ts';
+import {
+  AROUND,
+  type Bound,
+  type Emit,
+  js,
+  key,
+  madeOf,
+  opens,
+  PARENT,
+  quote,
+} from './view-script.ts';
 import type { Within } from './within.ts';
 
 /** The note in the copy's code before what the package's own render measured: a fact, a default. */
@@ -28,9 +46,9 @@ export const MEASURED_NOTE = "/* Measured in the package's own render. */";
  * The line that reads the behaviour of `name`: its skeleton (`skeleton`: one is left), then what
  * its carried class answers (`carried`: the entries `carry` falls back on, `carriedSelf`). Inside
  * each parent that names itself to it (`parents`), what the package's instance held there stands
- * in where the class answers nothing (it joins `carried`, after its defaults); without a class it
- * answers ahead of the skeleton. While `open` holds, what it held once opened (`opened`, by
- * member) answers ahead of all. Each value is marked as measured: a kept answer of a state at rest
+ * in where the class answers nothing (it joins `carried`, after its defaults), and while `open`
+ * holds, what it held once opened (`opened`, by member) where the class has set nothing; without a
+ * class both answer ahead of the skeleton. Each value is marked as measured: a kept answer of a state at rest
  * cannot draw otherwise than the package does. A member the view calls (`members`) answers by a
  * function that returns its value.
  */
@@ -49,19 +67,21 @@ export function selfOf(
       const answer = members.get(member)?.called ? `() => (${one})` : one;
       return `${MEASURED_NOTE} ${key(member)}: ${answer}`;
     });
-    return answers.length === 0 ? [] : [`...(${holds} ? { ${answers.join(', ')} } : {})`];
+    return answers.length === 0 ? [] : [`${holds} ? { ${answers.join(', ')} } : {}`];
   };
+  const spread = (one: string): string => `...(${one})`;
   const within = parents.flatMap(({ parent, members }) =>
     answered(`${PARENT} === ${quote(parent)}`, members),
   );
-  const lines = answered(open, opened);
-  if (carried === null && within.length + lines.length === 0) return [`  const self = ${hook};`];
+  const stood = answered(open, opened);
+  if (carried === null && within.length + stood.length === 0) return [`  const self = ${hook};`];
   const own = [
     ...(skeleton ? [`...${hook}`] : []),
     ...(carried === null
-      ? within
-      : [`...carry(${MADE}, { ${[...carried, ...within].join(', ')} })`]),
-    ...lines,
+      ? [...within, ...stood].map(spread)
+      : [
+          `...carry(${[MADE, `{ ${[...carried, ...within.map(spread)].join(', ')} }`, ...stood].join(', ')})`,
+        ]),
   ];
   return ['  const self = {', ...own.map((one) => `    ${one},`), '  };'];
 }
@@ -102,15 +122,28 @@ const boundClasses = (emit: Emit, bound: IrBinding[]): string[] =>
     );
 
 /**
- * The classes the host of the directive `name` binds, as a function of the instance made on the
- * element (`HOST_CLASSES`) and of what reads a member of it (`value`): a member the host calls is
- * called on the instance, and its inputs and each other member are read by what they hold, a
- * signal's value. None when its host binds no class.
+ * The script of the styles `bound` binds; none when it binds none. A binding of the whole style (its
+ * name is empty) goes first: one of a single property wins.
  */
-function hostClasses(emit: Emit, name: string): string[] {
+function boundStyles(emit: Emit, bound: IrBinding[]): string[] {
+  const pairs = bound
+    .filter((binding) => binding.target === 'style')
+    .sort((a, b) => Number(a.name !== '') - Number(b.name !== ''))
+    .map((binding) => `${quote(binding.name)}: ${js(emit, binding.value)}`);
+  return pairs.length === 0 ? [] : [`styles({ ${pairs.join(', ')} })`];
+}
+
+/**
+ * The classes (`HOST_CLASSES`), the styles (`HOST_STYLES`), the attributes (`HOST_ATTRIBUTES`, by
+ * name) and the listeners (`HOST_LISTENERS`) the host of the directive `name` binds, each as a
+ * function of the instance made on the element and of what reads a member of it (`value`), a
+ * listener's of the event too: a member the host calls is called on the instance, and its inputs and
+ * each other member are read by what they hold, a signal's value. None of what its host does not
+ * bind.
+ */
+function hostBindings(emit: Emit, name: string): string[] {
   const own = emit.catalog.component(name);
-  const looks = own === undefined ? [] : own.host.bound.filter((one) => one.target === 'class');
-  if (own === undefined || looks.length === 0) return [];
+  if (own === undefined) return [];
   const open = selfMembers(own);
   const byValue = (names: string[]) =>
     new Map(names.map((one) => [one, `value(${quote(one)})`] as const));
@@ -124,14 +157,85 @@ function hostClasses(emit: Emit, name: string): string[] {
   };
   const given =
     'self: Record<string, (...args: unknown[]) => unknown>, value: (name: string) => unknown';
-  return [`${quote(HOST_CLASSES)}: (${given}) => cx(${boundClasses(at, looks).join(', ')})`];
+  const classes = boundClasses(at, own.host.bound);
+  const attributes = own.host.bound
+    .filter((binding) => binding.target === 'attribute')
+    .map((binding) => `${quote(binding.name)}: ${js(at, binding.value)}`);
+  // What a listener writes (`write`) is set on the directive, never on the class of the view.
+  const heard = `${given}, $event: unknown, ${MADE}: object`;
+  const hears = own.host.listeners.map(({ event, handler }) => {
+    const { keys } = heardAs(event);
+    const runs = js(at, handler);
+    const held = keys === undefined ? runs : `keyed($event, ${quote(keys)}) ? ${runs} : undefined`;
+    return `${key(event)}: (${heard}) => ${held}`;
+  });
+  return [
+    ...(classes.length === 0
+      ? []
+      : [`${quote(HOST_CLASSES)}: (${given}) => cx(${classes.join(', ')})`]),
+    ...boundStyles(at, own.host.bound).map(
+      (style) => `${quote(HOST_STYLES)}: (${given}) => ${style}`,
+    ),
+    ...(attributes.length === 0
+      ? []
+      : [`${quote(HOST_ATTRIBUTES)}: (${given}) => ({ ${attributes.join(', ')} })`]),
+    ...(hears.length === 0 ? [] : [`${quote(HOST_LISTENERS)}: { ${hears.join(', ')} }`]),
+  ];
 }
+
+/**
+ * What the template hands the directives on an element or a template, each by its class's name: what
+ * it binds to their inputs, with `more` of each, and the listeners it sets on their outputs. What is
+ * bound is read once the view is drawn, as the framework binds once it made the view's elements: a
+ * name the template gives an element reads that element.
+ */
+export function handed(
+  emit: Emit,
+  directives: Record<string, Record<string, IrExpr>>,
+  listeners: IrListener[],
+  more: (name: string) => string[],
+): [string, string] {
+  const drawn = makesClass(emit.component)
+    ? {
+        ...emit,
+        looped: new Map([
+          ...refsIn(emit.component.template).map(
+            (ref) => [ref, `named(${MADE}, ${quote(ref)}, 0)`] as const,
+          ),
+          ...emit.looped,
+        ]),
+      }
+    : emit;
+  const bound = Object.entries(directives).map(([name, inputs]) => {
+    const given = Object.entries(inputs).map(
+      ([input, value]) => `${key(input)}: () => (${js(drawn, value)})`,
+    );
+    return `${key(name)}: { ${[...given, ...more(name)].join(', ')} }`;
+  });
+  const heard = Object.keys(directives).flatMap((name) => {
+    const byMember = new Map<string, IrExpr[]>();
+    for (const { output, handler } of listeners)
+      if (output?.directive === name)
+        byMember.set(output.member, [...(byMember.get(output.member) ?? []), handler]);
+    const handlers = [...byMember].map(
+      ([member, all]) => `${key(member)}: ${hearing(all.map((one) => `${js(emit, one)};`))}`,
+    );
+    return handlers.length === 0 ? [] : [`${key(name)}: { ${handlers.join(', ')} }`];
+  });
+  return [`{ ${bound.join(', ')} }`, `{ ${heard.join(', ')} }`];
+}
+
+/** The listener that runs statements in turn: a two-way binding and a listener may hear one output. */
+const hearing = (runs: string[]): string =>
+  `($event: unknown) => {\n      ${runs.join('\n      ')}\n    }`;
 
 /**
  * The fields of an element's props object; `extra.classes` go after the element's own, and
  * `extra.ref` is the script of the ref the copy is given, which its own element's directives hand
  * the element on to. The part drawn in place of the host (`emit.host`) takes what the host is
- * given: the rest first, and `className` after its own classes.
+ * given: `className` after its own classes. What a person gives either (`rest`) stands as the
+ * framework ranks what is written on the tag: over the host's plain attributes, under its bound
+ * ones; its style over theirs; and its handler of an event the host hears runs after the host's.
  */
 export function fields(
   emit: Emit,
@@ -154,6 +258,7 @@ export function fields(
       .map(({ parent, fact }) => ({ fact, test: `${PARENT} === ${quote(parent)}` })),
   ];
   const standsFor = item === emit.host;
+  const takesRest = standsFor || extra.ref !== undefined;
   const classes = [
     ...(item.attributes.class ? [quote(item.attributes.class)] : []),
     ...boundClasses(emit, item.bound),
@@ -176,16 +281,25 @@ export function fields(
   };
 
   const attributes: string[] = [];
+  // The host's plain attributes, but one it binds too: what a person gives wins over them.
+  const plain: string[] = [];
+  const styled: string[] = [];
   const attribute = (name: string, value: string): string[] =>
     ignored(name) ? [] : [`${key(reactAttribute(name))}: ${value}`];
+  const isBound = (name: string): boolean =>
+    item.bound.some((one) => one.target === 'attribute' && one.name === name);
   for (const [name, value] of Object.entries(item.attributes)) {
     // React takes the chosen option on its select (`chosenOption`), never on the option.
     if (name === 'class' || (item.tag === 'option' && name === 'selected')) continue;
+    if (takesRest && name === 'style') {
+      styled.push(`styles({ "": ${quote(value)} })`);
+      continue;
+    }
     const input = nestedInput(name);
     const prop = nestedProp(name);
     if (input !== undefined && prop !== undefined)
       out.push(`${key(prop)}: ${JSON.stringify(attributeValue(input, value))}`);
-    else attributes.push(...attribute(name, quote(value)));
+    else (takesRest && !isBound(name) ? plain : attributes).push(...attribute(name, quote(value)));
   }
   for (const binding of item.bound)
     if (binding.target === 'attribute')
@@ -226,84 +340,94 @@ export function fields(
   }
   if (properties.length > 0) out.push(`...props(${quote(item.tag)}, { ${properties.join(', ')} })`);
 
-  // A binding of the whole style (its name is empty) goes first: one of a single property wins.
-  const style = item.bound
-    .filter((binding) => binding.target === 'style')
-    .sort((a, b) => Number(a.name !== '') - Number(b.name !== ''));
-  if (style.length > 0) {
-    const pairs = style.map((binding) => `${quote(binding.name)}: ${js(emit, binding.value)}`);
-    out.push(`style: styles({ ${pairs.join(', ')} })`);
-  }
+  styled.push(...boundStyles(emit, item.bound));
+  if (takesRest && styled.length > 0) styled.push('(get(rest, "style") as object)');
+  const [style] = styled;
+  if (style !== undefined)
+    out.push(
+      `style: ${styled.length === 1 ? style : `{ ${styled.map((one) => `...${one}`).join(', ')} }`}`,
+    );
 
-  // One on an output of a directive the element makes is that directive's (`heard` below).
+  // One on an output of a directive the element makes is that directive's (`handed` below), and the
+  // nested component's too where it has an output of that name: both send it. The listeners one
+  // React prop hears (each with its own key filter) run in turn.
+  const heard = new Map<string, string[]>();
   for (const listener of item.listeners) {
-    if (listener.output !== undefined) continue;
     const output = nested?.events.find((one) => one.source === listener.event);
-    const handler = output === undefined ? reactEvent(listener.event) : eventName(output.source);
-    // The framework's `(focus)` and `(blur)` run when the element itself gains or loses focus; the
-    // React prop bubbles, so a descendant's focus runs the handler only where the target is its own.
+    if (output === undefined && listener.output !== undefined) continue;
+    const { event, keys } = heardAs(listener.event);
+    const handler = output === undefined ? reactEvent(event) : eventName(output.source);
+    if (handler === null) continue;
+    // The framework's `(focus)`, `(blur)`, `(load)` and `(error)` run for the element itself; the
+    // React prop bubbles, so a descendant's runs the handler only where the target is its own.
+    // It bubbles out of a template shown elsewhere too, which may stand outside the element.
     const own =
-      output === undefined && (listener.event === 'focus' || listener.event === 'blur')
-        ? 'if (($event as Event).target !== ($event as Event).currentTarget) return;\n      '
-        : '';
-    if (handler !== null)
-      out.push(
-        `${handler}: ($event: unknown) => {\n      ${own}${js(emit, listener.handler)};\n    }`,
-      );
+      output !== undefined
+        ? []
+        : STAYS.has(event)
+          ? ['($event as Event).target === ($event as Event).currentTarget']
+          : showsElsewhere(emit.component.template)
+            ? [
+                '(($event as Event).currentTarget as Node).contains(($event as Event).target as Node)',
+              ]
+            : [];
+    const tests = [...own, ...(keys === undefined ? [] : [`keyed($event, ${quote(keys)})`])];
+    const runs = `${tests.length === 0 ? '' : `if (${tests.join(' && ')}) `}${js(emit, listener.handler)};`;
+    heard.set(handler, [...(heard.get(handler) ?? []), runs]);
+  }
+  for (const [handler, runs] of heard) {
+    // A member of the class draws the copies again itself, a function a value holds does not.
+    if (makesClass(emit.component) && runs.some((one) => /\b(?:send|call)\(/.test(one)))
+      runs.push('drawsAgain();');
+    const hears = hearing(runs);
+    out.push(`${handler}: ${takesRest ? `thenGiven(rest, ${quote(handler)}, ${hears})` : hears}`);
   }
   // An element the template names is marked for the class its copy carries: its view queries and
   // the template's reads by that name find it.
+  const reads = item.reads === undefined ? '' : `, ${JSON.stringify(item.reads)}`;
   const named =
-    item.ref !== undefined && makesClass(emit.component)
-      ? `refer(${MADE}, ${quote(item.ref)})`
+    (item.ref !== undefined || reads !== '') && makesClass(emit.component)
+      ? `refer(${MADE}, ${JSON.stringify(item.ref ?? null)}${reads})`
       : null;
   let ref = named ?? undefined;
   // An element that makes directives of the package makes their carried classes, each given what
   // the template binds to its inputs and the listeners it sets on its outputs, inside the copy's
   // instance when it carries its class. An element has one mark: the mark of its directives takes
-  // the mark of its name with it. What is bound is read once the element is drawn, as the framework
-  // binds once it made the view's elements: a name the template gives an element reads that element.
-  if (item.directives !== undefined && emit.component.carried !== undefined) {
-    const made = makesClass(emit.component) ? MADE : 'null';
-    const drawn = makesClass(emit.component)
-      ? {
-          ...emit,
-          looped: new Map([
-            ...refsIn(emit.component.template).map(
-              (ref) => [ref, `named(${MADE}, ${quote(ref)}, 0)`] as const,
-            ),
-            ...emit.looped,
-          ]),
-        }
-      : emit;
-    const bound = Object.entries(item.directives).map(([name, inputs]) => {
-      const given = Object.entries(inputs).map(
-        ([input, value]) => `${key(input)}: () => (${js(drawn, value)})`,
-      );
-      return `${key(name)}: { ${[...given, ...hostClasses(emit, name)].join(', ')} }`;
-    });
-    const heard = Object.keys(item.directives).flatMap((name) => {
-      const handlers = item.listeners.flatMap(({ output, handler }) =>
-        output?.directive === name
-          ? [`${key(output.member)}: ($event: unknown) => {\n      ${js(emit, handler)};\n    }`]
-          : [],
-      );
-      return handlers.length === 0 ? [] : [`${key(name)}: { ${handlers.join(', ')} }`];
-    });
+  // the mark of its name with it. Those one of the host's several tags brings are among them while
+  // the copy is drawn with that tag.
+  const { directives = {}, onTag = {} } = item;
+  if ((item.directives ?? item.onTag) !== undefined && emit.component.carried !== undefined) {
     const mark = named ?? extra.ref;
-    const marks = [
-      `{ ${bound.join(', ')} }`,
-      `{ ${heard.join(', ')} }`,
-      ...(mark === undefined ? [] : [mark]),
+    const inside = emit.inPart && nested === undefined;
+    // Those the copy's own tag brings are handed what the copy is given for them.
+    const own = extra.ref === undefined ? [] : broughtTo(emit.component, emit.catalog);
+    const more = (name: string): string[] => [
+      ...own.filter((one) => one.name === name).flatMap(inputsOnTag),
+      ...hostBindings(emit, name),
     ];
-    ref = `directed($carried, ${made}, ${marks.join(', ')})`;
+    const [bound, heard] = handed(emit, directives, item.listeners, more);
+    const brought = Object.entries(onTag).map(([tag, names]) => {
+      const [made] = handed(emit, Object.fromEntries(names.map((name) => [name, {}])), [], more);
+      return `...((tag === ${quote(tag)} ? ${made} : {}) as object)`;
+    });
+    const told = own
+      .filter((one) => one.events.length > 0)
+      .map((one) => `${key(one.name)}: { ${heardOnTag(one).join(', ')} }`);
+    const marks = [
+      brought.length === 0 ? bound : `{ ...${bound}, ${brought.join(', ')} }`,
+      told.length === 0 ? heard : `{ ...${heard}, ${told.join(', ')} }`,
+      ...(mark === undefined && !inside ? [] : [mark ?? 'undefined']),
+      ...(inside ? [AROUND] : []),
+    ];
+    ref = `directed($carried, ${madeOf(emit)}, ${marks.join(', ')})`;
   }
   // An element that enters or leaves with a motion is handed on by `moving`, which gives it to its
   // other ref: where it stands for the host, the ref the copy is given.
   const moves = item.motion === undefined ? [] : motionFields(emit, item.motion);
   if (moves.length > 0) ref = `moving({ ${moves.join(', ')} }, ${ref ?? extra.ref ?? 'undefined'})`;
   if (ref !== undefined) out.push(`ref: ${ref}`);
-  return standsFor ? ['...rest', ...out] : out;
+  if (!takesRest) return out;
+  return [...(plain.length > 0 ? [`...attrs({ ${plain.join(', ')} })`] : []), '...rest', ...out];
 }
 
 /**

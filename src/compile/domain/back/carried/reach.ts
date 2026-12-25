@@ -2,7 +2,9 @@
 // root's providers, a class's own providers, the framework's injector, the page a class gets for
 // the framework's document, and `reach`, the framework's `inject`. Part of the runtime's one script:
 // `lost`, `checked`, `$absent`, `$settle`, `Token`, `HOST`, `TAG`, `REDRAW`, `PAGE`, `PLACE`,
-// `TEMPLATE`, `ENDS`, `HANDLE`, `endsOf`, `placeOf` and `partOf` are the runtime's.
+// `TEMPLATE`, `ENDS`, `DIFFERS`, `HANDLE`, `kept`, `endsOf`, `placeOf`, `partOf`, `differsOf`,
+// `placed`, `asks`, `bring`, `broughtTo` and `broughtOn` are the runtime's. An injector
+// the framework's code makes of its own providers (`INJECTOR.create`) answers for a class made with it.
 
 /** What a class asks for, a part of the class runtime's script. */
 export const REACH = `/** How the root makes what it gives, by token; what it made; what it is making. */
@@ -62,12 +64,14 @@ const missing = (options) => {
 };
 
 /**
- * What the own providers of a class (its declaration's, $providers) give for token, a class listed
- * bare giving an instance of itself; undefined when none of them gives it, or they cannot be worked
- * out.
+ * What the own providers of a class (its declaration's, $providers) give for token where that class
+ * started (from), a class listed bare giving an instance of itself; undefined when none of them
+ * gives it, or they cannot be worked out. Each is made once for the class, and what it asks for is
+ * what the class reaches: the class and all that stand in it share it, and it ends with the class.
  */
-function declared(type, token) {
-  const own = type.$providers;
+function declared(from, token) {
+  if (from.provided.has(token)) return from.provided.get(token);
+  const own = from.type.$providers;
   if (typeof own !== 'function') return undefined;
   let found;
   try {
@@ -76,7 +80,16 @@ function declared(type, token) {
     return undefined;
   }
   const make = found === undefined ? null : found === token ? () => new token() : makerOf(found);
-  return make === null ? undefined : make();
+  if (make === null) return undefined;
+  const before = context;
+  context = { ...from, effects: before.effects };
+  try {
+    const value = make();
+    from.provided.set(token, value);
+    return value;
+  } finally {
+    context = before;
+  }
 }
 
 /** The framework's injector: its get reaches as the class that asked for it could where it was made, or answers notFound when given one. */
@@ -92,6 +105,34 @@ const injectorOf = (from) => ({
     }
   },
 });
+
+/**
+ * An injector the framework's code makes of providers, the last of a token's first, before what
+ * parent answers: what it hands a component it makes. Each value is made once, as it is asked for.
+ */
+INJECTOR.create = ({ providers, parent }) => {
+  const own = new Map();
+  const injector = {
+    get(token, notFound) {
+      if (token === INJECTOR) return injector;
+      if (own.has(token)) return own.get(token);
+      const provider = [providers].flat(Number.POSITIVE_INFINITY).findLast((one) => one === token || (one !== $absent && one?.provide === token));
+      if (provider === undefined) {
+        if (parent) return parent.get(token, notFound);
+        return notFound === undefined ? missing() : notFound;
+      }
+      const before = context;
+      context = { host: null, effects: null, parents: [], holder: { instance: null, place: null }, type: {}, provided: new Map(), injector };
+      try {
+        own.set(token, provider === token ? new token() : makerOf(provider)());
+      } finally {
+        context = before;
+      }
+      return own.get(token);
+    },
+  };
+  return injector;
+};
 
 /** A stand-in for target that answers as it does, member by member, but for what over holds. */
 const through = (target, over) =>
@@ -124,12 +165,24 @@ function pageOf() {
   return page;
 }
 
+/** What the directives of holders, made on one element, answer for token: the first of that class, or whose own providers give it; undefined when none does. */
+function answered(holders, token) {
+  for (const { instance, from } of holders) {
+    if (instance === null || instance === context.holder.instance) continue;
+    if (typeof token === 'function' && instance instanceof token) return instance;
+    const given = declared(from, token);
+    if (given !== undefined) return given;
+  }
+  return undefined;
+}
+
 /**
  * What a class asks for as it starts: the host, the handle, its end, the page, the place its views are drawn
- * in, the injector, a directive made on its host with it or what its own providers give unless it
- * asks past itself (skipSelf), the nearest
- * copy it stands in that is of the class asked for or whose own providers give the token, or what
- * the root gives.
+ * in, the injector, the differs of a list, a directive made on its element before it or what that one's own providers give, or
+ * what its own give, unless it asks past itself (skipSelf), the nearest
+ * copy it stands in that is of the class asked for or whose own providers give the token, or on
+ * whose element a directive its tag brings does, what the
+ * injector handed to the outermost of them answers (createdIn), or what the root gives.
  */
 export function reach(token, options) {
   if (context === null) throw lost();
@@ -141,18 +194,33 @@ export function reach(token, options) {
   if (token === REDRAW) return context === ROOT ? missing(options) : HANDLE;
   if (token === ENDS && context !== ROOT) return endsOf(context.holder);
   if (token === PAGE) return typeof document === 'undefined' ? missing(options) : pageOf();
-  if (token === PLACE) return context === ROOT ? missing(options) : (context.place ??= placeOf());
+  if (token === PLACE) return context === ROOT ? missing(options) : (context.holder.place ??= placeOf(context.holder));
   if (token === TEMPLATE) return context === ROOT ? missing(options) : partOf(context.holder);
-  // A directive made on its host with it (hostedOn) answers first, as the host's own.
-  const self = options?.skipSelf === true || typeof token !== 'function' ? undefined : context.hosted?.find((one) => one instanceof token);
-  if (self !== undefined) return self;
-  const own = context.type === undefined || options?.skipSelf === true ? undefined : declared(context.type, token);
-  if (own !== undefined) return own;
+  if (token === DIFFERS) return differsOf(context.holder);
+  if (context !== ROOT && options?.skipSelf !== true) {
+    // A directive on its element (made with it, or by the view that drew it) answers first, as that
+    // element's own, one its tag brings made as it is asked for; then, once it is made, the class
+    // itself, and what its own providers give.
+    bring(context.holder, broughtTo(context.holder).filter((type) => asks(token, Object.create(type.prototype))));
+    const beside = answered(placed.get(context.host?.nativeElement)?.values() ?? [], token);
+    if (beside !== undefined) return beside;
+    const self = context.holder.instance;
+    if (typeof token === 'function' && self instanceof token) return self;
+    const own = declared(context, token);
+    if (own !== undefined) return own;
+  }
   for (const parent of context.parents ?? []) {
     if (typeof token === 'function' && parent instanceof token) return parent;
-    const given = declared(parent.constructor, token);
+    const holder = kept.get(parent);
+    const given = declared(holder.from, token);
     if (given !== undefined) return given;
+    const beside = answered(broughtOn(holder), token);
+    if (beside !== undefined) return beside;
   }
+  // A class made from code with an injector, and all that stands in it, asks that before the root.
+  const handed = context.injector ?? kept.get(context.parents?.at(-1))?.from.injector;
+  const answer = handed === undefined ? lost : handed.get(token, lost);
+  if (answer !== lost) return answer;
   if (made.has(token)) return made.get(token);
   const make = offers.get(token) ?? (token instanceof Token ? token.factory : undefined);
   if (make === undefined || making.has(token)) return missing(options);

@@ -210,6 +210,77 @@ test('a view query whose member a class only sets is given what it finds once', 
   assert.match(latch, /<wd-latch[^>]* data-given="I1"/, latch);
 });
 
+// Failed while the start hook ran before the view was drawn: the query held nothing, the element the
+// class keeps from it was lost, and what its later code writes there with it.
+test('a start hook that reads a static view query finds the element, once and before the later hooks; any other runs as the class starts', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const slider = (
+    name: string,
+    selector: string,
+    starts: string[],
+    methods: string[] = [],
+  ): string =>
+    declaration(
+      `class ${name}`,
+      'Component',
+      [
+        ...drawn(selector, '<div class="wd-rail" #rail [attr.data-at]="_at()"></div>'),
+        'viewQueries: [{ propertyName: "_railRef", first: true, predicate: ["rail"], descendants: true, static: true }]',
+      ],
+      [
+        '_host = inject(ElementRef).nativeElement;',
+        '_railRef;',
+        '_rail;',
+        '_calls = [];',
+        'ngOnInit() {',
+        ...starts,
+        "  this._calls.push('init');",
+        '}',
+        'ngAfterContentInit() {',
+        "  this._calls.push(this._host.hasChildNodes() ? 'content-drawn' : 'content');",
+        '}',
+        'ngAfterViewInit() {',
+        "  this._calls.push('view');",
+        "  this._host.setAttribute('data-calls', this._calls.join(' '));",
+        "  this._rail.style.backgroundColor = 'rgb(255, 0, 0)';",
+        '}',
+        ...methods,
+        ...AT,
+      ],
+    );
+  const lines = [
+    slider('TinySlider', 'wd-slider', ['  this._rail = this._railRef.nativeElement;']),
+    slider('TinyTrack', 'wd-track', []),
+    slider(
+      'TinyGauge',
+      'wd-gauge',
+      ['  this._listen();'],
+      [
+        '_listen() {',
+        '  [1].forEach(() => this._place());',
+        '}',
+        '_place() {',
+        '  this._rail = this._element;',
+        '}',
+        'get _element() {',
+        '  return this._railRef.nativeElement;',
+        '}',
+      ],
+    ),
+  ];
+  const names = ['TinySlider', 'TinyTrack', 'TinyGauge'];
+  const reading = await drawnOf(page, lines, names, 'TinySlider');
+  assert.match(reading, /<div class="wd-rail"[^>]* style="[^"]*rgb\(255, 0, 0\)/, reading);
+  assert.match(reading, /data-calls="init content-drawn view"/, reading);
+  const other = await drawnOf(page, lines, names, 'TinyTrack');
+  assert.match(other, /data-calls="init content view"/, other);
+  // Failed while only the hook's own code was read: here a method it calls reads the element.
+  const called = await drawnOf(page, lines, names, 'TinyGauge');
+  assert.match(called, /<div class="wd-rail"[^>]* style="[^"]*rgb\(255, 0, 0\)/, called);
+  assert.match(called, /data-calls="init content-drawn view"/, called);
+});
+
 test('a view query holds the element of a template a nested part draws when the after-view-init hook runs', async (t) => {
   const page = await opened(t);
   if (page === undefined) return;

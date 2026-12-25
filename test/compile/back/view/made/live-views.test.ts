@@ -8,15 +8,19 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { after, type TestContext, test } from 'node:test';
-import { createPlaywrightBrowser } from '../../../../src/checks/adapters/browser/playwright-browser.ts';
-import type { BrowserSession } from '../../../../src/checks/ports/browser.ts';
-import { type Compiled, type CompiledExample, describeIr } from '../../../../src/compile/index.ts';
-import { KitvasError, PLUGIN_ROOT } from '../../../../src/shared/index.ts';
-import { NO_BROWSER } from '../../../checks/adapters/site.ts';
-import { tempDir } from '../../../helpers/tmp.ts';
-import { componentOf, noValues } from '../../fixtures/ir.ts';
-import { SAYS_IR, WHEN_IR } from '../../fixtures/views.ts';
-import { drawCopy, drawLive, stopDrawing } from '../../helpers/parity.ts';
+import { createPlaywrightBrowser } from '../../../../../src/checks/adapters/browser/playwright-browser.ts';
+import type { BrowserSession } from '../../../../../src/checks/ports/browser.ts';
+import {
+  type Compiled,
+  type CompiledExample,
+  describeIr,
+} from '../../../../../src/compile/index.ts';
+import { KitvasError, PLUGIN_ROOT } from '../../../../../src/shared/index.ts';
+import { NO_BROWSER } from '../../../../checks/adapters/site.ts';
+import { tempDir } from '../../../../helpers/tmp.ts';
+import { componentOf, noValues } from '../../../fixtures/ir.ts';
+import { SAYS_IR, WHEN_IR } from '../../../fixtures/views.ts';
+import { drawCopy, drawLive, stopDrawing } from '../../../helpers/parity.ts';
 
 const browser = createPlaywrightBrowser({
   roots: [PLUGIN_ROOT],
@@ -76,6 +80,16 @@ test('a function given is called with the context, and nothing given draws the t
   assert.match(given, /<div class="wd-cell__in"><u>7<\/u><\/div>/, given);
   const own = await copyOf(SAYS, 'TinyCell', '<TinyCell value={7} />');
   assert.match(own, /<div class="wd-cell__in"><i class="wd-cell__own">7<\/i><\/div>/, own);
+});
+
+test("a function the directive's own template calls is called there, and never drawn as a template", async () => {
+  const copy = await copyOf(
+    SAYS,
+    'TinyMeter',
+    "<TinyMeter value={7} wording={(value) => value + ' of 9'} />",
+  );
+  // Failed while any function was a template: it was called with the context, and drew its object.
+  assert.match(copy, /<div class="wd-meter__in">7 of 9<\/div>/, copy);
 });
 
 test('a directive that chooses between two templates draws its own with its context, or the other', async () => {

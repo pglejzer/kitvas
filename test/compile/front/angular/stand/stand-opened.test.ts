@@ -198,6 +198,36 @@ test('a part that component draws only through a part that takes content stands 
   assert.equal(standOf('TinyPickerApply').inside, 'TinyPickerActions');
 });
 
+test('a part whose needed service an opened part and one that stands at rest both give stands in the one at rest', () => {
+  const flyouts = packageOf(
+    '@tiny/flyouts',
+    [
+      'class TinyFlow {}',
+      declaration('class TinyFlyout', 'Component', [
+        ...drawn(
+          'wd-flyout',
+          '<ng-template><div class="wd-flyout"><ng-content></ng-content></div></ng-template>',
+        ),
+        'providers: [TinyFlow]',
+      ]),
+      declaration('class TinyBar', 'Directive', [
+        'selector: "[wdBar]"',
+        'providers: [{ provide: TinyFlow, useClass: TinyFlow }]',
+      ]),
+      declaration(
+        'class TinyLine',
+        'Component',
+        drawn('wd-line', '<b class="wd-line__text"><ng-content></ng-content></b>'),
+        ['flow = inject(TinyFlow);'],
+      ),
+    ],
+    ['TinyFlyout', 'TinyBar', 'TinyLine'],
+  );
+  // Failed while the first giver was taken: the flyout opens only at a press, so the copy stood
+  // alone with no service, and its class threw at the first event that reached it.
+  assert.equal(componentIn(irOfPackage(flyouts), 'TinyLine').stand.inside, 'TinyBar');
+});
+
 test("a directive on a lazy template stands in its parent with the boolean input the parent's code reads where it draws it", () => {
   assert.equal(standOf('TinyPanelContent').inside, 'TinyPanel');
   assert.equal(standOf('TinyPanelContent').template, true);

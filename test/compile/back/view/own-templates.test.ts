@@ -1,5 +1,6 @@
 // The template's own `<ng-template #name>` in a copy: written in a loop, it reads what its turn of
-// the loop holds; given to a part as a value, the part draws it. The packages, the classes and
+// the loop holds; given to a part as a value, the part draws it. And the template's own text around
+// a bound one: the copy writes them as one. The packages, the classes and
 // their names are invented.
 
 import assert from 'node:assert/strict';
@@ -24,6 +25,20 @@ async function copyOf(
   assert.ok(first, `${name} has an example`);
   return drawCopy(compiled, name, { ...first, code, imports: [name] });
 }
+
+test('a bound text and the spaces around it are written as one text, as the framework makes one', () => {
+  const lines = [
+    "import * as i0 from '@tiny/core';",
+    declaration('class TinyWord', 'Component', [
+      ...drawn('wd-word', '<b> {{ word }} </b>'),
+      'inputs: { word: "word" }',
+    ]),
+  ];
+  const compiled = describeIr(irOfPackage(packageOf('wd-own', lines, ['TinyWord'])), noValues);
+  const view = compiled.files.find(({ path }) => path === 'components/TinyWord.tsx')?.text ?? '';
+  // Failed while the space at each end was dropped, and while each piece was a text node of its own.
+  assert.match(view, /" " \+ text\(word\) \+ " "/, view);
+});
 
 test('a template written in a loop and drawn there reads the item and the place of its turn', async () => {
   // Failed while its function stood outside the loop: the copy threw "$index is not defined".
