@@ -336,17 +336,16 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
     await page.evaluate(unscroll, before);
     await page.evaluate(timersOver);
     // The package's code took the example off the page or hid it whole.
-    const gone = given && !(await page.evaluate(hasExtent));
-    // Focus a script moved off the control is a state too, where the browser shows it or the
-    // markup is no longer rest's.
-    const set = own || (given && !gone);
-    const changed = set && (await page.evaluate(rootMarkup)) !== atRest;
+    const gone = !(await page.evaluate(hasExtent));
+    // Focus a script moved off the control, or hid it with, is a state too, where the browser shows
+    // it or the markup is no longer rest's: the rule by which a run keeps its states.
+    const changed = (own || !gone) && (await page.evaluate(rootMarkup)) !== atRest;
     if (changed || (await page.evaluate(focusShown))) await read('focus', at, !own);
     await page.evaluate(blurAll);
     await page.evaluate(timersOver);
     if (given) await swapBack();
     // No control is left, as on its copy's page.
-    if (gone) break;
+    if (given && gone) break;
   }
   await page.evaluate(endStates).catch(() => undefined);
   const unread = input.probe === undefined ? [] : await page.evaluate(unreadOf, input.probe);

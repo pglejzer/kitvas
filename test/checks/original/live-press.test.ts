@@ -378,3 +378,42 @@ test('a dialog that stands in the root is gone once its code takes it off the pa
     );
   });
 });
+
+// Failed while a state counted only where focus landed: the run of a package keeps each one whose
+// markup is no longer rest's, so its original had a state the copy lacked.
+test('a control that hides once it is focused has a focus state', async (t) => {
+  await inSession(t, async (session) => {
+    const page = writePage(
+      join(tempDir('kitvas-press-'), 'hides.html'),
+      '',
+      `<div id="root"><div style="height: 40px"><p tabindex="0">Name</p></div></div><script>
+        const name = document.querySelector('p');
+        name.addEventListener('focus', () => { name.hidden = true; });
+      </script>`,
+    );
+    const { frames } = await measureOf(session, page);
+    assert.deepEqual(
+      frames.map(({ state }) => state),
+      ['rest', 'hover', 'active', 'focus'],
+    );
+  });
+});
+
+// Failed while the scroll a press left was read as a change of the markup: the run writes it as a
+// mark, and the copy's own markup says nothing of a scroll.
+test('a state that differs from rest by a mark of the run alone is no focus state', async (t) => {
+  await inSession(t, async (session) => {
+    const list = (mark: string): string =>
+      `<div${mark} style="height: 40px; overflow: auto"><button style="height: 90px">One</button></div>`;
+    const page = writePage(
+      join(tempDir('kitvas-press-'), 'scrolled.html'),
+      '',
+      `<div id="root">${list('')}</div>`,
+    );
+    const html = list(' data-kv-prop-scroll-top="20"');
+    const { frames } = await measureOf(session, page, [
+      { state: 'focus', control: 0, width: 1280, html },
+    ]);
+    assert.ok(!frames.some(({ state }) => state === 'focus'));
+  });
+});

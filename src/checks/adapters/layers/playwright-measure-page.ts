@@ -76,10 +76,12 @@ export function standRoots(): void {
 
 /**
  * Runs in the page: the markup under the root, held against the markup at rest. An empty `style` is
- * what a style put on for a read leaves behind, a line's end what a kept file ends with.
+ * what a style put on for a read leaves behind, a line's end what a kept file ends with, and what a
+ * run marked (a scroll, a control's point) is no markup of the page.
  */
 export function rootMarkup(): string {
-  return document.getElementById('root')?.innerHTML.replaceAll(' style=""', '').trim() ?? '';
+  const markup = document.getElementById('root')?.innerHTML ?? '';
+  return markup.replace(/ data-kv-[\w-]+="[^"]*"| style=""/g, '').trim();
 }
 
 /** An element and how far it is scrolled. */
