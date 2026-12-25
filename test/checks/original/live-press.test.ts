@@ -1,4 +1,4 @@
-// A control is read while the pointer is down on it.
+// A control is read while the pointer is on it and down on it.
 // Needs Chrome, Edge or Chromium; the test skips when none starts.
 
 import assert from 'node:assert/strict';
@@ -30,6 +30,33 @@ test('a control is pressed in a kept state whose focus stands elsewhere, or nowh
         [0.5, mark === '' ? null : 'p > input'],
       );
     }
+  });
+});
+
+// Failed while the scroll was given back before the fixed root stood in the page: only there is it
+// narrower than what it holds.
+test('a kept state of a fixed example stands scrolled to its control as the page did', async (t) => {
+  await inSession(t, async (session) => {
+    const css = [
+      '.pane { position: fixed; inset: 0; overflow: auto; }',
+      '.wide { width: 100vw; display: flex; justify-content: flex-end; }',
+    ].join('\n');
+    const pane = (more = '') =>
+      `<div class="pane"><div class="wide"><button type="button"${more}>Close</button></div></div>`;
+    const page = writePage(
+      join(tempDir('kitvas-press-'), 'fixed.html'),
+      css,
+      `<div id="root">${pane()}</div>`,
+    );
+    const kept = { state: 'hover' as const, control: 0, html: pane(' title="on"'), width: 1280 };
+    const leftOf = async (states?: (typeof kept)[]) => {
+      const { frames } = await measureOf(session, page, states);
+      const over = frames.find(({ state }) => state === 'hover');
+      return over?.facts.nodes.find(({ tag }) => tag === 'button')?.box[0];
+    };
+    const own = await leftOf();
+    assert.ok(own !== undefined);
+    assert.equal(await leftOf([kept]), own);
   });
 });
 

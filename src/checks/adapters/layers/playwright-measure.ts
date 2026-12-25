@@ -46,6 +46,7 @@ import {
   readPlaced,
   rendered,
   rootMarkup,
+  scrollSwapped,
   scrolls,
   standMoved,
   standRoots,
@@ -224,6 +225,7 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
     if (kept === undefined) return false;
     await page.evaluate(swapIn, kept.html);
     await page.evaluate(standRoots);
+    await page.evaluate(scrollSwapped);
     return true;
   };
 

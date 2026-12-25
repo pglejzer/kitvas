@@ -75,19 +75,23 @@ export function rootMarkup(): string {
 
 /** An element and how far it is scrolled. */
 type Scrolled = { one: Element; top: number; left: number };
-/** The page's own nodes a swap took out, and how far each of their elements was scrolled. */
-type SwapWindow = { __KITVAS_REST__?: { nodes: Node[]; scrolled: Scrolled[] } | undefined };
+/**
+ * The page's own nodes a swap took out, and how far each of their elements was scrolled, with its
+ * path of child indices from the root.
+ */
+type SwapWindow = {
+  __KITVAS_REST__?: { nodes: Node[]; scrolled: (Scrolled & { path: number[] })[] } | undefined;
+};
 
 /**
  * Runs in the page: `html` stands under the root in place of the page's own nodes, which are kept
- * as they are (the controls among them too), with how far each element is scrolled, for `swapOut`.
+ * as they are (the controls among them too), with how far each element is scrolled, for
+ * `scrollSwapped` and `swapOut`.
  * What a `<template data-kv-in-place>` holds is put before it, as the original's page does on load.
  */
 export function swapIn(html: string): void {
   const root = document.getElementById('root');
   if (root === null) return;
-  // Markup may hold no scroll: an element swapped in at the place of one scrolled now (its path of
-  // child indices from the root) stands scrolled as far, as the page's own would.
   const pathOf = (one: Element): number[] => {
     const path: number[] = [];
     for (let at = one; at !== root && at.parentElement !== null; at = at.parentElement)
@@ -106,7 +110,17 @@ export function swapIn(html: string): void {
   for (const place of holder.content.querySelectorAll('template'))
     if (place.hasAttribute('data-kv-in-place')) place.before(place.content.cloneNode(true));
   root.replaceChildren(holder.content);
-  for (const { path, top, left } of scrolled) {
+}
+
+/**
+ * Runs in the page once what `swapIn` put in it stands where it is read. Markup may hold no scroll:
+ * an element at the place of one scrolled before stands scrolled as far, as the page's own would.
+ */
+export function scrollSwapped(): void {
+  const root = document.getElementById('root');
+  const rest = (window as unknown as SwapWindow).__KITVAS_REST__;
+  if (root === null || rest === undefined) return;
+  for (const { path, top, left } of rest.scrolled) {
     const one = path.reduce<Element | undefined>((at, index) => at?.children[index], root);
     one?.scrollTo(left, top);
   }
