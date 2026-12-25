@@ -74,6 +74,11 @@ const PARTS = [
   '  return null;',
   '}',
   '',
+  // What it holds stands before its own element.
+  'export function Lead({ children }: Holds) {',
+  "  return [children, createElement('i', { key: 'a' }, 'lead')];",
+  '}',
+  '',
   'export function Words({ children }: Holds) {',
   '  return children;',
   '}',
@@ -153,6 +158,7 @@ const look = partsPage(PARTS, [
   part('Heading', { code: '<table><Heading>Total</Heading></table>', imports: ['Heading'] }),
   part('Quiet', { code: '<Quiet />', imports: ['Quiet'] }),
   part('Words', { code: '<Words>Plain words</Words>', imports: ['Words'] }),
+  part('Lead', { code: '<Lead>Plain words</Lead>', imports: ['Lead'] }),
   part('Folded', { code: '<Folded>Kept</Folded>', imports: ['Folded'] }),
   part('Late', { code: '<Late>Shown</Late>', imports: ['Late'] }),
   part(
@@ -313,12 +319,13 @@ test('each kit component is read as the tag of its first element in layout, its 
   assert.deepEqual((await look('Late.1'))?.contexts.rendered, { Late: 'b' });
 });
 
-test('a kit component with text alone reads #text, one with nothing in layout the empty text', {
+test('a kit component whose text stands first reads #text, one with nothing in layout the empty text', {
   timeout: TEST_MS,
 }, async (t) => {
   const words = await look('Words.1');
   if (words === undefined) return t.skip(NO_BROWSER);
   assert.deepEqual(words.contexts.rendered, { Words: '#text' });
+  assert.deepEqual((await look('Lead.1'))?.contexts.rendered, { Lead: '#text' });
   assert.deepEqual((await look('Quiet.1'))?.contexts.rendered, { Quiet: '' });
   assert.deepEqual((await look('Folded.1'))?.contexts.rendered, { Folded: '' });
   // The shelf item threw: React mounted no kit component.

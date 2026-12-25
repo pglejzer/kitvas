@@ -41,7 +41,7 @@ export type Drawing = {
   inner: Record<string, string[]>;
   /** The kit names whose mark has a box. */
   drawn: string[];
-  /** Kit name to the tag of its first host element in layout, `#text` when only text, `''` when nothing of it is in layout. */
+  /** Kit name to the tag of its first host element in layout, `#text` when a text stands before it, `''` when nothing of it is in layout. */
   rendered: Record<string, string>;
   /** Kit name to what it did to the page outside its own boxes. */
   effects: Record<string, string[]>;

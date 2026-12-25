@@ -202,13 +202,13 @@ function readTree(): Omit<ContextReads, 'missing'> {
         if (!tags.includes(tag)) hosts[name] = [...tags, tag].sort();
         if (laid && !first.has(name)) {
           first.set(name, node);
-          rendered[name] = tag;
+          rendered[name] ||= tag;
           const role = node.getAttribute('role');
           if (role !== null) roles[name] = role;
         }
       }
     } else if (node instanceof Text && rectsOf(node).length > 0) {
-      for (const name of above) if (!first.has(name)) rendered[name] = '#text';
+      for (const name of above) rendered[name] ||= '#text';
     }
     const name = nameOf(fiber);
     if (name !== undefined) {

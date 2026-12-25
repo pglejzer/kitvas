@@ -74,8 +74,8 @@ export type InspectReport = {
    * with no provider above, in read order. `misses`: each kit name to those of them read in that kit
    * component or in anything it draws or holds. `provides`: each kit name to the contexts whose
    * provider stands nearest under that kit component in the drawn tree. `rendered`: each kit name
-   * React mounted to the lower-case tag of its first host element in layout, `#text` when it has
-   * only text, `''` when nothing of it is in layout. Empty on any other page.
+   * React mounted to the lower-case tag of its first host element in layout, `#text` when a text
+   * of it stands before that, `''` when nothing of it is in layout. Empty on any other page.
    */
   contexts: {
     missing: number[];

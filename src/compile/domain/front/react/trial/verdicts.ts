@@ -19,7 +19,7 @@ export const shownClean = (drawing: Drawing): boolean => drawing.shown && drawin
 
 /**
  * What React made of `name` that is in layout: the tag of its first host element, `#text` for text
- * only. Undefined when nothing of it is in layout, when React never mounted it, and when that
+ * before any. Undefined when nothing of it is in layout, when React never mounted it, and when that
  * element is a live region with nothing to read.
  */
 export const renderedOf = (drawing: Drawing, name: string): string | undefined => {
@@ -98,8 +98,8 @@ const shownOn = (drawing: Drawing): string =>
  * Each component's first variant that drew, shown and clean, one of `modelRound` that drew a box
  * before any other, as the box of a closed one may be its trigger's, then one with something in its
  * box, then one with an empty box before one with none, as a mark may land by class on an element
- * out of layout, and of those with none one around a part that reads what it gives (`holds`); when React made only text of the
- * component there, its first one with an element of it in layout, if any. A variant that asks for the render
+ * out of layout, and of those with none one around a part that reads what it gives (`holds`); when text comes first in what
+ * React made of the component there, its first one with something in its box that starts with an element, if any. A variant that asks for the render
  * (`renders`) drew only where React rendered something of the component, or mounted it (a key in
  * `rendered`, with nothing of its own in layout: what holds it may draw the item from a hidden copy)
  * and the page shows its words: a landed mark and the rest prove nothing there, and neither do
@@ -169,7 +169,10 @@ export function chosenVariants(
       first;
     const element =
       best.drawing.rendered[c.name] === '#text'
-        ? all.find((t) => (renderedOf(t.drawing, c.name) ?? '#text') !== '#text')
+        ? all.find(
+            ({ drawing }) =>
+              (renderedOf(drawing, c.name) ?? '#text') !== '#text' && hasFilledBox(drawing, c.name),
+          )
         : undefined;
     chosen.set(c.name, element ?? best);
   }

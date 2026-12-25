@@ -112,7 +112,9 @@ test('a component that shows the words it holds is written unmarked and given an
   const trial = drawn(new Map(), firstRound(kit), () => slip('#text'));
   assert.deepEqual(lateUnmarked(kit, trial, NOTHING), ['Slip']);
   const unmarked = new Set(['Slip']);
-  const after = drawn(trial, elementRound(kit, trial, unmarked), () => slip('button', ['button']));
+  const after = drawn(trial, elementRound(kit, trial, unmarked), (_name, { example }) =>
+    example.code === '<Slip />' ? bare() : slip('button', ['button']),
+  );
   assert.deepEqual(openOf(kit, after, unmarked), []);
   assert.equal(
     chosenExamples(kit, after, unmarked).get('Slip')?.code,

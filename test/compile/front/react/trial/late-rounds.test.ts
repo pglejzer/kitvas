@@ -74,19 +74,49 @@ test('a component that drew only the words it was given is drawn holding an elem
   const round = elementRound(kit, trial, unmarked);
   // The one that drew an element costs no page.
   assert.deepEqual([...round.keys()], ['Fade', 'Scope']);
-  assert.deepEqual(codesOf(round, 'Fade'), [withButton('Fade')]);
+  assert.deepEqual(codesOf(round, 'Fade'), ['<Fade />', withButton('Fade')]);
   const scope = withButton('Scope', '<Scope name="name">');
-  assert.deepEqual(codesOf(round, 'Scope'), [scope]);
+  assert.deepEqual(codesOf(round, 'Scope'), ['<Scope />', scope]);
 
   // One draws the element, the other makes text of whatever it is given.
-  const after = drawn(trial, round, (name) =>
-    name === 'Fade' ? drawing({ ...textOf(name), rendered: { [name]: 'button' } }) : textOf(name),
+  const after = drawn(trial, round, (name, { example }) =>
+    name === 'Fade' && example.code !== '<Fade />'
+      ? drawing({ ...textOf(name), rendered: { [name]: 'button' } })
+      : textOf(name),
   );
   const kept = chosenExamples(kit, after, unmarked);
   assert.equal(kept.get('Fade')?.code, withButton('Fade'));
   assert.equal(kept.get('Scope')?.code, '<Scope name="name">Scope</Scope>');
   // Nothing is asked twice.
   assert.equal(elementRound(kit, after, unmarked).size, 0);
+});
+
+// Failed as the words alone, or a button in their place: what it draws by itself was never shown.
+test('a component that puts what it holds in place of what it draws itself is kept holding nothing (DayField, Hint)', () => {
+  const kit = [unit('DayField'), unit('Hint'), unit('Page')];
+  const trial = first(kit, { DayField: textOf('DayField'), Hint: textOf('Hint') });
+  trial.set('Hint', [
+    {
+      example: ex('<Page><Hint open>Hint</Hint></Page>', ['Page', 'Hint']),
+      chain: ['Page'],
+      drawing: textOf('Hint'),
+    },
+  ]);
+  const unmarked = new Set(['DayField', 'Hint']);
+  const round = elementRound(kit, trial, unmarked);
+  assert.deepEqual(codesOf(round, 'DayField'), ['<DayField />', withButton('DayField')]);
+  const held = `<Page>${withButton('Hint', '<Hint open>')}</Page>`;
+  assert.deepEqual(codesOf(round, 'Hint'), ['<Page><Hint /></Page>', held]);
+
+  // The field draws an input by itself, the hint an empty box.
+  const after = drawn(trial, round, (name, { example }) => {
+    const alone = !example.code.includes('<button');
+    const made = { ...textOf(name), rendered: { [name]: alone ? 'div' : 'button' } };
+    return drawing({ ...made, blank: alone && name === 'Hint' ? ['Hint'] : [] });
+  });
+  const kept = chosenExamples(kit, after, unmarked);
+  assert.equal(kept.get('DayField')?.code, '<DayField />');
+  assert.equal(kept.get('Hint')?.code, held);
 });
 
 test('the element stands in the chain the words drew in; a component that takes no element, or holds its parts, stays as it is (Rail, Label, Group)', () => {
@@ -107,8 +137,14 @@ test('the element stands in the chain the words drew in; a component that takes 
   const unmarked = new Set(['RailGate', 'Label', 'Group']);
   const round = elementRound(kit, trial, unmarked);
   assert.deepEqual([...round.keys()], ['RailGate']);
-  assert.deepEqual(round.get('RailGate')?.[0]?.chain, ['Rail']);
-  assert.deepEqual(codesOf(round, 'RailGate'), [`<Rail>${withButton('RailGate')}</Rail>`]);
+  assert.deepEqual(
+    round.get('RailGate')?.map((one) => one.chain),
+    [['Rail'], ['Rail']],
+  );
+  assert.deepEqual(codesOf(round, 'RailGate'), [
+    '<Rail><RailGate /></Rail>',
+    `<Rail>${withButton('RailGate')}</Rail>`,
+  ]);
 });
 
 /** The page shows an element of this tag that the component made, which spoils it: it stands in the wrong place. */

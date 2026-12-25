@@ -390,9 +390,10 @@ export function boxRound(
 }
 
 /**
- * The last round: each component whose kept example made only text of the words it holds, with an
- * element in their place, as one that has no element of its own shows nothing of what it does with
- * words. `chosenVariants` keeps the element when it drew.
+ * The last round: each component whose kept example starts with the words it holds, first holding
+ * nothing, as what it holds may stand in place of what it draws itself, then with an element in
+ * their place, as one that has no element of its own shows nothing of what it does with words.
+ * `chosenVariants` keeps the first of them that drew.
  */
 export function elementRound(
   components: DescribedComponent[],
@@ -409,10 +410,12 @@ export function elementRound(
     if (kept.drawing.rendered[c.name] !== '#text' || words === '' || words.includes('<')) continue;
     const end = `</${c.name}>`;
     const element = `>${heldIn(c.name, button.code)}${end}`;
-    const next = withChild(kept, `>${words}${end}`, element, []);
-    const tried = trial.get(c.name) ?? [];
-    if (tried.some((t) => t.example.code === next.example.code)) continue;
-    round.set(c.name, [next]);
+    const own = elementOf(c.name, kept.example.code);
+    const next = untried(trial.get(c.name) ?? [], [
+      ...(c.bare === null ? [] : [withChild(kept, own, c.bare.code, [])]),
+      withChild(kept, `>${words}${end}`, element, []),
+    ]);
+    if (next.length > 0) round.set(c.name, next);
   }
   return round;
 }
