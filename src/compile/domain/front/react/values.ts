@@ -112,7 +112,9 @@ function returned(facts: PropFacts, means: Means): Written {
   if (draws(returns)) return plain((means.full ? keyedSpan : spanOf)(facts.name));
   const value = firstValue(returns, facts.name);
   if (value !== undefined) return plain(value);
-  if (!returns.includes('object')) return plain('{}');
+  if (!returns.includes('object')) {
+    return plain(returns.includes('callable') ? '() => {}' : '{}');
+  }
   // React takes no hook's call inside a callback.
   const calls = { ...means, makers: means.makers.filter((maker) => !isHook(maker)) };
   const made = result && valueFor({ ...facts, tags: [], type: result }, calls);

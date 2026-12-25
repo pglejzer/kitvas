@@ -66,3 +66,8 @@ test('image: a string whose name ends in Src is the sample too, in an item of a 
     `<Box people={[{ name: "name", photoSrc: "${SRC_SAMPLE}" }]} />`,
   );
 });
+
+test('a function that gives back a function gives one that does nothing', () => {
+  const watching = typeFacts({ kinds: ['callable'], returns: ['callable'] });
+  assert.equal(boxCode([required('watch', watching)]), '<Box watch={() => () => {}} />');
+});
