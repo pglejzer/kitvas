@@ -23,6 +23,7 @@ import type { Phase, Round, Tried, Variant } from './trial.ts';
 import {
   withAttrs,
   withButton,
+  withDates,
   withOwnFlags,
   withOwnSamples,
   withSamples,
@@ -244,6 +245,17 @@ function inRefused(round: Round, c: DescribedComponent, t: Tried): Variant[] {
   ];
 }
 
+/** What a page says of words where a date belongs: the browser's own words for it. */
+const NO_DATE = /\bInvalid time value\b|\bIntl\.RelativeTimeFormat\b/;
+
+/** The first variant that failed for want of a date, with dates in place of its words. */
+function dated(tried: Tried[]): Variant[] {
+  const failed = tried.find((t) => t.drawing.errors.some((error) => NO_DATE.test(error)));
+  if (failed === undefined) return [];
+  const { example, chain } = failed;
+  return withDates(example.code).map((code) => ({ example: { ...example, code }, chain }));
+}
+
 /** Phase one: its own variants, then, unless one of them `settled` it, the ones that need what other components drew. */
 export function firstPhase(round: Round, c: DescribedComponent, tried: Tried[]): Phase {
   const { kit, names, of, parents, chosen, tags, inner } = round;
@@ -283,7 +295,10 @@ export function firstPhase(round: Round, c: DescribedComponent, tried: Tried[]):
     return true;
   });
   const rest = missed.flatMap((t) => inHolders(round, c, t));
-  const replaced = tried.flatMap((t) => [...inPlace(round, c, t), ...inRefused(round, c, t)]);
+  const replaced = [
+    ...dated(tried),
+    ...tried.flatMap((t) => [...inPlace(round, c, t), ...inRefused(round, c, t)]),
+  ];
   if (held === null) return { own, rest: [...rest, ...replaced] };
   const parent = parents.get(c.name);
   rest.push(

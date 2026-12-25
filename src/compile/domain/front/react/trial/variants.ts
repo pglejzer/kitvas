@@ -4,7 +4,7 @@
 
 import type { DescribedComponent, DescribedExample, DescribedProp } from '../../../described.ts';
 import type { Push } from '../../../type-facts.ts';
-import { COLOR_SAMPLE, SRC_SAMPLE } from '../values.ts';
+import { COLOR_SAMPLE, DATE_SAMPLE, SRC_SAMPLE } from '../values.ts';
 import { inWords } from '../words.ts';
 import { tagOf } from './elements.ts';
 
@@ -201,6 +201,28 @@ export const withOwnRequiredColors = (c: DescribedComponent): DescribedComponent
 /** `c` with its colours in its opening. */
 export const withOwnColors = (c: DescribedComponent): DescribedComponent =>
   c.opening === null ? c : { ...c, opening: coloured(c, c.opening) };
+
+/** A string an attribute or a member of an object holds, with the name it stands under. */
+const NAMED_STRING = /\b(\w+)(="|: ")([^"]*)(?=")/g;
+
+/**
+ * `code` with a date in place of the words of some of its strings, which say no more than their
+ * names: of one string at a time, then of two, then of all, so that the first that draws dates no
+ * string that may keep its words.
+ */
+export function withDates(code: string): string[] {
+  const places = [...code.matchAll(NAMED_STRING)]
+    .filter(([, name = '', , text]) => text === inWords(name))
+    .map(({ 0: whole, 3: text = '', index }) => ({
+      from: index + whole.length - text.length,
+      to: index + whole.length,
+    }));
+  const pairs = places.flatMap((one, i) => places.slice(i + 1).map((other) => [one, other]));
+  const sets = [...places.map((one) => [one]), ...pairs, ...(places.length > 2 ? [places] : [])];
+  return sets.map((set) =>
+    set.reduceRight((out, { from, to }) => out.slice(0, from) + DATE_SAMPLE + out.slice(to), code),
+  );
+}
 
 /** `code` with the enum prop `prop` of `c` written `value`, in place of what its tag writes. */
 export const withValue = (

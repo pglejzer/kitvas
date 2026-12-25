@@ -20,7 +20,7 @@ export const SRC_SAMPLE =
 export const COLOR_SAMPLE = '#ccc';
 
 /** A day, the same in every compile: words make no date, and a formatter may throw on that. */
-const DATE_SAMPLE = '2026-01-15';
+export const DATE_SAMPLE = '2026-01-15';
 
 /** A string that names a date: `date`, `startDate`, or a past participle with `At`. */
 const NAMES_DATE = /^date$|Date$|(?:ed|sent|paid|seen)At$/;
