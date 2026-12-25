@@ -1,7 +1,7 @@
 // The tidy rounds of the trial, after the end rounds: a component whose kept example stands in a
 // component of another family (it gave a context first, in kit order) is drawn in plainer places, one
-// whose wrapper has several flags on is drawn with one of them, and the first variant that draws
-// takes the place of that example.
+// that has several flags on, or whose wrapper has, is drawn with one of them, and the first variant
+// that draws takes the place of that example.
 
 import type { DescribedComponent, DescribedExample } from '../../../described.ts';
 import { wrapped } from './chains.ts';
@@ -28,11 +28,25 @@ function strangersIn(chain: string[], name: string, names: string[]): string[] {
   );
 }
 
-/** How many optional booleans of `c` its first element in `code` writes. */
-function flagsOn(c: DescribedComponent, code: string): number {
+/** The optional booleans of `c` its first element in `code` writes. */
+function flagsOn(c: DescribedComponent, code: string): string[] {
   const tag = tagOf(c.name, code);
-  return c.props.filter((p) => p.type === 'boolean' && p.required !== true && writes(tag, p.name))
-    .length;
+  return c.props
+    .filter((p) => p.type === 'boolean' && p.required !== true && writes(tag, p.name))
+    .map((p) => p.name);
+}
+
+/** The kept example of `c` with each flag alone of those its own element has on, when it has several. */
+function ownFlags(c: DescribedComponent, kept: Tried): Variant[] {
+  const { code } = kept.example;
+  const tag = tagOf(c.name, code);
+  const on = flagsOn(c, code).filter((name) => !tag.includes(` ${name}=`));
+  if (on.length < 2) return [];
+  return on.map((flag) => {
+    const others = on.filter((name) => name !== flag).join('|');
+    const own = tag.replace(new RegExp(` (?:${others})(?=[\\s>/])`, 'g'), '');
+    return rewritten(kept, { ...kept.example, code: code.replace(tag, () => own) });
+  });
 }
 
 /** The kept example with each wrapper that has two or more flags on written as described, in each single state. */
@@ -40,7 +54,7 @@ const withOneFlag = (components: DescribedComponent[], kept: Tried): Variant[] =
   components.flatMap((w) => {
     const { opening } = w;
     const { code } = kept.example;
-    if (!kept.chain.includes(w.name) || opening === null || flagsOn(w, code) < 2) return [];
+    if (!kept.chain.includes(w.name) || opening === null || flagsOn(w, code).length < 2) return [];
     const plain = code.replace(tagOf(w.name, code), () => opening);
     return propStates(w, { ...kept.example, code: plain }).map((one) => rewritten(kept, one));
   });
@@ -123,7 +137,7 @@ function placesOf(
         ({ example }) =>
           !strangers.includes(h.name) ||
           example.code === code ||
-          flagsOn(h, example.code) < flagsOn(h, code),
+          flagsOn(h, example.code).length < flagsOn(h, code).length,
       ),
     ),
   ];
@@ -133,10 +147,10 @@ function placesOf(
 
 /**
  * The variants of one tidy round, at most `MOST` for a component: `placesOf` for one kept in a
- * component of another family, `withOneFlag` for any other. Empty when there is none. One that failed before is not drawn again: every variant
- * tried before the kept one did. Not covered: a component whose own element the kept example does not
- * write, one held by a component that draws only in that example (it would be left with none), and a
- * place that needs two states at once.
+ * component of another family, `ownFlags` and `withOneFlag` for any other. Empty when there is none.
+ * One that failed before is not drawn again: every variant tried before the kept one did. Not covered: a component whose own element the kept example does not
+ * write, one held by a component that draws only in that example (it would be left with none), a
+ * place that needs two states at once, and a component that needs two of its flags.
  */
 export function tidyRound(
   components: DescribedComponent[],
@@ -157,7 +171,7 @@ export function tidyRound(
     const failed = new Set(tried.slice(0, tried.indexOf(kept)).map((t) => t.example.code));
     const places =
       strangers.length === 0
-        ? withOneFlag(components, kept)
+        ? [...ownFlags(c, kept), ...withOneFlag(components, kept)]
         : placesOf(components, round, c, held, kept, strangers);
     const variants = [...new Map(places.map((one) => [one.example.code, one])).values()]
       .slice(0, MOST)
