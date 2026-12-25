@@ -143,6 +143,30 @@ test('a deleted element that no other one replaces leaves the selection too', as
   assert.deepEqual(store.get().selection, [id]);
 });
 
+// Failed while no step knew what it had made: the panel asked the server about the element that was
+// gone, and the console showed two 404 lines.
+test('an element a step made leaves the selection when the step is undone, each time', async () => {
+  const made = `${CARD}.3`;
+  const { store, history } = setup([
+    applied(false, { inverse: [hunk('x', 'y')], created: [made] }),
+    applied(false, { inverse: [hunk('y', 'x')] }),
+    applied(false, { inverse: [hunk('x', 'y')] }),
+    applied(false, { inverse: [hunk('y', 'x')] }),
+  ]);
+  await history.apply({
+    ops: [{ op: 'insertElement', anchor: CARD, place: 'after', source: '<Card />' }],
+    label: 'Insert',
+    selectCreated: true,
+  });
+  assert.deepEqual(store.get().selection, [made]);
+  await history.undo();
+  assert.deepEqual(store.get().selection, []);
+  await history.redo();
+  store.set({ selection: [made, id] });
+  await history.undo();
+  assert.deepEqual(store.get().selection, [id]);
+});
+
 test('a thing taken off the board takes its elements out of the selection', async () => {
   // The answer of a request that wrote the board carries the board as it is now.
   const left = [{ name: 'Button2', x: 0, y: 0, box: 320, card: 1280 }];
