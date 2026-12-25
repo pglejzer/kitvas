@@ -5,12 +5,14 @@ import { posix } from 'node:path';
 import type { PackageFacts } from '../../../kit/index.ts';
 import type { BuildError, BundleOutput } from '../../../render/index.ts';
 import { packageDirFrom, referenceDir, z } from '../../../shared/index.ts';
-import { bundlePage, type PackagePageDeps, runPage } from './package-page.ts';
+import { bundlePage, bundleStarts, type PackagePageDeps, runPage } from './package-page.ts';
 import { firstLine, WHY, whyThrown } from './why.ts';
 
 type Request = Parameters<PackageFacts['read']>[0];
 type Answer = Awaited<ReturnType<PackageFacts['read']>>;
 type Left = { name: string; why: string };
+
+const LeftSchema = z.array(z.strictObject({ name: z.string(), why: z.string() }));
 
 const notRead = (why: string): Answer => ({ state: 'not-read', why });
 
@@ -37,7 +39,7 @@ const FactsSchema = z.strictObject({
       kind: z.enum(['hook', 'function']),
     }),
   ),
-  skipped: z.array(z.strictObject({ name: z.string(), why: z.string() })),
+  skipped: LeftSchema,
 });
 
 /**
@@ -93,7 +95,19 @@ async function run(deps: PackagePageDeps, { project, modules, names }: Request):
     bundle = await build(taken);
   }
 
-  const answer = await runPage(deps.browser, project, bundle.js);
+  let answer = await runPage(deps.browser, project, bundle.js);
+  if (answer.state === 'not-read' && answer.why !== WHY.late) {
+    // A package may name a module for a build tool too, and one that throws ends the whole page.
+    const { js } = await bundleStarts(deps, project, taken);
+    const alone = await runPage(deps.browser, project, js);
+    const thrown = (alone.state === 'read' && LeftSchema.safeParse(alone.value).data) || [];
+    if (thrown.length > 0 && thrown.length < taken.length) {
+      skipped.push(...thrown.map(({ name, why }) => ({ name, why: firstLine(why) })));
+      taken = taken.filter((name) => !thrown.some((one) => one.name === name));
+      bundle = await build(taken);
+      answer = await runPage(deps.browser, project, bundle.js);
+    }
+  }
   if (answer.state === 'not-read') return answer;
   // The value comes from the package's code.
   const parsed = FactsSchema.safeParse(answer.value);

@@ -35,22 +35,53 @@ function entrySource({ starter, reader, names }: Reader, modules: string[]): str
   ].join('\n');
 }
 
+/** Each module started in a try of its own, and one global function that answers which threw and why. */
+const startsSource = (modules: string[]): string =>
+  [
+    `globalThis.${CALL} = async () => {`,
+    '  const thrown = [];',
+    '  const start = (name, load) =>',
+    '    load().catch((error) => thrown.push({ name, why: String(error?.message ?? error) }));',
+    ...modules.map((from) => {
+      const name = JSON.stringify(from);
+      return `  await start(${name}, () => import(${name}));`;
+    }),
+    '  return thrown;',
+    '};',
+    '',
+  ].join('\n');
+
 /** The script of a page that reads `modules` as `reads` says. */
-export function bundlePage(
+export const bundlePage = (
   deps: PackagePageDeps,
   project: string,
   reads: Reader,
   modules: string[],
+): Promise<BundleOutput> =>
+  bundleEntry(
+    deps,
+    project,
+    entrySource({ ...reads, starter: deps.starter(reads.starter) }, modules),
+  );
+
+/** The script of a page that tells which of `modules` throw when they start. */
+export const bundleStarts = (
+  deps: PackagePageDeps,
+  project: string,
+  modules: string[],
+): Promise<BundleOutput> => bundleEntry(deps, project, startsSource(modules));
+
+function bundleEntry(
+  deps: PackagePageDeps,
+  project: string,
+  source: string,
 ): Promise<BundleOutput> {
   const workingDir = referenceDir(project);
   // The bundler finds the project's packages from this folder, and a person may have deleted it.
   deps.makeDir(workingDir);
   return deps.bundler.bundle({
     workingDir,
-    entry: {
-      name: ENTRY,
-      source: entrySource({ ...reads, starter: deps.starter(reads.starter) }, modules),
-    },
+    entry: { name: ENTRY, source },
     alias: {},
     project,
     // The real Vue answers here.

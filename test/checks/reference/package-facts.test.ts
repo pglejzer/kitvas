@@ -50,6 +50,8 @@ const imported = (input: BundleInput): string[] =>
 
 type Options = {
   page?: PageRunReport;
+  /** The module that throws when it starts, in any page that starts it. */
+  throws?: string;
   /** The message a bundle of these modules fails with; undefined when it builds. */
   fails?: (modules: string[]) => string | undefined;
   /** The file that error stands in, from the build's folder. */
@@ -66,6 +68,12 @@ function shop(options: Options = {}) {
     visit: () => Promise.reject(new Error('a read visits no page')),
     async run(input) {
       runs.push(input);
+      const { throws } = options;
+      if (throws !== undefined && input.script.includes(`"${throws}"`)) {
+        return input.script.includes(`import("${throws}")`)
+          ? { state: 'returned', value: [{ name: throws, why: 'make is not a function' }] }
+          : { state: 'failed', error: 'make is not a function' };
+      }
       return options.page ?? { state: 'returned', value: ANSWER };
     },
     async close() {
@@ -97,7 +105,7 @@ function shop(options: Options = {}) {
                 message,
               },
             ];
-      return { js: errors.length > 0 ? '' : '/* script */', css: '', errors };
+      return { js: errors.length > 0 ? '' : input.entry.source, css: '', errors };
     },
     async draftPart() {
       return { js: '', css: '', errors: [], outside: [], setup: '', read: [] };
@@ -199,6 +207,23 @@ test('one failing module of many is found by halves, not by a bundle each', asyn
   assert.equal(bundles.length, 14);
 });
 
+test('a module that throws when it starts is left out, with why, and the rest is read', async () => {
+  const { deps, runs } = shop({ throws: 'tiny/tool' });
+
+  const answer = await packageFacts(deps, request(['tiny', 'tiny/tool']));
+
+  assert.deepEqual(answer.state === 'read' && answer.facts.skipped[0], {
+    name: 'tiny/tool',
+    why: 'make is not a function',
+  });
+  assert.equal(runs.length, 3);
+  const alone = shop({ throws: 'tiny' });
+  assert.deepEqual(await packageFacts(alone.deps, request(['tiny'])), {
+    state: 'not-read',
+    why: 'the package did not start: make is not a function',
+  });
+});
+
 test('a package of which no module bundles is not read', async () => {
   const { deps, runs } = shop({ fails: () => 'Could not resolve "absent"' });
 
@@ -226,9 +251,9 @@ test('a page that fails, is late or answers something else is the reason, never 
     [{ state: 'returned', value: { components: 1 } }, 'the page gave no answer kitvas can read'],
   ];
   for (const [page, why] of cases) {
-    const { deps, closed } = shop({ page });
+    const { deps, runs, closed } = shop({ page });
     assert.deepEqual(await packageFacts(deps, request()), { state: 'not-read', why });
-    assert.equal(closed(), 1);
+    assert.equal(closed(), runs.length);
   }
 });
 
