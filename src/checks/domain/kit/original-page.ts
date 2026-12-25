@@ -59,6 +59,12 @@ export const EXAMPLE_MARK = 'data-kv-example';
  * page: no original and no state holds it.
  */
 export const OPENED_MARK = 'data-kv-opened';
+/** How the id of each style sheet the walk itself puts in the run's page begins. */
+export const WALK_SHEET = 'kitvas-walk-';
+/** On each element of the body that holds what an action opened outside the example (ADR 0187). */
+export const OUTSIDE_MARK = 'data-kv-outside';
+/** In such an element, on each part the action did not open: only while it is read. */
+export const APART_MARK = 'data-kv-apart';
 
 /**
  * The frame an original and its copy stand in, whatever a project's styles or a package's code put
@@ -171,10 +177,11 @@ export const sheetCss = ({ css, scope }: OriginalStyle): string =>
   scope === undefined ? css : scopedCss(css, scope);
 
 /**
- * The loader of the page, once it has loaded. First each `<template data-kv-in-place>` (an element
+ * The loader of the page. Once it is parsed, each `<template data-kv-in-place>` (an element
  * HTML moves out of the table part its source draws it in) has what it holds put before it, as the
  * copy's runtime makes that element beside its own template, and each canvas is drawn with the
- * picture it held (`CANVAS_MARK`). Then `data-kv-prop-<name>="<JSON
+ * picture it held (`CANVAS_MARK`): the page has loaded only once those pictures have, so none is
+ * shot before it is drawn. Once it has loaded, `data-kv-prop-<name>="<JSON
  * primitive>"` (a property the app sets from script, such as `indeterminate`) sets
  * `element[<camelCase name>]` and the attribute goes. A value that is no JSON string, number or
  * boolean is skipped. `data-kv-focus-class="<class> …"` (a class the app's script adds while focus
@@ -185,10 +192,12 @@ export const sheetCss = ({ css, scope }: OriginalStyle): string =>
 const PROPERTY_LOADER = `<script>
 (function () {
   var prefix = 'data-kv-prop-';
-  function apply() {
+  document.addEventListener('DOMContentLoaded', function () {
     var places = document.querySelectorAll('template[data-kv-in-place]');
     for (var k = 0; k < places.length; k += 1) places[k].before(places[k].content.cloneNode(true));
     document.querySelectorAll('canvas[${CANVAS_MARK}]').forEach(paint);
+  });
+  function apply() {
     var all = document.querySelectorAll('*');
     for (var i = 0; i < all.length; i += 1) {
       var element = all[i];

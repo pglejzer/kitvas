@@ -1,7 +1,7 @@
 // The reference run of a compiled kit: the installed package bundled with a starter and started in
-// an offline page of the check's browser (a Vue package in one for each example, as the kit's own
-// page shows it alone), and what it drew for each example. Never throws: a run that cannot happen,
-// and an example the package refuses, are answers.
+// offline pages of the check's browser, several at once, each drawing a fixed part of the examples
+// (`PART_MAX`), and what it drew for each example. Never throws: a run that cannot happen, and an
+// example the package refuses, are answers.
 
 import { sep } from 'node:path';
 import {
@@ -65,8 +65,16 @@ const GIVEN: Record<ReferenceRequest['technology'], string[]> = {
 const START_MS: Record<ReferenceRequest['technology'], number> = { angular: RUN_MS, vue: 30_000 };
 
 /**
+ * The most examples one page draws, by technology. Every step of a walk waits on all its page holds,
+ * so a page holds few; a framework that takes seconds to start is not started for each. The number
+ * is fixed, never worked out from the machine: the ids a package counts start again on each page, so
+ * another split would give other originals. A Vue example stands alone, as on the kit's own page.
+ */
+const PART_MAX: Record<ReferenceRequest['technology'], number> = { angular: 24, vue: 1 };
+
+/**
  * The walk's time for each example in each window (ADR 0129), each walked as the judge walks an
- * original: the walk of a kit has its examples' shares, so a larger kit has more time. An example
+ * original: the walk of a page has its examples' shares, so one of more has more time. An example
  * that time does not reach is not walked, and the judge says so of it. One takes a fraction of it.
  */
 const WALK_SHARE_MS = 5000;
@@ -76,7 +84,8 @@ const WINDOWS = [DESKTOP, PHONE].map((width) => ({ width, height: HEIGHT }));
 const CALL = 'kitvasReference';
 const NO_PARSE = 'the code of the example does not parse';
 
-const notRun = (why: string): ReferenceRun => ({ state: 'not-run', why });
+type NotRun = Extract<ReferenceRun, { state: 'not-run' }>;
+const notRun = (why: string): NotRun => ({ state: 'not-run', why });
 
 const DrawnSchema = z.union([
   z.strictObject({
@@ -89,9 +98,11 @@ const DrawnSchema = z.union([
     states: z
       .array(
         z.strictObject({
-          state: z.enum(['rest', 'hover', 'active', 'focus']),
+          state: z.enum(['rest', 'hover', 'active', 'focus', 'click']),
           control: z.number(),
+          on: z.string().optional(),
           html: z.string(),
+          outside: z.string().optional(),
           width: z.number(),
         }),
       )
@@ -101,12 +112,14 @@ const DrawnSchema = z.union([
 ]);
 const AnswerSchema = z.strictObject({
   examples: z.array(DrawnSchema),
-  css: z.string(),
+  css: z.array(z.string()),
   written: z.array(z.string()),
 });
 
 /** The examples one page is given. */
 type Part = ReferenceRequest['examples'];
+/** What one page answered, or why it gave no answer. */
+type PageAnswer = ({ state: 'ran' } & StartOutput) | NotRun;
 
 /**
  * The page's answer when it is the contract's: each of `examples` under its key, in their order,
@@ -239,7 +252,7 @@ async function drawnOn(
   page: (input: PageRun) => Promise<PageRunReport>,
   setup: Pick<PageRun, 'dir' | 'css' | 'script' | 'timeoutMs'>,
   examples: Part,
-): Promise<ReferenceRun> {
+): Promise<PageAnswer> {
   const report = await page({
     ...setup,
     call: CALL,
@@ -255,30 +268,48 @@ async function drawnOn(
     return notRun(`the package did not settle in ${setup.timeoutMs / 1000} s`);
   if (report.state === 'failed') return notRun(WHY.start(firstLine(report.error)));
   const answer = answerOf(report.value, examples);
-  return answer === undefined ? notRun(WHY.noAnswer) : { state: 'ran', ...answer };
+  if (answer === undefined) return notRun(WHY.noAnswer);
+  const { errors } = report;
+  if (errors.length === 0) return { state: 'ran', ...answer };
+  const told = answer.examples.map((one) => (one.state === 'drawn' ? { ...one, errors } : one));
+  return { state: 'ran', ...answer, examples: told };
 }
 
 /**
- * The answers of a Vue package's pages, one for each example, as one run in their order: each sheet
- * the pages wrote once, and for each drawn example the numbers of its own page's, in that page's
- * order. The example of a page that gave no answer is refused with its reason; when no page gave
- * one, the run did not happen. `imported`: the css the package's modules import.
+ * The answers of a package's pages as one run, in their order, each sheet of theirs once. The
+ * examples of a page that gave no answer are refused with its reason; when no page gave one, the run
+ * did not happen. A Vue example, alone on its page, names the sheets that page had, by number, in
+ * its order. An Angular one names none, so each wears them all: its copy does too, and what the
+ * package's code wrote is a sheet of the kit, which every original wears. `imported`: the css the
+ * package's modules import.
  */
-function joinedRun(pages: { key: string; run: ReferenceRun }[], imported: string): ReferenceRun {
-  const [first] = pages;
-  if (first && pages.every(({ run }) => run.state === 'not-run')) return first.run;
-  // Vue adds no sheet of its own: all the text of a page is what the package's code wrote.
-  const written = [
-    ...new Set(pages.flatMap(({ run }) => (run.state === 'ran' ? run.written : []))),
+function joinedRun(
+  technology: ReferenceRequest['technology'],
+  pages: { examples: Part; answer: PageAnswer }[],
+  imported: string,
+): ReferenceRun {
+  const failed = pages.flatMap(({ answer }) => (answer.state === 'not-run' ? [answer] : []));
+  const [first] = failed;
+  if (first && failed.length === pages.length) return first;
+  const once = (sheets: 'css' | 'written'): string[] => [
+    ...new Set(pages.flatMap(({ answer }) => (answer.state === 'ran' ? answer[sheets] : []))),
   ];
+  const alone = technology === 'vue';
+  const written = once('written');
+  // Vue adds no sheet of its own: all the text of a page is what the package's code wrote.
+  const put = alone
+    ? written.map((text) => `${RUN_LINE}\n${text}\n`).join('')
+    : `${imported === '' ? '' : `${RUN_LINE}\n`}${once('css').join('\n')}`;
   return {
     state: 'ran',
-    examples: pages.flatMap(({ key, run }): ReferenceDrawn[] => {
-      if (run.state === 'not-run') return [{ key, state: 'refused', why: run.why }];
-      const sheets = run.written.map((text) => written.indexOf(text));
-      return run.examples.map((one) => (one.state === 'drawn' ? { ...one, sheets } : one));
+    examples: pages.flatMap(({ examples, answer }): ReferenceDrawn[] => {
+      if (answer.state === 'not-run')
+        return examples.map(({ key }) => ({ key, state: 'refused', why: answer.why }));
+      if (!alone) return answer.examples;
+      const sheets = answer.written.map((text) => written.indexOf(text));
+      return answer.examples.map((one) => (one.state === 'drawn' ? { ...one, sheets } : one));
     }),
-    css: `${imported}${written.map((text) => `${RUN_LINE}\n${text}\n`).join('')}`,
+    css: `${imported}${put}`,
     written,
   };
 }
@@ -317,18 +348,18 @@ async function run(deps: ReferenceRunDeps, request: ReferenceRequest): Promise<R
   try {
     if (!session.run) return notRun(WHY.noBrowser);
     const page = session.run.bind(session);
-    const timeoutMs = START_MS[request.technology];
-    const setup = { dir: workingDir, css, script: bundle.js, timeoutMs };
-    if (request.technology === 'vue') {
-      const pages = await eachPage(request.examples, { limit: deps.pages }, async (one) => ({
-        key: one.key,
-        run: await drawnOn(page, setup, [one]),
-      }));
-      return joinedRun(pages, bundle.css);
-    }
-    const ran = await drawnOn(page, setup, request.examples);
-    if (ran.state === 'not-run' || bundle.css === '') return ran;
-    return { ...ran, css: `${bundle.css}${RUN_LINE}\n${ran.css}` };
+    const { technology, examples: all } = request;
+    const setup = { dir: workingDir, css, script: bundle.js, timeoutMs: START_MS[technology] };
+    const most = PART_MAX[technology];
+    const parts = Array.from(
+      { length: Math.ceil(all.length / most) },
+      (_, at): Part => all.slice(at * most, (at + 1) * most),
+    );
+    const pages = await eachPage(parts, { limit: deps.pages }, async (examples) => ({
+      examples,
+      answer: await drawnOn(page, setup, examples),
+    }));
+    return joinedRun(technology, pages, bundle.css);
   } finally {
     await session.close();
   }

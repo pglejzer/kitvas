@@ -71,10 +71,14 @@ function shop(options: Options = {}) {
       const { throws } = options;
       if (throws !== undefined && input.script.includes(`"${throws}"`)) {
         return input.script.includes(`import("${throws}")`)
-          ? { state: 'returned', value: [{ name: throws, why: 'make is not a function' }] }
+          ? {
+              state: 'returned',
+              errors: [],
+              value: [{ name: throws, why: 'make is not a function' }],
+            }
           : { state: 'failed', error: 'make is not a function' };
       }
-      return options.page ?? { state: 'returned', value: ANSWER };
+      return options.page ?? { state: 'returned', errors: [], value: ANSWER };
     },
     async close() {
       closed += 1;
@@ -248,7 +252,10 @@ test('a page that fails, is late or answers something else is the reason, never 
   const cases: [PageRunReport, string][] = [
     [{ state: 'late' }, 'the package did not settle in 60 s'],
     [{ state: 'failed', error: 'no document\n  at x' }, 'the package did not start: no document'],
-    [{ state: 'returned', value: { components: 1 } }, 'the page gave no answer kitvas can read'],
+    [
+      { state: 'returned', errors: [], value: { components: 1 } },
+      'the page gave no answer kitvas can read',
+    ],
   ];
   for (const [page, why] of cases) {
     const { deps, runs, closed } = shop({ page });

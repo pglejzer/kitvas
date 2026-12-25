@@ -56,7 +56,7 @@ import type { ParsedExample } from './example-parse.ts';
 import { exampleSearch } from './render.ts';
 import { eachPage, type Pages, SKIPPED, type StepResult } from './step.ts';
 
-/** The most controls whose three states are read. */
+/** The most controls whose states are read. */
 export const CONTROLS_MAX = 4;
 /** The window an original and its copy are read in, and at a width breakpoint also the phone's. */
 export const DESKTOP = 1280;
@@ -227,6 +227,14 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
       )
         ? walked.map((one) => ({ ...one, html: keptInPlace(one.html) }))
         : undefined;
+      // What that walk visited besides the controls of the page, each once.
+      const heard = [
+        ...new Map(
+          recorded?.flatMap(({ control, on }) =>
+            on === undefined ? [] : [[control, { control, on }] as const],
+          ),
+        ).values(),
+      ];
       const wanted: { file: string; scope: string | undefined }[] = [
         ...[...source.styles, ...kitSheets].map((file) => ({ file, scope: undefined })),
         ...kit.components
@@ -304,24 +312,34 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
             shot: shot('original'),
             controls: CONTROLS_MAX,
             probe: { selectors: scan.selectors, declarations: scan.declarations },
-            ...(recorded === undefined ? {} : { states: recorded }),
+            ...(recorded === undefined ? {} : { states: recorded, heard }),
           });
+          const copyWith = (clicks: number[] | undefined) =>
+            input.measure({
+              page: build.path,
+              search: exampleSearch(key),
+              width,
+              height: HEIGHT,
+              shot: shot('copy'),
+              controls: CONTROLS_MAX,
+              ...(clicks === undefined ? {} : { clicks, heard }),
+            });
           if (theirs.state === 'empty') {
             empty = true;
+            // The package drew it where its copy stands, so what the copy draws there is its own.
+            if (byPackage && (await copyWith(undefined)).state === 'measured')
+              throw new Error('its copy draws where the package draws nothing');
             continue;
           }
           drew = true;
           if (theirs.state === 'failed') throw new Error(theirs.error);
           partial = needsBuild(scan, theirs.unread);
           if (partial.length > 0) break;
-          const mine = await input.measure({
-            page: build.path,
-            search: exampleSearch(key),
-            width,
-            height: HEIGHT,
-            shot: shot('copy'),
-            controls: CONTROLS_MAX,
-          });
+          // Clicked where the package's own page changed on a click, and nowhere else.
+          const clicks = recorded
+            ?.filter((one) => one.state === 'click' && one.width === width)
+            .map(({ control }) => control);
+          const mine = await copyWith(clicks);
           // A copy that draws nothing beside an original that draws is a fault.
           if (mine.state === 'empty') throw new Error('its copy draws nothing where it stands');
           if (mine.state === 'failed') throw new Error(mine.error);

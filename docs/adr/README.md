@@ -191,3 +191,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0184](0184-nuxts-own-code-runs-in-the-page.md) | Nuxt's own code runs in the page | 2026-12-25 | accepted |
 | [0185](0185-an-input-that-closes-an-example-ends-its-walk.md) | An input that closes an example ends its walk | 2026-12-25 | accepted |
 | [0186](0186-the-vendor-part-holds-the-icons-a-draft-names.md) | The vendor part holds the icons a draft names | 2026-12-25 | accepted |
+| [0187](0187-the-run-and-its-judge-also-click.md) | The package's run and its judge also click | 2026-12-25 | accepted |

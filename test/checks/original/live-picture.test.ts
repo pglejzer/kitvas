@@ -130,5 +130,18 @@ test('what a canvas held when its original was read is drawn on the original pag
       assert.deepEqual([pixels.width, pixels.height], [60, 20]);
       assert.deepEqual([...pixels.data.subarray(0, 3)], [0, 0, 255], `${states.length} kept`);
     }
+    // A script of the page that grows the canvas where it is drawn once the page has loaded.
+    const grows =
+      "<script>addEventListener('load', () => { const [canvas] = document.getElementsByTagName('canvas'); if (canvas.getContext('2d').getImageData(0, 0, 1, 1).data[2] === 255) canvas.style.height = '40px'; });</script>";
+    const loaded = join(dir, 'loaded.html');
+    const grown = `${markup}${grows}`;
+    writeFileSync(
+      loaded,
+      originalPage({ markup: grown, styles: [], base, frame: '', shell: undefined }),
+    );
+    const { pixels } = await measureOf(session, loaded, []);
+    // Failed while the picture was asked for only once the page had loaded: a shot taken at once
+    // showed an empty canvas.
+    assert.deepEqual([pixels.width, pixels.height], [60, 40]);
   });
 });

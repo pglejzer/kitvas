@@ -184,7 +184,7 @@ test("the package's run, offline, reads a sheet it links from its folder", {
     input: null,
     timeoutMs: 30_000,
   });
-  assert.deepEqual(report, { state: 'returned', value: 'rules-1' });
+  assert.deepEqual(report, { state: 'returned', errors: [], value: 'rules-1' });
 });
 
 /** What the page's script read of its sheet: answered by the page server, which a route is not. */

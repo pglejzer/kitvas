@@ -2,7 +2,7 @@
 // example's host and, when nothing there has a box, what its components moved to the end of the
 // page first, as the judge stands it in the copy's page (`standMoved`).
 
-import { EXAMPLE_MARK } from '../../src/checks/domain/kit/original-page.ts';
+import { APART_MARK, EXAMPLE_MARK } from '../../src/checks/domain/kit/original-page.ts';
 import { boxless } from './boxes.ts';
 import { keepShown, textOf } from './kept.ts';
 
@@ -21,28 +21,22 @@ export const movedIn = (host: Element, parts: Element[]): Element[] =>
   [...host.children].every(boxless) ? parts.filter((one) => one.isConnected) : [];
 
 /**
- * A copy of `root` for its markup: each field holds its live state as its attribute or its text (a
- * property sets only the property), each element what it shows and no markup holds, and Vue's
- * comments, the run's mark, the sheets it draws, which are read with the others, and a blank page
- * that only hears a resize are left out.
+ * A copy of `root` for its markup: each element holds what it shows (`keepShown`), and Vue's
+ * comments, the run's mark, the sheets it draws, which are read with the others, a blank page
+ * that only hears a resize and the parts marked apart are left out.
  */
-function copyOf(root: Element): Element {
+export function copyOf(root: Element): Element {
   const copy = root.cloneNode(true) as Element;
   copy.removeAttribute(EXAMPLE_MARK);
   // The copy's elements stand in the same order as the live ones.
   const live = [root, ...root.querySelectorAll('*')];
   for (const [at, element] of [copy, ...copy.querySelectorAll('*')].entries()) {
     const own = live[at];
-    if (own instanceof HTMLInputElement) {
-      if (own.type === 'checkbox' || own.type === 'radio')
-        element.toggleAttribute('checked', own.checked);
-      else if (own.value !== own.defaultValue) element.setAttribute('value', own.value);
-    } else if (own instanceof HTMLOptionElement) element.toggleAttribute('selected', own.selected);
-    else if (own instanceof HTMLTextAreaElement) element.textContent = own.value;
     if (own !== undefined) keepShown(own, element);
     if (own?.shadowRoot) element.prepend(treeOf(own.shadowRoot));
   }
-  for (const one of copy.querySelectorAll('style, object[data="about:blank"]')) one.remove();
+  const leftOut = `style, object[data="about:blank"], [${APART_MARK}]`;
+  for (const one of copy.querySelectorAll(leftOut)) one.remove();
   const comments = document.createNodeIterator(copy, NodeFilter.SHOW_COMMENT);
   for (let one = comments.nextNode(); one !== null; one = comments.nextNode())
     (one as Comment).remove();

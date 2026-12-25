@@ -19,7 +19,9 @@ import { NO_BROWSER } from '../adapters/site.ts';
  * A field that turns itself on when it is pressed, and a sheet it keeps open over the page; a list
  * that asks for its rows; a sheet that a press on it closes, and a panel that is that sheet in a
  * narrow window, which it hears of a little later; a button that counts on while it is held, and works long after a press; a box
- * fixed off the window that says what a press reached; and a pane that draws its own sheet.
+ * fixed off the window that says what a press reached; two buttons whose click opens one pane at the
+ * end of the page, and one whose hover does; links and a form that lead away; and a pane that draws
+ * its own sheet.
  */
 const KIT = `import { defineComponent, h, onMounted, ref, Teleport } from 'vue';
 
@@ -162,6 +164,42 @@ export const TinyPlot = defineComponent({
   },
 });
 
+const over = (text) => h(Teleport, { to: 'body' }, h('div', { style: 'position: fixed; right: 0; bottom: 0' }, text));
+
+export const TinyDrop = defineComponent({
+  setup() {
+    const open = ref('');
+    const spark = ref(false);
+    const press = (name) => {
+      open.value += name;
+      spark.value = true;
+      setTimeout(() => (spark.value = false), 500);
+    };
+    const button = (name) => h('button', { onClick: () => press(name) }, name);
+    return () => h('div', [button('one'), button('two'), spark.value && h('i', 'spark'), open.value && over('Pane ' + open.value)]);
+  },
+});
+
+export const TinyTip = defineComponent({
+  setup() {
+    const on = ref(false);
+    const heard = { onMouseenter: () => (on.value = true), onMouseleave: () => (on.value = false) };
+    return () => h('div', [h('button', heard, 'Tip'), on.value && over('Told')]);
+  },
+});
+
+export const TinyAway = defineComponent({
+  setup() {
+    const on = ref(false);
+    return () => h('div', [
+      h('a', { href: 'away.html' }, 'Here'),
+      h('a', { href: 'away.html', target: '_blank' }, 'There'),
+      h('form', { action: 'away.html' }, [h('button', 'Send')]),
+      h('button', { class: { on: on.value }, onClick: () => { window.print(); on.value = true; } }, 'Print'),
+    ]);
+  },
+});
+
 export const TinyPane = () => [h('p', { class: 'pane' }, 'Pane'), h('style', '.pane { gap: 3px }')];
 `;
 
@@ -286,8 +324,60 @@ test('a state tells what code opened above the page', async (t) => {
   if (one === undefined) return;
   assert.doesNotMatch(one.html, /data-kv-layer/);
   const open = one.states?.filter(({ html }) => html.includes('data-kv-layer="popover 0"'));
-  assert.deepEqual([...new Set(open?.map(({ state }) => state))], ['active', 'focus']);
+  assert.deepEqual([...new Set(open?.map(({ state }) => state))], ['active', 'focus', 'click']);
   assert.ok(open?.every(({ html }) => /<button [^>]*data-kv-source="0"/.test(html)));
+});
+
+/** The states kept, each with the text of what stood outside the example then. */
+const openedIn = (one: Awaited<ReturnType<typeof exampleOf>>) =>
+  one?.states?.map(({ state, control, width, outside = '' }) => [
+    state,
+    control,
+    width,
+    outside.replace(/<[^>]*>/g, ''),
+  ]);
+
+// Failed while a control was only pressed: nothing the click opens was ever kept.
+test('a pane a click opens at the end of the page is kept with the click, each on the example mounted anew', async (t) => {
+  const one = await exampleOf(t, 'TinyDrop');
+  if (one === undefined) return;
+  // On the example the first click left, the second would say `Pane onetwo`.
+  assert.deepEqual(openedIn(one), [
+    ['click', 0, 1280, 'Pane one'],
+    ['click', 1, 1280, 'Pane two'],
+  ]);
+  for (const { html, outside = '' } of one.states ?? []) {
+    assert.match(outside, /^<div\b[^>]*position: fixed[^>]*data-kv-outside=""[^>]*>Pane/);
+    // Failed while a click was read before what it drew for a moment had left.
+    assert.doesNotMatch(html, /spark/);
+  }
+  // Failed while the rules of the walk were read as the package's: nothing in the kit took a press.
+  assert.doesNotMatch(one.css, /data-kv-|pointer-events/);
+});
+
+// Failed while only the example's own place was read: the state was kept as rest.
+test('a pane a hover opens at the end of the page is kept while the pointer is on the control', async (t) => {
+  const one = await exampleOf(t, 'TinyTip');
+  if (one === undefined) return;
+  assert.deepEqual(openedIn(one), [
+    ['hover', 0, 1280, 'Told'],
+    ['active', 0, 1280, 'Told'],
+    ['click', 0, 1280, 'Told'],
+    ['hover', 0, 390, 'Told'],
+    ['active', 0, 390, 'Told'],
+  ]);
+});
+
+// Failed while the browser followed what was clicked: the page was gone, and the states with it. And
+// while a form was stopped only as it left: the presses after it gave no focus, each kept as a state.
+test('no click leaves the page: the control after two links and a form is clicked too', async (t) => {
+  const one = await exampleOf(t, 'TinyAway');
+  if (one === undefined) return;
+  const [last, ...others] = one.states ?? [];
+  assert.deepEqual([last?.state, last?.control, others], ['click', 3, []]);
+  assert.match(last?.html ?? '', /<button class="on"/);
+  // The link for another window is one again.
+  assert.match(last?.html ?? '', /target="_blank"/);
 });
 
 // Failed while the address of the picture, which only that page knows, was kept, and nothing told
@@ -336,7 +426,7 @@ test('a button that repeats while it is held stops once the walk lets it go', as
   const one = await exampleOf(t, 'TinyStep');
   if (one === undefined) return;
   const shown = one.states?.map(({ html }) => html.replace(/<[^>]*>/g, ''));
-  assert.deepEqual(shown, ['1', '1', '1', '1']);
+  assert.deepEqual(shown, ['1', '1', '1', '1', '1']);
 });
 
 // Failed while only timers and the browser's own animations were waited for: a chart draws itself

@@ -62,8 +62,17 @@ function heldStyle(own: Element): [string, string][] {
     .map((name) => [name, Reflect.get(style, name) as string]);
 }
 
-/** Puts on `copy`, the copy of `own` in the markup, what `own` shows and its markup does not tell. */
+/**
+ * Puts on `copy`, the copy of `own` in the markup, what `own` shows and its markup does not tell:
+ * a field its live state as its attribute or its text (a property sets only the property).
+ */
 export function keepShown(own: Element, copy: Element): void {
+  if (own instanceof HTMLInputElement) {
+    if (own.type === 'checkbox' || own.type === 'radio')
+      copy.toggleAttribute('checked', own.checked);
+    else if (own.value !== own.defaultValue) copy.setAttribute('value', own.value);
+  } else if (own instanceof HTMLOptionElement) copy.toggleAttribute('selected', own.selected);
+  else if (own instanceof HTMLTextAreaElement) copy.textContent = own.value;
   if (own.scrollTop !== 0) copy.setAttribute('data-kv-prop-scroll-top', String(own.scrollTop));
   if (own.scrollLeft !== 0) copy.setAttribute('data-kv-prop-scroll-left', String(own.scrollLeft));
   for (const [name, value] of heldStyle(own)) Reflect.set((copy as HTMLElement).style, name, value);

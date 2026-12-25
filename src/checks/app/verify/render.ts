@@ -40,6 +40,8 @@ export type RenderInput = Pages & {
    * element of its own where it stands, so no example says anything of the id or class it takes.
    */
   heldWhole: ReadonlySet<string>;
+  /** By example, what the package's own page reported as it drew it: no fault of the copy. */
+  packageErrors: ReadonlyMap<string, readonly string[]>;
   inspect: Inspector;
   bundler: Bundler;
   /**
@@ -85,7 +87,7 @@ function judgedFamilies(tokens: readonly FlatToken[]): { token: string; family: 
 }
 
 export async function renderStep(input: RenderInput): Promise<RenderResult> {
-  const { build, dir, examples, reported, heldWhole, inspect, bundler } = input;
+  const { build, dir, examples, reported, heldWhole, packageErrors, inspect, bundler } = input;
   const { forwards, compiled, components } = input;
   if (!build.built) {
     const issues = build.errors.map((error) =>
@@ -144,7 +146,10 @@ export async function renderStep(input: RenderInput): Promise<RenderResult> {
       lacks.margin ||= !report.base.margin;
       lacks.font ||= !report.base.font;
     } else issues.push({ step: 'render', path, key: 'kitIssue.exampleNotShown', params: { key } });
+    const own = packageErrors.get(key) ?? [];
     for (const detail of [...report.errors.filter((text) => !isNotice(text)), ...report.failed]) {
+      // A file is named from the page's folder, which is another one here.
+      if (own.some((text) => detail === text || detail.endsWith(`/${text}`))) continue;
       issues.push({
         step: 'render',
         path,

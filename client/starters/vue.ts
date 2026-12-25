@@ -10,7 +10,7 @@ import { firstLine } from './angular-mount.ts';
 import { hearPage } from './kept.ts';
 import { settleIn } from './settle.ts';
 import { sheetsOf } from './sheets.ts';
-import { besideOf, htmlOf, movedIn } from './vue-markup.ts';
+import { besideOf, copyOf, htmlOf, movedIn } from './vue-markup.ts';
 import { withStates } from './walked.ts';
 
 type Framework = Pick<typeof Vue, 'createApp' | 'nextTick'>;
@@ -46,8 +46,8 @@ function mount(
 
 /**
  * What the example of `host` drew outside it; what of that is in its markup is marked as the
- * example's. The rest (an open menu beside its opener) is in no original, so the walk's pointer
- * passes through it.
+ * example's. The rest (a menu that stands open beside its opener at rest) is in no original, so the
+ * walk's pointer passes through it.
  */
 function partsOf(host: Element, key: string): Element[] {
   const parts = besideOf(document.body, host);
@@ -93,6 +93,7 @@ export async function start(
       parts = partsOf(host, key);
     },
     read: () => htmlOf(host, parts),
+    markup: (one) => copyOf(one).outerHTML,
     original: () => rest,
     end: (states) => Promise.resolve({ examples: withStates([drawn], states), ...sheets.read() }),
   };

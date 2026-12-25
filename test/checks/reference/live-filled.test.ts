@@ -2,8 +2,8 @@
 // real browser: stood in its parent with nothing beside it, the parent draws no area and the part,
 // as high as the parent, none either. The run stands it again as its mount holds it behind the
 // parent's name (`held`), and says so; where the parent draws an area, it keeps its stand. A part
-// that throws alone is held too, in the component, or the service, that draws it. The
-// package is the invented one of `helpers/tiny-opened-by-code.ts`. Needs Chrome, Edge or Chromium;
+// that throws alone is held too, in the component, or the service, that draws it; one whose holder
+// draws nothing of it keeps its own stand. The package is the invented one of `helpers/tiny-opened-by-code.ts`. Needs Chrome, Edge or Chromium;
 // skips when none starts.
 
 import assert from 'node:assert/strict';
@@ -60,6 +60,15 @@ const latch = (key: string, held: NonNullable<ReferenceExample['held']>): Refere
   held,
 });
 
+/** A picker, which draws no area alone, held in the stages, which draw nothing of it. */
+const picker = (key: string): ReferenceExample => ({
+  key,
+  markup: `<wd-picker ${SCOPE_MARK}="TinyPicker"></wd-picker>`,
+  imports: imported('TinyPicker'),
+  reads: [],
+  held: { markup: '<wd-stages></wd-stages>', imports: imported('TinyPicker', 'TinyStages') },
+});
+
 const EXAMPLES: ReferenceExample[] = [
   // A bare frame's knob, and one of a frame with a height of its own.
   knob('TinyKnob.1', ''),
@@ -78,6 +87,22 @@ const EXAMPLES: ReferenceExample[] = [
     imports: imported('TinyLatch', 'TinyWard'),
     service: { name: 'TinyWarden', from: FROM, method: 'show', gives: 'text' },
   }),
+  picker('TinyPicker.1'),
+  // The toaster takes the component in a field of the object it is given.
+  {
+    key: 'TinyToastShell.1',
+    markup: 'Sent',
+    imports: imported('TinyToastShell'),
+    reads: [],
+    service: {
+      name: 'TinyToaster',
+      from: FROM,
+      method: 'showWith',
+      gives: 'content',
+      member: 'body',
+    },
+  },
+  picker('TinyPicker.2'),
 ];
 
 let shared: Promise<ReferenceRun> | undefined;
@@ -139,7 +164,8 @@ test('a part out of flow in a parent that draws no area is stood again behind th
 });
 
 // Failed while only a part that drew nothing alone was held: one that threw alone was refused,
-// though the component that draws it gives it all it takes.
+// though the component that draws it gives it all it takes; and while that component was asked for
+// it before the page settled: the ward draws the latch a frame after it stands.
 test('a part that throws alone is held in the component that draws it; one that component draws none of keeps the words it threw', async (t) => {
   const examples = await live(t);
   if (!examples) return;
@@ -167,4 +193,27 @@ test('a part drawn by a component a service draws is its own element in what tha
     served.html.replace(` ${SCOPE_MARK}="TinyLatch"`, () => ''),
     '<wd-latch><b class="wd-latch__bar">Shut</b></wd-latch>',
   );
+});
+
+// Failed while what may hold a part took its place for good: the part, drawn alone with no area,
+// was refused as no element of the component where the parts that hold it drew none of it.
+// The second one failed while it was looked for in the first one's own stand, taken for a part drawn
+// at the end of the page: it stayed held, and was refused.
+test('a part with no area whose holder draws nothing of it keeps its own stand, and so does the next one of it', async (t) => {
+  const examples = await live(t);
+  if (!examples) return;
+  for (const own of [examples[5], examples[7]]) {
+    if (own?.state !== 'drawn') assert.fail('a picker was not drawn');
+    assert.equal(own.held, undefined);
+    assert.equal(own.html, `<wd-picker ${SCOPE_MARK}="TinyPicker"></wd-picker>`);
+  }
+});
+
+// Failed while the component was handed as the object itself: its field held nothing to draw.
+test('a service that takes an object with a field for a component is given the component in it', async (t) => {
+  const examples = await live(t);
+  if (!examples) return;
+  const toast = examples[6];
+  if (toast?.state !== 'drawn') assert.fail('TinyToastShell.1 was not drawn');
+  assert.match(toast.html, /__surface">Sent<\/div>/);
 });

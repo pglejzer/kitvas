@@ -8,7 +8,6 @@ import { join } from 'node:path';
 import { after, type TestContext, test } from 'node:test';
 import { referenceRun } from '../../../src/checks/app/reference-run.ts';
 import { pinnedFrame } from '../../../src/checks/domain/kit/original-page.ts';
-import type { PageRun, PageRunReport } from '../../../src/checks/index.ts';
 import {
   type AngularRequest,
   type ReferenceDrawn,
@@ -19,7 +18,14 @@ import {
 } from '../../../src/kit/index.ts';
 import { CATALOG_BODY_RULE } from '../../../src/render/index.ts';
 import { referenceDir } from '../../../src/shared/index.ts';
-import { answer, BUNDLE_JS, type ShopOptions, shop } from './helpers/run-shop.ts';
+import {
+  answer,
+  askedKeys,
+  BUNDLE_JS,
+  drewAll,
+  type ShopOptions,
+  shop,
+} from './helpers/run-shop.ts';
 import {
   namedProject,
   removeProject,
@@ -170,7 +176,7 @@ test("a bundle error is the run's reason with its first line", async () => {
   assert.equal(runs.length, 0);
 });
 
-test("the page is asked once, with every example in the request's order", async () => {
+test("a kit that fits one page is asked of it once, with every example in the request's order", async () => {
   const { deps, runs, bundles } = shop();
   const asked = request();
 
@@ -299,7 +305,8 @@ test("an answer that is not the contract's is refused whole", async () => {
     ['nothing', undefined],
     ['a text', 'drawn'],
     ['no list of examples', { ...good, examples: 'TinyButton.1' }],
-    ['a style text that is no text', { ...good, css: 7 }],
+    ['style texts that are no list', { ...good, css: '.wd-button {}' }],
+    ['a style text that is no text', { ...good, css: [7] }],
     ['no style text', { examples: good.examples }],
     ['a drawn example with no markup', withExample(0, noMarkup)],
     ['markup that is no text', withExample(0, { ...drawn, html: 5 })],
@@ -314,7 +321,7 @@ test("an answer that is not the contract's is refused whole", async () => {
   ];
 
   for (const [what, value] of bad) {
-    const { deps } = shop({ page: () => ({ state: 'returned', value }) });
+    const { deps } = shop({ page: () => ({ state: 'returned', errors: [], value }) });
     // One part that does not hold refuses the examples beside it too.
     assert.deepEqual(await referenceRun(deps, request()), NO_ANSWER, what);
   }
@@ -325,7 +332,8 @@ test('a drawn example and a refused one both come back, each under its key', asy
 
   const run = await referenceRun(deps, request());
 
-  const expected: ReferenceRun = { state: 'ran', ...answer() };
+  const { css, ...rest } = answer();
+  const expected: ReferenceRun = { state: 'ran', ...rest, css: css.join('\n') };
   assert.deepEqual(run, expected);
   assert.ok(run.state === 'ran');
   const states = run.examples.map((example: ReferenceDrawn) => [example.key, example.state]);
@@ -336,10 +344,24 @@ test('a drawn example and a refused one both come back, each under its key', asy
   ]);
 });
 
+test('what a page of the package reported comes back with each example it drew there', async () => {
+  const errors = ['cannot load the editor', 'assets/editor.js (Not Found)'];
+  const { deps } = shop({ page: () => ({ state: 'returned', errors, value: answer() }) });
+
+  const run = await referenceRun(deps, request());
+
+  assert.ok(run.state === 'ran');
+  for (const one of run.examples) {
+    if (one.state === 'drawn') assert.deepEqual(one.errors, errors, one.key);
+  }
+});
+
 test('an example the page held whole comes back held whole', async () => {
   const stand = '<wd-list><wd-list-item data-kv-scope="TinyListItem">Mail</wd-list-item></wd-list>';
   const whole = { key: 'TinyListItem.1', state: 'drawn', html: stand, values: {}, whole: true };
-  const { deps } = shop({ page: () => ({ state: 'returned', value: withExample(2, whole) }) });
+  const { deps } = shop({
+    page: () => ({ state: 'returned', errors: [], value: withExample(2, whole) }),
+  });
 
   const run = await referenceRun(deps, request());
 
@@ -379,7 +401,11 @@ test('the states the walk kept of an example come back with it, and a state that
     width: 1280,
   };
   const walked = shop({
-    page: () => ({ state: 'returned', value: withExample(0, { ...first, states: [lit] }) }),
+    page: () => ({
+      state: 'returned',
+      errors: [],
+      value: withExample(0, { ...first, states: [lit] }),
+    }),
   });
 
   const run = await referenceRun(walked.deps, request());
@@ -388,7 +414,11 @@ test('the states the walk kept of an example come back with it, and a state that
   assert.deepEqual(run.examples[0], { ...first, states: [lit] });
   // Walked with nothing kept is an answer too.
   const none = shop({
-    page: () => ({ state: 'returned', value: withExample(0, { ...first, states: [] }) }),
+    page: () => ({
+      state: 'returned',
+      errors: [],
+      value: withExample(0, { ...first, states: [] }),
+    }),
   });
   const quiet = await referenceRun(none.deps, request());
   assert.ok(quiet.state === 'ran');
@@ -402,7 +432,11 @@ test('the states the walk kept of an example come back with it, and a state that
   ];
   for (const state of bad) {
     const { deps } = shop({
-      page: () => ({ state: 'returned', value: withExample(0, { ...first, states: [state] }) }),
+      page: () => ({
+        state: 'returned',
+        errors: [],
+        value: withExample(0, { ...first, states: [state] }),
+      }),
     });
     assert.deepEqual(await referenceRun(deps, request()), NO_ANSWER, JSON.stringify(state));
   }
@@ -410,7 +444,7 @@ test('the states the walk kept of an example come back with it, and a state that
 
 test('the session is closed after a run and after a failure', async () => {
   const pages: [string, NonNullable<ShopOptions['page']>][] = [
-    ['a run', () => ({ state: 'returned', value: answer() })],
+    ['a run', () => ({ state: 'returned', errors: [], value: answer() })],
     ['a page that failed', () => ({ state: 'failed', error: 'E100: no compiler is loaded.' })],
     [
       'a page that threw',
@@ -418,7 +452,7 @@ test('the session is closed after a run and after a failure', async () => {
         throw new Error('The page has been closed.');
       },
     ],
-    ['an answer that is refused', () => ({ state: 'returned', value: 'drawn' })],
+    ['an answer that is refused', () => ({ state: 'returned', errors: [], value: 'drawn' })],
   ];
 
   for (const [what, page] of pages) {
@@ -485,20 +519,6 @@ const vueRequest = (project: string): VueRequest => ({
     { key: 'TinyButton.2', code: '<TinyOpen>', imports: ['TinyOpen', 'TinyButton'] },
     { key: 'TinyListItem.1', code: '<TinyListItem />', imports: ['TinyListItem'] },
   ],
-});
-
-/** The keys of the examples a page was asked for. */
-const askedKeys = ({ input }: PageRun): string[] =>
-  (input as { examples: { key: string }[] }).examples.map(({ key }) => key);
-
-/** What a page that drew each example it was asked for answers, with the sheets it wrote. */
-const drewAll = (input: PageRun, written: string[] = []): PageRunReport => ({
-  state: 'returned',
-  value: {
-    examples: askedKeys(input).map((key) => ({ key, state: 'drawn', html: key, values: {} })),
-    css: written.join('\n'),
-    written,
-  },
 });
 
 test("a Vue package's examples are bundled as JSX over the kit's entry, with Vue's own names", async (t) => {
@@ -672,7 +692,9 @@ test('a project without Vue is told to install it', async () => {
 
 test("the sheets the package's own code wrote come back in page order, and an answer without them is refused", async () => {
   const written = [':root{--wd-ink:#102030}', '.wd-swatch{color:var(--wd-ink)}'];
-  const wrote = shop({ page: () => ({ state: 'returned', value: { ...answer(), written } }) });
+  const wrote = shop({
+    page: () => ({ state: 'returned', errors: [], value: { ...answer(), written } }),
+  });
 
   const run = await referenceRun(wrote.deps, request());
 
@@ -686,7 +708,7 @@ test("the sheets the package's own code wrote come back in page order, and an an
     { ...answer(), written: ':root{}' },
     { ...answer(), written: [1] },
   ]) {
-    const { deps } = shop({ page: () => ({ state: 'returned', value }) });
+    const { deps } = shop({ page: () => ({ state: 'returned', errors: [], value }) });
     assert.deepEqual(await referenceRun(deps, request()), NO_ANSWER, JSON.stringify(value));
   }
 });

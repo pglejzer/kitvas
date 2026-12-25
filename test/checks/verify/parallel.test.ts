@@ -127,6 +127,7 @@ async function render(limit: number) {
     examples: await parseExamples(bundler, kit),
     reported: new Set(),
     heldWhole: new Set(),
+    packageErrors: new Map(),
     inspect: inspector.call,
     bundler,
     forwards: [

@@ -204,6 +204,20 @@ test('an example held whole is its original as the run stood it, with no frame, 
   assert.deepEqual(drawn?.('Button', 0), { html: drawnHtml('Button', 'Primary'), values: {} });
 });
 
+test('the record keeps what the page of an example reported, and is read back with it', () => {
+  const errors = ['cannot load the editor', 'assets/editor.js (Not Found)'];
+  const run = rowHeldWhole();
+  if (run.state !== 'ran') throw new Error('drawAll always runs');
+  const examples = run.examples.map((each) =>
+    each.key === 'Button.1' && each.state === 'drawn' ? { ...each, errors } : each,
+  );
+  const { record } = withReference(kit(), { ...run, examples }, NOTHING_KEPT);
+  const [button, other] = [record?.examples['Button.1'], record?.examples['Button.2']];
+  assert.deepEqual(button?.by === 'package' && button.errors, errors);
+  assert.ok(other !== undefined && !('errors' in other));
+  assert.deepEqual(parseReference(`${JSON.stringify(record, null, 2)}\n`), record);
+});
+
 // Failed while the record kept only `whole`: the compiler never heard the run stood the example
 // as its mount's `held` gives it, and its copy stood otherwise than the original.
 test('an example the run stood again as its mount holds it says so in the record, read back, and to the compiler', () => {
@@ -228,6 +242,40 @@ test('an example the run stood again as its mount holds it says so in the record
     whole: true,
     held: true,
   });
+});
+
+test('an example the run stood again in a component a page keeps only in a table stands in that table', () => {
+  const run = drawAll(kit());
+  if (run.state !== 'ran') throw new Error('drawAll always runs');
+  const html = '<th class="pkg-head">Name</th>';
+  const examples = run.examples.map((each) =>
+    each.key === 'Chip.1'
+      ? {
+          key: each.key,
+          state: 'drawn' as const,
+          html,
+          values: {},
+          whole: true as const,
+          held: true as const,
+        }
+      : each,
+  );
+  const frame: [string, string] = ['<table><tbody><tr>', '</tr></tbody></table>'];
+  const before = kit();
+  const components = before.components.map((one) => ({
+    ...one,
+    examples: one.examples.map((each, at) =>
+      one.name === 'Chip' && at === 0
+        ? {
+            ...each,
+            mount: { ...each.mount, held: { markup: '<th acmeHead>', imports: [], frame } },
+          }
+        : each,
+    ),
+  }));
+  const { compiled } = withReference({ ...before, components }, { ...run, examples }, NOTHING_KEPT);
+  // Failed while a stand held whole had no frame at all: the page of the original dropped the cell.
+  assert.equal(exampleIn(compiled, 'Chip', 0).original, `${frame[0]}${html}${frame[1]}`);
 });
 
 test("an example the compiler could not draw gets the package's render and is compared", () => {
@@ -455,6 +503,17 @@ test("the states the run kept of an example are a file beside its original, each
   // One it walked whose code sets no state has an empty one: walked, and nothing kept.
   const none = withReference(kit(), walked('Button.1', []), NOTHING_KEPT);
   assert.deepEqual(parseStates(fileIn(none.compiled, statesPath('Button.1'))), []);
+});
+
+// Failed while a click was no state: the whole file was read as none.
+test("what a click opened outside the example stands after the example's frame", () => {
+  const outside = '<div data-kv-outside="">Saved</div>';
+  const click: ReferenceState = { ...ROW_LIT, state: 'click' };
+  const run = walked('Row.1', [{ ...click, outside }]);
+  const { compiled } = withReference(kit(), run, NOTHING_KEPT);
+  assert.deepEqual(parseStates(fileIn(compiled, statesPath('Row.1'))), [
+    { ...click, html: `${ROW_FRAME[0]}${click.html}${ROW_FRAME[1]}${outside}` },
+  ]);
 });
 
 test('a state that draws nothing is kept, with no frame around it', () => {

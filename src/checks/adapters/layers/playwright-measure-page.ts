@@ -61,8 +61,10 @@ export function standRoots(): void {
         ? rootsIn(element)
         : [element],
     );
+  // What an action opened outside the example is no root of it.
+  const outside = (one: Element): boolean => one.closest('[data-kv-outside]') !== null;
   const root = document.getElementById('root');
-  const [own, ...others] = root === null ? [] : rootsIn(root);
+  const [own, ...others] = root === null ? [] : rootsIn(root).filter((one) => !outside(one));
   if (!(own instanceof HTMLElement) || others.length > 0) return;
   if (getComputedStyle(own).position !== 'fixed') return;
   own.style.setProperty('position', 'relative', 'important');
@@ -186,8 +188,9 @@ export function markedPoint(mark: string): [number, number] | null {
 export function focusMarked({ mark, press }: { mark: string; press: boolean }): void {
   const marked = document.querySelector(`#root [${mark}]`);
   const ring = marked?.getAttribute(mark) === 'ring';
-  // After a press only a field shows one of itself, whatever had focus before.
-  const quiet = press && !ring && !marked?.matches('input, textarea, [contenteditable="true"]');
+  // After a press only a field a person types in shows one of itself, whatever had focus before.
+  const typed = 'input:not([type="radio"], [type="checkbox"]), textarea, [contenteditable="true"]';
+  const quiet = press && !ring && !marked?.matches(typed);
   const give = (): void => {
     const active = document.activeElement;
     if (marked instanceof HTMLElement || marked instanceof SVGElement)
@@ -246,7 +249,8 @@ export function rendered(): { count: number; mark: string | null } {
 /**
  * Runs in the page: by place (the child numbers from the root) and tags, every element under the
  * root that paints an outline, and a display: in an original that of each component's root (its
- * `data-kv-scope`, SCOPE_MARK, on the tag a component stands for), in a copy that of every element,
+ * `data-kv-scope`, SCOPE_MARK, on the tag a component stands for, and not on a layer its code opened
+ * above the page, LAYER_MARK, which is none of its own), in a copy that of every element,
  * so the compare reads the copy at the original's places (W37). The layer walk reads neither: a focus
  * ring is an outline, and a tag that is a block where the app leaves it in line can draw the same
  * boxes. With them, the element that has focus.
@@ -270,7 +274,8 @@ export function readPlaced(original: boolean): Pick<MeasuredFrame, 'outlines' | 
         value: `${style.outlineWidth} ${style.outlineStyle} ${style.outlineColor}, offset ${style.outlineOffset}`,
       });
     }
-    if (place !== '' && (!original || element.hasAttribute('data-kv-scope'))) {
+    const own = element.matches('[data-kv-scope]:not([data-kv-layer])');
+    if (place !== '' && (!original || own)) {
       hosts.push({ place, element: path, value: style.display });
     }
     // The browser's own answer, as `readLayers` asks for it.

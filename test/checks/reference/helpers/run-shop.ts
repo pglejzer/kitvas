@@ -37,8 +37,30 @@ export const answer = (): StartOutput => ({
     },
     { key: 'TinyListItem.1', state: 'refused', why: 'wd-list-item must stand in a wd-list.' },
   ],
-  css: '.wd-button { display: inline-flex; }',
+  css: ['.wd-button { display: inline-flex; }'],
   written: [],
+});
+
+/** The keys of the examples a page was asked for. */
+export const askedKeys = ({ input }: PageRun): string[] =>
+  (input as { examples: { key: string }[] }).examples.map(({ key }) => key);
+
+/**
+ * What a page that drew each example it was asked for answers, with the sheets it wrote after those
+ * its framework `added`.
+ */
+export const drewAll = (
+  input: PageRun,
+  written: string[] = [],
+  added: string[] = [],
+): PageRunReport => ({
+  state: 'returned',
+  errors: [],
+  value: {
+    examples: askedKeys(input).map((key) => ({ key, state: 'drawn', html: key, values: {} })),
+    css: [...added, ...written],
+    written,
+  },
 });
 
 type Shop = {
@@ -72,7 +94,8 @@ export function shop(options: ShopOptions = {}): Shop {
   const steps: string[] = [];
   let opened = 0;
   let closed = 0;
-  const page = options.page ?? ((): PageRunReport => ({ state: 'returned', value: answer() }));
+  const page =
+    options.page ?? ((): PageRunReport => ({ state: 'returned', errors: [], value: answer() }));
   const bare: BrowserSession = {
     name: 'fake',
     visit: () => Promise.reject(new Error('a reference run visits no page')),

@@ -25,6 +25,8 @@ export type Standing = {
   /** Takes it and its host off the page. */
   leave(): void;
 };
+/** An example with where it stands; `why`: what it threw where it stood before it was held. */
+type Mounted = { example: ReferenceExample; stood: Stood | null; held: boolean; why?: string };
 
 const WHY_MAX = 200;
 export const firstLine = (cause: unknown): string => {
@@ -32,23 +34,43 @@ export const firstLine = (cause: unknown): string => {
   return (text.split('\n')[0] ?? '').slice(0, WHY_MAX);
 };
 
+/** The providers in what a provider function gives, a list or the framework's wrap of one. */
+const listed = (given: unknown): unknown[] =>
+  Array.isArray(given)
+    ? given.flatMap(listed)
+    : typeof given === 'object' && given !== null && 'ɵproviders' in given
+      ? listed(given.ɵproviders)
+      : [given];
+
 /**
  * What the package's provider functions give, each called once: each call the project's own code
  * makes of one (`calls`, by the name the package exports it under), made as the project makes it,
- * and each other one that takes no argument, called with none.
+ * and each other one that takes no argument, called with none. One of these that only gives the
+ * framework's own tokens a value (its motion turned off) is an application's choice, and is left out.
  */
 export function packageProviders(
+  framework: Modules,
   modules: Modules,
   calls: Record<string, () => unknown>,
 ): Core.EnvironmentProviders[] {
-  const functions = new Set(Object.values(calls));
+  const own = new Set(Object.values(calls));
+  const functions = new Set(own);
   for (const exported of Object.values(modules)) {
     for (const [name, value] of Object.entries(exported)) {
       const given = typeof value === 'function' && value.length === 0 && PROVIDER_NAME.test(name);
       if (given && !Object.hasOwn(calls, name)) functions.add(value as () => unknown);
     }
   }
-  return Array.from(functions, (give) => give() as Core.EnvironmentProviders);
+  const tokens = new Set(Object.values(framework).flatMap((exported) => Object.values(exported)));
+  const chosen = (one: unknown): boolean =>
+    typeof one === 'object' &&
+    one !== null &&
+    'useValue' in one &&
+    !('multi' in one) &&
+    tokens.has(Reflect.get(one, 'provide'));
+  return Array.from(functions, (give) => ({ give, given: give() }))
+    .filter(({ give, given }) => own.has(give) || !listed(given).every(chosen))
+    .map(({ given }) => given as Core.EnvironmentProviders);
 }
 
 /** The run's page loads no zone library: a framework that runs on one by default is told not to. */
@@ -195,37 +217,54 @@ export function mount(
   }
 }
 
-/** The first instance of `type` an element of `elements` holds or stands inside, if any. */
+/**
+ * What the method of a service is given first: `shown` (the example's text, or its content as a
+ * component), in the field of an object where it takes one, beside what makes the service pick the
+ * example's component (`set`); an empty list where it takes a list.
+ */
+export function givenTo(
+  { gives, member, set }: NonNullable<ReferenceExample['service']>,
+  shown: Core.Type<object> | string,
+): unknown {
+  if (gives === 'list') return [];
+  return member === undefined ? shown : { ...set, [member]: shown };
+}
+
+/** The first instance of `type` a node of `nodes` holds or stands inside, if any. */
 export function instanceIn(
   { core }: { core: typeof Core },
   type: Standing['type'],
-  elements: Iterable<Element>,
+  nodes: Iterable<Node>,
 ): object | undefined {
   if (type === undefined) return undefined;
-  for (const one of elements) {
+  for (const one of nodes) {
     try {
       const node = core.getDebugNode(one);
       const found: unknown = node?.injector.get(type, null, { optional: true });
       if (typeof found === 'object' && found !== null) return found;
     } catch {
-      // An element the framework cannot answer for holds none.
+      // A node the framework cannot answer for holds none.
     }
   }
   return undefined;
 }
 
+/** Every node in `one`, comments too: a directive on a template stands on the comment left there. */
+const nodesIn = (one: Node): Node[] =>
+  [...one.childNodes].flatMap((child) => [child, ...nodesIn(child)]);
+
 /**
  * Each example that may be held (`held`) whose stand (its root, or the parts it stands in with it)
  * has no box with an area (`boxless`), mounted again as `held` gives it, in place of that stand, and
  * marked so (`one.held`). One its own code only hides draws there, and keeps its stand. One that
- * threw where it stood is held too, when what holds it draws it: else it keeps the words it threw.
+ * threw where it stood is held too, the words it threw kept (`one.why`) for `thrownAgain`.
  * One a service's component holds stands nowhere: the service draws it once the examples are opened.
  */
 export function heldAgain(
   core: typeof Core,
   app: Core.ApplicationRef,
   modules: Modules,
-  mounted: { example: ReferenceExample; stood: Stood | null; held: boolean }[],
+  mounted: Mounted[],
 ): void {
   for (const one of mounted) {
     const { example, stood } = one;
@@ -246,12 +285,24 @@ export function heldAgain(
     const holding = mount(core, app, modules, again);
     if (threw) {
       if ('why' in holding) continue;
-      if (!instanceIn({ core }, holding.type, holding.host.querySelectorAll('*'))) {
-        holding.leave();
-        continue;
-      }
+      one.why = stood.why;
     }
     one.stood = holding;
     one.held = true;
+  }
+}
+
+/**
+ * Each example that threw where it stood and that what holds it draws nothing of, once the page
+ * settled (what holds it may draw its parts a frame later), goes back to the words it threw.
+ */
+export function thrownAgain(core: typeof Core, mounted: Mounted[]): void {
+  for (const one of mounted) {
+    const { stood, why } = one;
+    if (why === undefined || stood === null || 'why' in stood) continue;
+    if (instanceIn({ core }, stood.type, nodesIn(stood.host))) continue;
+    stood.leave();
+    one.stood = { why };
+    one.held = false;
   }
 }

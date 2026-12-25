@@ -52,7 +52,9 @@ export async function loadLazy(): Promise<void> {
  * timers (a menu that opens, a ripple that goes out, a field that learns it was left), and a state
  * is read after them. Of a pointer held down, none of the timers `holdTimers` keeps back: the button
  * may repeat what it does. A page that has just come in is given the whole second (`ahead` 1000): it
- * may have asked for the data it shows, or draw it frame by frame, as a chart does.
+ * may have asked for the data it shows, or draw it frame by frame, as a chart does. A click is
+ * given 600: what it draws for a moment (a wave) has left, and what it moves frame by frame has
+ * arrived, in the copy as in its original.
  */
 export async function timersOver(ahead?: unknown): Promise<void> {
   const ms = typeof ahead === 'number' ? ahead : 300;

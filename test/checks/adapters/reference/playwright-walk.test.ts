@@ -25,7 +25,8 @@ function fakePage(late: number) {
       steps.push(script.name);
       if (script.name === 'dropExample') dropped.push(arg);
       if (script.name === 'beginExample') return true;
-      if (script.name === 'prepareStates') return 0;
+      if (script.name === 'prepareStates') return [];
+      if (script.name === 'heardIn') return [];
       return script.name === 'openIn' ? null : undefined;
     },
     evaluateHandle: async () => ({ dispose: async () => undefined }),

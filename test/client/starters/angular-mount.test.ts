@@ -4,7 +4,14 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { importable, named, noRoutes, noZone } from '../../../client/starters/angular-mount.ts';
+import {
+  givenTo,
+  importable,
+  named,
+  noRoutes,
+  noZone,
+  packageProviders,
+} from '../../../client/starters/angular-mount.ts';
 
 // Failed before the starter asked for this: a framework that runs on a zone library by default
 // refused to start in the run's page, and none of the package's examples was drawn.
@@ -32,6 +39,30 @@ test('the router the project has is given with no routes', () => {
   assert.deepEqual(noRoutes({}), []);
 });
 
+test("a provider function that only sets a token of the framework is the application's choice", () => {
+  const MOTION = { name: 'motion' };
+  const START = { name: 'start' };
+  const framework = { '@angular/core': { MOTION, START } };
+  const icons = [{ provide: { name: 'icons' }, useValue: 'round' }];
+  const started = [{ provide: START, useValue: () => {}, multi: true }];
+  const still = [{ provide: MOTION, useValue: 'none' }];
+  const tiny = {
+    provideTinyIcons: () => icons,
+    provideTinyStart: () => started,
+    // As the framework wraps a list for the root alone.
+    provideTinyStill: () => ({ ɵproviders: [still] }),
+  };
+  // Failed while each was called: the package's originals were drawn with their motion turned off.
+  assert.deepEqual(packageProviders(framework, { '@tiny/kit': tiny }, {}), [icons, started]);
+  // The project's own call of it is made.
+  const calls = { provideTinyStill: () => still };
+  assert.deepEqual(packageProviders(framework, { '@tiny/kit': tiny }, calls), [
+    still,
+    icons,
+    started,
+  ]);
+});
+
 test('a class a package offers under the mark of a private name is found by its own name', () => {
   class Mark {}
   class Badge {}
@@ -41,6 +72,20 @@ test('a class a package offers under the mark of a private name is found by its 
   assert.equal(modules['@tiny/marks']?.Mark, Mark);
   // What the package offers to all under a name keeps it.
   assert.equal(modules['@tiny/marks']?.Badge, Badge);
+});
+
+test('a method of a service is given an empty list, or the shown one beside what picks the component', () => {
+  class Shown {}
+  const service = { name: 'Windows', from: '@tiny/windows', method: 'open' };
+  // Failed while a method that takes a list was given the example's markup.
+  assert.deepEqual(givenTo({ ...service, gives: 'list' }, '<i></i>'), []);
+  // Failed while the object held the component alone: the service drew another one of its own.
+  assert.deepEqual(
+    givenTo({ ...service, gives: 'content', member: 'body', set: { kind: 'ask' } }, Shown),
+    { kind: 'ask', body: Shown },
+  );
+  // A method that takes the text or the component itself gets it as it is.
+  assert.equal(givenTo({ ...service, gives: 'text' }, 'Saved'), 'Saved');
 });
 
 test('a class a module declares is imported through the module that exports it', () => {

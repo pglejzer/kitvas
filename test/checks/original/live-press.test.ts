@@ -113,6 +113,24 @@ test('focus a press left elsewhere with no ring shows none', async (t) => {
   });
 });
 
+// Failed while every field was read as one that shows a ring after a press: only one typed in does.
+test('focus a press on its label gives a radio shows no ring', async (t) => {
+  await inSession(t, async (session) => {
+    const choice = (mark: string) =>
+      `<label><input type="radio" name="size"${mark}><button type="button">Small</button></label>`;
+    const page = writePage(
+      join(tempDir('kitvas-press-'), 'choice.html'),
+      'input:focus-visible { outline: 2px solid red; }',
+      `<div id="root">${choice('')}</div>`,
+    );
+    const { frames } = await measureOf(session, page, [
+      { state: 'active', control: 1, html: choice(' data-kv-focus=""'), width: 1280 },
+    ]);
+    const pressed = frames.find(({ state, control }) => state === 'active' && control === 1);
+    assert.deepEqual([pressed?.focus?.element, pressed?.outlines], ['label > input', []]);
+  });
+});
+
 test('a press ends for code that hears it let go on the body', async (t) => {
   await inSession(t, async (session) => {
     const script = [

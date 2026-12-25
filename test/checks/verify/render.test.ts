@@ -29,6 +29,7 @@ async function render(tokens: FlatToken[], fonts: InspectReport['fonts']) {
     examples: await parseExamples(bundler, kit),
     reported: new Set(),
     heldWhole: new Set(),
+    packageErrors: new Map(),
     inspect: inspector.inspect,
     bundler,
     forwards: [],
@@ -126,6 +127,7 @@ async function classes(
     examples: await parseExamples(bundler, kit),
     reported: new Set(),
     heldWhole,
+    packageErrors: new Map(),
     inspect: inspector.inspect,
     bundler,
     forwards,
@@ -336,4 +338,39 @@ test("a written kit's component whose class reaches no page is reported though i
     ],
   );
   assert.deepEqual(result.takesClass, ['TextField']);
+});
+
+// Failed while every error was the copy's: a package that loads a file of its own the project does
+// not serve reports the same on its own page.
+test('an error the package reports on its own page is none of the copy', async () => {
+  const { kit } = acmeLoaded();
+  const bundler = fakeBundler();
+  const missing = `${PAGE}/../assets/editor.js (Not Found)`;
+  const page = { errors: ['cannot load the editor', 'theme is undefined'], failed: [missing] };
+  const result = await renderStep({
+    build: catalog({ shown: ['Button.1', 'Button.2'] }),
+    dir: ACME_CATALOG,
+    examples: await parseExamples(bundler, kit),
+    reported: new Set(),
+    heldWhole: new Set(),
+    packageErrors: new Map([
+      ['Button.1', ['cannot load the editor', 'assets/editor.js (Not Found)']],
+    ]),
+    inspect: fakeInspector({ '?example=Button.1': page, '?example=Button.2': page }).inspect,
+    bundler,
+    forwards: [],
+    compiled: true,
+    components: [],
+    tokens: [],
+    limit: 1,
+  });
+  assert.deepEqual(
+    result.issues.map(({ params }) => [params.key, params.detail]),
+    [
+      ['Button.1', 'theme is undefined'],
+      ['Button.2', 'cannot load the editor'],
+      ['Button.2', 'theme is undefined'],
+      ['Button.2', missing],
+    ],
+  );
 });

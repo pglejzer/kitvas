@@ -148,10 +148,16 @@ async function pageSteps(deps: VerifyDeps, input: PageInput): Promise<PageSteps>
       }))
       .filter(({ name }) => only === undefined || only.has(name));
     const record = parseReference(deps.render.fs.readText(join(loaded.dir, REFERENCE_FILE)));
+    const entries = Object.entries(record?.examples ?? {});
     const heldWhole = new Set(
-      Object.entries(record?.examples ?? {})
+      entries
         .filter(([, drawn]) => drawn.by === 'package' && drawn.whole === true)
         .map(([key]) => componentOf(key)),
+    );
+    const packageErrors = new Map(
+      entries.flatMap(([key, drawn]): [string, string[]][] =>
+        drawn.by === 'package' && drawn.errors ? [[key, drawn.errors]] : [],
+      ),
     );
     const render = await renderStep({
       build,
@@ -159,6 +165,7 @@ async function pageSteps(deps: VerifyDeps, input: PageInput): Promise<PageSteps>
       examples,
       reported,
       heldWhole,
+      packageErrors,
       inspect,
       bundler,
       forwards: isWritten(loaded) && !runsItsSource(loaded.kit) ? components : [],

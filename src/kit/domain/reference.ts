@@ -70,7 +70,9 @@ export const PACKAGE_STYLES = 'styles/package.css';
  * when the package's is the whole stand the run held the part in, which its copy stands in too;
  * `held` when the run stood it as its mount's `held` gives it, which its copy stands as too;
  * `sheets`, for one drawn on a page of its own, the sheets put in there as it ran: their numbers in
- * `PACKAGE_SHEET`, from 0, in the page's order.
+ * `PACKAGE_SHEET`, from 0, in the page's order; `errors`, what the package's own page reported as it
+ * drew it (a file of the package the project does not serve): said of its copy too, it is no fault
+ * of the copy.
  */
 export type ReferenceRecord = {
   source: { package: string; version: string };
@@ -83,6 +85,7 @@ export type ReferenceRecord = {
         whole?: true;
         held?: true;
         sheets?: number[];
+        errors?: string[];
       }
     | { by: 'compiler'; why: string }
   >;
@@ -93,6 +96,7 @@ type Entry = ReferenceRecord['examples'][string];
 const isText = (value: unknown): value is string => typeof value === 'string';
 const areNumbers = (value: unknown): value is number[] =>
   Array.isArray(value) && value.every((one) => typeof one === 'number');
+const areTexts = (value: unknown): value is string[] => Array.isArray(value) && value.every(isText);
 
 function entryOf(value: unknown): Entry | undefined {
   if (!isRecord(value)) return undefined;
@@ -100,8 +104,9 @@ function entryOf(value: unknown): Entry | undefined {
     const whole = value.whole === true ? { whole: true as const } : {};
     const held = value.held === true ? { held: true as const } : {};
     const sheets = areNumbers(value.sheets) ? { sheets: value.sheets } : {};
+    const errors = areTexts(value.errors) ? { errors: value.errors } : {};
     const { markup, values } = value;
-    return { by: 'package', markup, values, ...whole, ...held, ...sheets };
+    return { by: 'package', markup, values, ...whole, ...held, ...sheets, ...errors };
   }
   if (value.by === 'compiler' && isText(value.why)) return { by: 'compiler', why: value.why };
   return undefined;
@@ -135,12 +140,13 @@ export function parseReference(text: string | undefined): ReferenceRecord | unde
  */
 export const statesPath = (key: string): string => `originals/${key}.states.json`;
 
-const STATES: ReferenceState['state'][] = ['rest', 'hover', 'active', 'focus'];
+const STATES: ReferenceState['state'][] = ['rest', 'hover', 'active', 'focus', 'click'];
 
 const isState = (value: unknown): value is ReferenceState =>
   isRecord(value) &&
   STATES.some((state) => state === value.state) &&
   typeof value.control === 'number' &&
+  (value.on === undefined || isText(value.on)) &&
   isText(value.html) &&
   typeof value.width === 'number';
 
@@ -164,9 +170,14 @@ const keyed = (compiled: KitCompiled): { key: string; example: CompiledExample }
 
 /**
  * An example as a run's answer is held to it: its key, the text that stands it, and the markup
- * around what the package draws of it.
+ * around what the package draws of it; `held`: around the stand its mount's `held` gives.
  */
-type Asked = { key: string; markup: string; frame: [string, string] };
+type Asked = {
+  key: string;
+  markup: string;
+  frame: [string, string];
+  held?: [string, string] | undefined;
+};
 
 /** The kit's record and what its files hold, for a run that did not happen. */
 type Kept = { record: ReferenceRecord | undefined; read(path: string): string | undefined };
@@ -222,29 +233,34 @@ type Decided = { key: string; entry: Entry; original?: string; states?: string }
 /** Each answer of a run, the drawn ones only when their markup may stand as an original. */
 function fromRun(asked: Asked[], run: Extract<ReferenceRun, { state: 'ran' }>): Decided[] {
   const answers = new Map(run.examples.map((each) => [each.key, each]));
-  return asked.flatMap(({ key, markup, frame: [before, after] }): Decided[] => {
+  return asked.flatMap(({ key, markup, frame, held: heldFrame }): Decided[] => {
     const answer = answers.get(key);
     if (answer === undefined) return [];
     if (answer.state === 'refused') return [{ key, entry: { by: 'compiler', why: answer.why } }];
-    // The whole stand stands in the page as the run mounted it: no frame around it.
-    const framed = (html: string): string => (answer.whole ? html : `${before}${html}${after}`);
+    // The whole stand stands in the page as the run mounted it: no frame around it, but what the
+    // other component's example its mount holds needs (a cell in a table).
+    const own = answer.held ? heldFrame : undefined;
+    const [before, after] = answer.whole ? (own ?? ['', '']) : frame;
+    const framed = (html: string): string => `${before}${html}${after}`;
     const original = framed(answer.html);
     const issue = originalIssue(original);
     if (issue !== undefined) return [{ key, entry: { by: 'compiler', why: issue } }];
     const whole = answer.whole ? { whole: answer.whole } : {};
     const held = answer.held ? { held: answer.held } : {};
     // A state stands where the original stands: one that may not leaves the example unwalked. One
-    // that took the example off the page draws nothing, so nothing stands around it either.
-    const kept = answer.states?.map((each) => ({
+    // that took the example off the page draws nothing, so nothing stands around it either. What an
+    // action opened outside the example stands outside its frame too.
+    const kept = answer.states?.map(({ outside = '', ...each }) => ({
       ...each,
-      html: each.html === '' ? '' : framed(each.html),
+      html: `${each.html === '' ? '' : framed(each.html)}${outside}`,
     }));
     const states = kept?.every((each) => each.html === '' || originalIssue(each.html) === undefined)
       ? { states: `${JSON.stringify(kept, null, 2)}\n` }
       : {};
     const sheets = answer.sheets ? { sheets: answer.sheets } : {};
+    const errors = answer.errors ? { errors: answer.errors } : {};
     const { values } = answer;
-    const entry: Entry = { by: 'package', markup, values, ...whole, ...held, ...sheets };
+    const entry: Entry = { by: 'package', markup, values, ...whole, ...held, ...sheets, ...errors };
     return [{ key, original, entry, ...states }];
   });
 }
@@ -386,6 +402,7 @@ export function withReference(
     key,
     markup: mount.markup,
     frame: mount.frame,
+    held: mount.held?.frame,
   }));
   const { drawn, walked, record, sheet } = originalsOf(compiled.source, asked, run, kept);
   if (record === undefined) return { compiled, record, sheet, written: undefined };

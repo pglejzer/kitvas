@@ -53,7 +53,7 @@ test('the page a package runs in begins at the same moment', async (t) => {
       input: null,
       timeoutMs: 20_000,
     });
-    assert.deepEqual(report, { state: 'returned', value: TOLD });
+    assert.deepEqual(report, { state: 'returned', errors: [], value: TOLD });
   });
 });
 
@@ -163,10 +163,12 @@ test("the walk of a package's example reads such a state at the same moment", as
     });
     assert.deepEqual(report, {
       state: 'returned',
+      errors: [],
       value: [
         ['hover', true],
         ['active', true],
         ['focus', true],
+        ['click', true],
       ],
     });
   });

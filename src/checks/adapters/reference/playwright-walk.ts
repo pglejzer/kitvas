@@ -1,8 +1,10 @@
 // The walk of a reference run (ADR 0129): between a starter's two halves, each example that stands
 // at rest, then each one the starter opens, right after it is opened, is given what `measure` gives
 // a page (`layers/playwright-measure.ts`): the same controls in the same order, each under a real
-// pointer, pressed, and given focus after a real key, with motion off and the same wait. After
-// each, the example's markup is read through the starter, and a state is kept when the package's
+// pointer, pressed, and given focus after a real key, with motion off and the same wait; then each
+// clicked on the example mounted anew; so is what hears a press or the pointer and is no control by
+// its markup (`playwright-heard.ts`). After each, the example's markup is read through the starter,
+// with what the action opened outside it, and a state is kept when the package's
 // own code made it differ from what a page with no script shows there. The kept states stay in the
 // page until the starter's `end` takes them.
 //
@@ -15,8 +17,10 @@ import {
   FOCUS_MARK,
   OPENED_MARK,
   POINT_MARK,
+  WALK_SHEET,
 } from '../../domain/kit/original-page.ts';
-import type { PageRun, PageStarted, ScriptedState } from '../../ports/browser.ts';
+import type { Heard, PageRun, PageStarted, ScriptedState } from '../../ports/browser.ts';
+import { restartClock } from '../browser/prepare.ts';
 import { finishEntrances, holdTimers, settle, timersOver } from '../browser/settle.ts';
 import { walkNodes } from '../facts/playwright-facts-walk.ts';
 import {
@@ -28,34 +32,28 @@ import {
   hovered,
   MOTION_OFF,
   prepareStates,
-  type StatesWindow,
 } from '../facts/playwright-states.ts';
+import { heardIn } from './playwright-heard.ts';
+import { noteOutside, OUTSIDE_MARKS } from './playwright-outside.ts';
+import {
+  blurWithin,
+  ruled,
+  standFixed,
+  standOut,
+  type WalkWindow,
+} from './playwright-walk-page.ts';
 
 type Page = import('playwright-core').Page;
 
-const STYLE_ID = 'kitvas-walk-style';
-const ALONE_ID = 'kitvas-walk-alone';
-const FLOW_ID = 'kitvas-walk-flow';
+const STYLE_ID = `${WALK_SHEET}style`;
+const ALONE_ID = `${WALK_SHEET}alone`;
+const FLOW_ID = `${WALK_SHEET}flow`;
 const AWAY: [number, number] = [-10, -10];
+/** The elements of the body the examples stand in, and what opening one drew (`standOut`). */
+const HOSTS = `[${EXAMPLE_MARK}], [${OPENED_MARK}]`;
 
 /** What a function of the page answered, or its own words; `null` when the page has none. */
 export type Called = { ok: true; value: unknown } | { ok: false; error: string | null };
-
-type WalkStore = {
-  run: PageStarted;
-  /** The states kept, by example key; an example the walk did not finish has no entry. */
-  states: Map<string, ScriptedState[]>;
-  /** The markup of the example being walked, as it stood before its walk. */
-  rest: string;
-  /** What stands under the pointer before a press. */
-  pressed: Element | null;
-  /** Stops a click the walk does not make (`holdClicks`). */
-  hold: (event: Event) => void;
-  /** What `standOut` moved, with where it stood. */
-  moved: { node: Element; parent: ParentNode; next: ChildNode | null }[];
-};
-
-export type WalkWindow = StatesWindow & { __KITVAS_WALK__?: WalkStore | undefined };
 
 type Example = PageStarted['walk'][number];
 
@@ -85,7 +83,7 @@ function beginExample({ key, selector }: { key: string; selector: string }): boo
 
 /**
  * Runs in the page: what stands under the pointer is kept for the press; true when it is the
- * example's own. The page holds every example, and what one of them opened may cover another: a
+ * example's own. The page may hold others, and what one of them opened may cover another: a
  * press there would be that one's.
  */
 function reached({ within, point }: { within: string; point: [number, number] }): boolean {
@@ -99,8 +97,10 @@ function reached({ within, point }: { within: string; point: [number, number] })
  * Runs in the page: the example's markup now, with `mark` on the element of it that has focus, kept
  * as the state of `control` unless a page with no script would show the same: the markup of rest,
  * and focus where the browser alone leaves it (nowhere under a pointer, on what a press reaches, on
- * a control it is given to). The mark says `ring` where a pressed element shows a ring only focus
- * that came by script before the press gives it: a press alone shows one in a text field only. Focus on another example's element is focus nowhere. An example that
+ * a control it is given to). What the action opened outside the example (`noteOutside`) is part of
+ * its state, and kept beside its markup. The mark says `ring` where a pressed element shows a ring only focus
+ * that came by script before the press gives it: a press alone shows one in a text field only. Focus
+ * on an element of neither is focus nowhere. An example that
  * draws nothing now (the input closed it) is in a state like any other, kept with no markup. False
  * for that one: no control of it is left to walk. With the pointer at `point`, `under` marks what
  * stands there.
@@ -135,33 +135,43 @@ function keepState({
     const given = scope.__KITVAS_STATES__?.controls[control];
     if (given !== undefined && takesFocus(given)) alone = given;
   }
-  if (state === 'active') {
+  const pressed = state === 'active' || state === 'click';
+  if (pressed) {
     // A press gives focus to the nearest element around it that takes it.
     alone = walk.pressed;
     while (alone !== null && !takesFocus(alone)) alone = alone.parentElement;
     if (alone?.closest(within) === null) alone = null;
   }
+  const read = (): Pick<ScriptedState, 'html' | 'outside'> => {
+    const opened = scope.__KITVAS_OUTSIDE__?.opened() ?? [];
+    const outside = opened.map((one) => walk.run.markup(one)).join('');
+    scope.__KITVAS_OUTSIDE__?.unmark();
+    const html = walk.run.read(key);
+    return outside === '' ? { html } : { html, outside };
+  };
   const active = document.activeElement;
-  const held = active !== null && active.closest(within) !== null ? active : null;
-  const ring =
-    state === 'active' &&
-    held?.matches(':focus-visible:not(input, textarea, [contenteditable="true"])') === true;
-  held?.setAttribute(mark, ring ? 'ring' : '');
-  let html = walk.run.read(key);
-  if (held === alone && !ring && html.replace(` ${mark}=""`, () => '') === walk.rest) {
-    held?.removeAttribute(mark);
+  const typed = 'input:not([type="radio"], [type="checkbox"]), textarea, [contenteditable="true"]';
+  const ring = pressed && active?.matches(`:focus-visible:not(${typed})`) === true;
+  active?.setAttribute(mark, ring ? 'ring' : '');
+  let now = read();
+  const inside = active !== null && active.closest(within) !== null;
+  const held = inside || now.outside?.includes(` ${mark}="`) === true ? active : null;
+  const same = now.outside === undefined && now.html.replace(` ${mark}=""`, () => '') === walk.rest;
+  if (held === alone && same) {
+    active?.removeAttribute(mark);
     return true;
   }
   const over = point === null ? null : document.elementFromPoint(point[0], point[1]);
   if (point !== null && over !== null && over.closest(within) !== null) {
     const { left, top } = over.getBoundingClientRect();
     over.setAttribute(under, `${point[0] - left} ${point[1] - top}`);
-    html = walk.run.read(key);
+    now = read();
     over.removeAttribute(under);
   }
-  held?.removeAttribute(mark);
-  kept.push({ state, control, html, width: window.innerWidth });
-  return html !== '';
+  active?.removeAttribute(mark);
+  const { on } = walk.heard.get(key)?.find((one) => one.control === control) ?? {};
+  kept.push({ state, control, ...(on && { on }), ...now, width: window.innerWidth });
+  return now.html !== '';
 }
 
 /** Runs in the page: the example was not walked to its end, so nothing is said of it. */
@@ -172,6 +182,12 @@ function dropExample(key: string): void {
 /** Runs in the page: its next frame, by which its listeners heard of a new window size (`timersOver`: and answered). */
 function nextFrame(): Promise<number> {
   return new Promise((done) => requestAnimationFrame(done));
+}
+
+/** Runs in the page: the example mounted anew is at rest as it stands: an id its code counts is another. */
+function restAgain(key: string): void {
+  const walk = (window as unknown as WalkWindow).__KITVAS_WALK__;
+  if (walk !== undefined) walk.rest = walk.run.read(key);
 }
 
 /** Runs in the page: the started run mounts the example anew, as it stood at rest. */
@@ -199,32 +215,42 @@ export async function endIn(): Promise<Called> {
   }
 }
 
+/** The example as it stands once the page has settled, kept as a state (`keepState`). */
+async function keep(
+  page: Page,
+  { key, within }: Example,
+  one: Pick<ScriptedState, 'state' | 'control'> & { point: [number, number] | null },
+): Promise<boolean> {
+  await page.evaluate(settle);
+  return page.evaluate(keepState, { key, within, ...one, mark: FOCUS_MARK, under: POINT_MARK });
+}
+
 /**
- * One control as `measure` visits it: under the pointer, pressed (never clicked: the pointer leaves
- * before it is let go), then given focus after a key. False when the example draws nothing by then.
+ * One control as `measure` visits it: under the pointer, pressed (not clicked: the pointer leaves
+ * before it is let go), then given focus after a key when it is a control by its markup (its number
+ * is under `cap`). False when the example draws nothing by then.
  * One the pointer cannot reach here throws: the example's walk failed.
  */
-async function walkControl(page: Page, { key, within }: Example, at: number): Promise<boolean> {
-  const keep = async (
-    state: ScriptedState['state'],
-    point: [number, number] | null = null,
-  ): Promise<boolean> => {
-    await page.evaluate(settle);
-    const marks = { mark: FOCUS_MARK, under: POINT_MARK };
-    return page.evaluate(keepState, { key, within, state, control: at, point, ...marks });
-  };
+async function walkControl(
+  page: Page,
+  example: Example,
+  [at, cap]: [number, number],
+): Promise<boolean> {
+  const { within } = example;
   const point = await page.evaluate(aim, { at, middle: true });
+  await page.evaluate(noteOutside, { own: HOSTS, ...OUTSIDE_MARKS });
   if (point !== null) {
     await page.mouse.move(point[0], point[1]);
     await page.evaluate(timersOver);
     await page.evaluate(settle);
     if (!(await page.evaluate(reached, { within, point })))
       throw new Error('the pointer cannot reach the control');
-    if (await page.evaluate(hovered, at)) await keep('hover', point);
+    if (await page.evaluate(hovered, at))
+      await keep(page, example, { state: 'hover', control: at, point });
     await page.evaluate(holdTimers, true);
     await page.mouse.down();
     await page.evaluate(timersOver);
-    await keep('active', point);
+    await keep(page, example, { state: 'active', control: at, point });
     await page.mouse.move(...AWAY);
     // Let go off the page, the press is no click: what its code closes on a click outside it
     // stays open.
@@ -237,10 +263,11 @@ async function walkControl(page: Page, { key, within }: Example, at: number): Pr
     await page.evaluate(timersOver);
     await page.evaluate(settle);
   }
+  if (at >= cap) return true;
   await page.keyboard.press('Shift');
   await page.evaluate(focusControl, at);
   await page.evaluate(timersOver);
-  const drawn = await keep('focus');
+  const drawn = await keep(page, example, { state: 'focus', control: at, point: null });
   await page.evaluate(blurAll);
   await page.evaluate(timersOver);
   return drawn;
@@ -256,86 +283,96 @@ function holdClicks(on: boolean): void {
   }
 }
 
-/**
- * Runs in the page: the elements `opened` names stand at the end of the page, in its flow, out of
- * what their code drew them in (a pane, or a layer above the page that no style takes them out of).
- */
-function standOut(opened: string): void {
-  const walk = (window as unknown as WalkWindow).__KITVAS_WALK__;
-  if (walk === undefined) return;
-  for (const node of document.querySelectorAll(opened)) {
-    const { parentNode: parent, nextSibling: next } = node;
-    if (parent === null) continue;
-    walk.moved.push({ node, parent, next });
-    document.body.append(node);
-  }
-}
-
-/** Runs in the page: what `standOut` moved stands back where it stood. */
-function standBack(): void {
-  const walk = (window as unknown as WalkWindow).__KITVAS_WALK__;
-  for (const { node, parent, next } of walk?.moved.splice(0) ?? []) {
-    parent.insertBefore(node, next?.parentNode === parent ? next : null);
-  }
-}
+/** The elements an example's markup is read from, and what they hold, that are controls. */
+const controlsOf = (within: string): string =>
+  `:is(${within}):is(${CONTROLS}), :is(${within}) :is(${CONTROLS})`;
 
 /**
- * Runs in the page: where the one root of the example (`standRoots` of the judge's page) is fixed to
- * the window, it stands in the page's flow, as the judge's page stands it, by a rule under `id`: its
- * markup says nothing of it. One the flow gives no area keeps its fixed place.
+ * The tools a control is visited by, over the page as the example stands in it now, each of `heard`
+ * among them: their numbers.
  */
-function standFixed({ within, id }: { within: string; id: string }): void {
-  const sized = (one: Element): boolean => {
-    const box = one.getBoundingClientRect();
-    return box.width > 0 && box.height > 0;
-  };
-  const rootsIn = (some: Element[]): Element[] =>
-    some.flatMap((one) =>
-      getComputedStyle(one).display === 'contents' || !sized(one)
-        ? rootsIn([...one.children])
-        : [one],
-    );
-  const [own, ...others] = rootsIn([...document.querySelectorAll(within)]);
-  if (own === undefined || others.length > 0) return;
-  if (getComputedStyle(own).position !== 'fixed') return;
-  let path = '';
-  for (let at = own; at.parentElement !== null && !at.matches(within); at = at.parentElement)
-    path = ` > :nth-child(${[...at.parentElement.children].indexOf(at) + 1})${path}`;
-  const style = document.createElement('style');
-  style.id = id;
-  style.textContent = `:is(${within})${path} { position: relative !important; inset: auto !important; }`;
-  document.head.append(style);
-  if (!sized(own)) style.remove();
-}
-
-/** Runs in the page: no element of the example `within` names has focus. */
-function blurWithin(within: string): void {
-  const active = document.activeElement;
-  if (
-    (active instanceof HTMLElement || active instanceof SVGElement) &&
-    active.closest(within) !== null
-  )
-    active.blur();
-}
-
-/** Runs in the page: the rule `rule` holds in the page under `id`, or none when it is null. */
-function ruled({ id, rule }: { id: string; rule: string | null }): void {
-  document.getElementById(id)?.remove();
-  if (rule === null) return;
-  const style = document.createElement('style');
-  style.id = id;
-  style.textContent = rule;
-  document.head.append(style);
+async function prepareControls(
+  page: Page,
+  { within }: Example,
+  cap: number,
+  heard: Heard[],
+): Promise<number[]> {
+  // What the walk of its nodes answers is not needed here.
+  const walked = await page.evaluateHandle(walkNodes, {
+    cap: Number.MAX_SAFE_INTEGER,
+    root: 'page' as const,
+  });
+  await walked.dispose();
+  return page.evaluate(prepareStates, {
+    selector: controlsOf(within),
+    cap,
+    id: STYLE_ID,
+    motion: MOTION_OFF,
+    heard,
+    within,
+  });
 }
 
 /**
- * One example, its controls kept as `measure` keeps a page's. Once an input took it off the page
- * its walk is at its end.
+ * What examples mounted anew do as they enter, such as take focus or ask for their data, is over
+ * before one is walked.
  */
-async function walkExample(page: Page, example: Example, cap: number): Promise<void> {
+async function entered(page: Page): Promise<void> {
+  await page.evaluate(finishEntrances);
+  await page.evaluate(timersOver, 1000);
+  await page.evaluate(settle);
+}
+
+/**
+ * Each of the example's `controls` clicked with the real pointer, each time on the example
+ * mounted anew, so what a click opened or changed is gone before the next: one its code leaves in
+ * the page is none the next one opened (`noteOutside`). One the pointer cannot reach is not clicked.
+ */
+async function clickControls(
+  page: Page,
+  example: Example,
+  [controls, cap]: [number[], number],
+  heard: Heard[],
+): Promise<void> {
   const { key, within } = example;
-  // The elements the example's markup is read from, and what they hold.
-  const selector = `:is(${within}):is(${CONTROLS}), :is(${within}) :is(${CONTROLS})`;
+  for (const at of controls) {
+    await page.mouse.move(...AWAY);
+    await page.evaluate(endStates);
+    await page.evaluate(againIn, key);
+    await entered(page);
+    await page.evaluate(blurWithin, within);
+    await page.evaluate(settle);
+    await prepareControls(page, example, cap, heard);
+    await page.evaluate(restAgain, key);
+    const point = await page.evaluate(aim, { at, middle: true });
+    if (point === null) continue;
+    await page.evaluate(noteOutside, { own: HOSTS, ...OUTSIDE_MARKS });
+    await page.evaluate(restartClock);
+    await page.mouse.move(point[0], point[1]);
+    await page.evaluate(timersOver);
+    await page.evaluate(settle);
+    if (!(await page.evaluate(reached, { within, point }))) continue;
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.evaluate(timersOver, 600);
+    await keep(page, example, { state: 'click', control: at, point });
+  }
+  if (controls.length === 0) return;
+  await page.mouse.move(...AWAY);
+  await page.evaluate(endStates);
+  await page.evaluate(againIn, key);
+}
+
+/**
+ * One example, its controls kept as `measure` keeps a page's, then each clicked when `clicked`. Once
+ * an input took it off the page its walk is at its end.
+ */
+async function walkExample(
+  page: Page,
+  example: Example,
+  { cap, clicked }: { cap: number; clicked: boolean },
+): Promise<void> {
+  const { key, within } = example;
   // Alone in the page while it is walked, as on the judge's page: what its code draws by where it
   // lies is drawn where it lies there, no other example, nor what one opened, covers it, and
   // nothing else of the page takes the pointer (what a code drew around what it opened, as a
@@ -359,27 +396,19 @@ async function walkExample(page: Page, example: Example, cap: number): Promise<v
     // there to stay open. Its code has answered the window it is walked in.
     await page.evaluate(blurWithin, within);
     await page.evaluate(settle);
-    if (!(await page.evaluate(beginExample, { key, selector }))) return;
-    // The tools `prepareStates` keeps a control by, over the page as the example stands in it now;
-    // what the walk of its nodes answers is not needed here.
-    const walked = await page.evaluateHandle(walkNodes, {
-      cap: Number.MAX_SAFE_INTEGER,
-      root: 'page' as const,
-    });
-    await walked.dispose();
-    const count = await page.evaluate(prepareStates, {
-      selector,
-      cap,
-      id: STYLE_ID,
-      motion: MOTION_OFF,
-    });
-    for (let at = 0; at < count; at += 1) {
-      if (!(await walkControl(page, example, at))) return;
+    const heard = await page.evaluate(heardIn, { key, within, selector: CONTROLS, from: cap });
+    const holds = await page.evaluate(beginExample, { key, selector: controlsOf(within) });
+    if (!holds && heard.length === 0) return;
+    const controls = await prepareControls(page, example, cap, heard);
+    for (const at of controls) {
+      if (!(await walkControl(page, example, [at, cap]))) return;
     }
+    // A click that fails is no state, and the example keeps the ones it has.
+    if (clicked) await clickControls(page, example, [controls, cap], heard).catch(() => undefined);
   } finally {
     await page.mouse.move(...AWAY).catch(() => undefined);
     await page.evaluate(endStates).catch(() => undefined);
-    await page.evaluate(standBack).catch(() => undefined);
+    await page.evaluate(standOut, null).catch(() => undefined);
     for (const id of [FLOW_ID, ALONE_ID])
       await page.evaluate(ruled, { id, rule: null }).catch(() => undefined);
   }
@@ -389,7 +418,8 @@ async function walkExample(page: Page, example: Example, cap: number): Promise<v
  * Walks each of `examples` (what the started run answered as its `walk`), in order, in each of
  * `windows`; then has the started run open its examples one at a time, and walks each right after
  * it is opened, in each window too, before the next is opened. Each window after the first walks
- * the examples that stand at rest mounted anew; one opened stays open. All for at most `ms`: once it is
+ * the examples that stand at rest mounted anew; one opened stays open. In the first window each
+ * control of an example that stands at rest is also clicked. All for at most `ms`: once it is
  * over the openings go on and nothing more is walked. The page's window is as it was at each
  * opening and at the end. An example the time did not reach, one whose control the pointer cannot
  * reach, and one whose walk failed in any window (one opened that an input closed in the window
@@ -412,11 +442,7 @@ export async function walkStates(
         await page.evaluate(nextFrame);
         await page.evaluate(timersOver);
         for (const { key } of some) await page.evaluate(againIn, key).catch(() => undefined);
-        // What they do as they enter, such as take focus or ask for their data, is over before the
-        // first is walked.
-        await page.evaluate(finishEntrances);
-        await page.evaluate(timersOver, 1000);
-        await page.evaluate(settle);
+        await entered(page);
       }
       for (const example of some) {
         if (dropped.has(example.key)) continue;
@@ -424,7 +450,7 @@ export async function walkStates(
         // window kept of it would stand for every window.
         const done =
           Date.now() <= until &&
-          (await walkExample(page, example, controls).then(
+          (await walkExample(page, example, { cap: controls, clicked: atRest && at === 0 }).then(
             () => true,
             () => false,
           ));

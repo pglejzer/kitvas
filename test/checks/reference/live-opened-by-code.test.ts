@@ -675,10 +675,11 @@ test('a class the package sets while its control has focus is kept for the press
   const { html, states = [] } = drawn(ran, 'TinyLamp.1');
   // At rest neither the class nor the mark stands.
   assert.doesNotMatch(html, /wd-lamp--lit|data-kv-focus/);
-  // A press gives the button focus as a key does: both states are its own code's work.
+  // A press gives the button focus as a key does: each state is its own code's work.
   assert.deepEqual(visited(ran, 'TinyLamp.1'), [
     ['active', 0],
     ['focus', 0],
+    ['click', 0],
   ]);
   const lit = new RegExp(
     `^<button\\b${carries('class', 'wd-lamp wd-lamp--lit')}${carries(FOCUS_MARK, '')}[^>]*>Light</button>$`,
@@ -701,15 +702,14 @@ test('focus the package moves off its control is kept with the element it lands 
   assert.doesNotMatch(rootTag(moved?.html ?? ''), /data-kv-focus/);
 });
 
-test('what the package does on a press is kept for the press alone', async (t) => {
+test('what the package does on a press is kept for the press and for the click, never for the focus', async (t) => {
   const ran = await live(t);
   if (!ran) return;
 
-  assert.deepEqual(visited(ran, 'TinyKey.1'), [['active', 0]]);
-  // Kept in each window the judge reads an original in, the wide one first.
+  // The press is kept in each window the judge reads an original in, the click in the wide one.
   assert.deepEqual(
-    drawn(ran, 'TinyKey.1').states?.map(({ width }) => width),
-    [1280, 390],
+    drawn(ran, 'TinyKey.1').states?.map(({ state, width }) => `${state} ${width}`),
+    ['active 1280', 'click 1280', 'active 390'],
   );
   const [pressed] = drawn(ran, 'TinyKey.1').states ?? [];
   assert.match(
@@ -760,7 +760,8 @@ test('each window walks the example as it stood at rest: what a press left in on
   const states = drawn(ran, 'TinyFlip.1').states ?? [];
   const at = (width: number): [string, number, string][] =>
     states
-      .filter((one) => one.width === width)
+      // A click is made in the wide window alone.
+      .filter((one) => one.width === width && one.state !== 'click')
       .map(({ state, control, html }): [string, number, string] => [state, control, html]);
   assert.notDeepEqual(at(1280), []);
   assert.deepEqual(at(390), at(1280));
