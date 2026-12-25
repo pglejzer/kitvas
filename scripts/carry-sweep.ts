@@ -232,9 +232,11 @@ const drawnChecks =
     };
     if (alone.mark !== 'shown') fail(`the thing's page marks ${alone.mark ?? 'nothing'}`);
     // The element's own box: a root holding only an absolute, clipped text is 0 tall, rightly. One
-    // that takes no room on the page either (a closed panel) is held to none.
+    // that takes no room on the page either (a closed panel), or a component that hands its id on
+    // in neither, is held to none.
     const boxed = alone.own !== null && alone.own.width > 0 && alone.own.height > 0;
-    if (!boxed && !drawn.hidden.includes(before.at)) {
+    const unmarked = alone.own === null && before.at !== entry.id;
+    if (!boxed && !unmarked && !drawn.hidden.includes(before.at)) {
       fail(`the element draws no box in the thing (${JSON.stringify(alone.own)})`);
     }
     for (const error of minus(alone.errors, drawn.errors)) fail(error);

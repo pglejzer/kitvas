@@ -29,7 +29,7 @@ import {
   type VNode,
   Fragment as VueFragment,
 } from 'vue';
-import { heldElement, toNode } from '../bridge/nodes.ts';
+import { heldElement, toNode, writtenOf } from '../bridge/nodes.ts';
 import {
   answered,
   call,
@@ -85,8 +85,16 @@ export function rootScopes(vnode: VNode, from?: Scopes): Scopes | undefined {
 /** What goes on down to the children of an element. */
 export const handedOn = (from?: Scopes): Scopes | undefined => from?.slots && { slots: from.slots };
 
-/** What every view is given: the node, the instance whose render made it, and its scopes. */
-export type Drawing = { vnode: VNode; owner: Instance | null; from?: Scopes | undefined };
+/**
+ * What every view is given: the node, the instance whose render made it, and its scopes; for a
+ * component a React page wrote, the props as written, which kitvas reads off the drawn page.
+ */
+export type Drawing = {
+  vnode: VNode;
+  owner: Instance | null;
+  from?: Scopes | undefined;
+  'data-ks-written'?: Values;
+};
 type View = (drawing: Drawing) => ReactNode;
 
 /** The instance the components below stand in on the page. */
@@ -163,7 +171,14 @@ export function draw(node: unknown, owner: Instance | null, from?: Scopes): Reac
       ...drawAll(node.children, own, isOneRoot ? on : handedOn(on)),
     );
   }
-  return createElement(viewOf(node.type), { ...key, vnode: node, owner: own, from });
+  const written = writtenOf(node);
+  return createElement(viewOf(node.type), {
+    ...key,
+    vnode: node,
+    owner: own,
+    from,
+    ...(written && { 'data-ks-written': written }),
+  });
 }
 
 /** A copy of a node with other parts. What is found for the copy, its element and its instance, is the node's own. */

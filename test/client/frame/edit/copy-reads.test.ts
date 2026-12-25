@@ -107,6 +107,20 @@ test('readCopy: a component that hands its id on through others of its own reads
   assert.equal(readCopy(node(li), READ_BOUNDS)[0]?.id, LI);
 });
 
+test('readCopy: a component another framework draws reads as the draft wrote it, not as it is drawn', () => {
+  const span = fiber({ 'data-ks': BADGE, class: 'badge' }, { type: 'span' });
+  const written = { 'data-ks': BADGE, text: 'Ada', icon: drawn(SparkIcon) };
+  const badge = fiber({ vnode: { type: {} }, 'data-ks-written': written }, { type: Badge });
+  const row = fiber({ vnode: {}, 'data-ks-written': { 'data-ks': LI, wide: true } }, { type: Row });
+  link(badge, span);
+  link(row, badge);
+  assert.deepEqual(readCopy(node(span), READ_BOUNDS), [
+    { id: BADGE, slot: 'text', value: 'Ada' },
+    { id: BADGE, slot: 'icon', value: { element: 'SparkIcon', props: {}, children: [] } },
+  ]);
+  assert.deepEqual(readAround(node(span), READ_BOUNDS), [{ id: LI, slot: 'wide', value: true }]);
+});
+
 function SparkIcon(): null {
   return null;
 }

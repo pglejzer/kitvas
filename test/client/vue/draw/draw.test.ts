@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ReactElement, ReactNode } from 'react';
 import {
+  cloneVNode,
   createCommentVNode,
   createVNode,
   defineComponent,
@@ -16,6 +17,7 @@ import {
   type VNode,
 } from 'vue';
 import { toNode } from '../../../../client/vue/bridge/nodes.ts';
+import { onReact } from '../../../../client/vue/bridge/on-react.ts';
 import { draw, drawAll } from '../../../../client/vue/draw/draw.ts';
 import { inject, provide } from '../../../../client/vue/instance/hooks.ts';
 import { current, drawing } from '../../../../client/vue/instance/instance.ts';
@@ -30,6 +32,8 @@ const { renderToStaticMarkup } = await loadDep<typeof import('react-dom/server')
 
 const html = (node: unknown): string => renderToStaticMarkup(draw(node, null));
 const element = (node: ReactNode): ReactElement => node as ReactElement;
+const written = (node: VNode): unknown =>
+  (draw(node, null) as ReactElement<Record<string, unknown>>).props['data-ks-written'];
 
 const Box = defineComponent({
   name: 'Box',
@@ -44,6 +48,18 @@ const Label = defineComponent({
     const tone = inject('tone', 'none');
     return () => h('b', null, String(tone));
   },
+});
+
+test('a component a page gives as a child keeps the props the page wrote, also once it is copied', () => {
+  const given = React.createElement(onReact({ setup: () => () => h('i') }), {
+    'data-ks': 'a:Label',
+    onPick: Number,
+  });
+  const made = toNode(given) as VNode;
+  for (const node of [made, cloneVNode(made, { class: 'x' })]) {
+    assert.equal(written(node), given.props);
+  }
+  assert.equal(written(h(Label)), undefined);
 });
 
 test('text, numbers, lists and empty values', () => {

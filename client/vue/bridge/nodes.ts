@@ -37,11 +37,15 @@ function hostProps(tag: string, props: Values): Values {
   return out;
 }
 
-/** The slots of the nodes made here: a copy of a node, with other props or a key, keeps its slots. */
-const BRIDGED = new WeakSet<object>();
+/**
+ * The slots of the nodes made here, to the props the page wrote: a copy of a node, with other props
+ * or a key, keeps its slots.
+ */
+const WRITTEN = new WeakMap<object, Values>();
 
-/** Whether a component's node was made from what a React page gives it. */
-export const isBridged = (vnode: VNode): boolean => BRIDGED.has(vnode.children as object);
+/** What a React page gives the component of a node, as the page wrote it; none for a node of Vue's own. */
+export const writtenOf = (vnode: VNode): Values | undefined =>
+  WRITTEN.get(vnode.children as object);
 
 /** The Vue node of an element: `node` makes a child of React a child of Vue. */
 export function nodeOf(
@@ -53,7 +57,7 @@ export function nodeOf(
   if (typeof type !== 'string' && type !== Fragment) {
     const component = type as ComponentOptions;
     const given = givenOf(component, props, node);
-    BRIDGED.add(given.slots);
+    WRITTEN.set(given.slots, props);
     return createVNode(component, { ...given.props, ...keyed(key) }, given.slots);
   }
   const { children } = props;

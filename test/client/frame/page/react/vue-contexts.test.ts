@@ -115,7 +115,14 @@ const look = partsPage(
       { code: '<Bay><Press><Label /></Press></Bay>', imports: ['Bay', 'Press', 'Label'] },
       { code: '<Bay><Dye /></Bay>', imports: ['Bay', 'Dye'] },
     ),
-    part('Quay', { code: '<Quay><Crate>Plums</Crate></Quay>', imports: ['Quay', 'Crate'] }),
+    part(
+      'Quay',
+      { code: '<Quay><Crate>Plums</Crate></Quay>', imports: ['Quay', 'Crate'] },
+      {
+        code: '<Press><Quay><Crate>Figs</Crate></Quay></Press>',
+        imports: ['Press', 'Quay', 'Crate'],
+      },
+    ),
     part('Crate', { code: '<Crate>Pears</Crate>', imports: ['Crate'] }),
     part(
       'Press',
@@ -162,6 +169,8 @@ test('a key a part provides that another one draws is listed under the one the e
   assert.deepEqual(quay?.contexts.provides, { Bay: [ids.lane] });
   assert.deepEqual(quay?.contexts.through, { Quay: [ids.lane] });
   assert.deepEqual((await look('Bay.1'))?.contexts.through, {});
+  // Written inside another part, which draws it from a node of Vue's: never under that outer one.
+  assert.deepEqual((await look('Quay.2'))?.contexts.through, { Quay: [ids.lane] });
 });
 
 test('an inject with nothing above is missed under the id its provider has on another page', {

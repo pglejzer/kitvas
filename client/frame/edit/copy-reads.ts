@@ -41,10 +41,15 @@ export function fiberOf(element: unknown): Fiber | null {
   return key === undefined ? null : ((element as Record<string, unknown>)[key] as Fiber);
 }
 
-/** A fiber's props as an object; `null` when it has none. */
+/**
+ * A fiber's props as an object, those the draft wrote where a Vue component draws the element
+ * (`Drawing` of `client/vue/draw/draw.ts`); `null` when it has none.
+ */
 export function propsOf(fiber: Fiber | null | undefined): Record<string, unknown> | null {
   const props = fiber?.memoizedProps;
-  return typeof props === 'object' && props !== null ? (props as Record<string, unknown>) : null;
+  if (typeof props !== 'object' || props === null) return null;
+  const own = props as Record<string, unknown>;
+  return (own['data-ks-written'] as Record<string, unknown> | undefined) ?? own;
 }
 
 /**
@@ -157,7 +162,7 @@ export function readValue(
       at.drawn = found;
     }
     const fiber =
-      at.drawn.find((one) => one.memoizedProps === props) ??
+      at.drawn.find((one) => propsOf(one) === props) ??
       at.drawn.find((one) => !at.taken.has(one) && one.elementType === type);
     if (fiber !== undefined) at.taken.add(fiber);
     return fiber;

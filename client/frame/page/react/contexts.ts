@@ -138,7 +138,9 @@ export function holderOf(fiber: unknown): string | undefined {
 function writtenAs(fiber: unknown): string | undefined {
   const own = nameOf(fiber);
   if (own === undefined) return undefined;
-  const mark = String(at(at(fiber, 'pendingProps'), 'data-ks'));
+  const props = at(fiber, 'pendingProps');
+  // Inside a Vue component the view that draws it holds what the example wrote.
+  const mark = String(at(at(props, 'data-ks-written') ?? props, 'data-ks'));
   return [own, ...kitAliases(own)].find((name) => mark.endsWith(`:${name}`));
 }
 
