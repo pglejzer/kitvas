@@ -68,8 +68,9 @@ test('a Vue package answers its modules and sheets, each sheet as the file its i
     writeFileSync(join(dir, 'dist', 'index.css'), '.v { color: red; }\n');
     writeFileSync(join(dir, 'dist', 'index.mjs'), "import { h } from 'vue';\nexport { h };\n");
   };
+  install('plain-css', { style: 'dist/index.css' });
   install('vue-tiles', {
-    peerDependencies: { vue: '^3.4.0' },
+    peerDependencies: { vue: '^3.4.0', 'plain-css': '^2.0.0' },
     exports: { '.': './dist/index.mjs', './styles': './dist/index.css' },
   });
   install('react-tiles', { peerDependencies: { react: '^19.0.0' }, main: 'dist/index.mjs' });
@@ -78,7 +79,7 @@ test('a Vue package answers its modules and sheets, each sheet as the file its i
   assert.deepEqual(compiler.vue(project, 'vue-tiles'), {
     source: { name: 'vue-tiles', version: '2.1.0' },
     modules: ['vue-tiles'],
-    styles: ['vue-tiles/styles'],
+    styles: ['plain-css/dist/index.css', 'vue-tiles/styles'],
     words: {},
   });
   assert.equal(compiler.vue(project, 'react-tiles'), undefined);

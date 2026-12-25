@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readsVue, vueModules, vueStyles } from '../../../../src/compile/index.ts';
+import { peersOf, readsVue, vueModules, vueStyles } from '../../../../src/compile/index.ts';
 import type { PackageSource } from '../../../../src/compile/ports/source.ts';
 import { NAME, packageOf } from './package-of.ts';
 
@@ -66,7 +66,7 @@ test("a sheet's key below another sheet's key is a part of it", () => {
     './styles/layers': './styles/layers.css',
   };
 
-  assert.deepEqual(vueStyles(packageOf({ exports })), [`${NAME}/styles`]);
+  assert.deepEqual(vueStyles(packageOf({ exports }), []), [`${NAME}/styles`]);
 });
 
 test('the modules are the main entry and each key whose target an import reaches as a script', () => {
@@ -116,20 +116,29 @@ test('the sheet is a key named for the whole package, or one without an ending t
     },
   });
 
-  assert.deepEqual(vueStyles(source), [`${NAME}/styles`, `${NAME}/dist/widgets.css`]);
+  assert.deepEqual(vueStyles(source, []), [`${NAME}/styles`, `${NAME}/dist/widgets.css`]);
 });
 
 test('a package without exports has its sheet as a root file, and one with none gives nothing', () => {
   const source = packageOf({}, { 'style.css': '', 'tile.css': '', 'index.mjs': '' });
 
-  assert.deepEqual(vueStyles(source), [`${NAME}/style.css`]);
-  assert.deepEqual(vueStyles(packageOf({ exports: { '.': './index.mjs' } })), []);
+  assert.deepEqual(vueStyles(source, []), [`${NAME}/style.css`]);
+  assert.deepEqual(vueStyles(packageOf({ exports: { '.': './index.mjs' } }), []), []);
 });
 
 test('a sheet only the manifest declares is taken when an exports key covers it', () => {
   const source = packageOf({ style: 'dist/index.css', exports: { './*': './*' } });
 
-  assert.deepEqual(vueStyles(source), [`${NAME}/dist/index.css`]);
+  assert.deepEqual(vueStyles(source, []), [`${NAME}/dist/index.css`]);
+});
+
+test('the sheet a package it stands on declares comes first', () => {
+  const peerDependencies = { vue: '^3.5.0', 'plain-css': '^5.0.0' };
+  const source = packageOf({ peerDependencies }, { 'style.css': '' });
+  const peer = { ...packageOf({ style: 'dist/plain.css' }), name: 'plain-css' };
+
+  assert.deepEqual(peersOf(source), ['vue', 'plain-css']);
+  assert.deepEqual(vueStyles(source, [peer]), ['plain-css/dist/plain.css', `${NAME}/style.css`]);
 });
 
 test('a package that names no sheet has the largest of its finished build, never a form of another', () => {
@@ -140,8 +149,8 @@ test('a package that names no sheet has the largest of its finished build, never
     'dist/tile/more.css': 'a{} b{} c{} d{}',
   };
 
-  assert.deepEqual(vueStyles(packageOf({}, files)), [`${NAME}/dist/widgets.css`]);
-  assert.deepEqual(vueStyles(packageOf({ exports: { '.': './index.mjs' } }, files)), []);
+  assert.deepEqual(vueStyles(packageOf({}, files), []), [`${NAME}/dist/widgets.css`]);
+  assert.deepEqual(vueStyles(packageOf({ exports: { '.': './index.mjs' } }, files), []), []);
 });
 
 test('a module the package calls internal is none of the modules an application imports', () => {

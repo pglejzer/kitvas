@@ -179,8 +179,23 @@ function builtStyle(source: PackageSource): string[] {
   return largest === undefined ? [] : [`${source.name}/${largest}`];
 }
 
+/** The packages a package leaves to the application to install, by their names. */
+export function peersOf(source: PackageSource): string[] {
+  const { peerDependencies } = manifestOf(source);
+  return isRecord(peerDependencies) ? Object.keys(peerDependencies) : [];
+}
+
+/**
+ * The specifiers of the sheets an application imports: the one each of its `peers` declares, as a
+ * package is drawn in the classes of the one it stands on, then the package's own.
+ */
+export const vueStyles = (source: PackageSource, peers: PackageSource[]): string[] => [
+  ...peers.flatMap(rootStyles),
+  ...ownStyles(source),
+];
+
 /** The specifiers of the package's own sheet or sheets that an application imports. */
-export function vueStyles(source: PackageSource): string[] {
+function ownStyles(source: PackageSource): string[] {
   const own = source.name.slice(source.name.lastIndexOf('/') + 1);
   const whole = new Set(['index', 'style', 'styles', 'main', own].map((name) => `${name}.css`));
   const isWhole = (path: string): boolean => whole.has(path.slice(path.lastIndexOf('/') + 1));
