@@ -74,6 +74,7 @@
   "kits.compile.describedNoStyleTailwind": "The kit has no style import, no Tailwind entry and no base: add the package's style sheet to runtime.styles.imports, or the project's Tailwind sheet to styles.tailwind.entry, in kit.json.",
   "kits.compile.trialSkipped": "The examples were not tried in a browser: none was found. Run \"kitvas browser install\", then compile again.",
   "kits.compile.trialProvider": "Every example is drawn inside {name}: without it they did not draw.",
+  "kits.compile.trialLeft": "The project's root file also puts {names} around the application. No example needed it, so the kit leaves it out.",
   "kits.compile.trialDrawn": "{drawn} component(s) have an example that draws, tried in {rounds} round(s) after the first.",
   "kits.compile.trialTokens": "{count} design token(s) read from the package's theme.",
   "kits.compile.trialOpen": "No example of these drew, so each keeps the one read from the types: {names}.",

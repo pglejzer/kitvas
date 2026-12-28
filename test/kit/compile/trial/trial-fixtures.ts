@@ -12,6 +12,7 @@ import { createProjectFiles } from '../../../../src/kit/adapters/project-files.t
 import { trialKit } from '../../../../src/kit/app/compile-trial.ts';
 import type { ExportedObject } from '../../../../src/kit/domain/base/exported-theme.ts';
 import { describedEntry } from '../../../../src/kit/domain/described/entry.ts';
+import type { RootAround } from '../../../../src/kit/domain/described/root-base.ts';
 import type { DrawExamples, DrawnExample } from '../../../../src/kit/ports/draw.ts';
 import type { Json } from '../../helpers/project-kit.ts';
 import {
@@ -228,8 +229,13 @@ export function drawing(
   return { calls, draw, sessions, exports, typed };
 }
 
-export const trial = (project: string, described: Described, draw: DrawExamples) => {
+export const trial = (
+  project: string,
+  described: Described,
+  draw: DrawExamples,
+  around?: RootAround[],
+) => {
   const { kits, kitWriter } = compileDeps(project, fakeCompiler());
   const deps = { kits, kitWriter, draw, projectFiles: createProjectFiles };
-  return trialKit(deps, project, KIT_ID, described);
+  return trialKit(deps, project, KIT_ID, described, undefined, around);
 };

@@ -38,6 +38,16 @@ test("the root's provider becomes kit.json's, its styles the imports and the Tai
           bindings: { palette: { from: 'src/theme', name: 'palette' } },
         },
       ],
+      around: [
+        {
+          provider: {
+            import: { from: 'shapes-ui', name: 'PaintProvider' },
+            props: { mode: 'dark' },
+            bindings: { palette: { from: 'src/theme', name: 'palette' } },
+          },
+          open: [],
+        },
+      ],
       imports: ['shapes-ui/styles.css'],
       tailwind: { entry: 'src/index.css' },
       open: [],
@@ -102,6 +112,39 @@ test("a repo kit's providers are the ones imported from a module under its folde
   assert.deepEqual(base.providers, [
     { import: { from: 'src/ds/paint', name: 'PaintProvider' }, props: {}, bindings: {} },
   ]);
+});
+
+test("a provider of the project's packages stands around the source's in the root's order, its open props its own", () => {
+  const base = rootBase({
+    facts: facts({
+      elements: [
+        {
+          name: 'LookProvider',
+          from: '@looks/core',
+          props: [{ name: 'look', value: { open: true } }],
+        },
+        { name: 'StoreProvider', from: 'src/ds/store', props: [] },
+        { name: 'CrateProvider', from: 'not-declared', props: [] },
+        { name: 'OtherProvider', from: 'src/other', props: [] },
+      ],
+    }),
+    source: { type: 'repo', path: 'src/ds' },
+    packages: ['@looks/core'],
+    own: [],
+    tailwind: undefined,
+  });
+  assert.deepEqual(
+    base.around.map(({ provider, open }) => [provider.import.from, open]),
+    [
+      ['@looks/core', ['LookProvider.look']],
+      ['src/ds/store', []],
+    ],
+  );
+  assert.deepEqual(
+    base.providers.map((one) => one.import.name),
+    ['StoreProvider'],
+  );
+  assert.deepEqual(base.open, []);
 });
 
 test('a style import is kept when its package is one of the packages, a scoped one too', () => {
@@ -174,6 +217,6 @@ test('no root gives no provider and no import, and still the one Tailwind sheet'
       own: [],
       tailwind: ['src/app.css'],
     }),
-    { providers: [], imports: [], tailwind: { entry: 'src/app.css' }, open: [] },
+    { providers: [], around: [], imports: [], tailwind: { entry: 'src/app.css' }, open: [] },
   );
 });

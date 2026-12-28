@@ -87,9 +87,12 @@ async function compiledView(
     id,
     described.described,
     described.named,
+    described.around,
   );
-  const open = openAfter(described.report.open, trial.categorised);
-  return { view: 'compile-described', id, ...described.report, open, trial };
+  const { report } = described;
+  const open = openAfter(report.open, trial.categorised);
+  const taken = { ...report.root, open: [...report.root.open, ...trial.unset] };
+  return { view: 'compile-described', id, ...report, root: taken, open, trial };
 }
 
 /** The trial's lines: skipped without a browser, else the provider kept, what drew, the tokens read and what is open. */
@@ -97,6 +100,9 @@ function trialLines({ trial }: DescribedView, t: Translate): string[] {
   if (!trial.browser) return [t('kits.compile.trialSkipped')];
   return [
     ...trial.providers.map((name) => t('kits.compile.trialProvider', { name })),
+    ...(trial.left.length === 0
+      ? []
+      : [t('kits.compile.trialLeft', { names: trial.left.join(', ') })]),
     t('kits.compile.trialDrawn', { drawn: trial.drawn, rounds: trial.rounds }),
     ...(trial.tokens === 0 ? [] : [t('kits.compile.trialTokens', { count: trial.tokens })]),
     ...(trial.open.length === 0

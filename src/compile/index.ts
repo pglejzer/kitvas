@@ -42,6 +42,7 @@ export {
   lateUnmarked,
   openedUnmarked,
   openOf,
+  renderedOf,
   shownIn,
   unmarkedCandidates,
 } from './domain/front/react/trial/verdicts.ts';

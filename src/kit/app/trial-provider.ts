@@ -1,31 +1,85 @@
-// The page provider the trial of `kit compile` keeps: the first of the compiler's candidates under
-// which the most of a sample of the examples draws, or reads the fewest names nothing sets.
+// The page providers the trial of `kit compile` keeps: those of the project's root file that make
+// more examples draw, else the first of the compiler's candidates under which the most of a sample of
+// the examples draws, or reads the fewest names nothing sets.
 
 import {
-  type Described,
   type DescribedProvider,
   type Drawing,
   familyOf,
   landed,
   providerSample,
+  renderedOf,
+  same,
 } from '../../compile/index.ts';
 import { exampleKey } from '../domain/contract.ts';
 import type { DrawnExample } from '../ports/draw.ts';
 
-/** Component `name` drew in `one`: shown, clean, and it landed. */
-const drew = (one: Drawing, name: string): boolean => one.shown && one.clean && landed(one, name);
+/**
+ * Component `name` drew in `one`: shown, clean, and it landed or React made something of it, since
+ * a component of an app passes no mark on.
+ */
+const drew = (one: Drawing, name: string): boolean =>
+  one.shown && one.clean && (landed(one, name) || renderedOf(one, name) !== undefined);
 
 /** Each example's drawing by its key. */
 const byKey = (drawn: DrawnExample[]): Map<string, DrawnExample> =>
   new Map(drawn.map((one) => [one.key, one]));
 
+/** The providers kit.json lists; one that stands in the root file as the root's own object. */
+export const heldProviders = (listed: unknown, rooted: DescribedProvider[]): unknown[] =>
+  (Array.isArray(listed) ? listed : []).map(
+    (one: unknown) => rooted.find((each) => same(one, each)) ?? one,
+  );
+
+/** What stands around every page, those of it the trial put there, and each example drawn in it. */
+type Wrapped = { providers: unknown[]; kept: DescribedProvider[]; drawn: DrawnExample[] };
+
 /**
- * The provider for the components `names`, whose compiled examples drew `drawn`; undefined when none
- * helps. It is judged on the components outside its family that failed, or that draw and read custom
- * properties nothing sets (`unresolved`). `drawUnder` draws the examples of `keys` in a candidate.
+ * The kit's `own` providers with each of the root file's (`around`) that helps, in its place there:
+ * the best first, then of the rest again, until none does. With none around the page, the best of the
+ * compiler's `candidates`. `drawn` holds each example as it draws in `own`, and `drawIn` draws the
+ * examples of `keys`, or all.
  */
-export async function keptProvider(
-  described: Described,
+export async function wrapPages(
+  from: { own: unknown[]; around: DescribedProvider[]; candidates: DescribedProvider[] },
+  names: string[],
+  drawn: DrawnExample[],
+  drawIn: (providers: unknown[], keys: string[] | undefined) => Promise<DrawnExample[]>,
+): Promise<Wrapped> {
+  let now: Wrapped = { providers: from.own, kept: [], drawn };
+  /** Keeps the one of `candidates` that helps the most where `placed` puts it; false when none does. */
+  const put = async (
+    candidates: DescribedProvider[],
+    placed: (one: DescribedProvider) => unknown[],
+  ): Promise<boolean> => {
+    const best = await keptProvider(candidates, names, now.drawn, (one, keys) =>
+      drawIn(placed(one), keys),
+    );
+    if (best === undefined) return false;
+    const providers = placed(best);
+    now = { providers, kept: [...now.kept, best], drawn: await drawIn(providers, undefined) };
+    return true;
+  };
+  let helped = true;
+  while (helped) {
+    const { providers } = now;
+    helped = await put(
+      from.around.filter((one) => !providers.includes(one)),
+      (one) => from.around.filter((each) => each === one || providers.includes(each)),
+    );
+  }
+  if (now.providers.length === 0) await put(from.candidates, (one) => [one]);
+  return now;
+}
+
+/**
+ * Of `candidates`, the provider for the components `names`, whose examples drew `drawn`; undefined
+ * when none helps. It is judged on the components outside its family that failed, or that draw and
+ * read custom properties nothing sets (`unresolved`). `drawUnder` draws the examples of `keys` in a
+ * candidate.
+ */
+async function keptProvider(
+  candidates: DescribedProvider[],
   names: string[],
   drawn: DrawnExample[],
   drawUnder: (candidate: DescribedProvider, keys: string[]) => Promise<DrawnExample[]>,
@@ -42,7 +96,7 @@ export async function keptProvider(
   });
   let kept: DescribedProvider | undefined;
   let best: { total: number; count: number; light: number } | undefined;
-  for (const candidate of described.providers) {
+  for (const candidate of candidates) {
     const sample = providerSample(candidate, pool);
     if (sample.length === 0) continue;
     // One not named for a provider is a candidate only while none named for one is kept (the
@@ -68,7 +122,7 @@ export async function keptProvider(
     }
     const keys = sample.map((one) => exampleKey(one, 0));
     const under = byKey(await drawUnder(candidate, keys));
-    // `count`: examples that drew now, their component landed (a provider that drops its
+    // `count`: examples that drew now, their component in the page (a provider that drops its
     // children shows the page and scores nothing). `fixed`: of those, the ones that failed
     // before. `before` and `total`: the unset names of the sampled examples that drew before,
     // and now. A provider must show its children: an example that drew before and does not

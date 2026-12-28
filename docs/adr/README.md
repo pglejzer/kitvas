@@ -161,7 +161,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0154](0154-the-check-visits-pairs-of-option-values.md) | The check visits pairs of option values | 2026-12-10 | accepted |
 | [0155](0155-a-logo-has-the-look-the-person-chooses.md) | A logo has the look the person chooses, and starts from rough shapes | 2026-12-17 | accepted, changed in part by ADR 0170 |
 | [0156](0156-a-showpiece-is-a-mode-a-file-turns-on.md) | A showpiece is a mode a file turns on | 2026-12-17 | accepted |
-| [0157](0157-a-react-kits-examples-are-tried-in-a-browser-by-kit-compile.md) | A React kit's examples are tried in a browser by `kit compile` | 2026-12-19 | accepted, changed in part by ADR 0159 |
+| [0157](0157-a-react-kits-examples-are-tried-in-a-browser-by-kit-compile.md) | A React kit's examples are tried in a browser by `kit compile` | 2026-12-19 | accepted, changed in part by ADR 0191 |
 | [0158](0158-a-browser-kitvas-launches-gets-its-pages-from-a-local-server.md) | A browser kitvas launches gets its pages from a local server | 2026-12-20 | accepted, changed in part by ADR 0160 |
 | [0159](0159-the-trial-reads-what-react-and-html-do-never-a-name.md) | The trial reads what React and HTML do, never a name | 2026-12-20 | accepted |
 | [0160](0160-a-kept-page-draws-the-examples-and-one-browser-serves-the-whole-trial.md) | A kept page draws the examples, and one browser serves the whole trial | 2026-12-20 | accepted, changed in part by ADR 0182 |
@@ -195,3 +195,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0188](0188-one-studio-per-project-is-held.md) | One studio per project is held | 2026-12-28 | accepted |
 | [0189](0189-a-pages-next-router-is-kitvass.md) | A page's Next.js router is kitvas's own | 2026-12-28 | accepted |
 | [0190](0190-a-page-stands-in-the-root-of-each-router.md) | A page stands in the root of each router its code imports | 2026-12-28 | accepted |
+| [0191](0191-the-trial-tells-which-of-an-apps-providers-a-kit-needs.md) | The trial tells which of an app's providers a kit needs | 2026-12-28 | accepted |

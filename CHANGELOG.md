@@ -11,6 +11,10 @@ All notable changes to this project are documented here. The format follows [Kee
   - **React Router:** Versions 5 to 8 work. A component with a router of its own keeps it.
   - **TanStack Router and Gatsby:** Their links and hooks work. A page has no data of Gatsby's queries and no values of your routes.
 
+### Fixed
+
+- **Apps built on a component library:** kitvas now learns an app built on a library such as Mantine together with the library's provider and your theme. Before, it left the provider out and most of the app's components showed an error. A provider that no component needs is left out, and the report names it.
+
 ## [1.9.0] - 2026-12-28
 
 ### Highlights
