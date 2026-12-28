@@ -39,7 +39,10 @@ test('of two processes that start the same version, one gets it', { timeout: 60_
   const marks = tempDir();
   const race = async (me: string, other: string): Promise<RaceAnswer> => {
     const child = fork(RACER, [root, marks, me, other], { stdio: 'inherit', execArgv: [] });
-    const [answer] = (await once(child, 'message')) as [RaceAnswer];
+    const ended = once(child, 'disconnect').then(() => {
+      throw new Error(`${me} ended without an answer`);
+    });
+    const [answer] = (await Promise.race([once(child, 'message'), ended])) as [RaceAnswer];
     return answer;
   };
   let running = true;

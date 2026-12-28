@@ -93,17 +93,18 @@ The kit records the files of each component. When they change, `kitvas kit detec
 
 ### What the compiler was measured on
 
-To check each copy of an Angular component, kitvas starts the installed package in an offline browser page and compares what it draws with what the copy draws, at rest and on hover, press and focus.
+To check each copy of an Angular component, kitvas starts the installed package in an offline browser page and compares what it draws with what the copy draws: at rest, on hover, press and focus, and after a click, with what the click opens.
 
-| Library          | Framework  | Components that match the package | Agent |
-| ---------------- | ---------- | --------------------------------- | ----- |
-| Angular Material | Angular 22 | 181 of 181                        | none  |
-| Angular Material | Angular 21 | 180 of 180                        | none  |
-| PrimeNG 22.1.6   | Angular 22 | 302 of 302                        | none  |
+| Library                 | Framework  | Components that match the package | Agent |
+| ----------------------- | ---------- | --------------------------------- | ----- |
+| Angular Material 22.3.0 | Angular 22 | 181 of 181                        | none  |
+| PrimeNG 22.1.6          | Angular 22 | 301 of 301                        | none  |
+| NG-ZORRO 22.2.1         | Angular 22 | 330 of 332                        | none  |
+| Angular Material        | Angular 21 | 180 of 180                        | none  |
 
-On both versions of Angular Material, all 103 components measured one by one match. The running PrimeNG package draws all 445 of its examples to compare with, and none is refused. Every one of its 302 components matches it.
+Each row counts every component kitvas compiled from that version of the package, so Angular Material has 181 on Angular 22 and 180 on Angular 21. The row for Angular 21 is older: it was measured before copies were compared after a click. In NG-ZORRO, a suggestion list opened without its field differs, and an empty notification container draws nothing in the package either, so there is nothing to compare.
 
-An Angular compile takes two to three minutes on a laptop and uses no agent, so the compile itself takes nothing from your Claude plan. Building drafts with the kit does run Claude.
+An Angular compile takes from about a minute and a half (Angular Material) to four minutes (PrimeNG) on a laptop. It uses no agent, so the compile itself takes nothing from your Claude plan. Building drafts with the kit does run Claude.
 
 A draft runs a Vue package's own code, and `kitvas kit verify` draws each component's example with Vue itself and compares the two. These were measured on 24 and 25 December 2026 with no agent.
 

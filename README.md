@@ -45,7 +45,7 @@ You pick a direction from quick sketches, and the finished screen is opened in a
 
 4. Open the link Claude gives you. The finished screen is in the studio, built and checked, and you can click it, compare versions and edit it.
 
-You need Claude Code with a Claude plan, Node 24.24.0 or later (on Node 26, 26.15.1 or later), and Chrome or Edge. kitvas is free and needs no account. There is nothing else to set up: the first screen uses the kitvas UI kit that comes with the plugin. [More on installing](docs/install.md).
+You need Claude Code with a Claude plan, Node 24.24.0 or later (on Node 26, 26.15.1 or later), and Chrome or Edge. Codex CLI, Cursor, Gemini CLI, OpenCode and local models are [experimental](docs/other-tools.md). kitvas is free and needs no account. There is nothing else to set up: the first screen uses the kitvas UI kit that comes with the plugin. [More on installing](docs/install.md).
 
 ![A request typed in Claude Code, then the finished revenue overview opened from the drafts in the local studio: it switches from the light theme to the dark one, the Checks tab says 96 passed and 0 to fix, and in the editor the line chart is selected and Claude is asked to draw the months as bars. The bars appear on the page, and Keep accepts them](docs/readme/demo.gif)
 
