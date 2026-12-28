@@ -1,7 +1,7 @@
 // The checks that need a browser: every state at every viewport, with a screenshot each, and the
 // ui, ux and a11y rules over what each visit measured (ADR 0044).
 
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { type DraftOption, pool, type Translate } from '../../shared/index.ts';
 import type { IdEntry } from '../domain/code/ids.ts';
 import type { SourceFile } from '../domain/code/source-rules.ts';
@@ -72,6 +72,8 @@ export type BrowserResult = {
   truncated: boolean;
   /** The most forms and links the caps of the `forms` and `views` passes left out of one visit. */
   leftOut: PageReport['leftOut'];
+  /** The visits that have no facts, named as their shots are: the page's rules saw nothing there. */
+  unmeasured: string[];
   /** Every visit that measured facts; the rework rules of `runChecks` read them. */
   visits: VisitInput[];
 };
@@ -311,6 +313,7 @@ export async function browserChecks(
   const visits: VisitInput[] = [];
   let truncated = false;
   const leftOut = { forms: 0, views: 0 };
+  const unmeasured: string[] = [];
   const optionShots: OptionShot[] = [];
   /** The visits of each other value, kept apart: their rules run with the value as their option. */
   const byValue = new Map<string, { value: OtherValue[]; visits: VisitInput[] }>();
@@ -327,6 +330,7 @@ export async function browserChecks(
   for (const { visit, file, option, report } of done) {
     const { state, width, screenshot } = visit;
     const seen = { state, width, ids: input.ids, components: componentsOf(report.usage) };
+    if (report.facts === null) unmeasured.push(basename(file, '.png'));
     if (option === null) {
       // The deep widths add the layout rules only; errors, axe and usage are the same page's.
       if (isMainWidth(width)) findings.push(...pageFindings(report, seen, input));
@@ -334,7 +338,6 @@ export async function browserChecks(
       // Every state shows the same forms and links: the note gives the most one visit left out.
       leftOut.forms = Math.max(leftOut.forms, report.leftOut.forms);
       leftOut.views = Math.max(leftOut.views, report.leftOut.views);
-      // A page that did not load measured nothing: the runtime findings say why.
       if (report.facts === null) continue;
       if (report.facts.truncated) truncated = true;
       visits.push({
@@ -376,7 +379,16 @@ export async function browserChecks(
   for (const group of byValue.values()) {
     findings.push(...tagged(runRules(group.visits, { ...used, states: [] }), group.value));
   }
-  return { findings, shots, optionShots, browser: session.name, truncated, leftOut, visits };
+  return {
+    findings,
+    shots,
+    optionShots,
+    browser: session.name,
+    truncated,
+    leftOut,
+    unmeasured,
+    visits,
+  };
 }
 
 /** One value of an option other than its default. */

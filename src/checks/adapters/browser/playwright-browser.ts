@@ -35,7 +35,7 @@ import { keepPages } from './kept-pages.ts';
 import { BROWSER_ARGS, CHROMIUM_SANDBOX, NO_HOSTS } from './launch-args.ts';
 import { PAGE_HOST, startPageServer } from './page-server.ts';
 import { inspectPage } from './playwright-inspect.ts';
-import { prepare } from './prepare.ts';
+import { prepare, stayOnPage } from './prepare.ts';
 import { finishEntrances, loadLazy, settle } from './settle.ts';
 import { takeSectionShots, takeShot } from './tall-shot.ts';
 
@@ -211,6 +211,8 @@ function createSession(
       let written: Promise<void> = Promise.resolve();
       try {
         await prepare(context);
+        // A page that reloads or moves on by itself would take the visit's measures with it.
+        await context.addInitScript(stayOnPage);
         await answerFromDisk(context, buildOf(file));
         const page = await context.newPage();
         page.setDefaultTimeout(PAGE_TIMEOUT_MS);

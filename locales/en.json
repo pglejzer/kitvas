@@ -268,6 +268,7 @@
   "check.note.factsTruncated": "The page has more than {cap} elements; the ui and ux rules looked at the first {cap}.",
   "check.note.formsLeftOut": "The check fills at most {cap} forms of a page. {count} more were not filled.",
   "check.note.viewsLeftOut": "The deep check follows at most {cap} links of a page. {count} more were not followed.",
+  "check.note.notMeasured": "Not measured: {visits}. The ui and ux rules saw nothing there.",
   "check.report.deep": "Deep check: the stress passes ran, and the widths {widths} were checked too.",
   "browser.found": "Checks run in {name}.",
   "browser.missing": "No Chrome, Edge or Chromium found. \"kitvas browser install\" downloads Chromium into {dir}.",

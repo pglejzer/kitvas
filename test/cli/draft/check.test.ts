@@ -180,6 +180,8 @@ test('with a browser, its findings and screenshots are listed', async () => {
       '  fix     a11y/image-alt  src/tsx/sections/Hero.tsx:6:7  sections/Hero:section/h1',
       '          Images must have alternative text',
       '          Add alt text.',
+      // The fake measured no facts, which the report says.
+      'Not measured: filled-390, filled-1280, filled-768, filled-1920. The ui and ux rules saw nothing there.',
       `Screenshots: 3 in ${join(h.draftDir, 'v1', 'build', 'shots')}`,
       `Results: ${join(json, 'checks.json')}`,
     ].join('\n'),

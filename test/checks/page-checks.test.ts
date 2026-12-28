@@ -78,7 +78,10 @@ test('every state is visited at every width and a screenshot is listed for each'
     assert.equal(fake.visits[0]?.screenshot, join(version, 'build', 'shots', 'filled-390.png'));
     assert.equal(fake.closed(), 1);
     assert.equal(report.browser, 'fake');
-    assert.deepEqual(report.notes, []);
+    // The fake measured no facts, which the report says.
+    assert.deepEqual(report.notes, [
+      'Not measured: filled-390, filled-1280, filled-768, filled-1920, empty-390, empty-1280, empty-768, empty-1920. The ui and ux rules saw nothing there.',
+    ]);
     assert.deepEqual(report.checks, {
       build: 'ran',
       types: 'ran',

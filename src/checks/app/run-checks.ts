@@ -300,7 +300,7 @@ async function pageChecks(
   if (!deps.browser) return none;
   if (!built) return { ...none, notes: [deps.t('check.note.buildFailed')] };
   try {
-    const { findings, shots, optionShots, browser, truncated, leftOut, visits } =
+    const { findings, shots, optionShots, browser, truncated, leftOut, unmeasured, visits } =
       await browserChecks(deps.browser, input);
     const played =
       showpiece === null
@@ -319,6 +319,9 @@ async function pageChecks(
         : []),
       ...(leftOut.views > 0
         ? [deps.t('check.note.viewsLeftOut', { cap: VIEW_CAP, count: leftOut.views })]
+        : []),
+      ...(unmeasured.length > 0
+        ? [deps.t('check.note.notMeasured', { visits: unmeasured.join(', ') })]
         : []),
     ];
     return {

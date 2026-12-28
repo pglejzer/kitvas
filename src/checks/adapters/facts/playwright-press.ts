@@ -47,7 +47,7 @@ type Watch = {
   /** Where the page was scrolled to when the watch started. */
   scroll: { x: number; y: number };
   observer: MutationObserver;
-  onLeave: () => void;
+  onLeave: (event: NavigateEvent) => void;
 };
 type PressStore = {
   targets: { element: Element; scope: Element }[];
@@ -277,11 +277,11 @@ export function startWatch(at: number): void {
   const target = store?.targets[at];
   if (store === undefined || target === undefined) return;
   const flags = { own: false, outside: false, leaving: false };
-  // Fired as a navigation to another document starts, while this page still answers.
-  const onLeave = (): void => {
-    flags.leaving = true;
+  // A navigation to another document, also one a visit stops, which `beforeunload` never hears.
+  const onLeave = (event: NavigateEvent): void => {
+    if (!event.destination.sameDocument) flags.leaving = true;
   };
-  window.addEventListener('beforeunload', onLeave);
+  navigation.addEventListener('navigate', onLeave);
   const observer = new MutationObserver((records) => {
     for (const record of records) {
       if (target.scope.contains(record.target)) flags.own = true;
@@ -308,7 +308,7 @@ export function startWatch(at: number): void {
  * Runs in the page: what changed since `startWatch`; the watch is over. A scroll that eases in
  * has barely moved the page after the two frames of `settle`, so a use that showed nothing else
  * gets a few frames more to move it. A use that started to leave the page changed its address,
- * and drops the list: the page it goes to has none of the controls.
+ * and drops the list, which ends the pass.
  */
 export async function readWatch(at: number): Promise<Seen> {
   const store = (window as unknown as PressWindow).__KITVAS_PRESS__;
@@ -333,7 +333,7 @@ export async function readWatch(at: number): Promise<Seen> {
     take();
   }
   watch.observer.disconnect();
-  window.removeEventListener('beforeunload', watch.onLeave);
+  navigation.removeEventListener('navigate', watch.onLeave);
   store.watch = null;
   if (watch.flags.leaving) (window as unknown as PressWindow).__KITVAS_PRESS__ = undefined;
   const active = document.activeElement;
@@ -355,7 +355,7 @@ export function endPress(): void {
   const scope = window as unknown as PressWindow;
   const watch = scope.__KITVAS_PRESS__?.watch;
   watch?.observer.disconnect();
-  if (watch) window.removeEventListener('beforeunload', watch.onLeave);
+  if (watch) navigation.removeEventListener('navigate', watch.onLeave);
   scope.__KITVAS_PRESS__ = undefined;
 }
 
