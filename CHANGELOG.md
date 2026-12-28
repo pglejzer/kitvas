@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-28
+
 ### Highlights
 
 - **Vue, with no AI:** kitvas now learns Vue 3 design systems and your own Vue components, and no AI reads them. Your drafts run their own code.
