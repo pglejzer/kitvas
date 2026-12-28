@@ -16,13 +16,15 @@ export type TypeFacts = {
   result?: TypeFacts;
   /** A string a template literal member of it takes, of the first such member: each `${number}` hole `0`, any other hole a short word. */
   sample?: string;
+  /** The first number it takes, of a type that takes some numbers only (`12 | 24`). */
+  number?: number;
   /** It is assignable to React's node type, and a string and React's element type are assignable to it. */
   node: boolean;
   /** It is assignable to React's element type. */
   element: boolean;
   /** It is assignable to React's element type type, and React's component type is assignable to it. */
   elementType: boolean;
-  /** It is `elementType` and a string tag (`'svg'`) is assignable to it: React's element type takes one, a component type does not. */
+  /** It is `elementType` and a string tag (`'svg'`) is assignable to it: React's element type takes one, a component type does not. Or it is no `elementType` and takes a string or a Vue component, as Vue's `<component :is>` does. */
   takesTag: boolean;
   /** It is assignable to React's element type type and takes no plain component: a branch is a component only React makes (a forwarded ref's, a memo's). */
   takesExotic?: true;
@@ -42,10 +44,12 @@ export type TypeFacts = {
   takesElement: boolean;
   /** Read for `children` only, [] elsewhere: the alternatives it takes as elements, each the ordered `family` keys of the props types its elements name (`ReactElement<RowProps<T>>`, a list of them, a tuple); [] for an element that names none (a bare `ReactElement`) and for a function. */
   elements: string[][];
-  /** The members of an object type a literal is written with, in declaration order: the required ones, and the optional booleans named `default` and a capital letter (React's name for an initial state), arrays, plain strings and unions of string literals, which only a full example writes. A member's own type has its members too, one more level down none has. Omitted when there are none, for a class (its private members), for a type TypeScript's lib or React declares (but for React's ref object, whose one member is `current`), and where `global` is set. */
+  /** The members of an object type a literal is written with, in declaration order: the required ones, and the optional booleans named `default` and a capital letter (React's name for an initial state), arrays, plain strings, unions that hold a string or hold only string literals and numbers, and functions that return a node or an element, which only a full example writes. A member's own type has its members too, one more level down none has. Omitted when there are none, for a class (its private members), for a type TypeScript's lib or React declares (but for React's ref object, whose one member is `current`), and where `global` is set. */
   members?: PropFacts[];
   /** What an array holds (of several arrays, the first whose item is not `any` or `unknown`), and what a record (`kinds` say `object`) holds under any string key. Omitted for a tuple. */
   item?: TypeFacts;
+  /** What each place of a tuple holds. Omitted beside another branch, where a tuple is no kind. */
+  tuple?: TypeFacts[];
   /** The class of TypeScript's lib whose `new <name>(…)` makes it, with the required parameters of its first construct signature. Omitted where `global` is set: the page makes its elements. */
   constructs?: { name: string; params: PropFacts[] };
   /** A branch TypeScript's DOM lib declares takes the page's body or is the element of one tag (`element`), takes the page's window (`window`), or a ref object's `current` typed by an element's branch does (`ref`). The first of these that holds. */
@@ -57,16 +61,18 @@ export type TypeFacts = {
 };
 
 /**
- * A call that adds an item to what a component holds. `of` is the required prop whose value it is
- * called on, '' for an export; `path` the names to it (the member's, or the export's and its
- * member's); `argument` is `words` for a string or a node, else the optional members, of kind
- * string or node, of the object it takes. `from` is the package an export is imported from when it
- * is none of the read's own exports: the package whose component the component renders.
+ * A call that adds an item to what a component holds, or shows the component. `of` is the required
+ * prop whose value it is called on, '' for an export, 'ref' for the component's own method that
+ * shows it; `path` the names to it (the member's, or the export's and its member's); `argument` is
+ * `words` for a string or a node, else the optional members, of kind string or node, of the object
+ * it takes; of a method that shows, `event` or `nothing`. `from` is the package an export is
+ * imported from when it is none of the read's own exports: the package whose component the
+ * component renders.
  */
 export type Push = {
   of: string;
   path: string[];
-  argument: 'words' | string[];
+  argument: 'words' | 'event' | 'nothing' | string[];
   from?: string;
 };
 
@@ -74,9 +80,16 @@ export type DocTag = { name: string; text: string };
 
 export type PropFacts = {
   name: string;
+  /** Of a form (`title-*`) that holds numbers only: the first name it stands for, `title-1`. */
+  first?: string;
   optional: boolean;
   /** Of the type without `null` and `undefined`. */
   type: TypeFacts;
+  /**
+   * That type as TypeScript writes it, a long one cut, then what each own type it names holds; for an
+   * own prop of a component whose kind does not say what it takes.
+   */
+  takes?: string;
   /** Every declaration sits in React's own type files. */
   fromReact: boolean;
   /** The interfaces or type aliases whose bodies declare it, each once, sorted. */
@@ -91,6 +104,8 @@ export type PropFacts = {
   fits?: string[];
   /** The same-module classes (`ExportFacts.constructs`) whose instance is assignable to it, in export order, each written `new <name>(…)`: for a prop, required or not, whose kinds hold `object` and that is not React's, not unknown and takes no empty object. Omitted when none. */
   instances?: string[];
+  /** What hands a value of it on: each member of the object a render function of another component is handed (`prop`, of the component with that `key`) whose type, no `any` and no `unknown`, is assignable to it, in export order. For a required prop as `fits` says, with no `fits`, no `instances` and no members a literal is written with. Omitted when none. */
+  handedBy?: { key: string; prop: string; member: string }[];
 };
 
 export type ExportFacts = {
@@ -106,7 +121,7 @@ export type ExportFacts = {
   constructs: boolean;
   /** A component class whose `render` nothing but React's types declares: React draws only its subclass. Known limit: a class that draws and whose declaration file leaves out its `render` reads as a base too. Not covered: a script class whose parent the checker types loosely. */
   base: boolean;
-  /** For a component: the calls that add an item to what it holds, its required props' first, then the exports (no component, no hook) declared in the folder of its declaration, and, when there are none of either, those declared in the folder of a package component that declaration renders; [] for others. */
+  /** For a component: its own method that shows it (`show`, else `open`, else `toggle`, of what its `ref` gets, no element's, taking a click's event or nothing), then the calls that add an item to what it holds, its required props' first, then the exports (no component, no hook) declared in the folder of its declaration, and, when there are none of either, those declared in the folder of a package component that declaration renders; [] for others. */
   pushes: Push[];
   /** React's context shape: it has members `Provider` and `Consumer`. */
   context: boolean;
@@ -118,6 +133,8 @@ export type ExportFacts = {
   tags: DocTag[];
   /** The `named` key of the export's own type, for an export that is no component; '' for a component. */
   valueType: string;
+  /** For a callable that is no component: how it is called and what it gives, the names an object it gives holds. Omitted otherwise, and in a script module. */
+  called?: string;
   /** The `family` of what its first call signature returns, or of a class's instance where it `constructs`, for an export that is no component; '' otherwise and in a script module. */
   makes: string;
   /** Where it `makes` a family or `constructs`: the props of that signature's first parameter when that is a required plain object (kinds `object` alone); [] otherwise. */

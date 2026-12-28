@@ -1,6 +1,6 @@
 # 0160. A kept page draws the examples, and one browser serves the whole trial
 
-Date: 2026-12-20. Status: accepted. Changes ADR 0158 in part: an example may be drawn in a page that already drew others, but only a `failed` answer is final. Builds on ADR 0157, ADR 0158 and ADR 0159.
+Date: 2026-12-20. Status: accepted, changed in part by ADR 0182. Changes ADR 0158 in part: an example may be drawn in a page that already drew others, but only a `failed` answer is final. Builds on ADR 0157, ADR 0158 and ADR 0159.
 
 ## Context
 

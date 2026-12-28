@@ -3,17 +3,20 @@
 // package's code set while drawing have run (a cell it focuses once drawn), and a class a package
 // holds while a panel moves in goes only once the move ends.
 
+import { timersOver } from '../../src/checks/adapters/browser/settle.ts';
+
 /** How long the stable signal and the settling are waited for, in all. */
 const STABLE_MS = 5000;
 /** How long the page must stay unchanged, once stable, to count as settled. */
 const QUIET_MS = 50;
 
-/** Whether an animation or a transition that ends is running; one that repeats never settles. */
+/** Whether an animation or a transition that ends is running: not one that repeats, nor one the scroll drives. */
 const moving = (): boolean =>
   document
     .getAnimations()
     .some(
-      (one) => one.playState === 'running' && one.effect?.getComputedTiming().endTime !== Infinity,
+      (one) =>
+        one.playState === 'running' && Number.isFinite(one.effect?.getComputedTiming().endTime),
     );
 
 /** Waits for `stable`, then until the page has settled, at most STABLE_MS in all, then a frame. */
@@ -36,4 +39,14 @@ export async function settle(stable: Promise<unknown>): Promise<void> {
   }
   watch.disconnect();
   await new Promise((resolve) => requestAnimationFrame(resolve));
+}
+
+/**
+ * `settle` once the examples came into the page: the data one asked for as it opened is there too,
+ * as on the judge's page. Not after an opening: what opened may close itself.
+ */
+export async function settleIn(stable: Promise<unknown>): Promise<void> {
+  await settle(stable);
+  await timersOver(1000);
+  await settle(stable);
 }

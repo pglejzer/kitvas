@@ -2,13 +2,26 @@
 // them): text, values, slots, tests, switches, loops, elements and nested components. A node's
 // calls are written together here because each kind draws its children through the others.
 
-import type { IrComponent, IrNode } from '../../ir.ts';
+import { CONTEXT, type IrComponent, type IrNode } from '../../ir.ts';
+import { childLists, drawnFragments, partRefs } from '../../ir-walk.ts';
 import { fit } from '../../selector.ts';
 import { MADE, makesClass } from '../carried/carried.ts';
 import { refusedIn } from '../in-place.ts';
-import { slotProp } from '../names.ts';
-import { chosenOption, fields } from '../view-fields.ts';
-import { aside, type Emit, heldOf, js, key, opens, PARENT, quote, test } from '../view-script.ts';
+import { each, slotProp } from '../names.ts';
+import { chosenOption, fields, handed } from '../view-fields.ts';
+import {
+  AROUND,
+  aside,
+  type Emit,
+  heldOf,
+  js,
+  key,
+  madeOf,
+  opens,
+  PARENT,
+  quote,
+  test,
+} from '../view-script.ts';
 
 /** Several children as one value. */
 export const group = (children: string[]): string =>
@@ -40,9 +53,70 @@ export const nestedTag = (nested: IrComponent, tag: string): string | null => {
 const loopNames = (list: IrNode[]): string[] =>
   list.flatMap((node) =>
     node.kind === 'element' || node.kind === 'component'
-      ? [...(node.ref === undefined ? [] : [node.ref]), ...loopNames(node.children)]
+      ? [
+          ...(node.ref === undefined ? [] : [node.ref]),
+          ...Object.keys(node.reads ?? {}),
+          ...loopNames(node.children),
+        ]
       : [],
   );
+
+/** Every named fragment of a list, wherever it stands but in a loop: its turns define their own. */
+const fragments = (list: IrNode[]): Extract<IrNode, { kind: 'fragment' }>[] =>
+  list.flatMap((node) => [
+    ...(node.kind === 'fragment' && node.name !== '' ? [node] : []),
+    ...(node.kind === 'for' ? [node.empty] : childLists(node)).flatMap(fragments),
+  ]);
+
+/**
+ * The function of each fragment of `list` (`fragments`), defined where the list is drawn: it reads
+ * what stands there, as a loop's item. A fragment nothing draws by name or reads as a value (one
+ * drawn in place with a context) gets none. One that draws itself, or that the class keeps, takes the
+ * context each of its outlets calls it with; the class the copy makes finds it (`fragmentOf`).
+ */
+export function defined(emit: Emit, list: IrNode[]): string[] {
+  const byName = drawnFragments(emit.component.template);
+  return fragments(list)
+    .filter(({ name }) => byName.has(name))
+    .map((fragment) => {
+      const drawn = group(nodes(emit, fragment.children, '    ', []));
+      const local = `const $${fragment.name}`;
+      if (!drawn.includes(CONTEXT)) return `${local} = (): ReactNode => ${drawn};`;
+      const draws = `(${CONTEXT}?: unknown): ReactNode => ${drawn}`;
+      if (!makesClass(emit.component)) return `${local} = ${draws};`;
+      // Its type is written, as one that draws itself names itself in its own value.
+      const type = `(${CONTEXT}?: unknown) => ReactNode`;
+      return `${local}: ${type} = fragmentOf(${MADE}, ${quote(fragment.name)}, ${draws});`;
+    });
+}
+
+/**
+ * The call of a node that is given, or binds to an input of a directive on it, the instance of a part
+ * by the name the template gives that part: drawn once the part stands (`awaited`), as the framework
+ * makes the whole view before it binds. In a loop, a name of its own turn is read as before; the part
+ * drawn in place of the host (`emit.host`) is the copy's own element, which never waits.
+ */
+function waiting(emit: Emit, node: IrNode, calls: string[]): string[] {
+  if (node.kind !== 'element' && node.kind !== 'component') return calls;
+  if (node === emit.host || !makesClass(emit.component)) return calls;
+  const given = [
+    ...(node.kind === 'component'
+      ? node.bound.flatMap((one) => (one.target === 'property' ? [one.value] : []))
+      : []),
+    ...Object.values(node.directives ?? {}).flatMap((inputs) => Object.values(inputs)),
+  ];
+  const read = new Set<string>();
+  for (const expr of given)
+    each(expr, (inner) => {
+      if (inner.kind === 'read' && inner.from === 'open') read.add(inner.name);
+    });
+  const names = [...new Set(partRefs(emit.component.template))].filter(
+    (name) => read.has(name) && !emit.looped.has(name),
+  );
+  if (names.length === 0) return calls;
+  const values = names.map((name) => `named(${MADE}, ${quote(name)}, 0)`).join(', ');
+  return [`awaited(${MADE}, [${values}], ${group(calls)})`];
+}
 
 function forNode(
   emit: Emit,
@@ -55,10 +129,14 @@ function forNode(
   const looped = new Map(
     names.map((name) => [name, `named(${MADE}, ${quote(name)}, $index)`] as const),
   );
-  const inner = nodes({ ...emit, looped }, node.children, `${pad}    `, parent);
+  const turn = { ...emit, looped };
+  const inner = nodes(turn, node.children, `${pad}    `, parent);
   const body = inner.join(', ');
   // A name the template gives one of the loop's own values is set from that value.
-  const named = Object.entries(node.named).map(([name, own]) => `const ${name} = ${own};`);
+  const named = [
+    ...Object.entries(node.named).map(([name, own]) => `const ${name} = ${own};`),
+    ...defined(turn, node.children),
+  ];
   const read = [body, ...named].join(' ');
   const locals = [
     ['$count', '$all.length'],
@@ -138,15 +216,21 @@ function nestedNode(
     else rest.push(child);
   }
   // What it passes stands where the nested one draws it: no parent known here.
+  const inside = { ...emit, inPart: true };
   for (const [slot, passed] of named)
-    given.push(`${key(slotProp(slot))}: ${group(nodes(emit, passed, `${pad}  `, []))}`);
-  const children = nodes(emit, rest, `${pad}  `, []);
+    given.push(`${key(slotProp(slot))}: ${group(nodes(inside, passed, `${pad}  `, []))}`);
+  const children = nodes(inside, rest, `${pad}  `, []);
   return called(`part(${node.name}, { ${given.join(', ')} }`, children, pad);
 }
 
+/** Whether a node is text: a written one, or a value written into it. */
+const isText = (node: IrNode | undefined): boolean =>
+  node?.kind === 'text' || node?.kind === 'value';
+
 /**
- * The calls of a list of nodes; `parent` holds the tags their element may stand as. The node the
- * package's code moves once open stands at its place only while shut (`emit.moved`).
+ * The calls of a list of nodes; `parent` holds the tags their element may stand as. Texts and
+ * values that stand together are one text, as the source writes them. The node the package's code
+ * moves once open stands at its place only while shut (`emit.moved`).
  */
 export function nodes(
   emit: Emit,
@@ -154,8 +238,14 @@ export function nodes(
   pad: string,
   parent: readonly string[],
 ): string[] {
-  return list.flatMap((node) => {
-    const drawn = nodeOf(emit, node, pad, parent);
+  return list.flatMap((node, at) => {
+    if (isText(node)) {
+      if (isText(list[at - 1])) return [];
+      const end = list.findIndex((one, index) => index > at && !isText(one));
+      const run = list.slice(at, end === -1 ? undefined : end);
+      return [run.flatMap((one) => nodeOf(emit, one, pad, parent)).join(' + ')];
+    }
+    const drawn = waiting(emit, node, nodeOf(emit, node, pad, parent));
     return node === emit.moved?.node ? [`(${opens(emit)} ? null : ${group(drawn)})`] : drawn;
   });
 }
@@ -169,21 +259,50 @@ function nodeOf(emit: Emit, node: IrNode, pad: string, parent: readonly string[]
   if (node.kind === 'value') return [`text(${js(emit, node.expr)})`];
   if (node.kind === 'outlet') return [heldOf(emit, node.expr, node.context)];
   if (node.kind === 'slot') {
-    const given = node.name === null ? 'children' : slotProp(node.name);
+    const all = node.name === null ? 'children' : slotProp(node.name);
+    // In a view made for each item of a list, the part of the content at that item's place.
+    const given = node.each === undefined ? all : `contentAt(${all}, ${node.each}, $at)`;
     // What a slot of a copy that carries its class draws is its content: its queries look there.
     const prop = makesClass(emit.component) ? `projected(${MADE}, ${given})` : given;
     // Its outlet draws there what the outlet's directive draws, and until then its content.
     const outlet = emit.component.slots.some((slot) => slot.name === null && slot.outlet === true);
-    if (node.name === null && outlet && makesClass(emit.component))
+    if (all === given && node.name === null && outlet && makesClass(emit.component))
       return [`outlet(${MADE}, ${prop})`];
     if (node.fallback.length === 0) return [prop];
     return [`(${prop} ?? ${group(nodes(emit, node.fallback, pad, parent))})`];
   }
   if (node.kind === 'draw')
     return [`$${node.fragment}(${node.context === undefined ? '' : js(emit, node.context)})`];
-  // A fragment is defined above the return; one without a name is drawn by the class, not here.
+  // A fragment is defined apart (`defined`); one without a name is drawn by the class, not here.
   if (node.kind === 'fragment') return [];
   if (node.kind === 'unknown') return [`null /* not read: ${aside(node.source)} */`];
+  if (node.kind === 'views') {
+    // A directive whose class no carried file holds draws nothing.
+    if (emit.component.carried === undefined) return ['null'];
+    // One shown elsewhere stands in no element known here.
+    const into = node.elsewhere === undefined ? parent : [];
+    const drawn = group(nodes(emit, node.children, `${pad}  `, into));
+    const at = drawn.includes(`${node.given}, $at)`) ? ', $at: number' : '';
+    const given = drawn.includes(node.given) ? `${node.given}: unknown${at}` : '';
+    if (node.elsewhere !== undefined) {
+      const { beside, listeners, reads } = node.elsewhere;
+      const directives = { [node.directive]: node.inputs, ...beside };
+      const [bound, heard] = handed(emit, directives, listeners, () => []);
+      const names = JSON.stringify(reads);
+      return [
+        `elsewhere($carried, ${madeOf(emit)}, ${bound}, ${heard}, ${names}, (${given}) => ${drawn})`,
+      ];
+    }
+    const inputs = Object.entries(node.inputs).map(
+      ([name, expr]) => `${key(name)}: ${js(emit, expr)}`,
+    );
+    const read = `{ ${inputs.join(', ')} }`;
+    // A template that calls what its context holds is given functions to call, not to draw; one it
+    // is handed of its component's own (`fragments`) draws.
+    const calls = node.fragments.length === 0 && drawn.includes(`send(${node.given}, `);
+    const last = calls ? ', true' : '';
+    return [`drawnBy($carried, ${quote(node.directive)}, ${read}, (${given}) => ${drawn}${last})`];
+  }
   if (node.kind === 'if') {
     const closed = node.branches.some((branch) => branch.test === null);
     const chain = node.branches
@@ -229,5 +348,11 @@ function nodeOf(emit: Emit, node: IrNode, pad: string, parent: readonly string[]
     const shown = group(nodeOf(emit, moved.node, `${pad}  `, [node.tag]));
     children.push(`(${opens(emit)} ? ${shown} : null)`);
   }
-  return [called(head, children, pad)];
+  const drawn = called(head, children, pad);
+  // What it makes directives with asks the parts it is written in before the copy that draws it.
+  return [
+    given.some((one) => one.includes(AROUND))
+      ? `inPart(${madeOf(emit)}, (${AROUND}) => ${drawn})`
+      : drawn,
+  ];
 }

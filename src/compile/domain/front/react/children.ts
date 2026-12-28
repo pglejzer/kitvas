@@ -1,6 +1,6 @@
 // What a component's `children` hold, by their type and by HTML's void elements.
 
-import type { PropFacts } from '../../type-facts.ts';
+import type { PropFacts, TypeFacts } from '../../type-facts.ts';
 import { isDeprecated } from './component.ts';
 import { propType } from './props.ts';
 
@@ -21,15 +21,17 @@ const VOID_ATTRIBUTES = [
 const isVoid = (props: PropFacts[]): boolean =>
   props.some((p) => p.fromReact && p.declaredBy.some((d) => VOID_ATTRIBUTES.includes(d)));
 
+/** It takes a node, or a text and an element beside anything else, as a render function. */
+const takesNode = (type: TypeFacts): boolean =>
+  propType(type).type === 'node' || (type.takesElement && type.kinds.includes('string'));
+
 /**
- * Its `children` is a node not marked deprecated, and it is no void element: it holds its parts'
- * examples.
+ * Its `children` takes a node and is not marked deprecated, and it is no void element: it holds
+ * its parts' examples.
  */
 export const nests = (props: PropFacts[]): boolean =>
   !isVoid(props) &&
-  props.some(
-    (p) => p.name === 'children' && propType(p.type).type === 'node' && !isDeprecated(p.tags),
-  );
+  props.some((p) => p.name === 'children' && takesNode(p.type) && !isDeprecated(p.tags));
 
 /**
  * Its `children` is a node, an element or takes one, deprecated or not (deprecated children still

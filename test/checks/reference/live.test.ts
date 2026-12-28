@@ -88,6 +88,19 @@ const examplesOf = (address: string): ReferenceExample[] => [
     (mark) => `<wd-list><wd-list-item ${mark}>One</wd-list-item></wd-list>`,
   ),
   example('TinyCrumb.1', 'list', ['TinyCrumb'], (mark) => `<wd-crumb ${mark}>Home</wd-crumb>`),
+  // A directive a view writes on a template may be held in that view.
+  {
+    ...example(
+      'TinyPeg.1',
+      'list',
+      ['TinyPeg'],
+      (mark) => `<div [wdPeg]="undefined" ${mark}>Peg</div>`,
+    ),
+    held: {
+      markup: '<wd-rail></wd-rail>',
+      imports: ['TinyPeg', 'TinyRail'].map((name) => ({ name, from: `${TINY}/list` })),
+    },
+  },
   // The prop it leaves is read as an open member is.
   example('TinyHint.1', 'hint', ['TinyHint'], (mark) => `<wd-hint ${mark}>Hint</wd-hint>`, [
     read('size'),
@@ -96,9 +109,10 @@ const examplesOf = (address: string): ReferenceExample[] => [
     read('label'),
     read('level'),
     read('marks'),
-    read('state', [['open'], ['size', 'width']]),
+    read('state', [['open'], ['size', 'width'], ['note']]),
     read('gap'),
     read('pending'),
+    read('range'),
     read('format'),
     read('scale'),
     read('loop'),
@@ -136,6 +150,7 @@ function runTwice(): Promise<Live> {
         browser,
         bundler: tools.bundler,
         projectStyles: projectStylesOf(tools),
+        pages: 1,
         starter: () => STARTER,
         // The project starts with no folder of kitvas: the run asks for the one it bundles in.
         makeDir: (path) => {
@@ -234,6 +249,18 @@ test('a part mounted in its parent is held whole: its original is the parent wit
   assert.equal(attributesOf(item).get('data-tone'), 'calm');
 });
 
+test('a directive that throws alone is held whole in the view that writes it on a template', async (t) => {
+  const got = await live(t);
+  if (!got) return;
+
+  // Failed while only the elements of that view were asked for the directive: it stands on the
+  // comment the framework leaves for the template, and the run kept the words it threw alone.
+  const { html, whole, held } = drawn(got.ran, 'TinyPeg.1');
+  assert.equal(whole, true);
+  assert.equal(held, true);
+  assert.match(html, /^<wd-rail\b[^>]*><b>Rail<\/b>/);
+});
+
 test("a component that throws alone is refused with the package's own words", async (t) => {
   const got = await live(t);
   if (!got) return;
@@ -290,6 +317,17 @@ test('a radio and an option a property binding checks and selects hold it in the
   assert.deepEqual(options, [false, true], html);
 });
 
+test('a field and a text area hold in their markup the value a property binding gives them', async (t) => {
+  const got = await live(t);
+  if (!got) return;
+
+  // Both failed while the markup held them empty, as `[value]` sets no attribute and no text.
+  const { html } = drawn(got.ran, 'TinyChoice.1');
+  const field = /<input class="wd-choice__name"[^>]*>/.exec(html)?.[0] ?? '';
+  assert.equal(attributesOf(field).get('value'), 'Ada', html);
+  assert.match(html, /<textarea[^>]*>Ada<\/textarea>/);
+});
+
 test('the style text of a scoped sheet comes back with the attribute the markup carries', async (t) => {
   const got = await live(t);
   if (!got) return;
@@ -323,7 +361,7 @@ test('no attribute written only for debugging is in the markup', async (t) => {
   assert.deepEqual(namesOf(ping), [SCOPE_MARK]);
 });
 
-test('a text, a number, a list and an asked field are read as data; a function, an object of a class, a cycle and a number JSON lacks are left out; undefined is null', async (t) => {
+test('a text, a number, a list and an asked field are read as data; a function, an object of a class, a cycle and a number JSON lacks are left out, as is an undefined field; an undefined member is null', async (t) => {
   const got = await live(t);
   if (!got) return;
 
@@ -337,8 +375,10 @@ test('a text, a number, a list and an asked field are read as data; a function, 
     label: 'Speed',
     level: 3,
     marks: [0, 50, 100],
-    // An object of a class, of which two fields were asked: only they come back.
+    // An object of a class, of which three fields were asked: only they come back, and the one that
+    // is undefined does not. Failed while it came back as null, which a view may tell apart.
     state: { open: false, size: { width: 4 } },
+    range: { low: 1, step: null },
     // A text the component measured in the page, which the kit's own sheet gives.
     gap: TINY_GAP,
     pending: null,

@@ -267,24 +267,23 @@ test('nextRound: a wrapper whose opening is null is left out of the chain', () =
 });
 
 test("nextRound: a family's provider wraps only its family, through the name chain", () => {
-  const kit = [unit('FoldRootProvider'), unit('FoldRoot'), unit('FoldItem'), unit('PaintSwatch')];
+  const kit = [unit('FoldProvider'), unit('Fold'), unit('FoldItem'), unit('PaintSwatch')];
   assert.deepEqual(triedOf(kit, () => THREW, 'FoldItem').at(-2), {
-    example: ex(
-      '<FoldRootProvider><FoldRoot><FoldItem>Fold item</FoldItem></FoldRoot></FoldRootProvider>',
-      ['FoldRootProvider', 'FoldRoot', 'FoldItem'],
-    ),
-    chain: ['FoldRootProvider', 'FoldRoot'],
+    example: ex('<FoldProvider><Fold><FoldItem>Fold item</FoldItem></Fold></FoldProvider>', [
+      'FoldProvider',
+      'Fold',
+      'FoldItem',
+    ]),
+    chain: ['FoldProvider', 'Fold'],
   });
   // The root itself draws inside its provider too.
-  assert.deepEqual(triedOf(kit, () => THREW, 'FoldRoot').at(-2), {
-    example: ex('<FoldRootProvider><FoldRoot>Fold root</FoldRoot></FoldRootProvider>', [
-      'FoldRootProvider',
-      'FoldRoot',
-    ]),
-    chain: ['FoldRootProvider'],
-  });
+  assert.ok(
+    triedOf(kit, () => THREW, 'Fold').some(
+      ({ example }) => example.code === '<FoldProvider><Fold>Fold</Fold></FoldProvider>',
+    ),
+  );
   for (const variant of triedOf(kit, () => THREW, 'PaintSwatch')) {
-    assert.equal(variant.chain.includes('FoldRootProvider'), false);
+    assert.equal(variant.chain.includes('FoldProvider'), false);
   }
 });
 

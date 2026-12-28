@@ -1,15 +1,17 @@
-// The spacing, radii and shadows a page or a kit's drawn examples use, counted by value: what
-// `kit scale` proposes tokens from, and what a rework's capture keeps of the original.
+// The spacing, radii, shadows and sizes of type a page or a kit's drawn examples use, counted by
+// value: what `kit scale` proposes tokens from, and what a rework's capture keeps of the original.
 
 import { type Zod, z } from '../../../shared/index.ts';
 import { counted } from './scan-facts.ts';
 
-const LIMITS = { spacing: 16, radii: 8, shadows: 8 } as const;
+const LIMITS = { spacing: 16, radii: 8, shadows: 8, sizes: 12 } as const;
 
 export const StyleCountsSchema = z.strictObject({
   spacing: counted(LIMITS.spacing),
   radii: counted(LIMITS.radii),
   shadows: counted(LIMITS.shadows),
+  // A counts.json of a released version has none.
+  sizes: counted(LIMITS.sizes).default([]),
 });
 export type StyleCounts = Zod.infer<typeof StyleCountsSchema>;
 
@@ -39,6 +41,10 @@ export function sumCounts(all: readonly StyleCounts[]): StyleCounts {
     shadows: sum(
       all.map((one) => one.shadows),
       LIMITS.shadows,
+    ),
+    sizes: sum(
+      all.map((one) => one.sizes),
+      LIMITS.sizes,
     ),
   };
 }

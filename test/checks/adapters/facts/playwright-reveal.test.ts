@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { revealPass } from '../../../../src/checks/adapters/facts/playwright-reveal.ts';
+import { revealPass, shownLines } from '../../../../src/checks/adapters/facts/playwright-reveal.ts';
 import { NO_BROWSER } from '../site.ts';
 import { closeBrowser, openBrowser, withFixture } from './fixture-page.ts';
 
@@ -20,6 +20,26 @@ test('a line the page drew from the start is never revealed, whatever closes ove
   assert.ok(revealed.includes('Popup text'), revealed.join(' | '));
   assert.ok(revealed.includes('Second line'), revealed.join(' | '));
   assert.ok(!revealed.includes('Drawn from the start'), revealed.join(' | '));
+});
+
+// Failed with "element.children is not iterable" on the input, and found neither paragraph with
+// the select: on a form, a field named `children` answers `element.children`.
+test('the lines of a form with a field named children are all read', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const fields = ['<input name="children">', '<select name="children"><option>0</option></select>'];
+  const read = await withFixture('reveal.html', async (page) => {
+    const lines: string[][] = [];
+    for (const field of fields) {
+      await page.setContent(`<form><p>Adults</p>${field}<p>Rooms</p></form>`);
+      lines.push(await page.evaluate(shownLines));
+    }
+    return lines;
+  });
+  if (read === undefined) return t.skip(NO_BROWSER);
+  for (const lines of read) {
+    assert.ok(lines.includes('Adults') && lines.includes('Rooms'), lines.join(' | '));
+  }
 });
 
 test('the reveal pass reads what a menu, a disclosure and a details show, and closes them again', {

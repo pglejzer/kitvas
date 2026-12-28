@@ -1,7 +1,8 @@
 // The tsconfig kitvas writes to read code with React's types: a draft's types check and the
 // type reader of the compiler.
 
-import { dirname, join } from 'node:path';
+import { realpathSync } from 'node:fs';
+import { dirname, join, sep } from 'node:path';
 import { resolveDep } from '../deps/deps.ts';
 import { packageDirFrom } from '../env/packages.ts';
 import { PLUGIN_ROOT } from '../env/paths.ts';
@@ -17,6 +18,18 @@ export function reactTypesDir(roots: string[], project: string | undefined): str
     if (own !== undefined) return own;
   }
   return dirname(resolveDep('@types/react/package.json', roots));
+}
+
+/**
+ * What the kit of a Vue package imports, in a project that has Vue: `kitvas-vue`, whose types read
+ * the project's own `vue`.
+ */
+export function vuePaths(project: string): Record<string, string[]> {
+  const vue = packageDirFrom(project, 'vue');
+  if (vue === undefined) return {};
+  const files = [join(PLUGIN_ROOT, 'client', 'vue', 'api.d.ts'), realpathSync.native(vue)];
+  const [types = '', own = ''] = files.map((file) => file.split(sep).join('/'));
+  return { 'kitvas-vue': [types], vue: [own] };
 }
 
 export type TypesConfigInput = {

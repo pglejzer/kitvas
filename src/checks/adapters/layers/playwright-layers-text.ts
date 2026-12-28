@@ -84,7 +84,10 @@ export function installLayerTools(): boolean {
       pieces = [];
     };
     const visit = (parent: Element): void => {
-      for (const child of Array.from(parent.childNodes)) {
+      // An element's own code may answer for its children (one that takes slots without a tree of
+      // its own): what it drew itself is in the browser's answer alone.
+      const nodes = Reflect.get(Node.prototype, 'childNodes', parent) as Element['childNodes'];
+      for (const child of Array.from(nodes)) {
         if (child instanceof Text) {
           pieces.push(child);
           continue;

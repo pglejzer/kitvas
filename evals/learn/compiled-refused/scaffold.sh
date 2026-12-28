@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Makes a project that depends on an installed package of plain DOM code (no Angular, no React), which kitvas
+# Makes a project that depends on an installed package of plain DOM code (no Angular, React or Vue), which kitvas
 # cannot compile, and creates the kitvas workspace.
 # Runs in the case workspace. Needs the plugin folder to find scripts/kitvas.ts.
 # The eval gives a scaffold no CLAUDE_PLUGIN_ROOT, so the folder is found from this script's own path.

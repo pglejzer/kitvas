@@ -77,7 +77,12 @@ export function sameDimension(a: string, b: string): boolean {
   );
 }
 
-const tidy = (text: string): string => text.trim().replace(/\s+/g, ' ');
+/** Single spaces, and a fraction with its zero: `.3s` is `0.3s`. */
+const tidy = (text: string): string =>
+  text
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/(?<![\w.])\.(?=\d)/g, '0.');
 
 export const sameText = (a: string, b: string): boolean => tidy(a) === tidy(b);
 

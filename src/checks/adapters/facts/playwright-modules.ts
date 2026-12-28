@@ -81,7 +81,8 @@ export function readModules(options: { max: number; parts: number }): FoundModul
   /** The children drawn on the page; one with no box of its own gives its children. */
   const kidsOf: (element: Element) => Element[] = once((element) => {
     if (element.matches(PICTURE)) return [];
-    return Array.from(element.children).flatMap((child) => {
+    // Never `element.children`: on a form, a field named `children` answers in its place.
+    return Array.from(element.querySelectorAll(':scope > *')).flatMap((child) => {
       const style = styleOf(child);
       if (style.display === 'none' || isOut(child)) return [];
       const { width, height } = child.getBoundingClientRect();

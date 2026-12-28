@@ -4,6 +4,82 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-28
+
+### Highlights
+
+- **Vue, with no AI:** kitvas now learns Vue 3 design systems and your own Vue components, and no AI reads them. Your drafts run their own code.
+- **Fuller learned kits:** With no AI, a learned kit now gets your system's colours and sizes, says how its functions are called and names the fields of the data its components take.
+- **Lighter drafts:** Claude has less to read in many design systems, and a page with a large icon package opens faster.
+
+### Added
+
+- **Vue:** kitvas now learns Vue 3 components with no AI, and your drafts run their own code. It needs Vue in the project and a browser on your computer.
+  - **Design systems:** It learns the component package your project has installed, so a button or a dialog works as it does in your app. The package's own messages and confirm dialogs work too: a draft can say "Saved" or ask before it deletes.
+  - **Your own components:** It learns the components in your project's folder, plain JavaScript too. Your drafts run them with your styles, your app's router, store and translations, and the names your project gives without an import. It works in a Nuxt project too.
+- **Learned kits, more complete:** A kit now tells Claude more about your design system, with no AI.
+  - **Colours and sizes:** Many design systems keep their theme in their code and ship no file for it. kitvas now finds it there or on the pages it draws, so your kit gets the system's own colours, spacing, corners and shadows.
+  - **Sizes of text:** Some design systems name no sizes of text. kitvas now proposes them from the sizes the components use, as it already did for spacing and rounded corners.
+  - **Functions:** A kit now says how to call each function of its package, such as the one that shows a message, and what it gives back.
+  - **The data a component takes:** A kit now names the fields of that data, for example what a column of a table can hold, so Claude does not have to guess them.
+  - **Examples that show something:** An example that drew an empty box is now tried again with the component's texts, items or picture. The kit keeps the shortest one that shows something and that the package's types accept.
+
+### Changed
+
+- **Drafts, less to read:** In many design systems the components share the same options. Claude now reads each shared option once for a section, not again for every component, and no longer reads options that the system calls out of date. With Vuetify that is about half as much to read, so a draft uses less of your plan.
+- **Learned kits, shorter names:** A colour or a size of a learned kit no longer says its kind twice in its name. When you learn a kit again, ask Claude to check the drafts that use it: they still hold the old names.
+- **Drafts, faster with large icon sets:** A page that uses a large icon package opens faster, because kitvas now loads only the icons the page uses. The first use of a new icon loads the preview once more.
+
+### Fixed
+
+- **Learning a kit that never ended:** When one example of a component ran without end, learning the whole kit stood still for good. Now kitvas gives up on that example after 15 seconds and goes on with the rest.
+- **Hand-off:** A draft now goes into your project more cleanly.
+  - **Your package's components:** When you hand a draft to another project that uses the same Vue or Angular package, the result now uses that package's own components. Before, kitvas could write such a component again from scratch.
+  - **A second time:** When you hand the same draft off again, to another project or some days later, kitvas no longer lists your own changes since the first time as files changed outside the agreed folder.
+- **The board:** Parts you take out of the page now come out whole and keep their look.
+  - **A part of a list row:** When you dragged a part of a list row out of the page, such as a person's picture, and opened the draft again, the board showed a strip of the row beside it. Now it shows the part alone, and Put back returns it to its place.
+  - **A part that would not come out:** In some files the editor refused to take a part out of the page, such as the steps of a form. Now it comes out like any other part. When a part needs its place to work, a copy with what it shows comes out and the part stays on the page. A copy of a list keeps all of its rows.
+  - **A part you add to another:** When you wrapped a part on the board, for example in a card, and then put another part next to it, the new one could lose some of its look there. Now it keeps it.
+  - **Its size:** A part you dragged out of the page could come out narrower than it was, with its text broken into more lines. It now keeps the width it had.
+- **The editor, pictures of components:** In the Insert pane, dialogs, drawers and open lists of some kits had no picture, and with Mantine no component had one. Now they do.
+- **Your work in a draft is safer:** kitvas no longer writes over what it cannot read or what another window is writing.
+  - **Two at once:** When Claude and the studio started a new version of a draft at the same moment, both could write into one version, and the draft's file could break. Now one of them starts it and the other tells you so.
+  - **A file that does not read:** Your notes, locks, accepted findings, links and flows are small files. When one held a git conflict or came from a newer kitvas, your next change deleted the rest of it. Now kitvas leaves the file alone and tells you which one to repair.
+- **After an update:** On Windows, an update with a studio open could leave kitvas without its packages, and every command failed. Two sessions opened right after an update could do the same on any system. Now each version keeps its own packages.
+- **One studio for a project:** Two studios could start for one project at the same moment, and stopping the studio ended only one. Now the second one sees the first and ends itself.
+- **Drafts with many pictures:** The preview looked through the whole draft for every file it sent, so a page with hundreds of pictures loaded slowly. Now it looks at that file only.
+- **Drafts from other people:** A draft you got from somebody could take a picture from elsewhere on your computer into its styles, and sharing it would send the picture along. Now a draft's styles take only the pictures your own project names.
+- **Components you make:** kitvas told Claude only a part of the options of some components you crafted. Now it names them all.
+- **The editor, booking forms:** On a page with a form that has a field named `children`, a part you dragged could stay in the air or land in the wrong place. Now it lands where you drop it.
+- **The editor, undo:** When you undo a step that made an element, that element now leaves your selection.
+- **Checks, fewer false alarms:** The checks no longer report these, which were never mistakes.
+  - **A picture that is there:** When a page stopped loading a picture by itself, a check could say that the picture could not be loaded. Now only a missing picture is reported.
+  - **A label on its field:** A label that lay on the field's border or inside the field was said to stand beside it.
+  - **A list that just opened:** On a busy computer an open list could be called covered while it was still coming in.
+  - **Sizes off the scale:** When a kit named only one or two sizes, every other size in your draft was reported. The check now needs a real scale first, and it no longer takes the heights of buttons and fields for spacing.
+  - **Fonts of another system:** On Windows a font such as Helvetica Neue, which only a Mac has, was said to be not available.
+  - **Words for a screen reader:** A label could be called cut off when the part that did not fit was meant only for a screen reader.
+  - **A button that is switched off:** Some buttons switch off after a press, such as "Next" on the last page of a list. Such a button could be called dead.
+  - **Its icon:** The icon in a switched-off button was said to be too pale, though a switched-off button is meant to be.
+  - **A row of choices:** In a switch with a few choices, the mark of the chosen one could be said to touch the edge of its background. That is how such a switch looks.
+- **Checks, pages that move on:** A page that reloads or goes elsewhere by itself, such as a splash screen, stopped the check, or one of its widths was left out without a word. Now it is checked at every width, and the report names a width it could not measure.
+- **Angular kits:** Kits made from an Angular package now look and work more like the package. We compared three whole packages with their originals, at rest, under the pointer and after a click: all 181 components of Angular Material, all 301 of PrimeNG and 330 of the 332 of NG-ZORRO match.
+  - **What opens:** A menu, a dialog, a side panel or a tip is now compared with the package's own once it is open, not only as the button that opens it. Its animation, its place and the way it closes follow the package.
+  - **Pressing and clicking:** A switch, a tab, a step or a list item did not change when you pressed it in a draft. Now it does. kitvas also clicks each component of the package and its copy and compares what they show, so days of a calendar and other parts that are no buttons count too.
+  - **Forms:** A field of a kit takes and gives the value of a form, and its clear button empties it.
+  - **Tables, lists and date pickers:** Components that show data as it comes in stopped with an error in the kit. Now they draw, and you can sort a column, drag an item, choose rows and type tags in a draft.
+  - **The package's look:** The kit now takes the sheet that the package names for itself, so its components have their look. Styles written as text, and names of SVG attributes such as `viewBox`, reach the page as the package wrote them.
+  - **More parts compared with the original:** Parts that a package offers only under a private name, and date parts that need the package's own date adapter, are now drawn by the package too, so the kit can be held against them.
+  - **One component no longer stops the rest:** A component that failed while it left the page ended the run of the whole package, and nothing was compared with the original. Now the others go on.
+  - **Pictures and tips:** A picture that does not load shows the package's spare one, and a tip leaves together with its button.
+- **Learned kits, what was missing or wrong:** A learned kit is now closer to your design system.
+  - **The font of the page:** When a component package sets the font of the whole page itself, the kit now keeps it. Before, the system font could stand in its place.
+  - **Icons and fonts:** When a component package leaves its icon font or its text font to your project, the kit now takes them from the packages your project has installed. Before, the icons were missing and the text had another font.
+  - **A font you have not installed:** A kit no longer fails its check when its design system names a font your project does not have. kitvas tells you which font to install.
+  - **Every choice of a setting:** Some components have a setting that decides how the rest works, such as an accordion that keeps one part open or several. A kit could name only one of the choices, so Claude did not use the other. Now it names them all.
+  - **Buttons:** A component that draws a button now takes a click in every learned kit. In some kits the click was missing from what the component offers, and the check marked it as a mistake.
+  - **A spacing below zero:** The check of a kit read a negative spacing as zero and said that the kit is wrong. It now reads it as it is.
+
 ## [1.8.0] - 2026-12-24
 
 ### Added

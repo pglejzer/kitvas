@@ -70,18 +70,19 @@ function readBackdrop(): string | null {
 }
 
 /**
- * Runs in the page: the union of the boxes its descendants draw, cut to the window; null when they
- * draw nothing there. An example whose own box is empty (a part fixed to the window, a portal's
- * wrapper) is shot by this.
+ * Runs in the page: the union of the boxes seen in it, cut to the window; null when there is none.
+ * An example whose own box is empty (a part fixed to the window, a dialog drawn beside `#root`) is
+ * shot by this.
  */
-function drawnBox(root: Element): { x: number; y: number; width: number; height: number } | null {
+function drawnBox(): { x: number; y: number; width: number; height: number } | null {
   let left = Number.POSITIVE_INFINITY;
   let top = Number.POSITIVE_INFINITY;
   let right = 0;
   let bottom = 0;
-  for (const element of root.querySelectorAll('*')) {
+  for (const element of document.body.querySelectorAll(':not(#root)')) {
     const box = element.getBoundingClientRect();
     if (box.width < 1 || box.height < 1) continue;
+    if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
     left = Math.min(left, box.left);
     top = Math.min(top, box.top);
     right = Math.max(right, box.right);
@@ -112,12 +113,12 @@ async function shootOne(
     return { state: 'failed', error: mark === 'failed' ? SAY.failed : SAY.unmarked };
   }
   const target = page.locator(shot.target).first();
-  if ((await target.count()) === 0) return { state: 'failed', error: SAY.empty };
-  const own = await target.boundingBox();
+  const there = (await target.count()) > 0;
+  const own = there ? await target.boundingBox() : null;
   const box =
-    own !== null && own.width >= 1 && own.height >= 1 ? own : await target.evaluate(drawnBox);
+    own !== null && own.width >= 1 && own.height >= 1 ? own : await page.evaluate(drawnBox);
   if (box === null) return { state: 'failed', error: SAY.empty };
-  const reach = shot.reach ? await target.evaluate(shadowReach, REACH_MAX) : NO_REACH;
+  const reach = shot.reach && there ? await target.evaluate(shadowReach, REACH_MAX) : NO_REACH;
   const size = await page.evaluate(pageSize);
   const onPage = { ...box, x: box.x + size.scrollX, y: box.y + size.scrollY };
   const rect = widened(onPage, reach, size);

@@ -1,12 +1,12 @@
 // What a declaration of the package gives and what its content queries ask for, read from the
 // declarations alone: a definition, the column a container draws rows of cells from, the part that
-// stands in place of that column, the named template a container draws what it holds from, and the
-// slots of the templates its user gives by name.
+// stands in place of that column, the named template a container draws what it holds from, the
+// slots of the templates its user gives by name, and the parts its class draws by.
 // Shared by where a part stands (`stand.ts`) and what its class
 // throws without when it starts (`starts.ts`).
 
 import type { IrComponent } from '../../ir.ts';
-import { pattern } from './members.ts';
+import { definitionOf, pattern } from './members.ts';
 import { type Declared, TAKES_TEMPLATE } from './read-package.ts';
 
 /** A directive whose class takes the template it stands on. */
@@ -132,4 +132,53 @@ export function asColumnOf(
     onTemplate(one) && names(attributeOf(one.selector)) ? [one.className] : [],
   );
   return { input: input.name, cells };
+}
+
+/** The members `text` reads, each getter or method of the class there with the members it reads. */
+export function readIn(declared: Declared, text: string): string[] {
+  const read = (part: string): string[] =>
+    [...part.matchAll(/\bthis\.([\w$]+)/g)].map(([, name = '']) => name);
+  return read(text).flatMap((name) => {
+    const defined = definitionOf(declared.bodies, name) ?? '';
+    // A getter or a method opens a body on its first line; a field is a value.
+    return /\) \{$/.test(defined.split('\n')[0] ?? '') ? [name, ...read(defined)] : [name];
+  });
+}
+
+/** An assignment of the class's code, `this.member = value;`, as the members are read. */
+const ASSIGNED = /\bthis\.([\w$]+) = ([^;]+);/g;
+
+/** Each content query of `declared` that asks for another component of the package, in order. */
+export function askedParts(
+  declared: Declared,
+  all: readonly Declared[],
+): { query: string; first: boolean; part: Declared }[] {
+  return declared.queries.flatMap(({ name, first, predicate }) => {
+    const part = all.find(
+      (one) =>
+        one.kind === 'component' &&
+        one.className !== declared.className &&
+        one.className === predicate,
+    );
+    return part === undefined ? [] : [{ query: name, first, part }];
+  });
+}
+
+/**
+ * The first component of the package a content query of `declared` asks for, whose class sets a
+ * member its drawing reads (`read`) from what that query holds, asked itself or through an accessor:
+ * the parts then change how it draws. Null when none.
+ */
+export function asksOf(
+  declared: Declared,
+  all: readonly Declared[],
+  read: ReadonlySet<string>,
+): string | null {
+  const assigned = [...declared.bodies.join('\n').matchAll(ASSIGNED)];
+  const found = askedParts(declared, all).find(({ query }) =>
+    assigned.some(
+      ([, member = '', value = '']) => read.has(member) && readIn(declared, value).includes(query),
+    ),
+  );
+  return found?.part.className ?? null;
 }

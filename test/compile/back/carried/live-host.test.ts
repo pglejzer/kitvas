@@ -253,6 +253,69 @@ test('a class whose view reads none of its members lays out the parts it holds f
   );
 });
 
+test('a class that only an effect it starts runs, by the renderer, writes on its element and on one of its view', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const lines = [
+    "import * as i0 from '@tiny/core';",
+    "import { ElementRef, Renderer2, effect, inject } from '@tiny/core';",
+    declaration('class TinyStay', 'Component', drawn('wd-stay', '<ng-content></ng-content>'), [
+      '_host = inject(ElementRef).nativeElement;',
+      '_renderer = inject(Renderer2);',
+      'constructor() {',
+      '  effect(() => {',
+      '    this._place();',
+      '  });',
+      '}',
+      '_place() {',
+      "  this._renderer.setStyle(this._host, 'top', '4px');",
+      '}',
+    ]),
+    declaration('class TinyTold', 'Component', drawn('wd-told', '<ng-content></ng-content>'), [
+      '_host = inject(ElementRef).nativeElement;',
+      '_renderer = inject(Renderer2);',
+      'ngAfterContentInit() {',
+      "  effect(() => this._renderer.setAttribute(this._host, 'data-count', '4'));",
+      '}',
+    ]),
+    declaration(
+      'class TinyBound',
+      'Component',
+      [
+        ...drawn('wd-bound', '<p #box><ng-content></ng-content></p>'),
+        'viewQueries: [{ propertyName: "box", first: true, predicate: ["box"], descendants: true, static: true }]',
+      ],
+      [
+        'box;',
+        '_renderer = inject(Renderer2);',
+        'constructor() {',
+        '  effect(() => this._place());',
+        '}',
+        '_place() {',
+        "  this._renderer.setStyle(this.box.nativeElement, 'top', '6px');",
+        '}',
+      ],
+    ),
+  ];
+  const names = ['TinyStay', 'TinyTold', 'TinyBound'];
+  const compiled = describeIr(irOfPackage(packageOf('wd-stay', lines, names)), noValues);
+  const [first] = componentOf(compiled, 'TinyStay').examples;
+  assert.ok(first, 'TinyStay has an example');
+  const stay = await drawLive(page, compiled, 'TinyStay', first);
+  // Failed while only the hooks were read for what a class writes on the page: it was left out.
+  assert.match(stay, /<wd-stay[^>]* style="top: 4px;"/, stay);
+  const [toldFirst] = componentOf(compiled, 'TinyTold').examples;
+  assert.ok(toldFirst, 'TinyTold has an example');
+  const told = await drawLive(page, compiled, 'TinyTold', toldFirst);
+  // Failed while an attribute was not read as written on the page.
+  assert.match(told, /<wd-told[^>]* data-count="4"/, told);
+  const [boundFirst] = componentOf(compiled, 'TinyBound').examples;
+  assert.ok(boundFirst, 'TinyBound has an example');
+  const bound = await drawLive(page, compiled, 'TinyBound', boundFirst);
+  // Failed while the effect ran before the view was drawn: it threw, and nothing ran it again.
+  assert.match(bound, /<p[^>]* style="top: 6px;"/, bound);
+});
+
 test('a view query that asks for a token finds the copy its view draws whose class gives it: the class reads that copy and writes on its element', async (t) => {
   const page = await opened(t);
   if (page === undefined) return;

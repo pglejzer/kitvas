@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "kitvas-ui",
   "name": "kitvas UI",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "source": {
     "type": "builtin"
   },
@@ -1820,7 +1820,10 @@
           "imports": ["Select"]
         }
       ],
-      "a11y": ["Always pass label; use hideLabel to hide it visually."]
+      "a11y": [
+        "Always pass label; use hideLabel to hide it visually.",
+        "Other attributes go to the select element; className goes to the wrapper."
+      ]
     },
     {
       "name": "DateField",
@@ -7159,7 +7162,8 @@
       "a11y": [
         "The show button keeps one name and tells its state with aria-pressed; it is a separate tab stop after the field.",
         "Caps Lock is said in a polite live region.",
-        "The rules are a list described to the field; each carries a check or a dash and a hidden word, so colour never tells them apart alone."
+        "The rules are a list described to the field; each carries a check or a dash and a hidden word, so colour never tells them apart alone.",
+        "Other attributes go to the input element; className goes to the wrapper."
       ]
     },
     {

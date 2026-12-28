@@ -4,8 +4,9 @@
 import type { DescribedComponent, DescribedExample } from '../../../described.ts';
 import { FUNCTION_END, inChain, insideEach } from './chains.ts';
 import { elementsOf, heldIn, tagOf } from './elements.ts';
+import { modelForms } from './models.ts';
 import type { Holder, Round, Variant } from './trial.ts';
-import { braceValue, pushed, withFlags, withOwnFlags } from './variants.ts';
+import { pushed, withFlags, withOwnFlags, withoutAttr } from './variants.ts';
 
 /** Stands for what a holder holds while its code is cut around it. */
 const HELD = '{held}';
@@ -56,7 +57,7 @@ export function withChild(
 
 /**
  * `c` with the opening its chosen `example` has: with an item pushed, the rest of that code its
- * closing; by its `full`; or with its flags on. One kept in another form opens as it is described.
+ * closing; by its models (`modelForms`); by its `full`; or with its flags on. One kept in another form opens as it is described.
  */
 export function asChosen(c: DescribedComponent, example: DescribedExample | undefined): Holder {
   const { alone, full } = c;
@@ -74,6 +75,9 @@ export function asChosen(c: DescribedComponent, example: DescribedExample | unde
       closing: code.slice(at + HELD.length),
     };
   }
+  const model = modelForms(c, alone.code).findIndex((code) => example.code.includes(code));
+  const opening = modelForms(c, c.opening)[model];
+  if (opening !== undefined) return { ...c, opening };
   if (full !== null && kept(full)) {
     return { ...c, alone: { ...alone, imports: full.imports }, opening: c.fullOpening };
   }
@@ -119,11 +123,7 @@ export function inDrawn(
 ): Variant[] {
   if (opening === null) return [];
   const written = tagOf(name, example.code);
-  let tag = written;
-  if (RENDERS.test(written)) {
-    const { from, to } = braceValue(written, 'render');
-    tag = `${written.slice(0, from - ' render='.length)}${written.slice(to)}`;
-  }
+  const tag = RENDERS.test(written) ? withoutAttr(name, written, 'render') : written;
   const code = example.code.replace(written, () => tag);
   const inner = heldIn(name, code);
   const host = elementsOf(inner)[0] === inner ? /^<([a-z]\w*)/.exec(inner)?.[1] : undefined;

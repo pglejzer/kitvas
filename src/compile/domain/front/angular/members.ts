@@ -12,6 +12,8 @@ export type ModuleScope = {
   constants: ReadonlyMap<string, string>;
   /** The tokens and classes a root provider gives: an optional inject of one is never empty. */
   provided: ReadonlySet<string>;
+  /** The members the module's code writes on an instance it holds (`item.last = true`). */
+  written: ReadonlySet<string>;
 };
 
 /** What a class gives a template to read, by member name, each as written. */
@@ -23,9 +25,14 @@ export type ClassMembers = {
   /**
    * Getters and methods whose body only returns, fields the class computes as an object, and fields
    * set once from what is known: the expression they give. `call` is false for a getter and a field
-   * set once; `params` are a method's parameters, when it takes some.
+   * set once; `params` are a method's parameters, when it takes some. `alone`: the field was set from
+   * a local of the constructor, which may hold a part standing around the component: the expression
+   * gives what it holds standing alone.
    */
-  returns: Record<string, { expression: string; call: boolean; params?: string[] }>;
+  returns: Record<
+    string,
+    { expression: string; call: boolean; params?: string[]; alone?: boolean }
+  >;
 };
 
 /** An open member's definition is cut at this many lines. */
@@ -100,10 +107,12 @@ function startOf(
   name: string,
   constants: ReadonlyMap<string, string>,
 ): string | null {
-  const found = new RegExp(`^\\s{2}${pattern(name)} = ([^;\\n]+);$`, 'm').exec(body);
-  const text = found?.[1]?.trim() ?? '';
-  const signal = /^(?:input|model)(?:\.required)?\((.*?)(?:,\s*\{.*)?\)$/.exec(text);
-  const given = signal ? (signal[1] ?? '').trim() : text;
+  // A signal starts at its first argument, whatever options follow, on its line or on their own.
+  const found = new RegExp(
+    `^\\s{2}${pattern(name)} = (?:(?:input|model)\\(([^,;\\n]+)(?:,.*|\\);)|([^;\\n]+);)$`,
+    'm',
+  ).exec(body);
+  const given = (found?.[1] ?? found?.[2] ?? '').trim();
   const value = constants.get(given) ?? given;
   if (WHOLE_LITERAL.test(value)) return value;
   // A field the constructor or the first hook fills: `this.size = config?.size || 'medium';`.
@@ -197,15 +206,15 @@ const assignedIn = (text: string, name: string): boolean =>
 /**
  * Each field whose value at rest is known: a literal or a standalone value (`_size = 'medium';`),
  * set again before the first draw only to the same known value. One no other line assigns is a
- * constant (rule 1). One another line assigns is state (rule 4): it is drawn at rest with that
- * value, and how it changes is left open. A signal starts at its first argument (rule 8). A field
+ * constant (rule 1). One another line assigns, or its module writes on an instance it holds, is
+ * state (rule 4): it is drawn at rest with that value, and how it changes is left open. A signal starts at its first argument (rule 8). A field
  * its class never sets, and no query fills, is set by another class: standing alone it is unset
  * (rule 9).
  */
 function restOf(
   body: string,
   queried: ReadonlySet<string>,
-  provided: ReadonlySet<string>,
+  { provided, written }: ModuleScope,
 ): Omit<ClassMembers, 'returns'> {
   const constants: Record<string, string> = {};
   const states: Record<string, string> = {};
@@ -232,7 +241,7 @@ function restOf(
     const [first] = values;
     if (first === undefined || first === null) continue;
     if (!values.every((value) => value === first)) continue;
-    if (assignedIn(outside, name)) states[name] = first;
+    if (assignedIn(outside, name) || written.has(name)) states[name] = first;
     else constants[name] = first;
   }
   return { constants, states };
@@ -252,7 +261,7 @@ function setOnceOf(body: string, provided: ReadonlySet<string>): ClassMembers['r
     if (ctorBody.split(`this.${name} =`).length !== 2) continue;
     const expression = withLocals(value, locals);
     if (closed(expression) && standaloneOf(expression, provided) === null)
-      found[name] = { expression, call: false };
+      found[name] = { expression, call: false, alone: expression !== value };
   }
   return found;
 }
@@ -412,7 +421,7 @@ export function membersOf(
   scope: ModuleScope,
 ): ClassMembers {
   return {
-    ...restOf(body, queried, scope.provided),
+    ...restOf(body, queried, scope),
     returns: {
       ...returnsOf(body, scope.constants),
       ...setOnceOf(body, scope.provided),

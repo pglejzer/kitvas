@@ -15,7 +15,10 @@ const EACH = '[]';
 /** A member that is no data: it gets no entry. */
 export const NONE = Symbol('none');
 
-/** A value as JSON data, at most `depth` lists and objects deep; NONE when it is none. */
+/**
+ * A value as JSON data, at most `depth` lists and objects deep; NONE when it is none. A field that
+ * holds undefined is left out, as JSON leaves it: null may mean something else to the view.
+ */
 function dataOf(value: unknown, depth: number): unknown {
   if (value === undefined || value === null) return null;
   if (typeof value === 'string' || typeof value === 'boolean') return value;
@@ -29,6 +32,7 @@ function dataOf(value: unknown, depth: number): unknown {
   if (kind !== Object.prototype && kind !== null) return NONE;
   const data: Record<string, unknown> = {};
   for (const [name, item] of Object.entries(value)) {
+    if (item === undefined) continue;
     const inner = dataOf(item, depth - 1);
     if (inner === NONE) return NONE;
     data[name] = inner;
@@ -44,7 +48,7 @@ const listOf = (value: unknown): unknown[] | null =>
 
 /**
  * The asked fields of a value, each nested by its path (`paths`), a signal read by calling it: a
- * field that is no data is left out, and one the value lacks is null. `[]` in a path stands for
+ * field that is no data is left out, and so is one that is undefined. `[]` in a path stands for
  * each item of a list, an array, or any other object that iterates when a path asks for its items:
  * the list keeps each item picked so, and a path without it asks nothing of a list. NONE when
  * nothing is.
@@ -64,6 +68,7 @@ function fieldsIn(core: typeof Core, read: unknown, paths: string[][]): unknown 
   const record = isRecord(value) ? value : {};
   const picked: Record<string, unknown> = {};
   for (const name of new Set(paths.map(([first = '']) => first))) {
+    if (record[name] === undefined) continue;
     const rest = paths.flatMap(([first, ...more]) => (first === name ? [more] : []));
     const inner = fieldsIn(core, record[name], rest);
     if (inner !== NONE) picked[name] = inner;

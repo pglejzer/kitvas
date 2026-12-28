@@ -47,13 +47,10 @@ test('each version keeps its own log', () => {
   assert.equal(readRenames(store, 'shop', 2).length, 1);
 });
 
-test('a broken log reads as no steps, and the next step starts it again', () => {
+test('a broken log reads as no steps', () => {
   const { store } = shopDraft();
   store.writeText('shop', 'v1/edit/renames.json', '{"schemaVersion": 1, "steps": [');
   assert.deepEqual(readRenames(store, 'shop', 1), []);
-  const next = step({}, [`${STACK}/Badge`]);
-  appendRenames(store, 'shop', 1, next);
-  assert.deepEqual(readRenames(store, 'shop', 1), [next]);
 });
 
 test('a log of another shape reads as no steps', () => {

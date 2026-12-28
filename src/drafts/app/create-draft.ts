@@ -18,6 +18,7 @@ import {
   sketchTemplate,
 } from '../domain/templates.ts';
 import type { DraftStore } from '../ports/draft-store.ts';
+import { saveDraft } from './load-draft.ts';
 
 export type NewDraftInput = {
   slug: string;
@@ -59,7 +60,7 @@ export function createDraft(store: DraftStore, input: NewDraftInput): Draft {
   const draft = parsed.data;
 
   const base = versionFolder(1);
-  store.writeText(slug, 'draft.json', serializeJson(draft));
+  saveDraft(store, slug, draft);
   const brief = draft.craft ? craftBriefTemplate(title, draft.craft.subject) : briefTemplate(title);
   store.writeText(slug, `${base}/md/brief.md`, brief);
   if (draft.craft) {

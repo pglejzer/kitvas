@@ -11,6 +11,7 @@ import {
   boxOf,
   isField,
   isSectionRoot,
+  outermostOf,
   pressedBySpace,
   revealBlock,
   type SectionRect,
@@ -153,7 +154,8 @@ test('other keys and other events mean nothing to the pan', () => {
 test('an element box is sent in the frame viewport pixels, and passes the protocol', () => {
   const box = boxOf({ left: -12.5, top: 300, width: 240, height: 48 });
   assert.deepEqual(box, { x: -12.5, y: 300, width: 240, height: 48 });
-  const message = { kitvas: 1, channel: CHANNEL, type: 'located', request: 1, box };
+  const located = { ...box, room: 240 };
+  const message = { kitvas: 1, channel: CHANNEL, type: 'located', request: 1, box: located };
   assert.ok(parseFrameMessage(message, CHANNEL));
 });
 
@@ -163,8 +165,23 @@ test('a box the protocol would refuse is sent as none, and a huge one is cut', (
   assert.equal(boxOf({ left: 0, top: 0, width: -1, height: 1 }), null);
   const tall = boxOf({ left: 0, top: 0, width: 10, height: 5e6 });
   assert.deepEqual(tall, { x: 0, y: 0, width: 10, height: MAX_CANVAS_PX });
-  const message = { kitvas: 1, channel: CHANNEL, type: 'located', request: 1, box: tall };
+  const located = { ...tall, room: 10 };
+  const message = { kitvas: 1, channel: CHANNEL, type: 'located', request: 1, box: located };
   assert.ok(parseFrameMessage(message, CHANNEL));
+});
+
+test('what an element stands in ends at the root its own function returns', () => {
+  const row = 'sections/Folders:TreeItem';
+  const label = `${row}/TreeItemLayout/span.2`;
+  // The nodes another file draws between and around them are not its own.
+  const page = ['sections/App:main/nav/Tree', 'sections/App:main'];
+  assert.equal(outermostOf([label, 'parts/Line:div', `${row}/TreeItemLayout`, row, ...page]), 3);
+  // A component that draws itself: the nearest root.
+  assert.equal(outermostOf([label, row, `${row}/Tree`, row, ...page]), 1);
+  // A root that draws no node of its own: the last node inside it.
+  assert.equal(outermostOf([label, `${row}/TreeItemLayout`, ...page]), 1);
+  assert.equal(outermostOf([row, ...page]), 0);
+  assert.equal(outermostOf([`${row}.2/b`, `${row}.2`, row]), 1);
 });
 
 test('compare scrolls both sides to the same place of each page', () => {

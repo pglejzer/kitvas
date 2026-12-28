@@ -4,7 +4,7 @@
 
 import type {
   CanvasStudioMessage,
-  FrameBox,
+  LocatedBox,
   SectionAnchor,
 } from '../../channel/canvas-protocol.ts';
 import type { Frame } from '../frames.ts';
@@ -44,21 +44,21 @@ export type Locates = {
    * Where the element is as the frame shows it now, with no scrolling; `null`: not there. `item`:
    * that copy of it, the first without.
    */
-  ask(frame: Frame, id: string, item?: number): Promise<FrameBox | null>;
+  ask(frame: Frame, id: string, item?: number): Promise<LocatedBox | null>;
   /** A `located` of a frame; `true` when it answers a question of `ask`, which then holds it. */
-  heard(frame: Frame, request: number, box: FrameBox | null): boolean;
+  heard(frame: Frame, request: number, box: LocatedBox | null): boolean;
 };
 
 export function createLocates(): Locates {
   let asked = FIRST_LOCATE;
-  const waiting = new Map<number, { frame: Frame; done(box: FrameBox | null): void }>();
+  const waiting = new Map<number, { frame: Frame; done(box: LocatedBox | null): void }>();
   return {
     ask(frame, id, item) {
       asked += 1;
       const request = asked;
       return new Promise((resolve) => {
         const timer = setTimeout(() => done(null), LOCATE_WAIT_MS);
-        function done(box: FrameBox | null): void {
+        function done(box: LocatedBox | null): void {
           clearTimeout(timer);
           waiting.delete(request);
           resolve(box);

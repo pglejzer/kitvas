@@ -13,10 +13,11 @@ import {
   sameKey,
   WAIVERS_FILE,
   type WaiverKey,
+  WaiversFileSchema,
   waiversText,
 } from '../domain/waivers.ts';
 import type { DraftStore } from '../ports/draft-store.ts';
-import { loadDraft } from './load-draft.ts';
+import { loadDraft, writeSideFile } from './load-draft.ts';
 import { readRenames } from './rename-log.ts';
 
 /** The stored waivers, oldest first. A file that is missing or does not read holds none. */
@@ -28,6 +29,9 @@ export function readWaivers(store: DraftStore, slug: string): DraftWaiver[] {
     return [];
   }
 }
+
+const writeWaivers = (store: DraftStore, slug: string, waivers: readonly DraftWaiver[]): void =>
+  writeSideFile(store, slug, WAIVERS_FILE, WaiversFileSchema, waiversText(waivers));
 
 /** One version's rename steps, read once per call. */
 function stepReader(store: DraftStore, slug: string): (version: number) => readonly RenameLike[] {
@@ -85,7 +89,7 @@ export function acceptWaiver(
     version,
     at: now.toISOString(),
   };
-  store.writeText(slug, WAIVERS_FILE, waiversText([...kept, waiver]));
+  writeWaivers(store, slug, [...kept, waiver]);
   return waiversFor(store, slug, version);
 }
 
@@ -95,6 +99,6 @@ export function withdrawWaiver(store: DraftStore, slug: string, key: WaiverKey):
   const stepsOf = stepReader(store, slug);
   const stored = readWaivers(store, slug);
   const kept = stored.filter((waiver) => !sameKey(carried(waiver, version, stepsOf), key));
-  if (kept.length !== stored.length) store.writeText(slug, WAIVERS_FILE, waiversText(kept));
+  if (kept.length !== stored.length) writeWaivers(store, slug, kept);
   return waiversFor(store, slug, version);
 }

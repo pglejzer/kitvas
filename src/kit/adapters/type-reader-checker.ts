@@ -77,6 +77,7 @@ export function rememberingChecker(checker: TsChecker): TsChecker {
       once(fits, `${source.id}:${target.id}`, () => checker.isTypeAssignableTo(source, target)),
     isArrayType: byId((type) => checker.isArrayType(type)),
     isTupleType: byId((type) => checker.isTupleType(type)),
+    typeToString: byId((type) => checker.typeToString(type)),
     getDocumentationCommentOfSymbol: byId((symbol) =>
       checker.getDocumentationCommentOfSymbol(symbol),
     ),

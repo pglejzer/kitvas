@@ -102,7 +102,7 @@ A draft always has the state "With data". Other states are named so that checks 
 ### When the kit lacks something
 
 - A component the project's kit does not export: compose lists the ones it could use and asks once. On yes it follows [more components](#more-components-for-a-kit). On no, or when it is not exported, it uses the nearest component and says so.
-- Too few spacing steps, radii or shadows: kitvas measures the values the kit's own examples use (`kitvas kit scale`), compose shows you the ones it would add, and on your yes writes them into the additions. A kit styled with Tailwind classes is left alone. The learn skill asks the same at its end.
+- Too few spacing steps, sizes of type, radii or shadows: kitvas measures the values the kit's own examples use (`kitvas kit scale`), compose shows you the ones it would add, and on your yes writes them into the additions. A kit styled with Tailwind classes is left alone. The learn skill asks the same at its end.
 - A theme or a token the kit lacks: compose asks once, all gaps in one question. For each you choose to add it to the kit as the project's addition, to use the nearest one, or to leave it out. Additions go to `.kitvas/additions/<kit>/`. When the kit's components take their colours from the design system's own theme and that system has no such scheme, a theme has a fourth answer: design it as a proposal. Compose reads the kit's colours with `kitvas kit colors`, picks a value for each from the system's palette, shows you the list, and on your yes writes the theme into the additions. A system that has such a scheme is used as it is.
 
 ### Web research

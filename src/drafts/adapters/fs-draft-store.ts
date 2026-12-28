@@ -12,17 +12,25 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import { KitvasError, linkOnTheWay } from '../../shared/index.ts';
+import { KitvasError, linkOnTheWay, renameWithRetry, sleepSync } from '../../shared/index.ts';
 import { isSlug } from '../domain/names.ts';
 import type { DraftStore } from '../ports/draft-store.ts';
-import { createFsDraftTrash, type TrashIo } from './fs-draft-trash.ts';
-import { renameWithRetry, sleepSync } from './rename-retry.ts';
+import { createFsDraftTrash, type TrashIo, untilFree } from './fs-draft-trash.ts';
 
 /**
- * What `replaceAll` appends to a file's path for the text it writes before the move, and for a
- * file it removes, moved aside until every other file is in place.
+ * How every temporary name in a draft ends: a text or a folder written before its move, and a
+ * file `replaceAll` removes, moved aside until every other file is in place.
  */
 export const REPLACE_SUFFIX = '.kitvas-tmp';
+
+/** The name `path` has until it is whole. It carries the process id: two processes never share one. */
+const temporaryOf = (path: string): string => `${path}.${process.pid}${REPLACE_SUFFIX}`;
+
+/**
+ * A new version's folder that `draft.json` does not name belongs to a process between its two
+ * steps, which takes about a second at most. One older than this was left by a process that died.
+ */
+const LEFTOVER_MS = 60_000;
 
 /** The file calls `replaceAll` makes. A test swaps one to see a failed move rolled back. */
 export type ReplaceIo = {
@@ -81,7 +89,7 @@ function replaceFiles(targets: { file: string; text: string | null }[], io: Repl
   const planned = targets.map(({ file, text }) => ({
     file,
     text,
-    temporary: `${file}${REPLACE_SUFFIX}`,
+    temporary: temporaryOf(file),
     before: io.read(file),
   }));
   const written: string[] = [];
@@ -110,6 +118,26 @@ function replaceFiles(targets: { file: string; text: string | null }[], io: Repl
   // Every file is in place: the removed ones can go. One left behind is only a stray file.
   for (const { temporary, removed } of moved) {
     if (removed) quietly(() => io.remove(temporary));
+  }
+}
+
+/**
+ * Moves a folder to a name nothing has; `false` when something has it. Windows refuses a taken name
+ * with the code of a held file, so the name is looked at before each try and never waited for.
+ */
+function moveToNew(from: string, to: string): boolean {
+  try {
+    renameWithRetry(from, to, {
+      rename(source, target) {
+        if (existsSync(target)) throw new Error('taken');
+        renameSync(source, target);
+      },
+      wait: sleepSync,
+    });
+    return true;
+  } catch (error) {
+    if (existsSync(to)) return false;
+    throw error;
   }
 }
 
@@ -208,13 +236,35 @@ export function createFsDraftStore(
       const source = required(slug, fromRel);
       if (existsSync(source)) cpSync(source, required(slug, toRel), { recursive: true });
     },
+    placeDir(slug, relPath, fill) {
+      const target = required(slug, relPath);
+      const temporary = temporaryOf(relPath);
+      const from = required(slug, temporary);
+      const there = statSync(target, { throwIfNoEntry: false });
+      if (there) {
+        if (Date.now() - there.mtimeMs < LEFTOVER_MS) return false;
+        // Moved, not deleted: the person may have files in it.
+        const aside = `${target}.${Date.now()}${REPLACE_SUFFIX}`;
+        if (!untilFree(slug, () => moveToNew(target, aside))) return false;
+      }
+      const clear = (): void => rmSync(from, { recursive: true, force: true });
+      // A process that had this id may have died before its move.
+      clear();
+      try {
+        mkdirSync(from, { recursive: true });
+        fill(temporary);
+        return untilFree(slug, () => moveToNew(from, target));
+      } finally {
+        quietly(clear);
+      }
+    },
     replaceAll(slug, files) {
       // Every path is checked before the first byte is written.
       const seen = new Set<string>();
       const targets = files.map(({ relPath, text }) => {
         const file = required(slug, relPath);
         // The text is written here first, so it is a write of its own.
-        required(slug, `${relPath}${REPLACE_SUFFIX}`);
+        required(slug, temporaryOf(relPath));
         if (seen.has(file)) throw new KitvasError('DRAFT_INVALID', { slug, detail: relPath });
         seen.add(file);
         return { file, text };

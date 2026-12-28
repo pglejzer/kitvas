@@ -10,6 +10,7 @@ import { inside, type PageServer, ROOT_HEADER } from './page-server.ts';
 type Browser = import('playwright-core').Browser;
 type BrowserContext = import('playwright-core').BrowserContext;
 type Page = import('playwright-core').Page;
+type Request = import('playwright-core').Request;
 
 /**
  * The build folder a built page stands in (`build/html/index.html`): where its `../css`, `../js`
@@ -66,6 +67,17 @@ export async function openPage(page: Page, url: string): Promise<void> {
   if (response !== null && !response.ok()) {
     throw new Error(`${response.status()} ${response.statusText()}: ${url}`);
   }
+}
+
+/**
+ * Each request of the page that failed. One the page itself gave up (a picture whose source
+ * changed, a page that closed) is none: it says nothing of the file.
+ */
+export function onFailed(page: Page, failed: (request: Request, reason: string) => void): void {
+  page.on('requestfailed', (request) => {
+    const reason = request.failure()?.errorText ?? '';
+    if (reason !== 'net::ERR_ABORTED') failed(request, reason);
+  });
 }
 
 /** Each file the page asked for that it did not get: a failed request, as at a file address. */

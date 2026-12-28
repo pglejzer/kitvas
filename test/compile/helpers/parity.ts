@@ -25,6 +25,7 @@ const PACKAGES = new Map<string, unknown>([
     await loadDep<typeof import('react/jsx-runtime')>('react/jsx-runtime', ROOTS),
   ],
   ['react-dom', await loadDep<typeof import('react-dom')>('react-dom', ROOTS)],
+  ['react-dom/client', await loadDep<typeof import('react-dom/client')>('react-dom/client', ROOTS)],
 ]);
 
 const ENTRY = 'example.tsx';

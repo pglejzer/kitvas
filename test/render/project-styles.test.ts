@@ -150,6 +150,34 @@ test("loads follow the project's own patterns", async () => {
   }
 });
 
+test('names and the text before each sheet come from the build configuration', async () => {
+  const { project, styles, close } = setup({
+    'vite.config.js': [
+      'export default {',
+      "  resolve: { alias: { '@': '/src' } },",
+      '  css: { preprocessorOptions: { scss: {',
+      '    additionalData: `@use "@/styles/vars" as *;`,',
+      '  } } },',
+      '};',
+      '',
+    ].join('\n'),
+    'src/styles/_vars.scss': '$gap: 8px;\n',
+    'src/card.scss': '.card { gap: $gap; }\n',
+    'src/Card.vue': '<style lang="scss">.b { gap: $gap; }</style>',
+    'src/plain.css': '.c { color: red; }\n',
+    'node_modules/some-lib/card.scss': '.card { gap: $gap; }\n',
+  });
+  try {
+    const of = (file: string) => styles({ project, file, resolve: undefined });
+    assert.match(css(await of('src/card.scss')), /gap: 8px;/);
+    assert.match(css(await of('src/Card.vue')), /gap: 8px;/);
+    assert.equal(css(await of('src/plain.css')), '.c {\n  color: red;\n}');
+    assert.equal((await of('node_modules/some-lib/card.scss')).ok, false);
+  } finally {
+    await close();
+  }
+});
+
 test('a style file with a Tailwind line goes to the utility port with the sources, not to Sass', async () => {
   const seen: UtilityInput[] = [];
   const utility: UtilityCss = {

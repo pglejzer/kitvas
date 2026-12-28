@@ -28,13 +28,18 @@ type Head = {
 
 /**
  * What the declaration files say: each type's head, each class's body, and each type alias's text,
- * by name.
+ * by name. `written`: each class, interface and alias whole, however many lines it takes, for what
+ * the description says a prop takes; the stands read the alias's one line.
  */
 export type Declarations = {
   heads: Map<string, Head>;
   bodies: Map<string, string>;
   aliases: Map<string, string>;
+  written: Map<string, Written>;
 };
+
+/** A type's own parameters, each as written (`T = unknown`), and its body or text, `tidied`. */
+type Written = { parameters: string[]; text: string };
 
 const IDENTIFIER = /[A-Za-z_$][\w$]*/g;
 
@@ -73,8 +78,30 @@ export function namesInside(text: string): string[] {
   return namesIn(kept);
 }
 
+/**
+ * The parts of a type, split where `separator` stands outside every bracket; the `>` of `=>`
+ * closes none.
+ */
+export function parted(type: string, separator: '|' | '&' | ',' | ';'): string[] {
+  const members: string[] = [];
+  let depth = 0;
+  let from = 0;
+  for (let at = 0; at < type.length; at += 1) {
+    const char = type.charAt(at);
+    if ('(<[{'.includes(char)) depth += 1;
+    else if (')]}'.includes(char) || (char === '>' && type.charAt(at - 1) !== '='))
+      depth = Math.max(0, depth - 1);
+    else if (char === separator && depth === 0) {
+      members.push(type.slice(from, at));
+      from = at + 1;
+    }
+  }
+  members.push(type.slice(from));
+  return members.map((one) => one.trim()).filter((one) => one !== '');
+}
+
 /** How long the type parameters a head starts with are (`<T, D>`): 0 when it starts with none. */
-function ownParameters(rest: string): number {
+export function ownParameters(rest: string): number {
   if (!rest.startsWith('<')) return 0;
   let depth = 0;
   for (const [at, char] of [...rest].entries()) {
@@ -89,18 +116,41 @@ function ownParameters(rest: string): number {
 const HEAD = /^(?:export )?(?:declare )?(?:abstract )?(class|interface) ([\w$]+)([^{]*)\{/gm;
 /** A type alias on one line (`type Rows<T> = readonly T[] | Source<T>;`): its name and its text. */
 const ALIAS = /^(?:export )?(?:declare )?type ([\w$]+)(?:<[^=]*>)? = ([^;]+);$/gm;
+/** How any type alias starts, and where the declaration it starts ends. */
+const ALIAS_HEAD = /^(?:export )?(?:declare )?type ([\w$]+)/gm;
+const ALIAS_END = /;[ \t]*(?:\r?\n(?![ \t}])|$)/;
+
+/**
+ * A text of a declaration file on one line, with no comment and no module before a name
+ * (`i0.Thing`, or a type import in place), what may be anything written `unknown`.
+ */
+const tidied = (text: string): string =>
+  text
+    .replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, () => '')
+    .replace(/\bimport\("[^"]*"\)\.|(?<![\w$.'"])(?:i\d+|_[\w$]+)\./g, () => '')
+    .replace(/(?<![\w$'"-])any(?![\w$'"-])/g, () => 'unknown')
+    .replace(/\s+/g, () => ' ')
+    .replace(/; \}/g, () => ' }')
+    .trim();
+
+/** The type parameters a head starts with, each as written. */
+const parametersOf = (rest: string): string[] =>
+  parted(tidied(rest.slice(1, Math.max(1, ownParameters(rest) - 1))), ',');
 
 /**
  * Each class and interface of the declaration files: the types it extends and those it implements,
  * the names in the type arguments it gives them, whether it takes type parameters, and its body,
  * up to the line that closes it (the files close a top-level declaration at the line's start). A
- * name declared both ways is a class. And each type alias, with its text.
+ * name a file declares both ways is a class with the members of both. And each type alias, with its
+ * text, and each of them whole.
  */
 export function declarationsOf(texts: string[]): Declarations {
   const heads = new Map<string, Head>();
   const bodies = new Map<string, string>();
   const aliases = new Map<string, string>();
+  const written: Declarations['written'] = new Map();
   for (const text of texts) {
+    const here = new Map<string, string>();
     for (const head of text.matchAll(HEAD)) {
       const [whole, kind = '', name = '', rest = ''] = head;
       const parameters = ownParameters(rest);
@@ -119,11 +169,23 @@ export function declarationsOf(texts: string[]): Declarations {
       });
       const start = (head.index ?? 0) + whole.length;
       const end = text.indexOf('\n}', start);
-      bodies.set(name, text.slice(start, end < 0 ? text.length : end));
+      const body = text.slice(start, end < 0 ? text.length : end);
+      const all = `${here.get(name) ?? ''}${body}\n`;
+      here.set(name, all);
+      bodies.set(name, all);
+      // One closed on its first line (`{}`) has no body: the next line-start brace is another's.
+      const own = text.startsWith('}', start) ? '' : tidied(body);
+      written.set(name, { parameters: parametersOf(rest), text: own });
     }
     for (const [, name = '', type = ''] of text.matchAll(ALIAS)) aliases.set(name, type.trim());
+    for (const head of text.matchAll(ALIAS_HEAD)) {
+      const rest = text.slice((head.index ?? 0) + head[0].length);
+      const whole = rest.slice(0, ALIAS_END.exec(rest)?.index);
+      const type = tidied(whole.slice(ownParameters(whole))).replace(/^= (?:\| )?/, () => '');
+      written.set(head[1] ?? '', { parameters: parametersOf(whole), text: type });
+    }
   }
-  return { heads, bodies, aliases };
+  return { heads, bodies, aliases, written };
 }
 
 /**

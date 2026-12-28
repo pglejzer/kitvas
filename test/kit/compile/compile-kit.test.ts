@@ -55,7 +55,7 @@ import {
 
 const ONLY_PACKAGE = 'kitvas compiles the kit of an installed package only.';
 const NO_FRONT_END =
-  'kitvas compiles Angular packages so far. A folder of your project still works: code:<folder>.';
+  'kitvas compiles Angular and Vue packages so far. A folder of your project still works: code:<folder>.';
 
 const refused =
   (detail: string) =>

@@ -15,6 +15,7 @@ import {
   readProjectResolve,
   resolveDep,
   typesConfig,
+  vuePaths,
 } from '../../shared/index.ts';
 import { parseTscOutput } from '../domain/code/tsc.ts';
 import type { TypeChecker } from '../ports/type-checker.ts';
@@ -62,11 +63,14 @@ function projectOf(
   resolve: DeclaredResolve | undefined,
 ): ProjectResolve {
   const found = readProjectResolve(home, resolve);
-  if (pathInside(home, cwd) !== undefined) return found;
-  const packages = nodeModulesFrom(home)
-    .map(slashes)
-    .flatMap((dir) => [`${dir}/*`, `${dir}/@types/*`]);
-  return { ...found, paths: { ...found.paths, '*': [...(found.paths['*'] ?? []), ...packages] } };
+  const paths = { ...found.paths, ...vuePaths(home) };
+  if (pathInside(home, cwd) === undefined) {
+    const packages = nodeModulesFrom(home)
+      .map(slashes)
+      .flatMap((dir) => [`${dir}/*`, `${dir}/@types/*`]);
+    paths['*'] = [...(paths['*'] ?? []), ...packages];
+  }
+  return { ...found, paths };
 }
 
 export function createTscChecker({ roots }: { roots: string[] }): TypeChecker {

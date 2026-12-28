@@ -89,11 +89,11 @@ export type CompileReport = {
 };
 
 /** The run with no `reference` dep: kitvas has no browser to start the package in. */
-const NO_BROWSER: ReferenceRun = { state: 'not-run', why: 'no browser' };
+export const NO_BROWSER: ReferenceRun = { state: 'not-run', why: 'no browser' };
 
 const ONLY_PACKAGE = 'kitvas compiles the kit of an installed package only.';
 const NO_FRONT_END =
-  'kitvas compiles Angular packages so far. A folder of your project still works: code:<folder>.';
+  'kitvas compiles Angular and Vue packages so far. A folder of your project still works: code:<folder>.';
 
 const refuse = (detail: string): KitvasError => new KitvasError('KIT_SOURCE_INVALID', { detail });
 
@@ -178,7 +178,7 @@ const strings = (value: unknown): string[] =>
 const recordOf = (value: unknown): Record<string, unknown> => (isRecord(value) ? value : {});
 
 /** The first line of a view the compiler wrote: a view without it is the person's or an agent's. */
-const COMPILED_LINE = '// Compiled from';
+export const COMPILED_LINE = '// Compiled from';
 
 /** KIT_COMPONENT_NOT_FOUND for the first of `names` that is none of `all`. */
 export function assertNames(all: { name: string }[], id: string, names: readonly string[]): void {
@@ -293,7 +293,7 @@ function nextKitJson(
 }
 
 /** What the run gave, counted from its record: the whole run, also for a compile with names. */
-function referenceReport(run: ReferenceRun, record: ReferenceRecord | undefined): ReferenceReport {
+export function referenceReport(run: ReferenceRun, record?: ReferenceRecord): ReferenceReport {
   const entries = Object.entries(record?.examples ?? {});
   const drawn = entries.filter(([, entry]) => entry.by === 'package').length;
   if (run.state === 'ran') {
@@ -311,9 +311,9 @@ function referenceReport(run: ReferenceRun, record: ReferenceRecord | undefined)
  * The record a compile with names writes: the chosen components' entries from this run, every
  * other one as the kit's record has it, in the kit's order; undefined when none is left.
  */
-function namedRecord(
-  compiled: KitCompiled,
-  chosen: ReadonlySet<string>,
+export function namedRecord(
+  compiled: Pick<KitCompiled, 'source'> & { components: { name: string; examples: unknown[] }[] },
+  chosen: { has(name: string): boolean },
   fresh: ReferenceRecord | undefined,
   kit: ReferenceRecord | undefined,
 ): ReferenceRecord | undefined {

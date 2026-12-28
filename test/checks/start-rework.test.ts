@@ -65,6 +65,7 @@ function surveyed(
         spacing: [{ value: '8px', count: input.width === 1280 ? 5 : 2 }],
         radii: [],
         shadows: [],
+        sizes: [],
       },
       modules: input.modules === undefined ? [] : (options.modules ?? []),
       viewportMeta: options.viewportMeta ?? true,
@@ -170,6 +171,7 @@ test('a page is surveyed at 390 and 1280: shots, inventory and every problem, un
     spacing: [{ value: '8px', count: 5 }],
     radii: [],
     shadows: [],
+    sizes: [],
   });
   // Seven at each width: the per-rule cap of a draft's check does not apply to the original.
   assert.equal(before?.problems?.counts['ux/placeholder-text'], 14);

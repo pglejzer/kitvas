@@ -6,7 +6,7 @@
 import { isRecord } from '../../shared/index.ts';
 import { draftBody } from '../domain/parts.ts';
 import type { BuildFs } from '../ports/build-fs.ts';
-import type { Bundler, DraftPartInput, DraftPartOutput } from '../ports/bundler.ts';
+import type { Bundler, DraftPartInput, DraftPartOutput, IconNames } from '../ports/bundler.ts';
 import { type HashInput, sourceHash } from './source-hash.ts';
 
 /** What a stamp keeps of the last draft part: the key over what it read, and its output but `js`. */
@@ -16,20 +16,32 @@ export type PartStamp = {
   css: string;
   outside: string[];
   setup: string;
+  icons?: IconNames;
 };
 
 const isStrings = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string');
 
+const isIconNames = (value: unknown): value is IconNames =>
+  isRecord(value) && typeof value.file === 'string' && isStrings(value.names);
+
 /** The part a stamp kept, checked; `undefined` for anything else. */
 export function readPartStamp(value: unknown): PartStamp | undefined {
   if (!isRecord(value)) return undefined;
-  const { key, read, css, outside, setup } = value;
+  const { key, read, css, outside, setup, icons } = value;
   if (typeof key !== 'string' || typeof css !== 'string' || typeof setup !== 'string') {
     return undefined;
   }
-  return isStrings(read) && isStrings(outside) ? { key, read, css, outside, setup } : undefined;
+  if (!isStrings(read) || !isStrings(outside)) return undefined;
+  if (icons !== undefined && !isIconNames(icons)) return undefined;
+  return { key, read, css, outside, setup, ...(icons === undefined ? {} : { icons }) };
 }
+
+/** `now` with the names the last part took from the same file: a name once taken stays. */
+const withLast = (now: IconNames, last: IconNames | undefined): IconNames =>
+  last?.file === now.file
+    ? { file: now.file, names: [...new Set([...last.names, ...now.names])].sort() }
+    : now;
 
 /**
  * The draft part for `input`: the last one when `last` holds and `ownFile` still holds its text,
@@ -46,10 +58,14 @@ export async function draftPart(
   const kept = last && keyOf(last.read) === last.key ? fs.readText(ownFile) : undefined;
   const js = kept === undefined ? undefined : draftBody(kept);
   if (last && js !== undefined) {
-    const { css, outside, setup, read } = last;
-    return { part: { js, css, errors: [], outside, setup, read }, stamp: last };
+    const { key: _key, ...output } = last;
+    return { part: { js, errors: [], ...output }, stamp: last };
   }
-  const part = await bundler.draftPart(input);
-  const { css, outside, setup, read } = part;
-  return { part, stamp: { key: keyOf(read), read, css, outside, setup } };
+  const bundled = await bundler.draftPart(input);
+  const part = bundled.icons
+    ? { ...bundled, icons: withLast(bundled.icons, last?.icons) }
+    : bundled;
+  const { css, outside, setup, read, icons } = part;
+  const stamp = { key: keyOf(read), read, css, outside, setup, ...(icons ? { icons } : {}) };
+  return { part, stamp };
 }

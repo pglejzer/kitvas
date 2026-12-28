@@ -58,7 +58,7 @@ function tools(withScss = true) {
   const bundler = createEsbuildBundler({
     roots,
     jsxRuntime: JSX_RUNTIME,
-    ...(withScss ? { scss: styles.compileFile } : {}),
+    ...(withScss ? { sass: styles } : {}),
   });
   const close = async (): Promise<void> => {
     await bundler.dispose();
@@ -527,6 +527,82 @@ test('a draft part takes what it imports from outside its folder from the vendor
   }
 });
 
+const ICON_FILES: Record<string, string> = {
+  'node_modules/icon-kit/package.json':
+    '{ "name": "icon-kit", "version": "1.0.0", "type": "module", "sideEffects": false, "main": "index.js" }\n',
+  'node_modules/icon-kit/index.js': [
+    "export { Add } from './add.js';",
+    "export { Close } from './close.js';",
+    "export { Edit } from './edit.js';",
+    '',
+  ].join('\n'),
+  'node_modules/icon-kit/add.js': "export const Add = () => 'glyph-add';\n",
+  'node_modules/icon-kit/close.js': "export const Close = () => 'glyph-close';\n",
+  'node_modules/icon-kit/edit.js': "export const Edit = () => 'glyph-edit';\n",
+  'work/src/one.ts': "import { Add } from 'icon-kit';\nexport const one = Add();\n",
+  'work/src/two.ts': [
+    "import { Close as Shut, Gone } from 'icon-kit';",
+    'export const two = Shut();',
+    'export const gone = typeof Gone;',
+    '',
+  ].join('\n'),
+  'work/src/all.ts':
+    "import * as all from 'icon-kit';\nexport const count = Object.keys(all).length;\n",
+};
+
+test('the vendor part holds the icons a draft names, and all of them for a namespace', async () => {
+  const project = tempProject([], ICON_FILES);
+  const { bundler, close } = tools();
+  /** Both parts of a page whose entry is `lines`, run in their order. */
+  const page = async (...lines: string[]) => {
+    const own = join(project, 'work', 'src');
+    const source = `${lines.join('\n')}\n`;
+    const part = await bundler.draftPart({ ...input(project, source), own, icons: 'icon-kit' });
+    assert.deepEqual(part.errors, []);
+    const vendor = await bundler.vendorPart({
+      workingDir: join(project, 'work'),
+      alias: {},
+      project,
+      modules: part.outside,
+      key: 'k1',
+      prologue: REFRESH_PROLOGUE,
+      ...(part.icons === undefined ? {} : { icons: part.icons }),
+    });
+    assert.deepEqual(vendor.errors, []);
+    const logged: unknown[][] = [];
+    const window = { console: { log: (...values: unknown[]) => logged.push(values) } };
+    runInNewContext(vendor.js, window);
+    runInNewContext(part.js, window);
+    return { part, vendor: vendor.js, logged };
+  };
+  try {
+    const used = await page(
+      "import { one } from './src/one.ts';",
+      "import { gone, two } from './src/two.ts';",
+      'console.log(one, two, gone);',
+    );
+    assert.deepEqual(used.part.icons, {
+      file: used.part.outside[0],
+      names: ['Add', 'Close', 'Gone'],
+    });
+    assert.ok(used.vendor.includes('glyph-add'));
+    assert.ok(used.vendor.includes('glyph-close'));
+    assert.ok(!used.vendor.includes('glyph-edit'));
+    assert.deepEqual(used.logged, [['glyph-add', 'glyph-close', 'undefined']]);
+
+    const whole = await page(
+      "import { one } from './src/one.ts';",
+      "import { count } from './src/all.ts';",
+      'console.log(one, count);',
+    );
+    assert.equal(whole.part.icons, undefined);
+    assert.ok(whole.vendor.includes('glyph-edit'));
+    assert.deepEqual(whole.logged, [['glyph-add', 3]]);
+  } finally {
+    await close();
+  }
+});
+
 test('keeps the ids of a file with an element on line 1000', async () => {
   const { bundler, close } = tools();
   try {
@@ -664,6 +740,23 @@ test('a draft part run again is refreshed in place: state stays until the hooks 
     runInNewContext((await draftPart()).js, page);
     refreshRender(container, undefined, page);
     shows('Taps 0');
+  } finally {
+    await close();
+  }
+});
+
+test('a module a page loads with import() says that it is one, as in a browser', async () => {
+  const project = tempProject([], { 'work/part.ts': "export default 'the part';\n" });
+  const { bundler, close } = tools();
+  try {
+    const built = await bundler.bundle(
+      input(project, "globalThis.part = import('./part.ts');\n", false),
+    );
+    assert.deepEqual(built.errors, []);
+    const page: { part?: Promise<object> } = {};
+    runInNewContext(built.js, page);
+    // A library that loads a component this way takes its `default` by this mark.
+    assert.equal(String(await page.part), '[object Module]');
   } finally {
     await close();
   }

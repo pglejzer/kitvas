@@ -1,5 +1,5 @@
 // The base a kit read from types takes from the project's root file: the source's providers around
-// the application, the packages' style sheets the root imports, and the Tailwind entry.
+// the application, the style sheets the root imports, and the Tailwind entry.
 
 import { packageOf } from '../sources.ts';
 import type { RootFacts } from './root-facts.ts';
@@ -25,6 +25,8 @@ export type RootBaseInput = {
   source: { type: 'npm'; package: string } | { type: 'repo'; path: string };
   /** The packages whose style sheets a root may import: the kit's and the project's. */
   packages: readonly string[];
+  /** Those of the root's sheets that are files of the project and dress what the source draws. */
+  own: readonly string[];
   /**
    * The project's style files Tailwind builds, of the root or else under `src/`; undefined when the
    * source is not styled with the project's Tailwind.
@@ -34,7 +36,7 @@ export type RootBaseInput = {
 
 const TAILWIND_OPEN = 'styles.tailwind.entry';
 
-export function rootBase({ facts, source, packages, tailwind }: RootBaseInput): RootBase {
+export function rootBase({ facts, source, packages, own, tailwind }: RootBaseInput): RootBase {
   const base = source.type === 'npm' ? source.package : source.path;
   const open: string[] = [];
   const providers = (facts?.elements ?? [])
@@ -49,7 +51,10 @@ export function rootBase({ facts, source, packages, tailwind }: RootBaseInput): 
       return provider;
     });
   const known = new Set(packages);
-  const imports = (facts?.styles ?? []).filter((style) => known.has(packageOf(style)));
+  const imports = (facts?.styles ?? []).filter(
+    (style) =>
+      known.has(packageOf(style)) || (own.includes(style) && !(tailwind ?? []).includes(style)),
+  );
   const [entry, ...more] = tailwind ?? [];
   const found = entry !== undefined && more.length === 0;
   if (tailwind !== undefined && !found) open.push(TAILWIND_OPEN);

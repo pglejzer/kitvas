@@ -1,10 +1,11 @@
 // The reference run of components that draw only when opened, with the real bundler and a real
 // browser: an example that stands with a trigger marked for pressing is pressed as a person opens
-// it (focus, then a click), and its original is what the press drew, at the end of the page or
-// beside the trigger, the first element carrying the mark. The component's own element, which its
-// sheet hides, and the panes around what it drew stay out. An example at rest whose own element
-// draws nothing is what its component drew outside every example. Needs Chrome, Edge or Chromium;
-// skips when none starts.
+// it (focus, then a click, then the pointer over it when that drew nothing), and its original is
+// what the press drew, at the end of the page or beside the trigger, the first element carrying the
+// mark. The component's own element, which its sheet hides, and the panes around what it drew stay
+// out. A part on a template is its own element in what its parent, opened by its method, drew. An
+// example at rest whose own element draws nothing is what its component drew outside every example.
+// Needs Chrome, Edge or Chromium; skips when none starts.
 
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -12,7 +13,7 @@ import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
 import { createPlaywrightBrowser } from '../../../src/checks/adapters/browser/playwright-browser.ts';
 import { type ReferenceRunDeps, referenceRun } from '../../../src/checks/app/reference-run.ts';
-import { SCOPE_MARK } from '../../../src/checks/domain/kit/original-page.ts';
+import { OPEN_MARK, SCOPE_MARK } from '../../../src/checks/domain/kit/original-page.ts';
 import type { ReferenceDrawn, ReferenceExample, ReferenceRun } from '../../../src/kit/index.ts';
 import { PLUGIN_ROOT } from '../../../src/shared/index.ts';
 import { closeRenderTools, projectStylesOf, renderTools } from '../../helpers/draft/render.ts';
@@ -45,7 +46,10 @@ function opened(name: string, by: string, opening: string, component: string): R
   };
 }
 
-/** The menu opened by a click, the clock by focusing its field, and the tip, which no press opens. */
+/**
+ * The menu opened by a click, the clock by focusing its field, the hint by the pointer over its
+ * trigger, and the tip, which none of them opens.
+ */
 const EXAMPLES: ReferenceExample[] = [
   opened(
     'TinyMenu',
@@ -65,6 +69,22 @@ const EXAMPLES: ReferenceExample[] = [
     '<button wdTipFor [wdTipFor]="kvOpened" data-kv-press></button>',
     '<wd-tip>Hint</wd-tip>',
   ),
+  opened(
+    'TinyHint',
+    'TinyHintTrigger',
+    '<button wdHintFor [wdHintFor]="kvOpened" data-kv-press></button>',
+    '<wd-hint>Hint</wd-hint>',
+  ),
+  // A part on a template its parent draws once the run calls the method that opens it.
+  {
+    key: 'TinyCrateContent.1',
+    markup: `<wd-crate ${OPEN_MARK}="open"><ng-template wdCrateContent><div ${SCOPE_MARK}="TinyCrateContent">Held</div></ng-template></wd-crate>`,
+    imports: ['TinyCrateContent', 'TinyCrate'].map((name) => ({
+      name,
+      from: PANELS_ENTRIES[0] ?? '',
+    })),
+    reads: [],
+  },
   // At rest, shown by its input: its panel moves to the end of the page.
   {
     key: 'TinySheet.1',
@@ -86,6 +106,7 @@ function runOnce(): Promise<ReferenceRun> {
         browser,
         bundler: tools.bundler,
         projectStyles: projectStylesOf(tools),
+        pages: 1,
         starter: () => STARTER,
         makeDir: (path) => {
           mkdirSync(path, { recursive: true });
@@ -179,6 +200,26 @@ test('an example at rest whose element draws nothing is what it drew at the end 
   const { html, values } = drawn(ran, 'TinySheet.1');
   assert.equal(unmarked(html, 'TinySheet'), '<div class="wd-sheet__panel">Note</div>');
   assert.deepEqual(values, { shown: true });
+});
+
+// Failed while the run only gave the trigger focus and a click: the hint opens a moment after the
+// pointer came over it, so the press drew nothing and the example was refused.
+test('a component no press opens is opened by the pointer over its trigger, which may wait before it opens', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  const { html, values } = drawn(ran, 'TinyHint.1');
+  assert.equal(unmarked(html, 'TinyHint'), '<div class="wd-hint__bubble">Hint</div>');
+  assert.deepEqual(values, { opened: true });
+});
+
+// Failed while the part was marked again where its template had marked it: two marks on one element.
+test('a part on a template its parent draws once opened is what the template holds, marked once', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  const { html } = drawn(ran, 'TinyCrateContent.1');
+  assert.equal(unmarked(html, 'TinyCrateContent'), '<div>Held</div>');
 });
 
 test('a press that draws nothing is refused, and says so', async (t) => {

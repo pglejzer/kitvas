@@ -8,6 +8,7 @@ import {
   KIT_TYPES_FILE,
   kitTypeIssues,
   kitTypesSource,
+  refusedProps,
   type TypesComponent,
   type TypesExample,
 } from '../../../src/checks/domain/kit/kit-types.ts';
@@ -41,7 +42,18 @@ const EXAMPLE: TypesExample = {
   source: 'function KitvasExample0() {\n  return (<>\n<Button>Save</Button>\n</>);\n}',
 };
 
-const FILE = kitTypesSource([BUTTON, TABLE], [EXAMPLE]);
+/** The file with every value on lines of its own, as a second reading has those of a refused prop. */
+const spelledOut = (components: TypesComponent[], examples: TypesExample[]) =>
+  kitTypesSource(
+    components,
+    examples,
+    [],
+    new Set(
+      components.flatMap(({ props }, at) => props.map((_, i) => `components.${at}.props.${i}`)),
+    ),
+  );
+
+const FILE = spelledOut([BUTTON, TABLE], [EXAMPLE]);
 
 /** The 1-based line of a file that holds `part` (the first one at or after `from`). */
 function lineOf(text: string, part: string, from = 1): number {
@@ -93,6 +105,25 @@ test('every enum value is a use with its attribute alone, the required props and
   );
 });
 
+test('the values of a prop that is not spelled out stand on one line, and a message there names the prop', () => {
+  const { text, targets } = kitTypesSource([BUTTON, TABLE], []);
+  const line = lineOf(text, '"variant"');
+  assert.equal(
+    text.split('\n')[line - 1],
+    'const v0: KitvasPropOf<ComponentProps<typeof Button>, "variant"> = null as unknown as "solid" | "ghost";',
+  );
+  assert.equal(text.includes('variant={'), false);
+  const messages = [
+    { line, text: 'The type does not take "ghost".' },
+    { line: lineOf(text, 'children={"x"}'), text: 'Type string is not assignable.' },
+  ];
+  assert.deepEqual([...refusedProps(targets, messages)], ['components.0.props.0']);
+  assert.deepEqual(
+    kitTypeIssues(targets, messages).map((issue) => issue.path),
+    ['components.0.props.1'],
+  );
+});
+
 test('an example with a hook line stays one target, its const line before the return', () => {
   const hooked: TypesExample = {
     key: 'Button.2',
@@ -102,7 +133,7 @@ test('an example with a hook line stays one target, its const line before the re
       'const dialog = useDialog();\n<Button {...dialog}>Save</Button>',
     ),
   };
-  const file = kitTypesSource([BUTTON], [hooked]);
+  const file = spelledOut([BUTTON], [hooked]);
   const at = lineOf(file.text, 'function KitvasExample1() {');
   assert.equal(file.text.split('\n')[at], '  const dialog = useDialog();');
   assert.equal(file.text.split('\n')[at + 1], '  return (<>');
@@ -188,7 +219,7 @@ test('required props are filled by their type', () => {
       { name: 'hint', type: 'string' },
     ],
   };
-  const { text } = kitTypesSource([all], []);
+  const { text } = spelledOut([all], []);
   const baseline = text.slice(text.lastIndexOf('void (<Field'));
   assert.equal(
     baseline,
@@ -217,7 +248,7 @@ test('a render-prop callback passes with its placeholder', () => {
     from: 'x',
     props: [{ name: 'renderItem', type: 'callback', required: true }],
   };
-  const { text } = kitTypesSource([list], []);
+  const { text } = spelledOut([list], []);
   assert.ok(text.includes('  renderItem={() => undefined as never}\n'));
   assert.equal(text.includes('() => {}'), false);
 });
@@ -233,7 +264,7 @@ test("an enum value is judged by the prop's type, so a required prop of one bran
       { name: 'onPress', type: 'callback', required: true },
     ],
   };
-  const { text } = kitTypesSource([link], []);
+  const { text } = spelledOut([link], []);
   assert.ok(text.includes('import type { ComponentProps } from "react";\n'));
   assert.ok(text.includes('void (<Action\n  kind={"link"}\n/>);\n'));
   assert.ok(text.includes('void (<Action\n  kind={"plain"}\n/>);\n'));
@@ -248,7 +279,7 @@ test('a component without required props is used bare; values are written as JSO
     from: 'x',
     props: [{ name: 'label', type: 'enum', values: ['a"b', '</x>{'] }],
   };
-  const { text, targets } = kitTypesSource([plain], []);
+  const { text, targets } = spelledOut([plain], []);
   assert.ok(text.includes('  label={"a\\"b"}\n'));
   assert.ok(text.includes('  label={"</x>{"}\n'));
   assert.ok(text.endsWith('void (<Divider\n/>);\n'));
@@ -276,7 +307,7 @@ test('names that are no component or attribute names never reach the file', () =
       ],
     },
   ];
-  const { text, targets } = kitTypesSource(odd, []);
+  const { text, targets } = spelledOut(odd, []);
   assert.equal(
     text,
     [
@@ -414,7 +445,7 @@ test('a prop only one branch of a union has takes the values of that branch, as 
       from: 'x',
       props: [{ name: 'modalType', type: 'enum', values: ['modal', 'alert', 'loud'] }],
     };
-    const file = kitTypesSource([panel], []);
+    const file = spelledOut([panel], []);
     const entry = join(dir, KIT_TYPES_FILE);
     mkdirSync(dirname(entry), { recursive: true });
     writeFileSync(entry, file.text);
@@ -436,7 +467,7 @@ async function valueIssues(entry: string[], components: TypesComponent[]) {
   try {
     const kitEntry = join(dir, 'kit.ts');
     writeFileSync(kitEntry, [...entry, ''].join('\n'));
-    const file = kitTypesSource(components, []);
+    const file = spelledOut(components, []);
     const generated = join(dir, KIT_TYPES_FILE);
     mkdirSync(dirname(generated), { recursive: true });
     writeFileSync(generated, file.text);

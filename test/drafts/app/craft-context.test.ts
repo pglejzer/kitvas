@@ -70,11 +70,7 @@ test('a logo context holds the kit facts, the brief and the files, and no catalo
   });
   assert.match(context.brief, /^# Brief: Spark\n/);
   assert.equal(context.kit.id, 'tiny');
-  assert.equal(context.kit.tokens.length, 9);
-  assert.deepEqual(
-    context.kit.tokens.find((token) => token.name === '--kit-color-ink'),
-    { name: '--kit-color-ink', type: 'color', value: '#1d2025', group: 'color' },
-  );
+  assert.equal(context.kit.tokens.color?.['--kit-color-ink'], '#1d2025');
   assert.deepEqual(context.kit.components, []);
   assert.deepEqual(context.kit.icons, { component: 'Icon', names: ['check', 'close'] });
   assert.equal(context.styling, 'sheets');

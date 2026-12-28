@@ -178,6 +178,6 @@ export function requestKit(
       description: one.description,
     })),
     icons: icons?.source === 'component' ? icons.names : [],
-    tokens: contextTokens(kit).map((token) => ({ name: token.name, value: token.value })),
+    tokens: contextTokens(kit),
   };
 }

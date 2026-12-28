@@ -134,18 +134,27 @@ function builtIds(drafts: DraftStore, slug: string, base: string): IdsFile {
 /**
  * Where a kit component's module is in the project, for a kit learned from a package or a folder:
  * `@mui/material#Button`, or the module alone when the kit names no export. A module of the kit's
- * own project is one only for a hand-off to that project (`target`); a package's is one anywhere.
+ * own project is one only for a hand-off to that project (`target`), and that of a library its
+ * components come from also in a project that lists the library (`listed`); a package's is one
+ * anywhere.
  */
-function projectModule(loaded: LoadedKit, name: string, target: string | undefined): string | null {
+function projectModule(
+  loaded: LoadedKit,
+  name: string,
+  target: string | undefined,
+  listed: ReadonlySet<string>,
+): string | null {
   const { source } = loaded.kit;
   const component = loaded.kit.components.find((candidate) => candidate.name === name);
+  const origin = component?.project;
   if (source.type === 'code' || source.type === 'repo') {
-    if (loaded.project === undefined || target === undefined) return null;
-    if (!sameFolder(loaded.project, resolve(target))) return null;
+    const { project } = loaded;
+    const own =
+      project !== undefined && target !== undefined && sameFolder(project, resolve(target));
+    if (!own && !listed.has(origin?.package ?? '')) return null;
   }
   if (source.type === 'code') {
     // The person's own component: its first file or its library, and the name the project writes.
-    const origin = component?.project;
     const module = origin?.files?.[0] ?? origin?.package;
     if (origin === undefined || module === undefined) return null;
     return origin.name === undefined ? module : `${module}#${origin.name}`;
@@ -284,6 +293,8 @@ export function writeBrief(
     readSharedValues(deps.drafts, slug, base),
   ).map((use) => ({ ...use, setIn: use.setIn.map(fromRoot), readIn: use.readIn.map(fromRoot) }));
 
+  const facts = (deps.target ?? readTarget)({ files: deps.files }, { base: input.base });
+  const libraries = new Set(facts.packages.flatMap((one) => Object.keys(one.dependencies)));
   const components = componentUses({ ids, sources: tsx }).map((used) => {
     const origin = originOf(loaded, used.name);
     return {
@@ -292,7 +303,7 @@ export function writeBrief(
       origin,
       project:
         origin === 'kit'
-          ? projectModule(loaded, used.name, input.root?.path ?? loaded.workspace)
+          ? projectModule(loaded, used.name, input.root?.path ?? loaded.workspace, libraries)
           : null,
       uses: used.uses,
     };
@@ -374,7 +385,6 @@ export function writeBrief(
           ...(fresh === undefined ? {} : { project: { fresh: true, stack: fresh } }),
         };
 
-  const facts = (deps.target ?? readTarget)({ files: deps.files }, { base: input.base });
   const beforeFile = `${base}/${CODE_FOLDER}/before.json`;
   const take = input.again === true || !deps.drafts.exists(slug, beforeFile);
   if (take) {

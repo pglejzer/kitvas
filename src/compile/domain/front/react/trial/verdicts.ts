@@ -5,6 +5,7 @@ import type { DescribedComponent, DescribedExample } from '../../../described.ts
 import { inWords } from '../words.ts';
 import { heldIn } from './elements.ts';
 import { NO_TEXT } from './html-content.ts';
+import { ownWords, showsWords, wordsIn } from './shown-words.ts';
 import type { Drawing, Trial, Tried, Variant } from './trial.ts';
 
 /**
@@ -18,7 +19,7 @@ export const shownClean = (drawing: Drawing): boolean => drawing.shown && drawin
 
 /**
  * What React made of `name` that is in layout: the tag of its first host element, `#text` for text
- * only. Undefined when nothing of it is in layout, when React never mounted it, and when that
+ * before any. Undefined when nothing of it is in layout, when React never mounted it, and when that
  * element is a live region with nothing to read.
  */
 export const renderedOf = (drawing: Drawing, name: string): string | undefined => {
@@ -27,12 +28,26 @@ export const renderedOf = (drawing: Drawing, name: string): string | undefined =
 };
 
 /**
+ * `name` shows in a box: the page shows something, and its mark is in layout or something React made
+ * of it is. A class may land on an element out of layout, and one in layout may have no size. The
+ * box may be empty.
+ */
+const hasBox = (drawing: Drawing, name: string): boolean =>
+  drawing.content && (drawing.drawn.includes(name) || renderedOf(drawing, name) !== undefined);
+
+/** `name` shows in a box with a text, a graphic or a control in it. */
+export const hasFilledBox = (drawing: Drawing, name: string): boolean =>
+  hasBox(drawing, name) && !drawing.blank.includes(name);
+
+/**
  * One of the variants of `name` showed clean with something React made of it in layout: with no mark
  * landed, `lateUnmarked` writes it, so it is asked only its own variants of both phases and its clean
  * ones opened, by their initial state and by the mount: what React made may be the trigger of a
- * closed overlay. Not covered: one whose page shows only its words.
+ * closed overlay. Never one some variant drew with its own element, clean or not: what a clean one
+ * shows without it is what the component held. Not covered: one whose page shows only its words.
  */
 export const settled = (tried: Tried[], name: string): boolean =>
+  !tried.some(({ drawing }) => drawing.drawn.includes(name)) &&
   tried.some(({ drawing }) => shownClean(drawing) && renderedOf(drawing, name) !== undefined);
 
 /** The elements HTML renders nothing of. */
@@ -57,50 +72,6 @@ const CHANGE = /^(?:head:|html@|body@|storage:|rules:[1-9])/;
 export const changes = (drawing: Drawing, name: string): boolean =>
   notesOf(drawing, name).some((note) => CHANGE.test(note));
 
-const WORD_CHAR = /[\p{L}\p{N}]/u;
-
-/** `text` shows `words` as whole words: no letter or digit right before or after them. No words show nothing. */
-function showsWords(text: string, words: string): boolean {
-  if (words === '') return false;
-  for (let at = text.indexOf(words); at >= 0; at = text.indexOf(words, at + 1)) {
-    const before = text[at - 1] ?? '';
-    const after = text[at + words.length] ?? '';
-    if (!WORD_CHAR.test(before) && !WORD_CHAR.test(after)) return true;
-  }
-  return false;
-}
-
-/** The head of a render function that returns an element: its braces, parameters and arrow are code. */
-const RENDER_HEAD = /^\{\s*\(.*?\)\s*=>\s*\(?(?=<)/s;
-
-/**
- * The words `code` writes between its tags, white space made single. A render function writes the
- * words its result writes: its head and its closing brace are no words.
- */
-const wordsIn = (code: string): string =>
-  (RENDER_HEAD.test(code.trim())
-    ? code
-        .trim()
-        .replace(RENDER_HEAD, () => '')
-        .replace(/\)?\s*\}$/, () => '')
-    : code
-  )
-    .replace(/<[^>]*>/g, () => ' ')
-    .replace(/\s+/g, () => ' ')
-    .trim();
-
-/**
- * The words `code` writes between the tags of its first element named `name`, when it writes them
- * nowhere else (a tag's name is no word); else `''`: words another attribute or element writes too
- * prove nothing of this one.
- */
-export function ownWords(name: string, code: string): string {
-  const held = heldIn(name, code);
-  const words = wordsIn(held);
-  const rest = code.replace(held, () => '').replace(/<\/?[A-Za-z][\w.]*/g, () => ' ');
-  return words === '' || rest.includes(words) ? '' : words;
-}
-
 /**
  * What a drawing says of a component with no mark to land: React rendered something of it, or the
  * page shows the words between its tags, wherever React put them: what holds it may read its props
@@ -124,14 +95,18 @@ const shownOn = (drawing: Drawing): string =>
   ]);
 
 /**
- * Each component's first variant that drew, shown and clean. A variant that asks for the render
+ * Each component's first variant that drew, shown and clean, one of `modelRound` that drew a box
+ * before any other, as the box of a closed one may be its trigger's, then one with something in its
+ * box, then one with an empty box before one with none, as a mark may land by class on an element
+ * out of layout, and of those with none one around a part that reads what it gives (`holds`); when text comes first in what
+ * React made of the component there, its first one with something in its box that starts with an element, if any. A variant that asks for the render
  * (`renders`) drew only where React rendered something of the component, or mounted it (a key in
  * `rendered`, with nothing of its own in layout: what holds it may draw the item from a hidden copy)
  * and the page shows its words: a landed mark and the rest prove nothing there, and neither do
  * words where React never mounted it, as what holds it may read it as data and spread its props on
  * an element of its own. Any other drew where the component landed;
  * where the page shows the words the variant names (`shows`); for one that makes no element HTML
- * renders in any variant and never landed, where React made such an element of it (a script, a
+ * renders and shows no text in any variant and never landed, where React made such an element of it (a script, a
  * style: all it draws) or it changed the page outside its boxes; for one
  * drawn by the server renderer, where its markup changed the page or gave `window` a key; where the
  * page fired a listener or an observer it gave it and that ran clean, which proves the wiring runs,
@@ -159,7 +134,9 @@ export function chosenVariants(
     );
     const injects =
       hostsOf(tried, c.name).every((tag) => UNRENDERED.has(tag)) &&
-      !tried.some((t) => landed(t.drawing, c.name));
+      !tried.some(
+        ({ drawing }) => landed(drawing, c.name) || renderedOf(drawing, c.name) !== undefined,
+      );
     const drew = (t: Tried): boolean => {
       const { drawing } = t;
       if (t.renders === true) {
@@ -179,8 +156,25 @@ export function chosenVariants(
         (unmarked.has(c.name) && (probed ? drawing.content : drewUnmarked(t, c.name)))
       );
     };
-    const one = tried.find((t) => shownClean(t.drawing) && drew(t));
-    if (one !== undefined) chosen.set(c.name, one);
+    const all = tried.filter((t) => shownClean(t.drawing) && drew(t));
+    const [first] = all;
+    if (first === undefined) continue;
+    const models = all.filter((t) => t.model === true);
+    const best =
+      models.find((t) => t.drawing.drawn.includes(c.name)) ??
+      models.find((t) => renderedOf(t.drawing, c.name) !== undefined) ??
+      all.find((t) => hasFilledBox(t.drawing, c.name)) ??
+      all.find((t) => hasBox(t.drawing, c.name)) ??
+      all.find((t) => t.holds === true && t.drawing.content) ??
+      first;
+    const element =
+      best.drawing.rendered[c.name] === '#text'
+        ? all.find(
+            ({ drawing }) =>
+              (renderedOf(drawing, c.name) ?? '#text') !== '#text' && hasFilledBox(drawing, c.name),
+          )
+        : undefined;
+    chosen.set(c.name, element ?? best);
   }
   const plain = [...chosen.values()].filter(
     (t) => t.opens === undefined && t.server === undefined && t.act === undefined,
@@ -299,7 +293,8 @@ export function shownIn(
 /**
  * Once the rounds end, the components none of whose variants drew, one of whose shown, clean
  * variants React rendered something of (its mark landed nowhere: it passes no mark on, or has no
- * element of its own and draws what it holds), or whose page shows the words between their tags;
+ * element of its own and draws what it holds: `settled`), or whose page shows the words between their
+ * tags where React made nothing of it;
  * and the ones only another's chosen example draws, from their words (`dataHolderOf`). They are
  * written unmarked with no page drawn. Not covered: a component nothing of which is in layout and
  * whose words the page does not show (a closed portal), and one whose live region has nothing to
@@ -312,14 +307,41 @@ export function lateUnmarked(
 ): string[] {
   const chosen = chosenVariants(components, trial, unmarked);
   return components
-    .filter(
-      (c) =>
+    .filter((c) => {
+      const tried = trial.get(c.name) ?? [];
+      const worded = tried.some(
+        (t) =>
+          shownClean(t.drawing) &&
+          renderedOf(t.drawing, c.name) === undefined &&
+          drewUnmarked(t, c.name),
+      );
+      return (
         !chosen.has(c.name) &&
-        (trial.get(c.name)?.some((t) => shownClean(t.drawing) && drewUnmarked(t, c.name)) ||
+        (worded ||
+          settled(tried, c.name) ||
           (holderOf(c.name, components, chosen) === undefined &&
-            dataHolderOf(c, components, chosen) !== undefined)),
-    )
+            dataHolderOf(c, components, chosen) !== undefined))
+      );
+    })
     .map((c) => c.name);
+}
+
+/**
+ * The components a variant of `modelRound` drew with no mark landed, to be written unmarked at once:
+ * they are done, and their parts stand in them so opened.
+ */
+export function openedUnmarked(
+  components: DescribedComponent[],
+  trial: Trial,
+  unmarked: ReadonlySet<string>,
+): string[] {
+  const chosen = chosenVariants(components, trial, unmarked);
+  return components.flatMap(({ name }) =>
+    !chosen.has(name) &&
+    trial.get(name)?.some((t) => t.model === true && shownClean(t.drawing) && drewUnmarked(t, name))
+      ? [name]
+      : [],
+  );
 }
 
 /**

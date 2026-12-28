@@ -6,16 +6,18 @@ import {
   carriedId,
   type DraftLink,
   LINKS_FILE,
+  LinksFileSchema,
   latestVersion,
   loadDraft,
   MAX_LINKS,
   readLinks,
   renameSteps,
+  requireSideFile,
   type Stamp,
   serializeJson,
   setRoute,
 } from '../../../drafts/index.ts';
-import { KitvasError, type LinkTarget } from '../../../shared/index.ts';
+import { KitvasError, type LinkTarget, requireFlows } from '../../../shared/index.ts';
 import type { ApiDeps } from '../../api/routes.ts';
 
 type Target = LinkTarget | null;
@@ -25,7 +27,10 @@ export type Leads = {
   nameNow(element: string, stamp: Stamp): string;
   /** Where `element` of the latest version leads. */
   linkOf(element: string): Target;
-  /** Sets where it leads, or nowhere with `null`; answers where it led. */
+  /**
+   * Sets where it leads, or nowhere with `null`; answers where it led. This and `route` throw
+   * `FILE_UNREADABLE` when the file they change does not read.
+   */
   link(element: string, to: Target): Target;
   /** The screen of an address of a flow. */
   routeOf(flow: string, path: string): Target;
@@ -49,7 +54,10 @@ export function openLeads(deps: ApiDeps, slug: string): Leads {
   return {
     nameNow,
     linkOf,
+    // Asked here, not in `save`: a change and an undo try this in memory before they write the
+    // draft's files, and a refusal after that would leave them without the links.
     link(element, to) {
+      requireSideFile(drafts, slug, LINKS_FILE, LinksFileSchema);
       const before = linkOf(element);
       const others = links.filter((link) => !isOf(element)(link));
       const at = deps.now().toISOString();
@@ -65,6 +73,7 @@ export function openLeads(deps: ApiDeps, slug: string): Leads {
       return routes?.find((route) => route.path === path)?.to ?? null;
     },
     route(flow, path, to) {
+      if (deps.project !== undefined) requireFlows(deps.project);
       const made = setRoute(flows, flow, path, to);
       flows = made.file;
       return made.before;

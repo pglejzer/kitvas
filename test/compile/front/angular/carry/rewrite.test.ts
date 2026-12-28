@@ -68,6 +68,24 @@ test("a hook's steps keep its names for the later steps, and it does not settle"
   );
 });
 
+const BELL = [
+  'class TinyBell {',
+  '  constructor() {',
+  '    const ref = effect(() => {',
+  "      this._ring('(', 1);",
+  '    }, { injector: inject(TINY_ROOM).injector });',
+  '    this._other = this._effect(1, 2);',
+  '  }',
+  '}',
+].join('\n');
+
+test('an effect a constructor starts is carried without its options; any other call keeps its arguments', () => {
+  const bell = carriedClass(BELL, [shapeOf(masked(BELL))], false);
+  // Failed while the options were kept: one the kit does not carry threw, and the effect was lost.
+  assert.match(bell, /var ref = effect\(\(\) => \{\n {6}this\._ring\('\(', 1\);\n {4}\}\);/);
+  assert.match(bell, /this\._other = this\._effect\(1, 2\);/);
+});
+
 /**
  * A bud keeps the one made last in a static member of its own; the branch that draws a bud for each
  * item writes the item on that one. A twig keeps its last one too, and nothing writes on it; a

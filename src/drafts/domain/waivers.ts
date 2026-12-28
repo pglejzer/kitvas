@@ -23,7 +23,7 @@ export const DraftWaiverSchema = z.strictObject({
   at: z.string().min(1).max(40),
 });
 
-const WaiversFileSchema = z.strictObject({
+export const WaiversFileSchema = z.strictObject({
   schemaVersion: z.literal(1),
   waivers: z.array(DraftWaiverSchema).max(MAX_WAIVERS),
 });

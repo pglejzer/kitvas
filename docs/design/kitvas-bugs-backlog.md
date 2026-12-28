@@ -1,12 +1,12 @@
 # kitvas bugs: the backlog in 13 groups
 
-Date: 2026-12-02, rows added up to 2026-12-17. Covers the 23 findings of `kitvas-bugs.md` that are not yet fixed and confirmed (count of 2026-12-24): 0 open, and 23 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 15 of them are in the groups below; `KB-296`, `KB-305`, `KB-309`, `KB-310`, `KB-328`, `KB-329`, `KB-330` and `KB-333` have no row yet. Group 00 holds the 3 known from before.
+Date: 2026-12-02, rows added up to 2026-12-17. Covers the 0 findings of `kitvas-bugs.md` that are not yet fixed and confirmed (count of 2026-12-25): 0 open, and 0 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 0 of them are in the groups below; `KB-310` and `KB-330` have no row yet. Group 00 holds the 3 known from before.
 
 Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: what was seen, where, the cause, the code and the wanted fix. A finding that is fixed, committed and confirmed is removed from both files (git keeps it; the 200 removed on 2026-12-06 are in `602158b:docs/design/kitvas-bugs.md`, the 12 removed after `0f83428` in `0f83428:docs/design/kitvas-bugs.md`, the 43 removed after `20647ef` in `20647ef:docs/design/kitvas-bugs.md`, the 101 removed after `31074491` in `31074491:docs/design/kitvas-bugs.md`). This file adds what that list lacks: the groups, which findings share a cause, what kind each one is, what depends on what, and what must be true before a group is called done.
 
 ## Rules of the backlog
 
-- **Ids.** A finding has an id `KB-NNN`, in the order of the list. It keeps the id when it is fixed. The three known from before are `KP-1` to `KP-3` (named only here). A new finding takes the highest `KB` number ever used plus one; a number is never used twice, also after its entry is removed. A finding with several parts names them with a letter; the parts are listed under "Findings with parts".
+- **Ids.** A finding has an id `KB-NNN`, in the order of the list. It keeps the id when it is fixed. A new finding takes the highest `KB` number ever used plus one; a number is never used twice, also after its entry is removed. A finding with several parts names them with a letter; the parts are listed under "Findings with parts".
 - **Kinds.**
   - `bug`: kitvas does something wrong, the case was reproduced and the cause was read in the code, or in two rules that contradict each other.
   - `limitation`: kitvas works as written, and what is wanted cannot be said or seen with it: a capability, a rule or a check is missing.
@@ -26,21 +26,21 @@ Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: w
 | Group | Open | To confirm | bug | limitation | investigation | architecture |
 | --- | --- | --- | --- | --- | --- | --- |
 | 00 Baseline, existing fixes and benchmarks | 0 (3 known) | 0 | 0 | 0 | 0 | 0 |
-| 01 Critical engine and security | 0 | 1 | 1 | 0 | 0 | 0 |
+| 01 Critical engine and security | 0 | 0 | 0 | 0 | 0 | 0 |
 | 02 Universal component IR and kit contract | 0 | 0 | 0 | 0 | 0 | 0 |
-| 03 Cross-framework compiler and learning engine | 0 | 2 | 1 | 0 | 1 | 0 |
-| 04 Themes, styles and rendering | 0 | 1 | 1 | 0 | 0 | 0 |
-| 05 Component fidelity and verification | 0 | 2 | 0 | 2 | 0 | 0 |
+| 03 Cross-framework compiler and learning engine | 0 | 0 | 0 | 0 | 0 | 0 |
+| 04 Themes, styles and rendering | 0 | 0 | 0 | 0 | 0 | 0 |
+| 05 Component fidelity and verification | 0 | 0 | 0 | 0 | 0 | 0 |
 | 06 Validation accuracy | 0 | 0 | 0 | 0 | 0 | 0 |
-| 07 Validation coverage | 0 | 2 | 0 | 2 | 0 | 0 |
-| 08 Visual editor and studio | 0 | 1 | 1 | 0 | 0 | 0 |
-| 09 Agent orchestration and workflow | 0 | 4 | 0 | 4 | 0 | 0 |
+| 07 Validation coverage | 0 | 0 | 0 | 0 | 0 | 0 |
+| 08 Visual editor and studio | 0 | 0 | 0 | 0 | 0 | 0 |
+| 09 Agent orchestration and workflow | 0 | 0 | 0 | 0 | 0 | 0 |
 | 10 Built-in kitvas UI | 0 | 0 | 0 | 0 | 0 | 0 |
-| 11 Assets, embedding and sandbox | 0 | 1 | 0 | 1 | 0 | 0 |
-| 12 Full regression and release | 0 | 1 | 0 | 0 | 1 | 0 |
-| **All** | **0** | **15** | **4** | **9** | **2** | **0** |
+| 11 Assets, embedding and sandbox | 0 | 0 | 0 | 0 | 0 | 0 |
+| 12 Full regression and release | 0 | 0 | 0 | 0 | 0 | 0 |
+| **All** | **0** | **0** | **0** | **0** | **0** | **0** |
 
-The kind columns count every finding of the group, open and to confirm together (15).
+The kind columns count every finding of the group, open and to confirm together (0).
 
 ## Order and what depends on what
 
@@ -65,8 +65,6 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 **Holds:** no open finding. It is the ground the other groups are measured against.
 
 **Fixed** (committed and confirmed entries are removed from both files; git keeps them). None waits.
-
-**Known from before:** `KP-1` `nestInRoot` (review 2.7, second half). `KP-2` two 404 lines after the undo of a step that made the selected element. `KP-3` the press pass test goes red beside a running carry sweep.
 
 **Benchmarks (kitvas-lab, 2026-12-01).** The saved outputs are in `docs/design/baseline-2026-12-01/`.
 
@@ -97,10 +95,6 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 
 **Scope:** a defect of the build, the element ids, the caches or the write boundary that silently gives a wrong result for any kit or draft, or crosses a safety line.
 
-| Id | Finding | Kind | Same cause | Notes |
-| --- | --- | --- | --- | --- |
-| KB-248 | A check's build and the studio's live build of the same version break `build/img` | bug · to confirm | | fixed in code; the images are synced, never emptied; not seen in the lab |
-
 ## 02. Universal component IR and kit contract
 
 **Scope:** what a kit can say about a design system: components, their parts, props and what else they accept, helpers, tokens and their types, fragments. The compiler's IR (group 03) must be able to say the same things, so the two are designed together.
@@ -118,8 +112,6 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 
 | Id | Finding | Kind | Same cause | Notes |
 | --- | --- | --- | --- | --- |
-| KB-129 | Tailors write each behaviour file whole and their progress file once, against the brief | investigation · to confirm |  | plan 43: the files half holds in the lab; fixed in code (2026-12-08): each component's section of the brief ends with its own progress Write; not seen in the lab |
-| KB-291 | The walk keeps the 1280 px states of an example the time cut off at 390 px | bug · to confirm | | read in the code while plan 45 raised the walk's time (ADR 0140); fixed in code (2026-12-08): the walk drops an example the time did not reach in any window |
 
 **Acceptance.**
 - The compiler's bar, as the owner set it: Angular Material 22.3.0 learned again in kitvas-lab, at least half of its 103 components pass `original` with no agent, and the whole learn costs at most a fifth of today's tokens.
@@ -134,10 +126,8 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 
 | Id | Finding | Kind | Same cause | Notes |
 | --- | --- | --- | --- | --- |
-| KB-090 | W9a's page sheet is outside every CSS layer | bug · to confirm | | every Tailwind kit with a page sheet; fixed in code (rule text), needs an eval case |
 
 **Acceptance.**
-- `KB-090`: in a kit with `runtime.styles.tailwind`, a utility's padding wins over the page sheet's reset, in the catalog, in `original` and in a draft.
 
 **Measure.** Flowbite's first verify: 3649 `original` issues from the unlayered reset, 0 from that cause.
 
@@ -149,12 +139,9 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 
 | Id | Finding | Kind | Same cause | Notes |
 | --- | --- | --- | --- | --- |
-| KB-069 | An original cannot hold a state that only a DOM property sets | limitation · to confirm | | fixed in code: part a, property-only states; part b (2026-12-09), `data-kv-focus-class`; not seen in the lab |
-| KB-085 | A prop mode with no example is never drawn | limitation · to confirm | | part a fixed by plan 38; part b fixed in code (2026-12-08, rule text W20), needs an eval case |
 
 **Acceptance.** The judge passes what is right and names what is wrong.
 - A state in which the copy's own script changed the markup under the root (a class, an attribute, an inline style, a child element), while the original has no script, is named as advice ("the original has no script for this state"), never as a difference. A state the copy shows through CSS alone is still compared, so a wrong hover or focus rule is still found. The report lists the states not compared.
-- `KB-085`: each tag a component can render is drawn at least once.
 
 **Regression.** A unit test for each step's rule with a fixture from the case it was seen in.
 
@@ -173,11 +160,6 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 
 **Scope:** what `check` never sees.
 
-| Id | Finding | Kind | Notes |
-| --- | --- | --- | --- |
-| KB-059 | No rule notices sixty menu buttons all named "Options" | limitation · to confirm | all parts fixed; parts b, c have the eval case `learn/prop-notes`, the owner runs it |
-| KB-061 | A form the browser refuses to send passes every check | limitation · to confirm | part b has the eval case `learn/prop-notes`, the owner runs it; part a fixed in code, not seen in the lab |
-
 **Acceptance.**
 - What a "visit" is, which controls open one and how many are followed is one design. Each new pass has a cap, and the report says what the cap left out.
 - Each new rule has a fixture built from the draft the defect was seen in, and fires on it.
@@ -188,12 +170,7 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 
 ## 08. Visual editor and studio
 
-| Id | Finding | Kind | Notes |
-| --- | --- | --- | --- |
-| KB-028 | A fixed overlay example gets no preview | bug · to confirm | a part fixed to the window; fixed in code, previews not made again in the lab |
-
 **Acceptance.**
-- `KB-028`: an example that draws outside its box has a picture.
 - Each change holds at 390, 768 and 1280 px, with `npm run sweep:layout`.
 
 **Regression.** The layout sweep; the previews test with a fixed overlay.
@@ -202,15 +179,8 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 
 | Id | Finding | Kind | Notes |
 | --- | --- | --- | --- |
-| KB-032 | Compose: one maker per section, with no rule for a big section | limitation · to confirm | fixed in code (2026-12-08, rule text); needs an eval case |
-| KB-045 | R-SLOP-20 against a kit whose own component is uppercase | limitation · to confirm | a rule's wording; fixed in code (2026-12-08, rule text); needs an eval case |
-| KB-080 | The skills stop after two fix rounds and never ask | limitation · to confirm | the owner's word of 2026-11-30; fixed in code (2026-12-08, rule text); needs an eval case |
-| KB-338 | R-COMPOSE-45 leaves a kit control with no way to carry its name outside kitvas UI | limitation · to confirm | fixed in the rule text (2026-12-14): `id`, `aria-*` and `title` allowed on a kit component; not seen in the lab |
 
 **Acceptance.**
-- `KB-080`: after every capped loop (compose 8, rework 6.5, craft, learn 7b, 8 and 10), the skill says what is left and asks whether to go on.
-- `KB-032`: the compose skill says when a section gets more than one maker, and who writes the contract between them.
-- `KB-045`: the rule says a kit component's own type style stays.
 - Reassess after the compiler: the learn skill's steps 7b and 10 change with it.
 
 **Measure.** Eval cases pass for each of the three.
@@ -227,7 +197,6 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 
 | Id | Finding | Kind | Notes |
 | --- | --- | --- | --- |
-| KB-007 | Images in styles are always inlined, so a draft cannot lazy-load them | limitation · to confirm | R-COMPOSE-26; fixed in code (rule text), needs an eval case |
 
 **Acceptance.** Each has the owner's decision written down first. `KB-007` with one rule for a picture that comes from data.
 
@@ -237,11 +206,7 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 
 ## 12. Full regression and release
 
-**Holds:** one finding of the gate itself. It is the last gate.
-
-| Id | Finding | Kind | Same cause | Notes |
-| --- | --- | --- | --- | --- |
-| KB-156 | The stage-one end-to-end test runs out of time inside the whole gate | investigation · to confirm | | fixed: tempDir removes its folders; gate 433 s |
+It is the last gate.
 
 **Acceptance.**
 1. `npm run check` is green.
@@ -251,23 +216,15 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 5. The reassessment after the compiler is done, and its outcome is written into each entry.
 6. `CHANGELOG.md` holds each fix under [Unreleased]; the version and the commit wait for the owner's word.
 
-## Families: one symptom or one acceptance rule, different causes
-
-- **A learner's note is missing:** `KB-059b`, `KB-059c`, `KB-061b`.
-
 ## Findings with parts
 
 | Finding | Parts |
 | --- | --- |
-| KB-059 | a: a rule for many controls with one name. b: a note on a name prop that is not the obvious one. c: a note on a component that throws on an interactive child. |
-| KB-061 | a: a pass that fills and sends each form. b: a note on a default that clashes with a sibling prop. |
-| KB-069 | a: a state only a DOM property sets. b: the states a framework sets at run time. |
 
 ## Reassess after the compiler
 
 These name rules or steps that the compiler takes over, changes or makes rarer. Each is run again after the compiler's decision, and closed only by a test.
 
-- `KB-085`: the compiler writes an example for each mode the template reads.
 
 ## The direction the owner set (2026-12-01)
 
@@ -281,5 +238,4 @@ These name rules or steps that the compiler takes over, changes or makes rarer. 
 
 - Order: the live kit checks of plan 39, then plan 40 (the findings that do not depend on the compiler), then plan 38 (the compiler), then the rest after the compiler's decision.
 - A draft may frame files of its own prototype origin only; other sites stay blocked.
-- `KB-007`: R-COMPOSE-26 allows `<img src="../img/…" loading="lazy">` for pictures that come from data (a gallery, avatars); backgrounds and decoration stay in styles.
 - The main session's call, said to the owner: the option `theme` may hold every theme the kit lists.

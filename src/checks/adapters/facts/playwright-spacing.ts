@@ -15,15 +15,21 @@ export type SpacingInput = {
    * in the `press` pass the layer the block scrolls with.
    */
   blocks: { node: number; parent: number }[];
+  /** What no one sees, such as words for a screen reader alone: its text is no part of a block. */
+  hidden: number[];
   slack: number;
 };
 export type SpacingRead = { clipped: number[]; pairs: [number, number][] };
 
-/** The visible text blocks of the facts, each with its parent node. */
-export function textBlocks(facts: PageFacts): SpacingInput['blocks'] {
-  return facts.nodes.flatMap((node, at) =>
-    node.text === null || node.hidden ? [] : [{ node: at, parent: node.parent }],
-  );
+/** The visible text blocks of the facts, each with its parent node, and the hidden nodes. */
+export function spacingInput({ nodes }: PageFacts): SpacingInput {
+  return {
+    blocks: nodes.flatMap((node, at) =>
+      node.text === null || node.hidden ? [] : [{ node: at, parent: node.parent }],
+    ),
+    hidden: nodes.flatMap((node, at) => (node.hidden ? [at] : [])),
+    slack: SLACK,
+  };
 }
 
 /**
@@ -33,15 +39,26 @@ export function textBlocks(facts: PageFacts): SpacingInput['blocks'] {
  * axis it does not cut. The block is named, never the box that cuts it. A text block's extent is
  * its box and its text. A block that is hidden now takes no part in an overlap.
  */
-export function readSpacing({ blocks, slack }: SpacingInput): SpacingRead {
+export function readSpacing({ blocks, hidden, slack }: SpacingInput): SpacingRead {
   const scope = window as unknown as FactsWindow;
   const nodes = scope.__KITVAS_NODES__ ?? [];
   const tools = scope.__KITVAS_TOOLS__;
   const cuts = (value: string): boolean => value === 'hidden' || value === 'clip';
   const range = document.createRange();
+  const unseen = new Set<Node | undefined>(hidden.map((at) => nodes[at]));
   const textRects = (element: Element): DOMRect[] => {
-    range.selectNodeContents(element);
-    return Array.from(range.getClientRects()).filter((rect) => rect.width > 0 && rect.height > 0);
+    const walker = document.createTreeWalker(
+      element,
+      NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+      (node) => (unseen.has(node) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    );
+    const rects: DOMRect[] = [];
+    while (walker.nextNode()) {
+      if (!(walker.currentNode instanceof Text)) continue;
+      range.selectNodeContents(walker.currentNode);
+      rects.push(...Array.from(range.getClientRects()));
+    }
+    return rects.filter((rect) => rect.width > 0 && rect.height > 0);
   };
   type Edges = { left: number; top: number; right: number; bottom: number };
   type Cutter = Edges & { x: boolean; y: boolean };

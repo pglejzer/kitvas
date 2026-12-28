@@ -15,6 +15,7 @@ import {
 } from '../domain/view.ts';
 import { followRenames, type RenameLike } from '../domain/waivers.ts';
 import type { DraftStore } from '../ports/draft-store.ts';
+import { writeSideFile } from './load-draft.ts';
 import { idAtStart, readRenames } from './rename-log.ts';
 
 /** One version's rename steps, by version. */
@@ -70,7 +71,7 @@ export function readView(drafts: DraftStore, slug: string): ViewFile {
   return parsed.success ? parsed.data : emptyView();
 }
 
-/** Writes the view file at once (atomic, as the other draft files). */
+/** Writes the view file at once (atomic, as the other draft files), never over a broken one. */
 export function writeView(drafts: DraftStore, slug: string, view: ViewFile): void {
   // Never more than the schema takes: a file it refuses would read back empty, every lock lost.
   const kept: ViewFile = {
@@ -78,7 +79,7 @@ export function writeView(drafts: DraftStore, slug: string, view: ViewFile): voi
     locked: view.locked.slice(0, MAX_VIEW_IDS),
     hidden: view.hidden.slice(0, MAX_VIEW_IDS),
   };
-  drafts.replaceAll(slug, [{ relPath: VIEW_FILE, text: serializeJson(kept) }]);
+  writeSideFile(drafts, slug, VIEW_FILE, ViewFileSchema, serializeJson(kept));
 }
 
 /**

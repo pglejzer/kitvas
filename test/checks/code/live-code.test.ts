@@ -49,7 +49,7 @@ const input = (patch: Partial<LiveCodeInput> = {}): LiveCodeInput => ({
   files: [],
   catalog: [{ name: 'Button', category: 'action' }],
   tokens: new Set(['--kit-color-ink', '--kit-space-md']),
-  sizes: [{ name: '--kit-space-md', value: 12, unit: 'px' }],
+  sizes: [4, 8, 12, 24].map((value) => ({ name: `--kit-space-${value}`, value, unit: 'px' })),
   ids,
   owners: [],
   iconPackage: null,

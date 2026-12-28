@@ -37,6 +37,7 @@ const service = (type: string): string[] => [
 ];
 
 const EXPORTED = [
+  'TinyBoard',
   'TinyDial',
   'TinyEditRow',
   'TinyEditStart',
@@ -141,6 +142,8 @@ const NAMED = packageWith(
     declaration('class TinyToast', 'Component', drawn('wd-toast', '<p>Saved</p>'), [
       '_notices = inject(TinyNotices);',
     ]),
+    // A board that takes nothing itself and draws the toast.
+    declaration('class TinyBoard', 'Component', drawn('wd-board', '<wd-toast></wd-toast>')),
     // An abstract service: the framework cannot make it, so only a part's provider gives it.
     'class TinyModel {',
     '  static ɵfac = i0.ɵɵngDeclareFactory({ ngImport: i0, type: TinyModel, deps: "invalid", target: i0.ɵɵFactoryTarget.Injectable });',
@@ -279,6 +282,8 @@ test('a part that takes what two parts give stands in the first and names the ot
 test('a service of the package no declaration gives is one the run gives the example', () => {
   // Failed while a stand named no service: the package found no provider of it.
   assert.deepEqual(standOf('TinyToast').provides, [{ name: 'TinyNotices', from: '@tiny/named' }]);
+  // Failed while only the class's own takes counted: the board threw as it drew the toast.
+  assert.deepEqual(standOf('TinyBoard').provides, [{ name: 'TinyNotices', from: '@tiny/named' }]);
   // One a part of the package gives is given where the key stands.
   assert.equal(standOf('TinyPadKey').inside, 'TinyPad');
   assert.equal(Object.hasOwn(standOf('TinyPadKey'), 'provides'), false);

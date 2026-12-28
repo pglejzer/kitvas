@@ -12,7 +12,7 @@ import { type ItemList, listsOf, type OwnPlace } from './slots/item-slots.ts';
 import { flowAt } from './slots/slot-read.ts';
 import { type Box, distance, type Point } from './slots/slots.ts';
 
-const MARKED = '[data-ks]';
+export const MARKED = '[data-ks]';
 /** The most copies of a list item a dropped part of its template is moved in before the build. */
 const MAX_DROP_COPIES = 200;
 

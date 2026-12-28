@@ -7,7 +7,7 @@ import type { IrComponent } from '../../ir.ts';
 import { gives, takesContent } from './asked.ts';
 import { pattern } from './members.ts';
 import type { Declared, DeclaredService } from './read-package.ts';
-import { thrownWithout } from './starts.ts';
+import { partsWritten, thrownWithout } from './starts.ts';
 
 /**
  * What a class takes (`inject(X)`, through `forwardRef` too, a factory's `{ token: X }`, an
@@ -50,6 +50,12 @@ export function tokensOf(
   });
 }
 
+/** Whether the own providers of `giver` give a token the class of `taker` takes (`TAKEN`). */
+export const feeds = (giver: Declared, taker: Declared): boolean =>
+  [...taker.bodies.join('\n').matchAll(TAKEN)].some(([, ref, injected, , dep, , got]) =>
+    giver.provides.includes((ref ?? injected ?? dep ?? got ?? '').split('.').at(-1) ?? ''),
+  );
+
 /** What a class cannot stand without, in order (`tokensOf`). */
 export const takenBy = (declared: Declared, all: readonly Declared[]): string[] =>
   tokensOf(declared, all).flatMap(({ token, needed }) => (needed ? [token] : []));
@@ -59,13 +65,26 @@ type Placed = { inside: string | null; around: string[] };
 
 /**
  * The declarations, not `declared`, whose content query asks for it and whose code or view reads
- * the template its own view query keeps (`firstTemplate`): each draws that template, so what
- * `declared` holds shows only where such a one draws it.
+ * the template its own view query keeps (`firstTemplate`), itself, in what its class makes of it
+ * (`this.portal = new Portal(this.<member>, …)`, for one no other part may hold), or by a getter of
+ * its class that reads either: each draws that template, so what `declared` holds shows only where
+ * such a one draws it.
  */
-function drawersOf(declared: Declared, all: readonly Declared[]): Declared[] {
+export function drawersOf(declared: Declared, all: readonly Declared[]): Declared[] {
   const member = declared.firstTemplate;
   if (member === null) return [];
-  const reads = new RegExp(`\\.${pattern(member)}(?![\\w$])`);
+  const code = declared.bodies.join('\n');
+  const own = `\\bthis\\.${pattern(member)}(?![\\w$])`;
+  const makes = new RegExp(`\\bthis\\.([\\w$]+) = new [\\w$.]+\\([^;]*${own}`, 'g');
+  const made = [...code.matchAll(makes)].map(([, name = '']) => name);
+  const held = made.length > 0 && holderOf(declared, all) === null ? [member, ...made] : [member];
+  const either = held.map(pattern).join('|');
+  const getter = new RegExp(
+    `\\bget ([\\w$]+)\\(\\) \\{[^}]*\\bthis\\.(?:${either})(?![\\w$])`,
+    'g',
+  );
+  const getters = [...code.matchAll(getter)].map(([, name = '']) => name);
+  const reads = new RegExp(`\\.(?:${[either, ...getters.map(pattern)].join('|')})(?![\\w$])`);
   return all.filter(
     (one) =>
       one.className !== declared.className &&
@@ -87,6 +106,23 @@ export function drawnIn(declared: Declared, placed: Placed, all: readonly Declar
   return { inside: drawer.className, around };
 }
 
+/**
+ * `made`, whose class is `declared`, with the first component whose template writes it (`stand.view`)
+ * when it is a directive: that view gives it what it needs, which nothing does alone. One no
+ * template writes, and a component, as it is: a view's own nodes name the components it draws.
+ */
+export function viewedIn(
+  made: IrComponent,
+  declared: Declared,
+  all: readonly Declared[],
+): IrComponent {
+  if (declared.kind === 'component') return made;
+  const view = all.find((one) =>
+    partsWritten(one, [declared]).some(({ parts }) => parts.length > 0),
+  );
+  return view === undefined ? made : { ...made, stand: { ...made.stand, view: view.className } };
+}
+
 /** The first other declaration that draws the template of `declared`'s content; null when none. */
 export const drawsTemplatesOf = (declared: Declared, all: readonly Declared[]): string | null =>
   all.find((one) => drawersOf(one, all).some((drawer) => drawer.className === declared.className))
@@ -97,7 +133,8 @@ export const drawsTemplatesOf = (declared: Declared, all: readonly Declared[]): 
  * it draws nothing: the first, not itself, that gives a token it takes as optional and whose content
  * query asks for it. Else, for one whose own view draws nothing (a directive, or an empty
  * template), the first component that takes content and gives the first such token it takes in
- * order: what it reads of where it stands is all it shows. Null when none.
+ * order: what it reads of where it stands is all it shows. Else the directive a part of its view
+ * needs around it (`aroundParts`). Null when none.
  */
 export function holderOf(declared: Declared, all: readonly Declared[]): string | null {
   const optional = tokensOf(declared, all).flatMap(({ token, needed }) => (needed ? [] : [token]));
@@ -107,8 +144,8 @@ export function holderOf(declared: Declared, all: readonly Declared[]): string |
       optional.some((token) => gives(one, token)) &&
       one.queries.some(({ predicate }) => predicate !== null && gives(declared, predicate)),
   );
-  if (asking !== undefined || (declared.template ?? '').trim() !== '')
-    return asking?.className ?? null;
+  if (asking !== undefined) return asking.className;
+  if ((declared.template ?? '').trim() !== '') return aroundParts(declared, others);
   for (const token of optional) {
     const found = others.find(
       (one) => one.kind === 'component' && takesContent(one) && gives(one, token),
@@ -116,6 +153,26 @@ export function holderOf(declared: Declared, all: readonly Declared[]): string |
     if (found !== undefined) return found.className;
   }
   return null;
+}
+
+/**
+ * The first directive of `others` that gives a token a part the template of `declared` writes
+ * cannot stand without, and that neither `declared` nor another part it writes gives: a person puts
+ * it around `declared`, on an element that draws nothing of its own. Null when none, and for one
+ * the template of another writes, which gives it what it needs there.
+ */
+function aroundParts(declared: Declared, others: readonly Declared[]): string | null {
+  const parts = new Set(partsWritten(declared, others).flatMap((each) => each.parts));
+  const here = [declared, ...parts];
+  const needed = [...parts]
+    .flatMap((one) => takenBy(one, others))
+    .filter((token) => !here.some((one) => gives(one, token)));
+  const found = others.find(
+    (one) => one.kind === 'directive' && needed.some((token) => gives(one, token)),
+  );
+  const written = (): boolean =>
+    others.some((one) => partsWritten(one, [declared]).some(({ parts }) => parts.length > 0));
+  return found === undefined || written() ? null : found.className;
 }
 
 /** A field, or a constructor's local, that is an optional inject and nothing else (rule 1). */
@@ -137,16 +194,17 @@ export function fromHolder(declared: Declared, holder: Declared): string[] {
 }
 
 /**
- * Each service of the package (`services`) the class of `declared` cannot stand without that no
- * declaration of the package gives: the application gives such a one, so the run does. By name,
- * with the module that offers it, in the package's order.
+ * Each service of the package (`services`) the class of `declared`, or of a part its template
+ * writes, cannot stand without that no declaration of the package gives: the application gives such
+ * a one, so the run does. By name, with the module that offers it, in the package's order.
  */
 export function providesOf(
   declared: Declared,
   all: readonly Declared[],
   services: readonly DeclaredService[],
 ): NonNullable<IrComponent['stand']['provides']> {
-  const taken = new Set(takenBy(declared, all));
+  const parts = new Set(partsWritten(declared, all).flatMap((each) => each.parts));
+  const taken = new Set([declared, ...parts].flatMap((one) => takenBy(one, all)));
   return services.flatMap(({ className, from }) =>
     taken.has(className) && !all.some((one) => one.provides.includes(className))
       ? [{ name: className, from }]

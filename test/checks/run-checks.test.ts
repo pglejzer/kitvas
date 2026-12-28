@@ -95,7 +95,6 @@ test('type errors, plain controls and hand-written styles are found and placed',
         ['fix', 'ds/raw-color', 'src/scss/sections/hero.scss', 2, null],
         ['fix', 'ds/raw-size', 'src/scss/sections/hero.scss', 3, null],
         ['fix', 'ds/unknown-token', 'src/scss/sections/hero.scss', 5, null],
-        ['review', 'ds/raw-size', 'src/scss/sections/hero.scss', 4, null],
         [
           'review',
           'ds/raw-control',
@@ -105,7 +104,7 @@ test('type errors, plain controls and hand-written styles are found and placed',
         ],
       ],
     );
-    assert.deepEqual(report.summary, { fix: 4, review: 2 });
+    assert.deepEqual(report.summary, { fix: 4, review: 1 });
     const colour = report.findings[1];
     assert.equal(colour?.message, '"#fff" is a colour written by hand.');
     assert.equal(colour?.hint, 'Use a colour token; "kitvas kit css" lists them.');

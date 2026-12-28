@@ -128,7 +128,7 @@ test('a part of a table goes out as a thing like any other', () => {
   } as unknown as Structure;
   const [cell] = thingsOut({
     ids: [CELL],
-    boxes: [{ x: 0, y: 0, width: 80, height: 24 }],
+    boxes: [{ x: 0, y: 0, width: 80, height: 24, room: 640 }],
     at: { x: 40, y: 60 },
     card: 1280,
     copy: false,
@@ -472,7 +472,7 @@ test('thingsOut: a copy of a list that leaves its array keeps that copy as its h
   const out = (id: string, path: readonly number[] | undefined, copy = false) =>
     thingsOut({
       ids: [id],
-      boxes: [{ x: 0, y: 0, width: 96.4, height: 24 }],
+      boxes: [{ x: 0, y: 0, width: 96.4, height: 24, room: 96.4 }],
       at: { x: 40, y: 60 },
       card: 1280,
       copy,

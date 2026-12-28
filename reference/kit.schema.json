@@ -148,6 +148,10 @@
               "type": "string",
               "pattern": "^(?!\\/)(?!\\.\\/)(?!.*(?:^|\\/)\\.\\.(?:\\/|$))(?!.*:)(?!(?:.*\\/)?node_modules(?:\\/|$))[A-Za-z0-9_@.\\-/[\\]()]+$"
             },
+            "runs": {
+              "type": "string",
+              "const": "vue"
+            },
             "package": {
               "type": "string",
               "pattern": "^(?:@[a-z0-9][a-z0-9._~-]*\\/)?[a-z0-9][a-z0-9._~-]*(?:\\/(?!\\.\\.?(?:\\/|$))[A-Za-z0-9._~-]+)*$"
@@ -955,6 +959,9 @@
           "type": "boolean"
         },
         "description": {
+          "type": "string"
+        },
+        "takes": {
           "type": "string"
         },
         "open": {

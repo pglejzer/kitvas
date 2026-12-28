@@ -22,6 +22,7 @@ Type `/kitvas` to see whether kitvas is ready and what is missing. When somethin
 - Access to the npm registry during the first session.
 - To learn a kit from a React package or folder: React 18 or newer in that project, with the package installed there. Its components are read with no agent.
 - To compile a kit from an Angular package with no agent (`kit new --from code:npm:<package>`): Angular 21 or 22, the versions Angular supports. On an older version most components still compile, and `/kitvas:learn` fills the rest with agents.
+- To compile a kit from a Vue package or a folder of your own `.vue` files with no agent: Vue 3, with `vue` (and the package) installed in the project, and a browser (below).
 - Chrome, Edge or Chromium for the browser checks. `kitvas browser` says which one is used; `kitvas browser install` downloads Chromium when none is found. Without a browser the browser checks are skipped with a note.
 - No MCP server is needed. kitvas can use ones you have: a Figma MCP to learn a kit from a Figma file or send a draft to one, an MCP that can read a page behind a login, and Context7.
 

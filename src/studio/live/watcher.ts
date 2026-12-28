@@ -333,6 +333,9 @@ export function createSourceWatcher(deps: SourceWatcherDeps): SourceWatcher {
       if (change) {
         const { slug, version, path } = change;
         note(slug, version, path, written(slug, version, path));
+        // A new version is moved in whole, so its folder may be all the system names: its files are
+        // listed, or the first one removed from it would be no change.
+        if (path === '') batchOf(slug).unnamed = true;
       }
     },
     (error) => deps.onError?.(error),

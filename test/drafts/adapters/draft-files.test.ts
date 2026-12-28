@@ -32,9 +32,9 @@ const leftovers = (root: string): string[] =>
 
 /** A `shop` draft whose store makes some of its `replaceAll` calls through `io`. */
 function shopWith(io: Partial<ReplaceIo>): { store: DraftStore; root: string } {
-  const { root } = tempDrafts();
+  // The draft is made without `io`: its draft.json is a `replaceAll` too.
+  const { root } = shopDraft();
   const store = createFsDraftStore(root, io);
-  createDraft(store, { slug: 'shop', title: 'Shop', kit: TINY, now: NOW });
   store.writeText('shop', HERO, 'hero 1\n');
   store.writeText('shop', SCSS, '.hero {}\n');
   return { store, root };
@@ -183,7 +183,7 @@ test('when a move fails, replaceAll puts back every file it already replaced', (
 test('when a temporary file cannot be written, replaceAll changes no file', () => {
   const { store, root } = shopWith({
     write(file, text) {
-      if (file.endsWith(`hero.scss${REPLACE_SUFFIX}`)) throw new Error('no space');
+      if (file.endsWith(`hero.scss.${process.pid}${REPLACE_SUFFIX}`)) throw new Error('no space');
       writeFileSync(file, text);
     },
   });

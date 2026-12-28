@@ -3,7 +3,6 @@
 import { join } from 'node:path';
 import {
   cssVarName,
-  type FlatToken,
   findComponent,
   formatTokenValue,
   iconPackageOf,
@@ -24,15 +23,11 @@ import { readSharedValues } from './shared-values.ts';
 import { type TailwindFiles, tailwindClasses, tailwindFacts } from './tailwind-facts.ts';
 import { lockedIdsNow } from './view.ts';
 
-export type ContextToken = {
-  /** `--kit-color-brand` */
-  name: string;
-  type: FlatToken['type'];
-  /** The value as CSS reads it: `#0f7a52`, `16px`, `600`. */
-  value: string;
-  /** First segment of the token's path: `color`, `space`, `radius`... */
-  group: string;
-};
+/**
+ * The kit's tokens as a context gives them: by group (the first segment of a token's path: `color`,
+ * `space`, `radius`...), the name (`--kit-color-brand`) with its value as CSS reads it (`#0f7a52`).
+ */
+export type ContextTokens = Record<string, Record<string, string>>;
 
 /** What a rework's makers see of the original; the checks module builds it from `before/`. */
 export type SectionOriginal = {
@@ -67,6 +62,8 @@ export type SectionGiven = {
   previews?: ReadonlyMap<string, string>;
 };
 
+type ContextComponent = KitComponent & { preview?: string; sameProps?: Record<string, string[]> };
+
 export type SectionContext = {
   draft: { slug: string; title: string; version: number };
   section: {
@@ -92,11 +89,12 @@ export type SectionContext = {
     id: string;
     /**
      * Catalog entries of the components this section may use; one with no reference image has the
-     * absolute path of its `preview`, when a fresh one is on disk.
+     * absolute path of its `preview`, when a fresh one is on disk. A prop an earlier component has
+     * word for word is a name in `sameProps`, under that component's.
      */
-    components: (KitComponent & { preview?: string })[];
+    components: ContextComponent[];
     /** The custom properties styles may use, with the value each one has. */
-    tokens: ContextToken[];
+    tokens: ContextTokens;
     /** Reference images of the section's components that exist in the kit, absolute paths. */
     references: { component: string; example: string; path: string }[];
     /** Names of the kit's own icon component; empty when its icons come from a package. */
@@ -135,14 +133,34 @@ export type SectionContext = {
   patterns?: SectionPattern[];
 };
 
-/** The kit's tokens as a context gives them: the CSS name, the value CSS reads, the group. */
-export function contextTokens(kit: LoadedKit): ContextToken[] {
-  return kit.tokens.map((token) => ({
-    name: cssVarName(token.path),
-    type: token.type,
-    value: formatTokenValue(token),
-    group: token.path[0] ?? '',
-  }));
+export function contextTokens(kit: LoadedKit): ContextTokens {
+  const tokens: ContextTokens = {};
+  for (const token of kit.tokens) {
+    const group = token.path[0] ?? '';
+    tokens[group] ??= {};
+    tokens[group][cssVarName(token.path)] = formatTokenValue(token);
+  }
+  return tokens;
+}
+
+/**
+ * The components with each prop in full at the first that has it, by name at the others, and with no
+ * deprecated one.
+ */
+function listedOnce(components: KitComponent[]): ContextComponent[] {
+  const holders = new Map<string, string>();
+  return components.map((component) => {
+    const same: Record<string, string[]> = {};
+    const props = component.props.filter((prop) => {
+      if (prop.deprecated === true) return false;
+      const text = JSON.stringify(prop);
+      const holder = holders.get(text);
+      if (holder === undefined) holders.set(text, component.name);
+      else same[holder] = [...(same[holder] ?? []), prop.name];
+      return holder === undefined;
+    });
+    return { ...component, props, ...(Object.keys(same).length === 0 ? {} : { sameProps: same }) };
+  });
 }
 
 /**
@@ -202,7 +220,7 @@ export function sectionContext(
     ),
   );
   const pictured = new Set(references.map(({ component }) => component));
-  const shown = components.map((component) => {
+  const shown = listedOnce(components).map((component) => {
     const preview = pictured.has(component.name) ? undefined : previews?.get(component.name);
     return preview === undefined ? component : { ...component, preview };
   });

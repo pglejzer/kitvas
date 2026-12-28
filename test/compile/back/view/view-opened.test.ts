@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import type { Compiled, CompiledExample } from '../../../../src/compile/domain/back/describe.ts';
 import type { Drawn } from '../../../../src/compile/domain/back/measured.ts';
-import { MEASURED_NOTE } from '../../../../src/compile/domain/back/view-fields.ts';
+import { MEASURED_NOTE, selfOf } from '../../../../src/compile/domain/back/view-fields.ts';
 import type { IrComponent, IrExpr } from '../../../../src/compile/domain/ir.ts';
 import { describeIr } from '../../../../src/compile/index.ts';
 import {
@@ -94,10 +94,8 @@ test('opened, the view returns the parts themselves, and shut, its element holds
   assert.doesNotMatch(view, /open \?/);
 });
 
-test('at rest, both draw the element, which its sheet hides', async () => {
-  const atRest = titled('At rest');
-  assert.equal(atRest.original, null);
-  assert.match(atRest.notCompared ?? '', /hidden/);
+test('at rest, the copy draws the element, which its sheet hides', async () => {
+  const atRest = { ...titled('open'), code: '<Sheet>Sheet</Sheet>' };
   const copy = await drawCopy(compiled, 'Sheet', atRest);
   assert.equal(copy, '<wd-sheet class="wd-sheet"></wd-sheet>');
 });
@@ -154,9 +152,9 @@ const POPUP_OPENED: Drawn = {
   values: { _place: 'above', _state: 'enter', _busy: false },
 };
 
-/** What a run of the package drew of each example of the popup: only the open one, the second. */
+/** What a run of the package drew of the popup's one example, the open one. */
 const drawnOfPopup = (name: string, index: number): Drawn | undefined =>
-  name === 'Popup' && index === 1 ? POPUP_OPENED : undefined;
+  name === 'Popup' && index === 0 ? POPUP_OPENED : undefined;
 
 const popupCompiled = describeIr(irOf([POPUP]), noValues, drawnOfPopup);
 
@@ -190,15 +188,8 @@ function popupTitled(title: string): CompiledExample {
   return found;
 }
 
-test('the mount asks each state the view reads at rest too, and opened, each other member the look leaves out', () => {
+test('opened, the mount asks each member the look reads, then each state', () => {
   const read = (name: string) => ({ member: name, fields: [], args: null, as: name });
-  // At rest: the member the look reads, then each state, which the package's code may set before
-  // its first draw.
-  assert.deepEqual(popupTitled('At rest').mount.reads, [
-    read('_place'),
-    read('_state'),
-    read('_busy'),
-  ]);
   assert.deepEqual(popupTitled('open').mount.reads, [
     read('_place'),
     read('_state'),
@@ -222,8 +213,21 @@ test('opened, the view answers ahead of the behaviour, marked as measured, what 
   assert.doesNotMatch(answers, /_busy/);
 });
 
+test('opened, what was measured is handed to the reader of a carried class beside its answers', () => {
+  const lines = selfOf('Popup', 'open', { _shown: [] }, [], new Map(), {
+    skeleton: false,
+    carried: ['_shown: undefined as unknown'],
+  });
+  assert.deepEqual(lines, [
+    '  const self = {',
+    `    ...carry($made, { _shown: undefined as unknown }, open ? { ${MEASURED_NOTE} _shown: [] } : {}),`,
+    '  };',
+  ]);
+});
+
 test('at rest, the copy with the kept behaviour draws the element as before', async () => {
-  const copy = await drawCopy(kept, 'Popup', popupTitled('At rest'));
+  const atRest = { ...popupTitled('open'), code: '<Popup>Popup</Popup>' };
+  const copy = await drawCopy(kept, 'Popup', atRest);
   assert.equal(copy, '<wd-popup class="wd-popup"></wd-popup>');
 });
 

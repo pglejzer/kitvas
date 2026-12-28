@@ -186,6 +186,9 @@ const irCompiler = (ir: Ir): KitCompiler => ({
       dir: join(project, 'node_modules', ...pkg.split('/')),
     }),
   describe: () => Promise.resolve(undefined),
+  vue: () => undefined,
+  vueFolder: () => Promise.resolve(undefined),
+  sheetFile: (_project, specifier) => specifier,
 });
 
 /** Every file a compile writes into the kit `ng`, by its kit path. */

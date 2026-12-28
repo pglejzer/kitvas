@@ -52,6 +52,26 @@
   },
   "overrides": [
     {
+      "includes": [
+        "client/vue/**",
+        "test/client/vue/**",
+        "client/starters/vue*.ts",
+        "test/client/starters/vue*.test.ts"
+      ],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "useHookAtTopLevel": "off",
+            "noVueRefAsOperand": "off",
+            "noComponentHookFactories": "off"
+          },
+          "style": {
+            "useVueMultiWordComponentNames": "off"
+          }
+        }
+      }
+    },
+    {
       "includes": ["test/fixtures/projects/acme-tailwind3/src/styles/globals.css"],
       "linter": {
         "rules": {

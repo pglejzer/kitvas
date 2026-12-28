@@ -90,6 +90,18 @@ function imagePlan(files: ProjectSetup, folder: string): ImagePlan {
   return { folder, copies, skipped };
 }
 
+/** The source of a kit made from the folder `path` of a project; `root` as `newKit` takes it. */
+export const codeFolder = (
+  path: string,
+  root: string | undefined,
+): Extract<WrittenSource, { type: 'code' }> => ({
+  type: 'code',
+  ...(root === undefined ? {} : { root }),
+  path,
+  styles: [],
+  urls: [],
+});
+
 /**
  * The source a written kit stores, and for screenshots the files to copy. `root` as `newKit` takes
  * it. Throws KIT_SOURCE_INVALID.
@@ -116,16 +128,7 @@ export function resolveWrittenSource(
       return { source: { type: 'images' }, images: imagePlan(files, from.value) };
     case 'code':
       checkFolder(files, from.value);
-      return {
-        source: {
-          type: 'code',
-          ...(root === undefined ? {} : { root }),
-          path: from.value,
-          styles: [],
-          urls: [],
-        },
-        images: undefined,
-      };
+      return { source: codeFolder(from.value, root), images: undefined };
     default:
       throw invalid(`"${from.type}" is not a written source`);
   }

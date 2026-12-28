@@ -1,13 +1,14 @@
 // The service of the package that draws a component: a class others inject, offered by an entry
-// point, with a method given a text, or a component by a type of the method's own, whose answer
-// names the component in its type arguments or is a class that holds it in a field, or that holds
-// it in a field of its own. Read from the declared types. And the service whose stream feeds a
+// point, with a method given a text, a list, or a component by a type of the method's own, whose
+// answer names the component in its type arguments or is a class that holds it in a field, or that
+// holds it in a field of its own. Read from the declared types. And the service whose stream feeds a
 // component what it keeps (`fedBy`): read from the classes' code and the declared types. Nothing of
 // the package runs.
 
 import type { IrComponent } from '../../ir.ts';
 import { balancedAt, pattern } from './members.ts';
 import type { Declared, DeclaredService } from './read-package.ts';
+import { holdsList } from './starts.ts';
 import { type Declarations, lineage, namesIn, namesInside, takers } from './trigger.ts';
 
 type Service = NonNullable<IrComponent['stand']['service']>;
@@ -15,8 +16,8 @@ type Fed = NonNullable<IrComponent['stand']['fed']>;
 
 /** A method a body declares on one line: its name, its type parameters, parameters and answer. */
 const METHOD = /^\s*([\w$]+)(<[^(]*>)?\((.*)\): (.+);$/gm;
-/** A field a body declares on one line: its type. */
-const FIELD = /^\s*(?:readonly |public |protected )*[\w$]+\??: (.+);$/gm;
+/** A field a body declares on one line: its name and its type. */
+const FIELD = /^\s*(?:readonly |public |protected )*([\w$]+)\??: (.+);$/gm;
 
 /** The items of a list, split at the commas that stand outside every bracket. */
 function split(list: string): string[] {
@@ -34,7 +35,31 @@ function split(list: string): string[] {
   return one.trim() === '' ? found : [...found, one.trim()];
 }
 
-type Method = { name: string; gives: Service['gives']; answer: string; settings: number };
+type Method = Pick<Service, 'gives' | 'member' | 'texts'> & {
+  name: string;
+  answer: string;
+  settings: number;
+};
+
+/** The framework's type of a component's class, alone or among others: `string | Type<T>`. */
+const COMPONENT_CLASS = /(?:^|\| )Type</;
+/** The type of what is shown as it is given: a text or a template, and nothing else. */
+const TEXT_OR_TEMPLATE = /^(?:string \| TemplateRef<[^|]*>|TemplateRef<[^|]*> \| string)$/;
+
+/**
+ * The field that takes a component's class in the class or the interface `type` names: a method
+ * given an object of it draws the component handed there, not the object itself. With its fields
+ * that take a text or a template, when some do.
+ */
+function classField(type: string, { bodies }: Declarations): Pick<Service, 'member' | 'texts'> {
+  const fields = [...(bodies.get(namesIn(type)[0] ?? '') ?? '').matchAll(FIELD)];
+  const member = fields.find(([, , held = '']) => COMPONENT_CLASS.test(held))?.[1];
+  if (member === undefined) return {};
+  const texts = fields.flatMap(([, name = '', held = '']) =>
+    TEXT_OR_TEMPLATE.test(held) ? [name] : [],
+  );
+  return texts.length === 0 ? { member } : { member, texts };
+}
 
 /** A parameter whose type is a class, an interface or an alias: settings an empty object gives. */
 const SETTINGS = /^[\w$]+: [A-Z][\w$.]*(?:<.*>)?$/;
@@ -42,8 +67,8 @@ const SETTINGS = /^[\w$]+: [A-Z][\w$.]*(?:<.*>)?$/;
 /**
  * The methods of a class, or of a type it extends or implements, that draw from what they are
  * given: every parameter after the first optional or settings (`settings`, how many), and the
- * first a text, or a type that names one of the method's own type parameters (a component handed
- * to it).
+ * first a text, a list, or a type that names one of the method's own type parameters (a component
+ * handed to it, itself or in a field of an object: `classField`).
  */
 function methodsOf(service: string, declarations: Declarations): Method[] {
   const found: Method[] = [];
@@ -58,8 +83,10 @@ function methodsOf(service: string, declarations: Declarations): Method[] {
       const type = /^[\w$]+: (.+)$/.exec(first)?.[1];
       const own = split(typed.slice(1, -1)).map((param) => namesIn(param)[0] ?? '');
       if (type === 'string') found.push({ name, gives: 'text', answer, settings });
+      else if (type !== undefined && holdsList(type))
+        found.push({ name, gives: 'list', answer, settings });
       else if (type !== undefined && namesIn(type).some((part) => own.includes(part)))
-        found.push({ name, gives: 'content', answer, settings });
+        found.push({ name, gives: 'content', ...classField(type, declarations), answer, settings });
     }
   return found;
 }
@@ -67,15 +94,29 @@ function methodsOf(service: string, declarations: Declarations): Method[] {
 /** The types of the fields a class, or a type it extends or implements, declares. */
 const fieldTypes = (name: string, declarations: Declarations): string[] =>
   [...lineage(name, declarations)].flatMap((one) =>
-    [...(declarations.bodies.get(one) ?? '').matchAll(FIELD)].map(([, type = '']) => type),
+    [...(declarations.bodies.get(one) ?? '').matchAll(FIELD)].map(([, , type = '']) => type),
   );
+
+/**
+ * What the object a service's method takes must hold for the service's code (`body`) to pick the
+ * component `name`: the member it compares with a text as it does (`x.kind === "ask" ? Name :`),
+ * with that text. Empty when it picks by none.
+ */
+function pickedBy(name: string, body: string): Pick<Service, 'set'> {
+  const picks = new RegExp(
+    `\\b[\\w$]+\\.([\\w$]+) === (["'])([^"']*)\\2 \\? ${pattern(name)}(?![\\w$])`,
+  );
+  const [, member, , text = ''] = picks.exec(body) ?? [];
+  return member === undefined ? {} : { set: { [member]: text } };
+}
 
 /**
  * The service that draws the component of the class `name`, of `services` in the package's order:
  * the first method whose answer names a type that takes the component in its type arguments; else
  * of the methods whose answer is a class with a field of such a type, or of a service with a field
- * of its own of such a type, the first given a component, then the first given a text. Null when
- * none.
+ * of its own of such a type, the first given a component, then the first given a text, then a list.
+ * One given an object also gives it what makes the service pick this component (`pickedBy`). Null
+ * when none.
  */
 export function serviceOf(
   name: string,
@@ -87,20 +128,24 @@ export function serviceOf(
   const held: Service[] = [];
   const holds = (holder: string): boolean =>
     fieldTypes(holder, declarations).some((type) => takes(namesIn(type)));
-  for (const { className, from } of services)
+  for (const { className, from, body } of services)
     for (const method of methodsOf(className, declarations)) {
       const service: Service = {
         name: className,
         from,
         method: method.name,
         gives: method.gives,
+        ...(method.member === undefined ? {} : { member: method.member, ...pickedBy(name, body) }),
+        ...(method.texts === undefined ? {} : { texts: method.texts }),
         ...(method.settings === 0 ? {} : { settings: method.settings }),
       };
       if (takes(namesInside(method.answer))) return service;
       const [holder = ''] = namesIn(method.answer);
       if (holds(holder) || holds(className)) held.push(service);
     }
-  return held.find((one) => one.gives === 'content') ?? held[0] ?? null;
+  const given = (gives: Service['gives']): Service | undefined =>
+    held.find((one) => one.gives === gives);
+  return given('content') ?? given('text') ?? given('list') ?? null;
 }
 
 /** A field a class's code fills with what it injects: `notes = inject(Notes)`. */

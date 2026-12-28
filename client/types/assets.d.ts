@@ -20,6 +20,12 @@ declare module '*.scss' {
   // Imported for its effect, like a plain .css file.
 }
 
+// The bundler compiles a Vue component's file; its types are in the kit's `generated/vue/`.
+declare module '*.vue' {
+  const component: unknown;
+  export default component;
+}
+
 // An image import gives the image's address.
 declare module '*.svg' {
   const src: string;

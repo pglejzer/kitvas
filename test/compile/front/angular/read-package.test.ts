@@ -104,6 +104,42 @@ test('inputs a class inherits from a base are its inputs', () => {
   assert.deepEqual(kinds(declared('TinyCard', alone)), [{ name: 'title', kind: 'string' }]);
 });
 
+test('a class inherits from the nearest declared one through classes that have no declaration', () => {
+  const branch = [
+    declaration(
+      'class TinyBranch',
+      'Directive',
+      ['selector: "[wdBranch]"', 'inputs: { level: "level" }'],
+      ['_plant = inject(TinyPlant);'],
+    ),
+    'export { TinyBranch };',
+    '',
+  ].join('\n');
+  const twig = [
+    "import { TinyBranch } from '@tiny/branch';",
+    'var TinyTwigBase = class extends TinyBranch {',
+    '  _bent = true;',
+    '};',
+    'class TinyTwigShape extends TinyTwigBase {}',
+    // One that reaches no declared class gives nothing.
+    'class TinyBare extends TinyNothing {}',
+    declaration('class TinyTwig extends TinyTwigShape', 'Component', drawn('wd-twig', '<b></b>')),
+    declaration('class TinyLeaf extends TinyBare', 'Component', drawn('wd-leaf', '<b></b>')),
+    'export { TinyLeaf, TinyTwig };',
+    '',
+  ].join('\n');
+  const found = readPackage(inline('twig', twig), [inline('branch', branch)]);
+  const one = declared('TinyTwig', found);
+  // Failed while a base with no declaration ended the chain: neither the input nor what the base
+  // injects was read, so nothing said where the class must stand.
+  assert.deepEqual(
+    one.inputs.map(({ name }) => name),
+    ['level'],
+  );
+  assert.match(one.bodies.join('\n'), /_bent = true;[\s\S]*_plant = inject\(TinyPlant\);/);
+  assert.equal(declared('TinyLeaf', found).bodies.length, 1);
+});
+
 test('reading a declaration runs none of its code, and the declaration is still read', () => {
   // A value that would set a flag on the real global object if it ran.
   const module = [

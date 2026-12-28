@@ -147,13 +147,96 @@ export function held(tag: string, text: string): string {
   return kept ? text : wrapped(WITHIN.get(tag) ?? [], text);
 }
 
-/** True when `expr` reads what the slot `slot` of a template is given. */
-function readsSlot(expr: IrExpr, slot: string | null | undefined): boolean {
+/** True when `expr` reads `name`, kept as `from` (a prop, a slot, a template of the view's own). */
+function readsName(
+  expr: IrExpr,
+  from: 'template' | 'prop' | 'slot',
+  name: string | null | undefined,
+): boolean {
   let found = false;
   each(expr, (one) => {
-    found ||= one.kind === 'read' && one.from === 'slot' && one.name === slot;
+    found ||= one.kind === 'read' && one.from === from && one.name === name;
   });
   return found;
+}
+
+/** True when `expr` reads what the slot `slot` of a template is given. */
+const readsSlot = (expr: IrExpr, slot: string | null | undefined): boolean =>
+  readsName(expr, 'slot', slot);
+
+/**
+ * The first tag `found` answers for a node of `nodes` and the tag of the element it stands in, those
+ * of the list in `parent`; null when it answers none.
+ */
+function tagFound(
+  nodes: IrNode[],
+  parent: string,
+  found: (node: IrNode, parent: string) => string | null,
+): string | null {
+  for (const node of nodes) {
+    const tag = node.kind === 'element' || node.kind === 'component' ? node.tag : parent;
+    const own = found(node, parent);
+    if (own !== null) return own;
+    for (const children of childLists(node)) {
+      const inner = tagFound(children, tag, found);
+      if (inner !== null) return inner;
+    }
+  }
+  return null;
+}
+
+/**
+ * The tag of the element what stands in the content of `component` is drawn in, when its view holds
+ * its default slot in a template of its own that it hands a part it draws: the one around the
+ * outlet that part draws it at, or another it hands it on to. '' when it hands it to none.
+ */
+export function contentTag(component: IrComponent, all: ReadonlyMap<string, IrComponent>): string {
+  const holder = component.template.find(
+    (node) =>
+      node.kind === 'fragment' &&
+      node.children.some((one) => one.kind === 'slot' && one.name === null),
+  );
+  if (holder?.kind !== 'fragment') return '';
+  const seen = new Set<string>();
+  const handed = (node: IrNode, from: 'template' | 'prop', name: string): string | null => {
+    const part = node.kind === 'component' ? all.get(node.name) : undefined;
+    if (node.kind !== 'component' || part === undefined || seen.has(part.name)) return null;
+    const given = node.bound.find(
+      (one) => one.target === 'property' && readsName(one.value, from, name),
+    );
+    const prop = part.props.find((one) => one.source === given?.name)?.name;
+    if (prop === undefined) return null;
+    seen.add(part.name);
+    return tagFound(part.template, part.host.tags[0] ?? 'div', (inner, parent) =>
+      inner.kind === 'outlet' && readsName(inner.expr, 'prop', prop)
+        ? parent
+        : handed(inner, 'prop', prop),
+    );
+  };
+  return tagFound(component.template, '', (node) => handed(node, 'template', holder.name)) ?? '';
+}
+
+/** Text in the content of `component`, inside the parts the element it is drawn in holds text in. */
+export const textIn = (
+  component: IrComponent,
+  all: ReadonlyMap<string, IrComponent>,
+  text: string,
+): string => held(contentTag(component, all), text);
+
+/**
+ * `markup`, an element of `tag` that stands in the content of `part`: when that is drawn in a table
+ * part (`contentTag`), inside the parts HTML keeps the element in there (a cell in a table: a body
+ * and a row); as it is anywhere else.
+ */
+export function placedIn(
+  part: IrComponent | undefined,
+  tag: string,
+  markup: string,
+  all: ReadonlyMap<string, IrComponent>,
+): string {
+  const around = AROUND.get(tag) ?? [];
+  const at = part === undefined ? -1 : around.indexOf(contentTag(part, all));
+  return at === -1 ? markup : wrapped(around.slice(at + 1), markup);
 }
 
 /**
@@ -181,16 +264,8 @@ export function inPlaceOfOwn(component: IrComponent, slot: string | null): boole
 export function onNamed(container: IrComponent, markup: string): string {
   const { named } = container.stand;
   const slot = container.slots.find((one) => one.template !== undefined && one.template === named);
-  const around = (nodes: IrNode[], parent: string): string | null => {
-    for (const node of nodes) {
-      if (node.kind === 'outlet' && readsSlot(node.expr, slot?.name)) return parent;
-      const tag = node.kind === 'element' || node.kind === 'component' ? node.tag : parent;
-      for (const children of childLists(node)) {
-        const found = around(children, tag);
-        if (found !== null) return found;
-      }
-    }
-    return null;
-  };
-  return held(around(container.template, '') ?? '', markup);
+  const around = tagFound(container.template, '', (node, parent) =>
+    node.kind === 'outlet' && readsSlot(node.expr, slot?.name) ? parent : null,
+  );
+  return held(around ?? '', markup);
 }

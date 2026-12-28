@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.8.0-b4571a" alt="Version 1.8.0">
+  <img src="https://img.shields.io/badge/version-1.9.0-b4571a" alt="Version 1.9.0">
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-PolyForm%20Shield%201.0.0-b4571a" alt="License: PolyForm Shield 1.0.0"></a>
   <img src="https://img.shields.io/badge/node-24.24.0%2B%20%7C%2026.15.1%2B-b4571a" alt="Node 24.24.0 or later, or 26.15.1 or later">
   <a href="https://github.com/sponsors/pglejzer"><img src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-b4571a" alt="Sponsor kitvas on GitHub Sponsors"></a>
@@ -45,7 +45,7 @@ You pick a direction from quick sketches, and the finished screen is opened in a
 
 4. Open the link Claude gives you. The finished screen is in the studio, built and checked, and you can click it, compare versions and edit it.
 
-You need Claude Code with a Claude plan, Node 24.24.0 or later (on Node 26, 26.15.1 or later), and Chrome or Edge. kitvas is free and needs no account. There is nothing else to set up: the first screen uses the kitvas UI kit that comes with the plugin. [More on installing](docs/install.md).
+You need Claude Code with a Claude plan, Node 24.24.0 or later (on Node 26, 26.15.1 or later), and Chrome or Edge. Codex CLI, Cursor, Gemini CLI, OpenCode and local models are [experimental](docs/other-tools.md). kitvas is free and needs no account. There is nothing else to set up: the first screen uses the kitvas UI kit that comes with the plugin. [More on installing](docs/install.md).
 
 ![A request typed in Claude Code, then the finished revenue overview opened from the drafts in the local studio: it switches from the light theme to the dark one, the Checks tab says 96 passed and 0 to fix, and in the editor the line chart is selected and Claude is asked to draw the months as bars. The bars appear on the page, and Keep accepts them](docs/readme/demo.gif)
 
@@ -67,7 +67,7 @@ Point it at an npm package, a folder of components in any technology, a Figma fi
 
 Material UI is green here because that project has its own theme, and the kit takes it. [kitvas.com/compare](https://kitvas.com/compare) has more screens in nine design systems.
 
-The components of a React or Angular package, or of your own React folder, are read with no AI, so they take nothing from your Claude plan, however many there are. In the 18 React packages measured, 4,105 of 4,110 components have an example that draws in a browser. An Angular copy is compared with the running package: all 181 components of Angular Material and all 302 of PrimeNG match. An agent still writes a React kit's tokens, themes and icons. [How to learn a kit, and every number](docs/kits.md).
+The components of a React, Angular or Vue package, or of your own React or Vue folder, are read with no AI, so they take nothing from your Claude plan, however many there are. React components come with their props and examples tried in a browser. An Angular copy is compared with the running package, and Vue components run their own code in your drafts. Colours, spacing and type sizes are read with no AI too; an agent still writes a React kit's other themes and icons. [How to learn a kit, and every number](docs/kits.md).
 
 No dark, high contrast or brand theme in your design system? Ask for one. kitvas designs it as your project's proposal and shows each old colour beside the new one.
 
@@ -124,7 +124,7 @@ Claude Code sends what a session reads, such as kit files, draft files, screensh
 - The studio: [The studio](docs/studio.md), [The editor](docs/editor.md), [Properties](docs/properties.md), [The board](docs/board.md), [Versions and history](docs/history.md), [Claude in the studio](docs/ask-claude.md), [Share a draft](docs/share.md).
 - Reference: [Checks](docs/checks.md), [Commands](docs/commands.md), [Files](docs/files.md), [Security](docs/security.md), [Other tools and local models](docs/other-tools.md) (experimental).
 
-This is version 1.8.0. Ideas for later are in [IDEAS.md](IDEAS.md), and changes in [CHANGELOG.md](CHANGELOG.md).
+This is version 1.9.0. Ideas for later are in [IDEAS.md](IDEAS.md), and changes in [CHANGELOG.md](CHANGELOG.md).
 
 ## Contribute and support
 

@@ -72,7 +72,7 @@ test('the planted draft', async () => {
         t,
         skin: '',
         frame: { port: studio.framePort, key },
-        version: '1.8.0',
+        version: '1.9.0',
         projectKit: () => 'kitvas-ui',
       }),
       ...assetRoutes(fakeAssets),

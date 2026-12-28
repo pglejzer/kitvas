@@ -9,6 +9,7 @@ import type {
   DescribedExample,
 } from '../../../../../../src/compile/domain/described.ts';
 import { endRound } from '../../../../../../src/compile/domain/front/react/trial/end-rounds.ts';
+import { partRound } from '../../../../../../src/compile/domain/front/react/trial/late-rounds.ts';
 import type { Drawing } from '../../../../../../src/compile/domain/front/react/trial/trial.ts';
 import {
   chosenExamples,
@@ -219,6 +220,29 @@ function headOf(cells: DescribedComponent[], whole: DescribedExample) {
   };
   return keptBy(kit, draw, 'MonthHead');
 }
+
+// Failed while only a sibling a late round drew was asked: the part stayed in a root that shows nothing.
+test('a part is tried inside its parent as that one drew once a late round drew it, with what stands beside it (MemoAct)', () => {
+  const kit = [unit('MemoProvider'), unit('MemoView'), unit('MemoRoot'), unit('MemoAct')];
+  const names = ['MemoProvider', 'MemoView', 'MemoRoot'];
+  const inside = (held: string) =>
+    `<MemoProvider><MemoView>Memo view</MemoView><MemoRoot>${held}</MemoRoot></MemoProvider>`;
+  const act = '<MemoAct>Memo act</MemoAct>';
+  const bare = ex(`<MemoProvider><MemoRoot>${act}</MemoRoot></MemoProvider>`, ['MemoAct']);
+  const nothing = drawing({ shown: true, clean: true, tags: NO_MARKS });
+  const trial = drawn(
+    new Map(),
+    new Map([
+      ['MemoRoot', [{ example: ex(inside('Memo root'), names), chain: ['MemoProvider'] }]],
+      ['MemoAct', [{ example: bare, chain: ['MemoProvider', 'MemoRoot'] }]],
+    ]),
+    (name) => (name === 'MemoRoot' ? CLEAN : nothing),
+  );
+  const codes = partRound(kit, trial, NOTHING)
+    .get('MemoAct')
+    ?.map((one) => one.example.code);
+  assert.ok(codes?.includes(inside(act)), `${codes}`);
+});
 
 test('a function child whose element may not stand where it is put returns the kit’s cell, or the bare one when the kit has none (MonthHead)', () => {
   const cell = ex(

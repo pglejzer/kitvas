@@ -39,7 +39,7 @@ test('a card is sent to the section another card shows, or to the share of its p
 test('a locate asks for the box as it is, and its answer is the one that resolves it', async () => {
   const one = frameOf();
   const locates = createLocates();
-  const box = { x: 4, y: 8, width: 100, height: 20 };
+  const box = { x: 4, y: 8, width: 100, height: 20, room: 100 };
   const answer = locates.ask(one.frame, 'sections/Hero:section/Button');
   const [asked] = one.posted;
   assert.deepEqual(parseStudioMessage(asked, CHANNEL), asked);

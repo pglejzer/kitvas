@@ -1,6 +1,6 @@
 # 0102. A draft builds into a vendor part and its own part
 
-Date: 2026-11-28. Status: accepted, changed in part by ADR 0103. Changes in part `0058-live-swap.md`. Plan 31.
+Date: 2026-11-28. Status: accepted, changed in part by ADR 0186. Changed in part by ADR 0103 too. Changes in part `0058-live-swap.md`. Plan 31.
 
 ## Context
 

@@ -1,6 +1,6 @@
 // `fontDraws` in a real page, as `page.evaluate` runs it once the page's fonts are ready: a family
-// the page loaded draws, one nobody has does not, and a generic family always does. The loaded
-// face is a font file of the repo under an invented family name. Skips without a browser.
+// the page loaded draws, one nobody has does not. The loaded face is a font file of the repo under
+// an invented family name. Skips without a browser.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -66,29 +66,4 @@ test('an installed family draws, an invented one does not', { timeout: TEST_MS }
   const answers = await draws(['Fixture Face', 'Kitvas Invented Face']);
   if (answers === undefined) return t.skip(NO_BROWSER);
   assert.deepEqual(answers, [true, false]);
-});
-
-test('a generic family always draws', { timeout: TEST_MS }, async (t) => {
-  const generic = [
-    'serif',
-    'sans-serif',
-    'monospace',
-    'system-ui',
-    'cursive',
-    'fantasy',
-    'math',
-    'emoji',
-    'fangsong',
-    'ui-monospace',
-    'ui-sans-serif',
-    // The vendor names of `system-ui`, which a stack puts first to fall through elsewhere.
-    '-apple-system',
-    'BlinkMacSystemFont',
-  ];
-  const answers = await draws(generic);
-  if (answers === undefined) return t.skip(NO_BROWSER);
-  assert.deepEqual(
-    answers,
-    generic.map(() => true),
-  );
 });

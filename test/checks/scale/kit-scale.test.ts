@@ -34,6 +34,7 @@ const counts = (spacing: [string, number][]): Partial<InspectReport> => ({
     spacing: spacing.map(([value, count]) => ({ value, count })),
     radii: [],
     shadows: [],
+    sizes: [],
   },
 });
 
@@ -53,6 +54,7 @@ function draftsWith(slug: string, original?: [string, number][]) {
   };
   writeFileSync(join(before, 'source.json'), JSON.stringify(source));
   if (original !== undefined) {
+    // As a released version wrote it, with no sizes of type.
     const { spacing, radii, shadows } = counts(original).counts ?? {};
     writeFileSync(join(before, 'counts.json'), JSON.stringify({ spacing, radii, shadows }));
   }

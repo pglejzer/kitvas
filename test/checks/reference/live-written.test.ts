@@ -13,7 +13,7 @@ import { type ReferenceRunDeps, referenceRun } from '../../../src/checks/app/ref
 import { SCOPE_MARK } from '../../../src/checks/domain/kit/original-page.ts';
 import { createProjectFiles } from '../../../src/kit/adapters/project-files.ts';
 import { projectProviderCalls } from '../../../src/kit/app/project-calls.ts';
-import type { ReferenceRequest, ReferenceRun } from '../../../src/kit/index.ts';
+import type { AngularRequest, ReferenceRun } from '../../../src/kit/index.ts';
 import { PLUGIN_ROOT } from '../../../src/shared/index.ts';
 import { closeRenderTools, projectStylesOf, renderTools } from '../../helpers/draft/render.ts';
 import { tempDir } from '../../helpers/tmp.ts';
@@ -41,7 +41,7 @@ const PROJECT_FILES = {
   ].join('\n'),
 };
 
-type Live = { asked: ReferenceRequest; called: ReferenceRun; bare: ReferenceRun };
+type Live = { asked: AngularRequest; called: ReferenceRun; bare: ReferenceRun };
 
 let shared: Promise<Live> | undefined;
 
@@ -55,12 +55,13 @@ function runBoth(): Promise<Live> {
         browser,
         bundler: tools.bundler,
         projectStyles: projectStylesOf(tools),
+        pages: 1,
         starter: () => STARTER,
         makeDir: (path) => {
           mkdirSync(path, { recursive: true });
         },
       };
-      const asked: ReferenceRequest = {
+      const asked: AngularRequest = {
         project,
         package: TINY,
         technology: 'angular',

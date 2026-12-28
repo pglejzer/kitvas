@@ -10,6 +10,7 @@ import { asItem, filled, keyed } from './contents.ts';
 import { elementsOf, heldIn } from './elements.ts';
 import { enumValues } from './enum-values.ts';
 import { childChains, pluralTwin } from './family.ts';
+import { handedForms } from './handed.ts';
 import { rewritten } from './holder.ts';
 import { FETCHES, PARENT_TAGS } from './html-content.ts';
 import { nested, nestedAlone } from './nesting.ts';
@@ -35,8 +36,15 @@ import {
 import { settled } from './verdicts.ts';
 
 /** The first of each distinct chain. */
-const firstOfChains = (tried: Tried[]): Tried[] =>
-  tried.filter((t, i) => tried.findIndex((o) => o.chain.join() === t.chain.join()) === i);
+function firstOfChains(tried: Tried[]): Tried[] {
+  const seen = new Set<string>();
+  return tried.filter(({ chain }) => {
+    const key = chain.join();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 
 /** The last samples of `alone`, each alone and in the name chain: numbers 0, then its samples where no wrapper has a flag on, then those with a colour for each string. */
 function sampledForms(
@@ -61,7 +69,7 @@ function sampledForms(
   ];
 }
 
-/** `alone` with one item pushed, for each push of `c`, alone and in the name chain: it draws when the words of the item, or of the function that draws it, show. */
+/** `alone` with one item pushed or its method called, for each push of `c`, alone and in the name chain: it draws when the words of the item, or of the function that draws it, show. */
 const pushes = (
   c: DescribedComponent,
   alone: DescribedExample,
@@ -72,11 +80,35 @@ const pushes = (
     .flatMap((example) => [{ example, chain: [] }, wrapped(family, example)])
     .map((variant) => ({ ...variant, shows: inWords(c.name) }));
 
+/**
+ * `c` with what it does not require, each form alone and in `chain`: its full example, then its
+ * `alone` with flags on, then with samples (what it requires first, then its optional numbers too),
+ * whose chain has its wrappers' samples too.
+ */
+export function fullerForms(
+  c: DescribedComponent,
+  alone: DescribedExample,
+  chain: DescribedComponent[],
+): Variant[] {
+  const examples = [...(c.full === null ? [] : [c.full]), withFlags(c, alone)];
+  // Words first: a string is a source only where its words draw nothing.
+  const worded = { ...c, props: c.props.filter((p) => p.type !== 'string') };
+  const samples = [worded, c].map((one) => withRequiredSamples(one, alone));
+  samples.push(withSamples(c, alone));
+  return [
+    ...examples.flatMap((example) => [{ example, chain: [] }, wrapped(chain, example)]),
+    ...samples.flatMap((example) => [
+      { example, chain: [] },
+      wrapped(chain.map(withOwnSamples), example),
+    ]),
+  ];
+}
+
 export function secondPhase(round: Round, c: DescribedComponent, tried: Tried[]): Phase {
   const { kit, names, of, tags, inner, inChains } = round;
   if (inChains.has(c.name)) return { own: [], rest: [] };
   const { tag, held, family } = round.shapeOf(c);
-  const own: Variant[] = [];
+  const own: Variant[] = handedForms(round, c);
   // An element that fetches a file draws clean only with one named.
   if (c.alone !== null && tag !== undefined && FETCHES.has(tag)) {
     const code = withAttrs(c.name, c.alone.code, ` src="${SRC_SAMPLE}"`);
@@ -92,19 +124,9 @@ export function secondPhase(round: Round, c: DescribedComponent, tried: Tried[])
       ? undefined
       : htmlChain(c.name, tag, kit, tags, inner, true);
   if (held !== null && bareTable !== undefined) own.push(wrappedIn(bareTable, held));
-  // The last resort, each alone and in the name chain (its optional booleans on): the full
-  // example, then flags on, then samples (what it requires first, then its optional numbers too),
-  // whose chain has its wrappers' samples too.
+  // The last resort, in the name chain with its optional booleans on.
   const flagged = family.map(withOwnFlags);
-  if (c.alone !== null) {
-    const examples = [...(c.full === null ? [] : [c.full]), withFlags(c, c.alone)];
-    for (const example of examples) {
-      own.push({ example, chain: [] }, wrapped(flagged, example));
-    }
-    for (const samples of [withRequiredSamples(c, c.alone), withSamples(c, c.alone)]) {
-      own.push({ example: samples, chain: [] }, wrapped(flagged.map(withOwnSamples), samples));
-    }
-  }
+  if (c.alone !== null) own.push(...fullerForms(c, c.alone, flagged));
   // Opened as a person opens it: each variant that showed clean with the initial state of each
   // component it writes on (none written changes nothing, and fresh drops it).
   const shown = tried.filter((t) => t.drawing.shown);

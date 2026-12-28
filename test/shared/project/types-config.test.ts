@@ -57,6 +57,7 @@ test("a project's paths come first; @kit and React stay kitvas's", () => {
         'react-dom': ['/p/react-dom'],
       },
       types: { files: [], include: [], exclude: [] },
+      sassBefore: '',
     },
   });
   assert.deepEqual(config.compilerOptions.paths, {
@@ -90,6 +91,7 @@ test("a project's type files are read with the entry", () => {
         include: ['/p/src/**/*.d.ts'],
         exclude: ['/p/dist'],
       },
+      sassBefore: '',
     },
   });
   assert.deepEqual(config.files, [

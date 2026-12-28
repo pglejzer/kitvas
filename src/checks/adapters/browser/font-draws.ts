@@ -6,26 +6,9 @@ type Page = import('playwright-core').Page;
 /**
  * Runs in the page (it uses nothing from this module), once the page's fonts are ready: whether
  * the page draws `family`. A sample is measured in the family with a fallback behind it and in the
- * fallback alone, for two fallbacks of other widths; a family that draws changes one of them. A
- * generic family (`serif`, `ui-monospace` and the rest) always draws, and so do the two vendor
- * names of `system-ui` a stack starts with to fall through to the next family elsewhere.
+ * fallback alone, for two fallbacks of other widths; a family that draws changes one of them.
  */
 export function fontDraws(family: string): boolean {
-  const generic = new Set([
-    'serif',
-    'sans-serif',
-    'monospace',
-    'system-ui',
-    'cursive',
-    'fantasy',
-    'math',
-    'emoji',
-    'fangsong',
-    '-apple-system',
-    'blinkmacsystemfont',
-  ]);
-  const name = family.trim().toLowerCase();
-  if (generic.has(name) || name.startsWith('ui-')) return true;
   const context = document.createElement('canvas').getContext('2d');
   // Nothing to measure with: a read that failed never blames the kit.
   if (context === null) return true;

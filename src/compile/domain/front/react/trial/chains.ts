@@ -73,8 +73,8 @@ export const wrappedIn = (wrappers: Wrapper[], inner: DescribedExample): Variant
 export const wrapped = (chain: DescribedComponent[], inner: DescribedExample): Variant =>
   wrappedIn(wrappersOf(chain), inner);
 
-/** The level a table model asks for that no component draws: the element itself. */
-const bareLevel = (tag: string): Wrapper => ({
+/** A level no component draws: the element itself. */
+export const bareLevel = (tag: string): Wrapper => ({
   name: tag,
   opening: `<${tag}>`,
   closing: `</${tag}>`,

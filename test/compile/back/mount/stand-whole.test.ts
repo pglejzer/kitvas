@@ -3,8 +3,8 @@
 // same parts, named with it. An example the package drew alone keeps its copy alone. A part that
 // stands alone and may be held by a part (`stand.holder`) is mounted alone, with its stand in that
 // part beside; held whole there by the run, its copy stands in that part too. A part the copy stands
-// in is given the input its class needs to start, as the run gave it, and the one it stands in first
-// the input that shows it.
+// in is given the input its class needs to start, as the run gave it, as the part itself is, and the
+// one it stands in first the input that shows it.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -139,6 +139,28 @@ test('a part held whole in a part that needs an input to start is written with t
   assert.ok(cell, 'Cell has an example at rest');
   assert.equal(cell.code, '<Grid columns={1}><Cell>Cell</Cell></Grid>');
   assert.match(cell.mount.markup, /^<wd-grid \[columns\]="1"><wd-cell data-kv-scope="Cell">/);
+});
+
+test('a part held whole that needs an input to start is given it in its copy as in the run, as the part around it reads it', () => {
+  const pick = holding('Pick', 'wd-pick', 'Book');
+  const PICK = {
+    ...pick,
+    props: [input('choice', 'unknown')],
+    stand: {
+      ...pick.stand,
+      gives: { choice: [' [choice]="', '"'] as [string, string] },
+      starts: { choice: "'a'" },
+    },
+  };
+  const held = (name: string, index: number): Drawn | undefined =>
+    name === 'Pick' && index === 0
+      ? { html: '<wd-book><wd-pick></wd-pick></wd-book>', values: {}, whole: true }
+      : undefined;
+  const described = describeIr(irOf([BOOK, PICK]), noValues, held);
+  const found = componentOf(described, 'Pick').examples.find((one) => one.title === 'At rest');
+  // Failed while only the run's pick had its choice: the book picked it there, and none in the copy.
+  assert.equal(found?.code, `<Book><Pick choice={'a'}>Pick</Pick></Book>`);
+  assert.match(found?.mount.markup ?? '', /^<wd-book\b[^>]*><wd-pick \[choice\]="'a'"/);
 });
 
 /** A nav whose class needs the panel its input takes, and a link that stands in the nav. */

@@ -105,3 +105,16 @@ test('a linked signal in its object form works its value out from the source, an
   assert.match(markup, /data-said="5"/, markup);
   assert.match(markup, /data-after="20"/, markup);
 });
+
+test('a linked signal whose source makes a list anew at each read holds what is set until a signal the source reads changes', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const markup = await drawnOf(
+    page,
+    'TinyLinkedList',
+    '_value = linkedSignal({ source: () => [this._start()], computation: (list) => list[0] * 10 });',
+  );
+  // Failed while each new list was a changed source: what was set was lost at the next read.
+  assert.match(markup, /data-said="5"/, markup);
+  assert.match(markup, /data-after="20"/, markup);
+});

@@ -10,8 +10,9 @@
 // page's look by itself. That is also why such a rule that cannot be carried (a target without
 // SCSS) simply stays where it is. A rule nested in another class's rule
 // (`.stats { .stats__card { … } }`) styles its class only inside that class, which a thing on the
-// board is not in: into a thing (plan 31) those rules come too, nested in the thing's root rule,
-// for the classes the subtree writes and the ones of the declarations the carry brings along.
+// board is not in: into a thing (plan 31) those rules come too, nested in the rule of a class
+// written around the place it lands in, for the classes the subtree writes and the ones of the
+// declarations the carry brings along.
 // They are copied, never cut, and so are the top-level rules into a thing: one taken out of its
 // place in the section's file could not come back to it, and Put back must give the section's
 // SCSS back byte for byte.
@@ -21,10 +22,17 @@ import {
   elementSpan,
   freeIdentifiers,
   functionBodyOf,
+  parentOf,
   wholeElement,
 } from '../../domain/structure/subtree.ts';
 import { listRules, readRule } from '../../domain/style/apply-scss.ts';
-import { eolAt, eolBefore, statements, withoutComments } from '../../domain/style/scss-reader.ts';
+import {
+  eolAt,
+  eolBefore,
+  type Statement,
+  statements,
+  withoutComments,
+} from '../../domain/style/scss-reader.ts';
 import { readRules } from '../../domain/style/scss-rules.ts';
 import { slotBefore } from '../../domain/style/scss-write.ts';
 import { newlineOf, withNewline } from '../../domain/tsx/format.ts';
@@ -40,12 +48,15 @@ export type CarryInput = {
   targetScss: string | null;
   /** The moved element in `sourceText`: its `<` to the end of its closing tag. */
   subtree: Span;
-  /**
-   * Into a thing (plan 31): the declarations the carry brings along, as written. The rules of
-   * their classes come too, and so do the rules nested in the source's rules.
-   */
-  thing?: readonly string[] | undefined;
+  thing?: IntoThing | undefined;
 };
+
+/**
+ * Into a thing (plan 31): the declarations the carry `brings` along, as written, and the classes
+ * written `around` the place it lands in, the outermost first. The rules of the declarations'
+ * classes come too, and so do the rules nested in the source's rules.
+ */
+export type IntoThing = { brings: readonly string[]; around: readonly string[] };
 
 /** The new SCSS texts; each is the input itself when nothing changed there (`null` stays `null`). */
 export type Carried = { targetScss: string | null; sourceScss: string | null };
@@ -81,6 +92,17 @@ function writtenClasses(text: string, span: Span): string[] {
 function classesOf(text: string, span: Span, brought: readonly string[] = []): string[] {
   const more = brought.flatMap((piece) => writtenClasses(piece, { start: 0, end: piece.length }));
   return [...new Set([...writtenClasses(text, span), ...more])];
+}
+
+/** The classes the elements around the one at `at` write in a string `className`, the outermost first. */
+export function classesAround(text: string, at: number): string[] {
+  const found: string[] = [];
+  for (let up = parentOf(text, at); up !== null; up = parentOf(text, up)) {
+    const tag = readTag(text, up);
+    if (typeof tag === 'string' || tag.className?.kind !== 'string') continue;
+    found.unshift(...splitClasses(tag.className.value));
+  }
+  return found;
 }
 
 const QUOTED = /"([^"\n]*)"|'([^'\n]*)'|`([^`]*)`/g;
@@ -172,21 +194,33 @@ function mentionedElsewhere(scss: string, rule: RuleView): boolean {
 
 const CLASS_SELECTOR = /^\.(-?[A-Za-z_][A-Za-z0-9_-]*)$/;
 
+/** Every thing's own page, by the mark `src/render/domain/mount.ts` writes on it; never the draft's. */
+const ON_THING = '[data-thing]';
+
 /** A rule of the source a carry takes: its class, its text, and whether it is a nested one. */
 type Taken = { className: string; span: Span; nested: boolean };
 
 /**
- * The rules of the classes `wanted` written right inside a top-level rule of another class, each
- * with one class as its selector (`.stats { .stats__card { … } }`), in file order. A rule inside
- * the rule of a wanted class comes along in that rule's own text.
+ * The rules of the classes `wanted` written right inside a top-level rule of one class, or of
+ * `ON_THING`, whose selector is one of `inside`, each with one class as its selector
+ * (`.stats { .stats__card { … } }`), in file order. A rule inside the rule of a wanted class comes
+ * along in that rule's own text.
  */
-function nestedRules(scss: string, wanted: ReadonlySet<string>): Taken[] {
+function nestedRules(
+  scss: string,
+  wanted: ReadonlySet<string>,
+  inside: (outer: string) => boolean,
+): Taken[] {
   const found: Taken[] = [];
-  for (const outer of readRules(scss)) {
-    if (outer.parent !== null || wanted.has(outer.view.className)) continue;
-    for (const inner of statements(scss, outer.open, outer.close)) {
-      const prelude = inner.block === null ? '' : withoutComments(scss, inner.start, inner.stop);
-      const className = CLASS_SELECTOR.exec(prelude.trim())?.[1];
+  const selector = ({ start, stop }: Statement): string =>
+    withoutComments(scss, start, stop).trim();
+  for (const outer of statements(scss, 0, scss.length)) {
+    const name = selector(outer);
+    if (outer.block === null || !(name === ON_THING || CLASS_SELECTOR.test(name))) continue;
+    if (!inside(name)) continue;
+    for (const inner of statements(scss, outer.block.open, outer.block.close)) {
+      const className =
+        inner.block === null ? undefined : CLASS_SELECTOR.exec(selector(inner))?.[1];
       if (className === undefined || !wanted.has(className)) continue;
       found.push({ className, span: { start: inner.start, end: inner.end }, nested: true });
     }
@@ -194,43 +228,55 @@ function nestedRules(scss: string, wanted: ReadonlySet<string>): Taken[] {
   return found;
 }
 
-/** The target's rule of `name` already there, of the kind a rule `nested` or not is written as. */
-function spanThere(scss: string, name: string, nested: boolean): Span | null | 'ambiguous' {
-  if (!nested) {
-    const rule = readRule(scss, name);
-    return rule === null || rule === 'ambiguous' ? rule : rule.span;
+/** The target's rules of the class of `rule` already there: of its kind, a nested one `around`. */
+function spansThere(
+  scss: string,
+  { className, nested }: Taken,
+  around: readonly string[] = [],
+): Span[] | 'ambiguous' {
+  if (nested) {
+    const inside = (outer: string): boolean =>
+      outer === ON_THING || around.includes(outer.slice(1));
+    return nestedRules(scss, new Set([className]), inside).map((rule) => rule.span);
   }
-  const [one, ...more] = nestedRules(scss, new Set([name]));
-  return more.length > 0 ? 'ambiguous' : (one?.span ?? null);
+  const rule = readRule(scss, className);
+  return rule === null ? [] : rule === 'ambiguous' ? rule : [rule.span];
 }
 
 /**
- * `rules` (each from its selector to its `}`) at the end of the body of the file's first rule, a
- * thing's root rule (`thingScss`), each on lines of its own after a blank line. `null` when the
- * file has no rule, or its body cannot take a rule there (a last declaration without its `;`, a
- * closing brace without a line of its own).
+ * `rules` (each from its selector to its `}`) at the end of the body of the rule of the outermost
+ * class of `around` that has one there (a thing's root rule, `thingScss`), each on lines of its
+ * own after a blank line. When none can take them (no rule, a last declaration without its `;`, a
+ * closing brace without a line of its own), in a new rule at the file's end: of the outermost
+ * class or, where no class is written around, of `ON_THING`, as a class rule alone would count in
+ * the draft too.
  */
-function nestInRoot(
+function nestAround(
   scss: string,
   rules: readonly string[],
+  around: readonly string[] = [],
   eol: string,
   unit: string,
-): string | null {
-  const root = readRules(scss).find((rule) => rule.parent === null);
-  if (root === undefined || !root.closed || root.dangling) return null;
-  const slot = slotBefore(scss, root, root.close);
-  if (!slot.lines) return null;
-  const lead = (at: number): string => (slot.lead || at > 0 ? eol : '');
-  const written = rules.map((rule, at) => `${lead(at)}${unit}${rule}${eol}`).join('');
-  return scss.slice(0, slot.at) + written + scss.slice(slot.at);
+): string {
+  const lines = (lead: boolean): string =>
+    rules.map((rule, at) => `${lead || at > 0 ? eol : ''}${unit}${rule}${eol}`).join('');
+  const tops = readRules(scss).filter((rule) => rule.parent === null);
+  for (const name of around) {
+    const holder = tops.find((rule) => rule.view.className === name);
+    if (holder === undefined || !holder.closed || holder.dangling) continue;
+    const slot = slotBefore(scss, holder, holder.close);
+    if (slot.lines) return scss.slice(0, slot.at) + lines(slot.lead) + scss.slice(slot.at);
+  }
+  const selector = around[0] === undefined ? ON_THING : `.${around[0]}`;
+  return appendRule(scss, `${selector} {${eol}${lines(false)}}`, eol);
 }
 
 type Copied = { scss: string | null; carried: string[] } | { refused: Refusal };
 
 /**
  * The source's rules of `classes`, added to the target in the order the source writes them: a
- * top-level one at its end and, into a thing (`thing`), one nested in another class's rule
- * (`nestedRules`) into the thing's root rule (`nestInRoot`; `not-found` when none can take it).
+ * top-level one at its end and, into a thing (`around`: the classes around the place), one nested
+ * in another class's rule (`nestedRules`) where it counts at that place (`nestAround`).
  * `carried`: the classes whose top-level rule the target has now, copied or already there alike.
  * A class with two rules on either side is `ambiguous`; another rule of the same name in the
  * target is a `class-clash`.
@@ -239,7 +285,7 @@ function copyRules(
   classes: readonly string[],
   sourceScss: string | null,
   targetScss: string | null,
-  thing: boolean,
+  around: readonly string[] | undefined,
 ): Copied {
   if (sourceScss === null || targetScss === null || classes.length === 0) {
     return { scss: targetScss, carried: [] };
@@ -248,7 +294,11 @@ function copyRules(
   const top = listRules(sourceScss)
     .filter((rule) => wanted.has(rule.className))
     .map((rule): Taken => ({ className: rule.className, span: rule.span, nested: false }));
-  const rules = thing ? [...top, ...nestedRules(sourceScss, wanted)] : top;
+  const own = (outer: string): boolean => wanted.has(outer.slice(1));
+  const rules =
+    around === undefined
+      ? top
+      : [...top, ...nestedRules(sourceScss, wanted, (outer) => !own(outer))];
   const eol = targetScss.includes('\n') ? newlineOf(targetScss) : newlineOf(sourceScss);
   const unit = indentOf(sourceScss) ?? '  ';
   const targetUnit = indentOf(targetScss) ?? unit;
@@ -259,20 +309,20 @@ function copyRules(
   for (const rule of rules) {
     if (seen.has(rule.className)) return { refused: 'ambiguous' };
     seen.add(rule.className);
-    const there = spanThere(scss, rule.className, rule.nested);
+    const there = spansThere(scss, rule, around);
     if (there === 'ambiguous') return { refused: 'ambiguous' };
-    const text = sourceScss.slice(rule.span.start, rule.span.end);
-    if (there !== null && canonical(scss.slice(there.start, there.end)) !== canonical(text)) {
+    const text = canonical(sourceScss.slice(rule.span.start, rule.span.end));
+    if (there.some((span) => canonical(scss.slice(span.start, span.end)) !== text)) {
       return { refused: 'class-clash' };
     }
-    const written = retab(withNewline(text, eol), unit, targetUnit);
-    if (there === null && rule.nested) nested.push(written);
-    else if (there === null) scss = appendRule(scss, written, eol);
+    const source = sourceScss.slice(rule.span.start, rule.span.end);
+    const written = retab(withNewline(source, eol), unit, targetUnit);
+    if (there.length === 0 && rule.nested) nested.push(written);
+    else if (there.length === 0) scss = appendRule(scss, written, eol);
     if (!rule.nested) carried.push(rule.className);
   }
-  if (nested.length === 0) return { scss, carried };
-  const into = nestInRoot(scss, nested, eol, targetUnit);
-  return into === null ? { refused: 'not-found' } : { scss: into, carried };
+  if (nested.length > 0) scss = nestAround(scss, nested, around, eol, targetUnit);
+  return { scss, carried };
 }
 
 /**
@@ -284,8 +334,8 @@ function copyRules(
  */
 export function carryAcross(input: CarryInput): Carried | { refused: Refusal } {
   const { sourceText, sourceScss, targetScss, subtree, thing } = input;
-  const classes = classesOf(sourceText, subtree, thing);
-  const copied = copyRules(classes, sourceScss, targetScss, thing !== undefined);
+  const classes = classesOf(sourceText, subtree, thing?.brings);
+  const copied = copyRules(classes, sourceScss, targetScss, thing?.around);
   if ('refused' in copied) return copied;
   if (thing !== undefined) return { targetScss: copied.scss, sourceScss };
   const left = sourceText.slice(0, subtree.start) + sourceText.slice(subtree.end);
@@ -309,11 +359,11 @@ export function carryCopy(input: {
   source: string;
   fromScss: string | null;
   targetScss: string | null;
-  thing?: readonly string[] | undefined;
+  thing?: IntoThing | undefined;
 }): { targetScss: string | null } | { refused: Refusal } {
   const { source, fromScss, targetScss, thing } = input;
-  const classes = classesOf(source, { start: 0, end: source.length }, thing);
-  const copied = copyRules(classes, fromScss, targetScss, thing !== undefined);
+  const classes = classesOf(source, { start: 0, end: source.length }, thing?.brings);
+  const copied = copyRules(classes, fromScss, targetScss, thing?.around);
   return 'refused' in copied ? copied : { targetScss: copied.scss };
 }
 

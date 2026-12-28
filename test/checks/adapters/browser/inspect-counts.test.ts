@@ -1,4 +1,4 @@
-// `InspectReport.counts`: the spacing, radii and shadows of what `#root` draws, counted by value,
+// `InspectReport.counts`: the spacing, radii, shadows and sizes of type of what `#root` draws, counted by value,
 // and only when `Inspect.counts` is asked. The pages are written here. Skips when this machine has
 // no browser.
 
@@ -23,8 +23,8 @@ after(async () => {
 });
 
 const PAGE = `<!doctype html><html><head><style>
-.card { padding: 8px; border-radius: 6px; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2); }
-.outside { padding: 40px; border-radius: 20px; }
+.card { padding: 8px; border-radius: 6px; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2); font-size: 14px; }
+.outside { padding: 40px; border-radius: 20px; font-size: 30px; }
 </style></head><body>
 <div class="outside">outside</div>
 <div id="root"><div class="card">one</div><div class="card">two</div></div>
@@ -56,10 +56,11 @@ test('the values under #root are counted by use, and nothing outside it', {
   assert.deepEqual(report.counts.radii, [{ value: '6px', count: 2 }]);
   assert.equal(report.counts.shadows.length, 1);
   assert.equal(report.counts.shadows[0]?.count, 2);
+  assert.deepEqual(report.counts.sizes, [{ value: '14px', count: 2 }]);
 });
 
 test('nothing is counted unless it is asked', { timeout: TEST_MS }, async (t) => {
   const report = await reportOf(false);
   if (report === undefined) return t.skip(NO_BROWSER);
-  assert.deepEqual(report.counts, { spacing: [], radii: [], shadows: [] });
+  assert.deepEqual(report.counts, { spacing: [], radii: [], shadows: [], sizes: [] });
 });

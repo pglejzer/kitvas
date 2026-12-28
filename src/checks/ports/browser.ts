@@ -96,7 +96,7 @@ export type SurveyReport =
       facts: PageFacts;
       inventory: InventoryItem[];
       pictures: PagePicture[];
-      /** The spacing, radii and shadows the page uses, counted by value. */
+      /** The spacing, radii, shadows and sizes of type the page uses, counted by value. */
       counts: StyleCounts;
       /** The cards, list rows and panels of the page; [] when not asked. */
       modules: PageModule[];
@@ -228,23 +228,44 @@ export type Measure = {
   /**
    * For an original the package drew and its run walked (ADR 0129): the states its own code sets.
    * While such a state is read at its width, its markup stands under #root in place of the page's
-   * own, with focus on the element it marks (`FOCUS_MARK`), or nowhere when it marks none.
+   * own, with focus on the element it marks (`FOCUS_MARK`), or nowhere when it marks none, and the
+   * pointer where it marks it (`POINT_MARK`).
    */
   states?: ScriptedState[];
+  /**
+   * For a copy held to an original whose package's run walked it: the controls it is clicked on, each
+   * on the page loaded anew, where the run kept a `click`. What an action opens in such a page
+   * outside #root is read under it, last, as the states of its original hold it.
+   */
+  clicks?: number[];
+  /** What the run's walk visited besides the page's controls, found by its place under #root. */
+  heard?: Heard[];
 };
 
-export type MeasureState = 'rest' | 'hover' | 'focus' | 'active';
+/**
+ * An element of an example that is no control by its markup, though the package's code hears a press
+ * or the pointer on it: the number it is visited by (after every control's), and its tag with its
+ * place among the example's elements of that tag, from 0 (`li 3`).
+ */
+export type Heard = { control: number; on: string };
+
+export type MeasureState = 'rest' | 'hover' | 'focus' | 'active' | 'click';
 
 /**
  * A state a page's script set, as markup: what stands in the example then, `FOCUS_MARK` on the
- * element that has focus. `control` is the control's number in document order, from 0; `width`
+ * element that has focus and `POINT_MARK` on the one under the pointer; empty when the input took
+ * the example off the page. `control` is the control's number in document order, from 0; `width`
  * the window's width it was set in. Rest (`control` -1) is kept only in a window where the code
- * draws the example otherwise than in the first.
+ * draws the example otherwise than in the first. `outside`: what the action opened outside the
+ * example, as a run answers it; in a kept file it stands at the end of `html`. `on`: where the
+ * element stands, for one that is no control by its markup (`Heard`).
  */
 export type ScriptedState = {
   state: MeasureState;
   control: number;
+  on?: string | undefined;
   html: string;
+  outside?: string | undefined;
   width: number;
 };
 
@@ -269,7 +290,7 @@ export type MeasuredFrame = {
 export type MeasureReport =
   | {
       state: 'measured';
-      /** `rest` first, then for each control `hover`, `active`, `focus`, each when it took. */
+      /** `rest` first, then for each control `hover`, `active`, `focus`, each when it took, then each `click`. */
       frames: MeasuredFrame[];
       /** The shot at rest. */
       pixels: Pixels;
@@ -331,7 +352,7 @@ export type PageRun = {
   /**
    * The reference run's walk (ADR 0129). With it the function answers a `PageStarted`, kept in the
    * page; each of its examples, then each one its `open` opens, is walked as `measure` walks a page
-   * (at most `controls` controls, each under a real pointer, pressed and given focus) for at most
+   * (at most `controls` controls, each under a real pointer, pressed, given focus and clicked) for at most
    * `ms` more, and its `end`, given the states the page's script set, answers the run. It walks in
    * each of `windows` in turn, as the judge's pages are sized.
    */
@@ -348,9 +369,11 @@ export type PageStarted = {
    */
   open(): Promise<{ key: string; within?: string | undefined } | null>;
   /** Mounts an example that stands at rest anew, as it stood at rest; one opened stays as it is. */
-  again(key: string): void;
+  again(key: string): void | Promise<void>;
   /** An example's markup as it is now. */
   read(key: string): string;
+  /** The markup of an element outside every example, as an example's is read. */
+  markup(one: Element): string;
   /** An example's markup as its original holds it: as it was read before its walk. */
   original(key: string): string;
   /** The run's answer, given the states kept of each example the walk finished, by its key. */
@@ -358,8 +381,12 @@ export type PageStarted = {
 };
 
 export type PageRunReport =
-  /** What the function answered: data from the page, checked by the caller before use. */
-  | { state: 'returned'; value: unknown }
+  /**
+   * What the function answered: data from the page, checked by the caller before use. `errors`: what
+   * the page threw by itself, then each file it asked for that is not there, from its folder on,
+   * each once.
+   */
+  | { state: 'returned'; value: unknown; errors: string[] }
   /** The page's own words. */
   | { state: 'failed'; error: string }
   /** No answer within `timeoutMs`. */

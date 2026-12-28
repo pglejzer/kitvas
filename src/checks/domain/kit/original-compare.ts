@@ -13,7 +13,7 @@ export const DIFFS_MAX = 20;
 
 export type OriginalDiff = { element: string; property: string; copy: string; original: string };
 
-/** A value read from a node: numbers are compared with a tolerance, text exactly. */
+/** A value read from a node: numbers are compared with a tolerance, text exactly (`toMinute`). */
 type Part = number | string;
 type Property = {
   name: string;
@@ -33,7 +33,8 @@ const paintText = (node: LayerNode): Part[] =>
           const stops = paint.stops.map((stop) => `${stop.colour} ${stop.at}`).join(', ');
           return `linear(${paint.angle}deg, ${stops})`;
         }
-        return `image(${paint.src} ${paint.fit})`;
+        // The address of a picture a script made is another one on each page.
+        return `image(${paint.src.replace(/^blob:.*/, () => 'blob')} ${paint.fit})`;
       });
 
 const shadowText = (node: LayerNode): Part[] =>
@@ -117,6 +118,20 @@ function print(parts: Part[], kind: Property['kind']): string {
     .join(' ');
 }
 
+/**
+ * `text` with each time of day by its hours and minutes: both pages' clocks begin at one moment,
+ * but each is read some seconds into its life.
+ */
+const toMinute = (text: string): string =>
+  text.replace(/\b(\d{1,2}:\d{2}):\d{2}\b/g, (_time, minute: string) => `${minute}:ss`);
+
+/**
+ * Whether a text shows the seconds of the clock both pages begin at (`fixedClock`): their pictures,
+ * each taken some seconds into its page's life, cannot agree.
+ */
+export const showsSeconds = (facts: LayerFacts): boolean =>
+  facts.nodes.some(({ text }) => text !== null && /\b10:30:\d{2}\b/.test(text.characters));
+
 function same(a: Part[], b: Part[], tolerance: number): boolean {
   if (a.length !== b.length) return false;
   return a.every((part, at) => {
@@ -124,7 +139,10 @@ function same(a: Part[], b: Part[], tolerance: number): boolean {
     if (typeof part === 'number' && typeof other === 'number') {
       return Math.abs(part - other) <= tolerance;
     }
-    return part === other;
+    if (typeof part === 'string' && typeof other === 'string') {
+      return toMinute(part) === toMinute(other);
+    }
+    return false;
   });
 }
 

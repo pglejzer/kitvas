@@ -44,18 +44,23 @@ test('otherParents: the shorter prefixes and the plurals of all, longest first, 
 });
 
 test("nameChain: the parents outermost first, with the outermost one's provider first", () => {
-  assert.deepEqual(nameChain('FoldItemTrigger', NAMES), [
-    'FoldRootProvider',
-    'FoldRoot',
-    'FoldItem',
+  assert.deepEqual(nameChain('RailLink', ['Rail', 'RailLink', 'RailProvider']), [
+    'RailProvider',
+    'Rail',
   ]);
   assert.deepEqual(nameChain('SheetGroup', NAMES), ['Sheet']);
   assert.deepEqual(nameChain('Sheets', NAMES), []);
 });
 
 test("nameChain: a family's root is wrapped in its own provider when it exists", () => {
-  assert.deepEqual(nameChain('FoldRoot', NAMES), ['FoldRootProvider']);
+  assert.deepEqual(nameChain('Rail', ['Rail', 'RailProvider']), ['RailProvider']);
   assert.deepEqual(nameChain('Sheet', NAMES), []);
+});
+
+// Failed while it stood around the root: each part's example wrote its whole state by hand first.
+test('nameChain: a <P>RootProvider stands in place of its <P>Root, never around it', () => {
+  assert.deepEqual(nameChain('FoldRoot', NAMES), []);
+  assert.deepEqual(nameChain('FoldItemTrigger', NAMES), ['FoldRoot', 'FoldItem']);
 });
 
 test('pluralTwin: the plural of a kit name that is a kit name, never for a plural, never in nameParent', () => {

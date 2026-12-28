@@ -7,10 +7,15 @@
 // every one above it (`contexts.misses`), until `__KITVAS_CONTEXTS_CLEAR__()` empties the noted
 // reads: a page kept loaded calls it before each example it draws, while the ids stay.
 // `__KITVAS_CONTEXTS__()` walks the drawn tree from `#root` once: it lists each provider under the
-// nearest kit component above it, and for each kit component the first element of it in layout, the
-// tags of all its elements, and whether that first element is a live region that shows nothing, and
-// the `role` of that first element when it has one (`contexts.rendered`, `hosts`, `silent` and
-// `roles`).
+// nearest kit component above it (`contexts.provides`) and, when that one is drawn by another, under
+// the nearest the example writes (`contexts.through`), and for each kit component the first element of it in layout, the
+// tags of all its elements, whether what it has in layout shows nothing, and whether that first
+// element is a live region then, and the `role` of that first element when it has one
+// (`contexts.rendered`, `hosts`, `blank`, `silent` and `roles`).
+//
+// Vue's `provide` and `inject` are noted in the same lists, as the runtime that draws a Vue package
+// on React tells of them (`client/vue/instance/reads.ts`); the contexts that runtime makes for itself
+// are left out.
 //
 // The page reaches React through the default import: esbuild binds it to React's CommonJS exports
 // object, which every importer reads at call time, so a function put on it here is the one the
@@ -18,7 +23,9 @@
 // version, a production build) makes the read skip, never throw.
 
 import React from 'react';
+import { shortHash } from '../../../../src/shared/values/numbers.ts';
 import { kitAliases, kitName } from '../../../jsx/kit-name.ts';
+import { type Reader, reader } from '../../../vue/instance/reads.ts';
 
 export type Call = (...args: unknown[]) => unknown;
 
@@ -27,9 +34,11 @@ export type ContextReads = {
   missing: number[];
   misses: Record<string, number[]>;
   provides: Record<string, number[]>;
+  through: Record<string, number[]>;
   rendered: Record<string, string>;
   hosts: Record<string, string[]>;
   silent: string[];
+  blank: string[];
   roles: Record<string, string>;
 };
 
@@ -43,6 +52,13 @@ const providers = new Map<unknown, number>();
 const missing: number[] = [];
 /** Each kit name to the ids of `missing` read in it, in read order. */
 const missedIn = new Map<string, number[]>();
+/** Each kit name to the ids of the Vue keys provided in it. */
+const providedIn = new Map<string, number[]>();
+/** Each kit name an example writes to the ids of the keys a kit component it draws provides. */
+const providedThrough = new Map<string, number[]>();
+/** Each Vue component the kit runs on React, to the React component made of it. */
+const bridged = new Map<unknown, unknown>();
+let created = 0;
 
 /** A field of an object; undefined for anything else. */
 function at(value: unknown, name: string): unknown {
@@ -65,11 +81,20 @@ export function renderingFiber(): unknown {
   return callable(at(dispatcher, 'getOwner'))?.call(dispatcher);
 }
 
-/** Notes a read of a known context that returned its default with no provider above, and in which kit components. */
+/** Adds an id to those of a kit name, once. */
+function add(to: Map<string, number[]>, name: string, id: number): void {
+  const ids = to.get(name) ?? [];
+  if (!ids.includes(id)) to.set(name, [...ids, id]);
+}
+
+/** Notes a read of a known context that returned its default. */
 function noteRead(context: unknown, value: unknown): void {
   const known = contexts.get(context);
-  if (known === undefined || !Object.is(value, known.fallback)) return;
-  const { id } = known;
+  if (known !== undefined && Object.is(value, known.fallback)) noteMissed(known.id);
+}
+
+/** Notes what the component drawn now read with no provider above, and in which kit components. */
+function noteMissed(id: number): void {
   const fiber = renderingFiber();
   if (typeof fiber !== 'object' || fiber === null) return;
   const names: string[] = [];
@@ -79,15 +104,26 @@ function noteRead(context: unknown, value: unknown): void {
     if (name !== undefined) names.push(name);
   }
   if (!missing.includes(id)) missing.push(id);
-  for (const name of names) {
-    const ids = missedIn.get(name) ?? [];
-    if (!ids.includes(id)) missedIn.set(name, [...ids, id]);
-  }
+  for (const name of names) add(missedIn, name, id);
+}
+
+/**
+ * The id of a key of Vue's `provide`, made from its text, so it is the same on every page; past every
+ * id of a React context. None for a symbol with no description: nothing tells two of them apart.
+ */
+function idOf(key: string | symbol): number | undefined {
+  if (typeof key === 'symbol' && !key.description) return undefined;
+  return 2 ** 32 + shortHash(String(key));
 }
 
 /** The kit name of the component a fiber stands for. */
-const nameOf = (fiber: unknown): string | undefined =>
-  kitName(at(fiber, 'elementType')) ?? kitName(at(fiber, 'type'));
+function nameOf(fiber: unknown): string | undefined {
+  const own = kitName(at(fiber, 'elementType')) ?? kitName(at(fiber, 'type'));
+  if (own !== undefined) return own;
+  // Inside another Vue component it is drawn from its node, not through what the kit exports.
+  const made = bridged.get(at(at(at(fiber, 'pendingProps'), 'vnode'), 'type'));
+  return made === undefined ? undefined : kitName(made);
+}
 
 /** The name of the nearest kit component at a fiber or above it; undefined under none. */
 export function holderOf(fiber: unknown): string | undefined {
@@ -96,6 +132,34 @@ export function holderOf(fiber: unknown): string | undefined {
     if (name !== undefined) return name;
   }
   return undefined;
+}
+
+/** The kit name the example writes a fiber's component under, which then holds a mark of that name. */
+function writtenAs(fiber: unknown): string | undefined {
+  const own = nameOf(fiber);
+  if (own === undefined) return undefined;
+  const props = at(fiber, 'pendingProps');
+  // Inside a Vue component the view that draws it holds what the example wrote.
+  const mark = String(at(at(props, 'data-ks-written') ?? props, 'data-ks'));
+  return [own, ...kitAliases(own)].find((name) => mark.endsWith(`:${name}`));
+}
+
+/** Notes a provider under the nearest kit component at `fiber` or above it, and what draws that one. */
+function noteProvided(
+  fiber: unknown,
+  id: number,
+  provides = providedIn,
+  through = providedThrough,
+): void {
+  const holder = holderOf(fiber);
+  if (holder === undefined) return;
+  add(provides, holder, id);
+  for (let up = fiber; typeof up === 'object' && up !== null; up = at(up, 'return')) {
+    const name = writtenAs(up);
+    if (name === undefined) continue;
+    if (name !== holder && !kitAliases(holder).includes(name)) add(through, name, id);
+    return;
+  }
 }
 
 /** What React keeps on an element under a key of its own that starts with `prefix`. */
@@ -118,24 +182,31 @@ const boxed = (node: Element | Text): boolean =>
 const LIVE =
   '[aria-live="polite"], [aria-live="assertive"], [role="status"], [role="alert"], [role="log"]';
 
-/** A live region that shows neither a text nor a graphic. */
-function isSilent(element: Element): boolean {
-  if (!element.matches(LIVE)) return false;
-  if ([...element.querySelectorAll('svg, img, canvas, video')].some(boxed)) return false;
-  const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-  while (texts.nextNode() !== null) if (boxed(texts.currentNode as Text)) return false;
-  return true;
+/** What a person sees with no text in it: a graphic, a part of a drawing, a control. */
+const SEEN = 'svg, svg *, img, canvas, video, input, select, textarea, button, progress, meter';
+
+/** A text with a box, or an element that is or holds one, a graphic or a control. */
+function shows(node: Element | Text): boolean {
+  if (node instanceof Text) return boxed(node);
+  if (node.matches(SEEN) && boxed(node)) return true;
+  if ([...node.querySelectorAll(SEEN)].some(boxed)) return true;
+  const texts = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode() !== null) if (boxed(texts.currentNode as Text)) return true;
+  return false;
 }
 
 /** One walk of the drawn tree in document order: what it says of each kit component mounted in it, with what each missed. */
 function readTree(): Omit<ContextReads, 'missing'> {
   const misses = Object.fromEntries(missedIn);
-  const provides: Record<string, number[]> = {};
+  const provides = new Map(providedIn);
+  const through = new Map(providedThrough);
   const rendered: Record<string, string> = {};
   const hosts: Record<string, string[]> = {};
   const roles: Record<string, string> = {};
   /** Each kit name to its first element in layout. */
   const first = new Map<string, Element>();
+  /** The kit names with something of their own that `shows`. */
+  const seen = new Set<string>();
   const root = keptOn(document.getElementById('root'), '__reactContainer$');
   // The container keeps the first root fiber; the tree drawn now hangs from its root's `current`.
   // `above`: the kit components a fiber stands under, outermost first.
@@ -146,12 +217,12 @@ function readTree(): Omit<ContextReads, 'missing'> {
     const { fiber, above } = next;
     if (typeof fiber !== 'object' || fiber === null) continue;
     const id = providers.get(at(fiber, 'type'));
-    const holder = above.at(-1);
-    if (id !== undefined && holder !== undefined) {
-      const ids = provides[holder] ?? [];
-      if (!ids.includes(id)) provides[holder] = [...ids, id].sort((a, b) => a - b);
-    }
+    if (id !== undefined) noteProvided(fiber, id, provides, through);
     const node = at(fiber, 'stateNode');
+    const unseen = above.filter((name) => !seen.has(name));
+    if (unseen.length > 0 && (node instanceof Element || node instanceof Text) && shows(node)) {
+      for (const name of unseen) seen.add(name);
+    }
     if (node instanceof Element) {
       const tag = node.tagName.toLowerCase();
       const laid = rectsOf(node).length > 0;
@@ -160,13 +231,13 @@ function readTree(): Omit<ContextReads, 'missing'> {
         if (!tags.includes(tag)) hosts[name] = [...tags, tag].sort();
         if (laid && !first.has(name)) {
           first.set(name, node);
-          rendered[name] = tag;
+          rendered[name] ||= tag;
           const role = node.getAttribute('role');
           if (role !== null) roles[name] = role;
         }
       }
     } else if (node instanceof Text && rectsOf(node).length > 0) {
-      for (const name of above) if (!first.has(name)) rendered[name] = '#text';
+      for (const name of above) rendered[name] ||= '#text';
     }
     const name = nameOf(fiber);
     if (name !== undefined) {
@@ -178,9 +249,10 @@ function readTree(): Omit<ContextReads, 'missing'> {
       { fiber: at(fiber, 'child'), above: name === undefined ? above : [...above, name] },
     );
   }
-  const silent = [...first].filter(([, element]) => isSilent(element)).map(([name]) => name);
+  const blank = Object.keys(rendered).filter((name) => rendered[name] !== '' && !seen.has(name));
+  const silent = blank.filter((name) => first.get(name)?.matches(LIVE));
   // One function exported under two names is read under the last; the other names get the same
-  // reads, but not `provides` (two holders for one provider would double the trial). Two different
+  // reads, but not `provides` or `through` (two holders for one provider would double the trial). Two different
   // functions that draw the same are not covered.
   for (const name of Object.keys(rendered)) {
     for (const alias of kitAliases(name)) {
@@ -189,9 +261,19 @@ function readTree(): Omit<ContextReads, 'missing'> {
       if (name in misses) misses[alias] = misses[name] as number[];
       if (name in roles) roles[alias] = roles[name] as string;
       if (silent.includes(name)) silent.push(alias);
+      if (blank.includes(name)) blank.push(alias);
     }
   }
-  return { misses, provides, rendered, hosts, silent, roles };
+  return {
+    misses,
+    provides: Object.fromEntries(provides),
+    through: Object.fromEntries(through),
+    rendered,
+    hosts,
+    silent,
+    blank,
+    roles,
+  };
 }
 
 const create = callable(react.createContext);
@@ -200,7 +282,7 @@ const use = callable(react.use);
 if (create !== undefined && read !== undefined) {
   react.createContext = (fallback: unknown, ...rest: unknown[]): unknown => {
     const context = create(fallback, ...rest);
-    const id = contexts.size;
+    const id = created++;
     contexts.set(context, { id, fallback });
     const provider = at(context, 'Provider');
     if (provider !== undefined) providers.set(provider, id);
@@ -221,6 +303,26 @@ if (create !== undefined && read !== undefined) {
   }
 }
 
+Object.assign(reader, {
+  own: (...made) => {
+    for (const context of made) {
+      contexts.delete(context);
+      providers.delete(at(context, 'Provider'));
+    }
+  },
+  bridged: (component, made) => {
+    bridged.set(component, made);
+  },
+  missed: (key) => {
+    const id = idOf(key);
+    if (id !== undefined) noteMissed(id);
+  },
+  provided: (key) => {
+    const id = idOf(key);
+    if (id !== undefined) noteProvided(renderingFiber(), id);
+  },
+} satisfies Omit<Reader, 'held'>);
+
 (globalThis as { __KITVAS_CONTEXTS__?: () => ContextReads }).__KITVAS_CONTEXTS__ = () => ({
   missing: [...missing],
   ...readTree(),
@@ -228,4 +330,6 @@ if (create !== undefined && read !== undefined) {
 (globalThis as { __KITVAS_CONTEXTS_CLEAR__?: () => void }).__KITVAS_CONTEXTS_CLEAR__ = () => {
   missing.length = 0;
   missedIn.clear();
+  providedIn.clear();
+  providedThrough.clear();
 };

@@ -55,7 +55,7 @@ const pressedBy = (tag: string, trigger: string): IrComponent['stand'] => ({
 });
 
 /** What the package drew of the examples of `name`, by index; nothing of any other. */
-function drawnOf(name: string, list: (Drawn | undefined)[]) {
+function drawnOf(name: string, list: Drawn[]) {
   return (one: string, index: number): Drawn | undefined =>
     one === name ? list[index] : undefined;
 }
@@ -117,11 +117,7 @@ const CHOOSER_OPENED = [
 test("opened, the one option the package's code marks holds the mark in the copy at its index, and no other option does", async () => {
   const entries = [{ label: 'One' }, { label: 'Two' }, { label: 'Three' }];
   const opened: Drawn = { html: `${CHOOSER_OPENED}\n`, values: { _entries: entries } };
-  const compiled = describeIr(
-    irOf([CHOOSER, OPTION]),
-    noValues,
-    drawnOf('Chooser', [undefined, opened]),
-  );
+  const compiled = describeIr(irOf([CHOOSER, OPTION]), noValues, drawnOf('Chooser', [opened]));
   const copy = await drawCopy(compiled, 'Chooser', titled(compiled, 'Chooser', 'open'));
   assert.ok(sameMarkup(copy, CHOOSER_OPENED), `copy:    ${copy}\npackage: ${CHOOSER_OPENED}`);
 });
@@ -169,7 +165,7 @@ test('in a list inside a list, a mark is drawn at an index only where every row 
   ];
   const html = gridWith(' wd-grid__cell--active');
   const opened: Drawn = { html: `${html}\n`, values: { _rows: rows } };
-  const compiled = describeIr(irOf([GRID]), noValues, drawnOf('Grid', [undefined, opened]));
+  const compiled = describeIr(irOf([GRID]), noValues, drawnOf('Grid', [opened]));
   const copy = await drawCopy(compiled, 'Grid', titled(compiled, 'Grid', 'open'));
   // Every row marks its second cell: each row's second cell holds it. Only the first row holds the
   // active cell: the third cell of the second row lacks it, so the index says no one cell, and no

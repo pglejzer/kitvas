@@ -9,7 +9,10 @@ export const PREVIEWS_DIR = 'previews';
 export const PREVIEWS_STAMP = 'previews/previews.json';
 
 /** Bump when the previews change shape or look (viewport, scale, box), so old ones are made again. */
-export const PREVIEWS_FORMAT = 3;
+export const PREVIEWS_FORMAT = 4;
+
+/** The element an example is shot by: the first it renders, past the styles a provider writes there. */
+export const EXAMPLE_ROOT = '#root > :not(style)';
 
 /**
  * The page a component is shot in, in CSS pixels, and device pixels per CSS pixel: sharp tiles. The

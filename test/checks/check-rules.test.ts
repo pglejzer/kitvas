@@ -64,6 +64,7 @@ test('facts cut at the node cap: the rules still report, and a note says so', as
 
 test('what the caps of the uses left out is a note each, for the forms and for the views', async () => {
   const fake = fakeBrowser((visit) => ({
+    facts: page([LOREM], { viewport: [visit.width, visit.height], scrollWidth: visit.width }),
     leftOut: visit.width === 1280 ? { forms: 2, views: 188 } : { forms: 0, views: 0 },
   }));
   const shop = checkShop({ browser: fake.browser });
@@ -73,6 +74,23 @@ test('what the caps of the uses left out is a note each, for the forms and for t
       t('check.note.formsLeftOut', { count: 2, cap: FORM_CAP }),
       t('check.note.viewsLeftOut', { count: 188, cap: VIEW_CAP }),
     ]);
+  } finally {
+    await shop.close();
+  }
+});
+
+// Failed with no note: the report said nothing of a width nobody measured.
+test('a visit with no facts is named in a note', async () => {
+  const fake = fakeBrowser((visit) => ({
+    facts:
+      visit.width === 1280
+        ? null
+        : page([LOREM], { viewport: [visit.width, visit.height], scrollWidth: visit.width }),
+  }));
+  const shop = checkShop({ browser: fake.browser });
+  try {
+    const report = await shop.check();
+    assert.deepEqual(report.notes, [t('check.note.notMeasured', { visits: 'filled-1280' })]);
   } finally {
     await shop.close();
   }

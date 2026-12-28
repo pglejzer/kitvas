@@ -8,7 +8,7 @@ import { KitvasError } from '../../shared/index.ts';
 import { type CraftSubject, latestVersion, SKETCHES, type Sketch } from '../domain/draft.ts';
 import { versionFolder } from '../domain/names.ts';
 import type { DraftStore } from '../ports/draft-store.ts';
-import { type ContextToken, contextTokens } from './context.ts';
+import { type ContextTokens, contextTokens } from './context.ts';
 import { loadDraft } from './load-draft.ts';
 import { type TailwindFiles, tailwindClasses, tailwindFacts } from './tailwind-facts.ts';
 import { lockedIdsNow } from './view.ts';
@@ -26,7 +26,7 @@ export type CraftContext = {
   kit: {
     id: string;
     /** The custom properties a sketch may use, with the value each one has. */
-    tokens: ContextToken[];
+    tokens: ContextTokens;
     /**
      * Catalog entries the subject builds on: a component gets the whole catalog, an icon the kit's
      * icon component alone, a logo none.

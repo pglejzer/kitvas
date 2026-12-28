@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { createNodeBuildFs } from '../../src/render/adapters/node-build-fs.ts';
 import {
+  componentSources,
   importPath,
   joinSheets,
   mountProviders,
@@ -144,6 +146,39 @@ test("a compiled kit's style file of its own package counts for the build; anoth
   const folder = kitImportingPackageStyles({ type: 'code', path: 'src/app/ui' });
   const named = projectInputs(fs, folder.loaded).files.map(slashed);
   assert.ok(!named.some((file) => file.includes('/node_modules/')), named.join('\n'));
+});
+
+test('a kit that runs the files of a folder counts the folder, and reads class names in them', () => {
+  const kitOf = (more: Record<string, unknown>) => {
+    const { project, loaded } = kitImportingPackageStyles({
+      type: 'code',
+      path: 'src/ui',
+      ...more,
+    });
+    mkdirSync(join(project, 'src', 'ui'), { recursive: true });
+    writeFileSync(join(project, 'src', 'ui', 'Tile.vue'), '<template><b /></template>\n');
+    return { dir: join(project, 'src', 'ui'), loaded };
+  };
+  const running = kitOf({ runs: 'vue' });
+  assert.ok(projectInputs(fs, running.loaded).dirs.includes(running.dir));
+  assert.ok(componentSources(fs, running.loaded).includes(join(running.dir, 'Tile.vue')));
+  // The components of this one were written by an agent: the kit's own folder holds them.
+  const written = kitOf({});
+  assert.ok(!projectInputs(fs, written.loaded).dirs.includes(written.dir));
+  assert.ok(!componentSources(fs, written.loaded).includes(join(written.dir, 'Tile.vue')));
+});
+
+test("a compiled kit that runs its package counts the package's package.json for the build", () => {
+  const { project, loaded } = kitImportingPackageStyles();
+  const manifest = slashed(join(project, 'node_modules', '@acme', 'ui', 'package.json'));
+  const running = (packages: { name: string; version: string }[]): string[] =>
+    projectInputs(fs, {
+      ...loaded,
+      kit: { ...loaded.kit, runtime: { ...loaded.kit.runtime, packages } },
+    }).files.map(slashed);
+  assert.ok(running([{ name: '@acme/ui', version: '1.2.0' }]).includes(manifest));
+  // A kit that runs copies kitvas compiled takes nothing of the package's code.
+  assert.ok(!running([]).includes(manifest));
 });
 
 test('sheets join in order without empty ones; file lists compare in order', () => {

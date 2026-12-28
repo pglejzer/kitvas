@@ -1,25 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  codeChanged,
-  diffBoard,
-  writesBoard,
-} from '../../../../../client/studio/edit/board/board-sync.ts';
-import type { EditOp } from '../../../../../src/edit/index.ts';
+import { codeChanged, diffBoard } from '../../../../../client/studio/edit/board/board-sync.ts';
 import type { Thing } from '../../../../../src/shared/values/board.ts';
 
 const quote: Thing = { name: 'Quote', x: 0, y: 0, box: 320, card: 1280 };
 const button: Thing = { name: 'Button', x: 400, y: 10, box: 320, card: 1280 };
-
-test('the board ops write the board file, and only they do', () => {
-  const ops = [
-    { op: 'addThing', ...button },
-    { op: 'placeThing', name: 'Quote', x: 50, y: 60 },
-  ] as unknown as EditOp[];
-  assert.equal(writesBoard(ops), true);
-  assert.equal(writesBoard([{ op: 'unmarkThing', name: 'Button' }]), true);
-  assert.equal(writesBoard([{ op: 'removeElement', id: 'x' }]), false);
-});
 
 test('an undo or a redo changes the figures by what differs between two boards', () => {
   assert.deepEqual(diffBoard([quote], [quote, button]), {

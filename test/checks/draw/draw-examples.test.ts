@@ -4,17 +4,32 @@
 // whether it keeps a font. The disk is real; the bundler and the browser are fakes.
 
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { type Browser, drawExamples, type InspectReport } from '../../../src/checks/index.ts';
 import { createFolderKitStore } from '../../../src/kit/adapters/folder-store.ts';
+import { createProjectFiles } from '../../../src/kit/adapters/project-files.ts';
 import { createNodeBuildFs } from '../../../src/render/adapters/node-build-fs.ts';
-import type { BundleSession } from '../../../src/render/index.ts';
+import type { BundleSession, SassVariables } from '../../../src/render/index.ts';
 import { KitvasError } from '../../../src/shared/index.ts';
 import { copyKit, tinyKitJson } from '../../helpers/kit/kits.ts';
 import { tempDir } from '../../helpers/tmp.ts';
-import { bundleError, fakeBrowser, fakeBundler, report } from '../verify/support.ts';
+import {
+  layeredStore,
+  repoKitJson,
+  tempProject,
+  writeProjectKit,
+} from '../../kit/helpers/project-kit.ts';
+import {
+  bundleError,
+  fakeBrowser,
+  fakeBundler,
+  fakeChecker,
+  lineOf,
+  report,
+  tscMessage,
+} from '../verify/support.ts';
 
 /** A copy of the tiny kit where Icon has an example too: Button.1 and Icon.1 with `iconCode`. */
 function twoExamples(iconCode = '<Icon name="check" />'): string {
@@ -49,7 +64,13 @@ function sessionBundler(failing?: number) {
 }
 
 /** The deps of `drawExamples` over the kits in `root`, with this browser and bundler. */
-const deps = (root: string, browser: Browser, { bundler } = sessionBundler()) => ({
+const deps = (
+  root: string,
+  browser: Browser,
+  { bundler } = sessionBundler(),
+  types = fakeChecker(),
+) => ({
+  types,
   kits: createFolderKitStore(root),
   kitWriter: {
     readText: () => undefined,
@@ -71,6 +92,10 @@ const deps = (root: string, browser: Browser, { bundler } = sessionBundler()) =>
   },
   browser,
   pages: 1,
+  starter: (name: string) => `${name}.ts`,
+  makeDir: () => {},
+  projectFiles: createProjectFiles,
+  sassVariables: async () => [],
 });
 
 /** One drawing session that draws `keys` of the tiny kit in `root` once, then closes. */
@@ -117,6 +142,7 @@ test('each page is read as a drawing: errors, failed requests, shown, tags by na
       rendered: {},
       hosts: {},
       silent: [],
+      blank: [],
       roles: {},
       effects: {},
       expands: false,
@@ -128,10 +154,14 @@ test('each page is read as a drawing: errors, failed requests, shown, tags by na
       missing: [],
       misses: {},
       provides: {},
+      through: {},
       inner: {},
       unresolved: 2,
       lightness: 1,
       deprecations: [],
+      root: [],
+      paints: [],
+      lacking: { classes: [], fonts: [] },
     },
     {
       key: 'Icon.1',
@@ -143,6 +173,7 @@ test('each page is read as a drawing: errors, failed requests, shown, tags by na
       rendered: {},
       hosts: {},
       silent: [],
+      blank: [],
       roles: {},
       effects: {},
       expands: false,
@@ -153,10 +184,14 @@ test('each page is read as a drawing: errors, failed requests, shown, tags by na
       missing: [],
       misses: {},
       provides: {},
+      through: {},
       inner: {},
       unresolved: 0,
       lightness: 1,
       deprecations: [],
+      root: [],
+      paints: [],
+      lacking: { classes: [], fonts: [] },
     },
   ]);
   assert.deepEqual([browser.opened, browser.closed], [1, 1]);
@@ -224,6 +259,7 @@ test('the contexts and the inner tags of the report reach the drawing, the inner
         missing: [3, 5],
         misses: { Button: [3, 5], Icon: [5] },
         provides: { Button: [2], Icon: [] },
+        through: {},
         rendered: {},
       },
       inner: {
@@ -251,10 +287,12 @@ test('what the page tells of each component reaches the drawing, the marks with 
         missing: [],
         misses: {},
         provides: {},
+        through: {},
         rendered: { Button: 'button', Icon: '' },
       },
       hosts: { Button: ['button', 'svg'], Icon: ['svg'] },
       silent: ['Icon'],
+      blank: ['Button', 'Icon'],
       roles: { Button: 'dialog' },
       effects: { Button: ['listens:resize'] },
       expands: true,
@@ -266,6 +304,7 @@ test('what the page tells of each component reaches the drawing, the marks with 
   assert.deepEqual(one?.rendered, { Button: 'button', Icon: '' });
   assert.deepEqual(one?.hosts, { Button: ['button', 'svg'], Icon: ['svg'] });
   assert.deepEqual(one?.silent, ['Icon']);
+  assert.deepEqual(one?.blank, ['Button', 'Icon']);
   assert.deepEqual(one?.roles, { Button: 'dialog' });
   assert.deepEqual(one?.effects, { Button: ['listens:resize'] });
   assert.equal(one?.expands, true);
@@ -310,7 +349,34 @@ test("every page is opened with the class probe on every kit name's mark of its 
       ['?example=Button.1', true, ['Button.1:Button', 'Button.1:Icon']],
       ['?example=Button.1', false, ['Button.1:Button', 'Button.1:Icon']],
       ['?example=Icon.1', true, ['Icon.1:Button', 'Icon.1:Icon']],
-      ['?example=Icon.1', false, ['Icon.1:Button', 'Icon.1:Icon']],
+    ],
+  );
+});
+
+test('a draw of every example reads what the root of each fresh page holds, what it paints and what it lacks; a draw of some keys does not ask', async () => {
+  const root = [{ name: '--acme-ink', value: '#111111' }];
+  const paints = ['rgb(17, 17, 17)'];
+  const lacking = { classes: ['glyph-check'], fonts: [{ family: 'Acme Sans', weights: [400] }] };
+  const browser = fakeBrowser({ '?example=Button.1': { root, paints, lacking } });
+  const project = tempDir('kitvas-draw-');
+  const drawn = await drawOnce(twoExamples(), browser, project, undefined);
+  assert.deepEqual(
+    drawn?.map((one) => [one.root, one.paints, one.lacking]),
+    [
+      [root, paints, lacking],
+      [[], [], { classes: [], fonts: [] }],
+    ],
+  );
+  await drawOnce(twoExamples(), browser, project, ['Icon.1']);
+  assert.deepEqual(
+    browser.asked.map((asked) => [asked.search, asked.warm !== undefined, asked.root]),
+    [
+      ['?example=Button.1', true, undefined],
+      ['?example=Button.1', false, true],
+      ['?example=Icon.1', true, undefined],
+      ['?example=Icon.1', false, true],
+      ['?example=Icon.1', true, undefined],
+      ['?example=Icon.1', false, undefined],
     ],
   );
 });
@@ -348,6 +414,7 @@ test('a clean page is clean; only the keys asked for are opened', async () => {
       rendered: {},
       hosts: {},
       silent: [],
+      blank: [],
       roles: {},
       effects: {},
       expands: false,
@@ -358,10 +425,14 @@ test('a clean page is clean; only the keys asked for are opened', async () => {
       missing: [],
       misses: {},
       provides: {},
+      through: {},
       inner: {},
       unresolved: 0,
       lightness: 1,
       deprecations: [],
+      root: [],
+      paints: [],
+      lacking: { classes: [], fonts: [] },
     },
   ]);
   // Shown on the page kept loaded, so drawn again on a fresh one.
@@ -372,6 +443,15 @@ test('a clean page is clean; only the keys asked for are opened', async () => {
       ['?example=Icon.1', false],
     ],
   );
+});
+
+/** What React made of each component of a page, and nothing else read. */
+const contextsOf = (rendered: Record<string, string>): InspectReport['contexts'] => ({
+  missing: [],
+  misses: {},
+  provides: {},
+  through: {},
+  rendered,
 });
 
 /**
@@ -413,6 +493,28 @@ test('a key that fails on the page kept loaded is drawn from that page alone', a
     [{ key: 'Button.1', shown: false, clean: false }],
   );
   assert.deepEqual(asked, [['?example=Button.1', true]]);
+});
+
+test('a key whose component left nothing on the page kept loaded is drawn from that page alone', async () => {
+  const none = { classes: [], text: 'Ready', contexts: contextsOf({ Button: '' }) };
+  const search = '?example=Button.1';
+  const project = tempDir('kitvas-draw-');
+  const looks = async (warm: Partial<InspectReport>): Promise<number> => {
+    const { browser, asked } = warmBrowser({ [search]: warm }, {});
+    await drawOnce(twoExamples(), browser, project, ['Button.1']);
+    return asked.length;
+  };
+  assert.equal(await looks(none), 1);
+  assert.equal(await looks({ ...none, contexts: contextsOf({}) }), 1, 'never mounted');
+  // Anything of it there, or a page that is not clean, asks for the fresh page.
+  assert.equal(await looks({ ...none, tags: { 'Button.1:Button': 'div' } }), 2);
+  assert.equal(await looks({ ...none, classes: ['Button.1:Button'] }), 2);
+  assert.equal(await looks({ ...none, contexts: contextsOf({ Button: 'div' }) }), 2);
+  assert.equal(await looks({ ...none, hosts: { Button: ['script'] } }), 2);
+  assert.equal(await looks({ ...none, effects: { Button: ['head:style'] } }), 2);
+  assert.equal(await looks({ ...none, text: 'Ready Button' }), 2);
+  assert.equal(await looks({ ...none, errors: ['Invalid prop'] }), 2);
+  assert.equal(await looks({ ...none, failed: ['font.woff2'] }), 2);
 });
 
 test('a key shown on the page kept loaded, or left with no mark there, is drawn from a fresh page', async () => {
@@ -464,6 +566,7 @@ test('an example the catalog left out because it does not parse is not shown, it
       rendered: {},
       hosts: {},
       silent: [],
+      blank: [],
       roles: {},
       effects: {},
       expands: false,
@@ -474,10 +577,14 @@ test('an example the catalog left out because it does not parse is not shown, it
       missing: [],
       misses: {},
       provides: {},
+      through: {},
       inner: {},
       unresolved: 0,
       lightness: 1,
       deprecations: [],
+      root: [],
+      paints: [],
+      lacking: { classes: [], fonts: [] },
     },
   ]);
   assert.deepEqual(browser.asked, []);
@@ -518,6 +625,60 @@ test('no browser to open: undefined, as verify skips its pages', async () => {
   };
   const project = tempDir('kitvas-draw-');
   assert.equal(await drawExamples(deps(twoExamples(), missing), project, 'tiny'), undefined);
+});
+
+test('the examples the types refuse are named by their keys, and no page is opened for it', async () => {
+  const browser = fakeBrowser();
+  const types = fakeChecker(({ entry }) => [
+    tscMessage(
+      'build/json/kit-types.tsx',
+      lineOf(readFileSync(entry, 'utf8'), '<Icon name="check" />'),
+      "Type 'string' is not assignable to type 'number'.",
+    ),
+  ]);
+  const session = await drawExamples(
+    deps(twoExamples(), browser, sessionBundler(), types),
+    tempDir('kitvas-draw-'),
+    'tiny',
+  );
+  assert.deepEqual(await session?.refused(), ['Icon.1']);
+  assert.deepEqual(browser.asked, []);
+  await session?.close();
+});
+
+test('a kit of a project folder exports the variables of its sheets as one object', async () => {
+  const project = tempProject({
+    'src/ds/tokens.css': '',
+    'src/ds/Button.vue': '',
+    'src/ds/parts/_tokens.scss': '',
+    'src/ds/card.ts': '',
+  });
+  writeProjectKit(project, repoKitJson(), { 'json/tokens.json': '{}\n' });
+  const asked: Parameters<SassVariables>[0][] = [];
+  const answers = [[{ path: ['paper'], value: '#f4efe2' }], []];
+  const session = await drawExamples(
+    {
+      ...deps(twoExamples(), fakeBrowser()),
+      kits: layeredStore(project),
+      sassVariables: async (input) => {
+        asked.push(input);
+        return answers[asked.length - 1] ?? [];
+      },
+    },
+    project,
+    'firma',
+  );
+  assert.deepEqual(await session?.exported(), [[{ path: ['paper'], value: '#f4efe2' }]]);
+  // No variable, no object.
+  assert.deepEqual(await session?.exported(), []);
+  await session?.close();
+  // The page-wide sheets first, then the sheets of the folder.
+  assert.deepEqual(asked[0]?.sheets, [
+    'src/ds/tokens.css',
+    'react-day-picker/style.css',
+    'src/ds/Button.vue',
+    'src/ds/parts/_tokens.scss',
+  ]);
 });
 
 /** Draws the kit, takes Icon's example away and draws it again, then closes the session. */

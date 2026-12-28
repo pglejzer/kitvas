@@ -22,6 +22,7 @@ test('a project with no config and nothing declared has an empty record', () => 
     config: undefined,
     paths: {},
     types: { files: [], include: [], exclude: [] },
+    sassBefore: '',
   });
 });
 
@@ -36,6 +37,7 @@ test('baseUrl is a folder imports start from, beside the paths', () => {
     config: '/p/tsconfig.json',
     paths: { '@ui/*': ['/p/src/ds/*'], '*': ['/p/src/*'] },
     types: { files: [], include: ['/p/src/**/*.d.ts'], exclude: [] },
+    sassBefore: '',
   });
 });
 
@@ -107,6 +109,7 @@ test('the configs a tsconfig references add theirs after it', () => {
     config: '/v/tsconfig.json',
     paths: { '@/*': ['/v/src/*'], '*': ['/v/*'] },
     types: { files: [], include: ['/v/src/**/*.d.ts'], exclude: [] },
+    sassBefore: '',
   });
 });
 
@@ -136,13 +139,33 @@ test('what the kit declares comes first and is said once', () => {
       include: ['/p/typings/**/*.d.ts', '/p/src/**/*.d.ts'],
       exclude: [],
     },
+    sassBefore: '',
   });
   // A project that has no config at all is described by its kit alone.
   assert.deepEqual(projectResolve('/bare', { roots: ['src'], alias: {}, types: [] }, reader({})), {
     config: undefined,
     paths: { '*': ['/bare/src/*'] },
     types: { files: [], include: [], exclude: [] },
+    sassBefore: '',
   });
+});
+
+test('the names of the build configuration come after the same names of the tsconfig', () => {
+  const read = reader({
+    '/p/tsconfig.json': config({ compilerOptions: { paths: { '@/*': ['./app/*'] } } }),
+  });
+  const found = projectResolve('/p', undefined, read, () => [], {
+    alias: [
+      ['@', 'src'],
+      ['@', 'src/web'],
+    ],
+    sassBefore: '$a: 1px;',
+  });
+  assert.deepEqual(found.paths, {
+    '@/*': ['/p/app/*', '/p/src/*', '/p/src/web/*'],
+    '@': ['/p/src', '/p/src/web'],
+  });
+  assert.equal(found.sassBefore, '$a: 1px;');
 });
 
 test('a jsconfig.json is read when there is no tsconfig.json', () => {
@@ -168,6 +191,7 @@ test('the record of a folder on disk has forward slashes', () => {
     config: `${home}/tsconfig.json`,
     paths: { '*': [`${home}/src/*`] },
     types: { files: [], include: [`${home}/**/*.d.ts`], exclude: [] },
+    sassBefore: '',
   });
   assert.equal(readProjectResolve(join(project, 'src'), undefined).config, undefined);
 });

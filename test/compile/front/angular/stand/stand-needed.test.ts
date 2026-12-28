@@ -4,7 +4,8 @@
 // that injects as optional a token of a declaration whose content query asks for it may be held
 // there (`holder`) and still stands alone. It
 // holds the directive that gives the first match of a content query its start throws without, read
-// through a getter or a method, and through a function of its module that throws. An input it needs
+// through a getter or a method, and through a function of its module that throws, or one the query
+// itself requires. An input it needs
 // whose declared type is a component of the package names that component. A directive that takes
 // the template it stands on stands in the declaration whose content query asks for it; one nothing
 // asks for is skipped. A member the
@@ -23,6 +24,7 @@ import {
   declared,
   drawn,
   irOfPackage,
+  packageOf,
   packageWith,
   typesOf,
 } from '../../../helpers/inline-package.ts';
@@ -63,6 +65,7 @@ const required = (name: string, source: string): string =>
   `${name}: { classPropertyName: "${name}", publicName: "${source}", isSignal: true, isRequired: true, transformFunction: null }`;
 
 const EXPORTED = [
+  'TinyBox',
   'TinyCard',
   'TinyCell',
   'TinyChip',
@@ -210,6 +213,13 @@ const NEEDS = packageWith(
       [firstOf('_icon', 'TinyChipIcon')],
       ['_icon;', 'ngAfterContentInit() {', '  this._iconed = !!this._icon;', '}'],
     ),
+    // A box whose content query itself requires its first match.
+    holding(
+      'TinyBox',
+      'wd-box',
+      [firstOf('_entry', 'TinyInput')],
+      ['_entry = contentChild.required(TinyInput);'],
+    ),
     // Rule 3: a nav that throws without its panel, and a toggle that requires its clock.
     holding('TinyNavPanel', 'wd-nav-panel'),
     holding(
@@ -313,6 +323,14 @@ test('a component holds the directive that gives the first match its start throw
 
 test('what a function of its module that throws is given counts, read through a method', () => {
   assert.equal(standOf('TinySlider').requires, 'TinyThumb');
+});
+
+test('a component holds the directive a content query requires its first match to give', () => {
+  // Failed while only a `throw` of the package's own code counted: the framework itself refused
+  // the example, whose query matched nothing.
+  assert.equal(standOf('TinyBox').requires, 'TinyInput');
+  const atRest = componentOf(describeIr(IR, noValues), 'TinyBox').examples[0];
+  assert.match(atRest?.mount.markup ?? '', /^<wd-box\b[^>]*><input wdInput>/);
 });
 
 test('a first match nothing throws without is not required', () => {
@@ -493,6 +511,25 @@ test('a token the root gives places no part inside a parent that gives it too', 
   assert.equal(Object.hasOwn(registered('TinyEntry'), 'holder'), false);
   // A service the root does not give still places it there.
   assert.equal(registered('TinyStrictEntry').inside, 'TinyWizard');
+});
+
+test('a component declared with no selector is no parent: the one that extends it, which a page writes, is', () => {
+  const plants = packageOf(
+    'wd-plants',
+    [
+      'class TinyPlant {}',
+      // The framework's own selector for a component declared with none.
+      holding('TinyPlantShape extends TinyPlant', 'ng-component'),
+      holding('TinyPlantBed extends TinyPlantShape', 'wd-plant-bed', [
+        giving('TinyPlant', 'TinyPlantBed'),
+      ]),
+      holding('TinySprout', 'wd-sprout', [], ['_plant = inject(TinyPlant);']),
+    ],
+    ['TinyPlantBed', 'TinyPlantShape', 'TinySprout'],
+  );
+  // Failed while the first that gives the token was the parent: the example stood in an element of
+  // no component, and the package refused it.
+  assert.equal(componentIn(irOfPackage(plants), 'TinySprout').stand.inside, 'TinyPlantBed');
 });
 
 test('a part asked for in a list its part throws without stands beside its other forms', () => {

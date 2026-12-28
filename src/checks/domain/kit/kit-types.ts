@@ -52,11 +52,13 @@ export type TypesExample = {
 /**
  * What a line of the file stands for.
  * - `import`: the import of a component or a helper from `@kit`, or of an icon from its package.
+ * - `values`: the line of all the values of an enum prop at once.
  * - `value`: the line of one enum value, typed by its prop.
  * - `baseline`: the tag of the use with only the required props. `fill`: one of its props.
  */
 export type TypesTarget =
   | { kind: 'import'; path: string; component: string; exported: string; from: string }
+  | { kind: 'values'; path: string }
   | {
       kind: 'value' | 'fill' | 'baseline';
       path: string;
@@ -109,10 +111,16 @@ function placeholder(prop: TypesProp): string | undefined {
   }
 }
 
+/**
+ * `spelled`: the places of the enum props whose values are read one by one. Every other enum prop
+ * has one line for all its values, since a kit may offer hundreds of them for each of a hundred
+ * props; a message there (`refusedProps`) asks for a file with that prop spelled out.
+ */
 export function kitTypesSource(
   components: TypesComponent[],
   examples: TypesExample[],
   names: TypesName[] = [],
+  spelled: ReadonlySet<string> = new Set(),
 ): KitTypesFile {
   const lines: string[] = [];
   const targets: Record<number, TypesTarget> = {};
@@ -171,8 +179,18 @@ export function kitTypesSource(
     // hyphenated name is checked by TypeScript as one object, so it is judged by its type alone,
     // and one no branch declares takes any value, as JSX takes it.
     for (const { prop, path } of props) {
-      if (prop.type !== 'enum') continue;
-      for (const value of prop.values ?? []) {
+      const { values = [] } = prop;
+      if (prop.type !== 'enum' || values.length === 0) continue;
+      const hyphenated = prop.name.includes('-');
+      const read = hyphenated ? 'KitvasHyphenOf' : 'KitvasPropOf';
+      const type = `${read}<ComponentProps<typeof ${name}>, ${JSON.stringify(prop.name)}>`;
+      if (!spelled.has(path)) {
+        const all = values.map((value) => JSON.stringify(value)).join(' | ');
+        add(`const v${valueCount}: ${type} = null as unknown as ${all};`, { kind: 'values', path });
+        valueCount += 1;
+        continue;
+      }
+      for (const value of values) {
         const target: TypesTarget = {
           kind: 'value',
           path,
@@ -180,9 +198,6 @@ export function kitTypesSource(
           prop: prop.name,
           value,
         };
-        const hyphenated = prop.name.includes('-');
-        const read = hyphenated ? 'KitvasHyphenOf' : 'KitvasPropOf';
-        const type = `${read}<ComponentProps<typeof ${name}>, ${JSON.stringify(prop.name)}>`;
         add(
           `const v${valueCount}: ${type} = ${JSON.stringify(value)};`,
           hyphenated ? target : { ...target, reading: 'type' },
@@ -243,6 +258,18 @@ function claim(target: TypesTarget): string {
   }
 }
 
+/** The places of the enum props whose type does not take all their values. */
+export const refusedProps = (
+  targets: Record<number, TypesTarget>,
+  messages: { line: number }[],
+): Set<string> =>
+  new Set(
+    messages.flatMap(({ line }) => {
+      const target = targets[line];
+      return target?.kind === 'values' ? [target.path] : [];
+    }),
+  );
+
 /**
  * The issues behind tsc's messages about the generated file, one per claim, in tsc's order.
  */
@@ -260,7 +287,7 @@ export function kitTypeIssues(
   }
   for (const message of messages) {
     const target = targets[message.line];
-    if (!target) continue;
+    if (!target || target.kind === 'values') continue;
     if (target.kind === 'value' && target.reading === 'type') continue;
     if (target.kind === 'value' && target.reading === 'use' && !typeFailed.has(claim(target))) {
       continue;

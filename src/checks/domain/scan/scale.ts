@@ -1,13 +1,13 @@
-// What a kit lacks of a scale, from what its drawn examples use: the spacing, radii and shadows
-// counted by value (`style-counts.ts`) and the kit's own tokens give the tokens to propose, as
-// DTCG groups to lay in the project's token file (`kit scale`).
+// What a kit lacks of a scale, from what its drawn examples use: the spacing, sizes of type, radii
+// and shadows counted by value (`style-counts.ts`) and the kit's own tokens give the tokens to
+// propose, as DTCG groups to lay in the project's token file (`kit scale`).
 
 import { SIZE_KINDS } from '../code/styles.ts';
 import { readShadows } from '../page/layer-parse.ts';
 import type { StyleCounts } from './style-counts.ts';
 
 export type ScaleGroup = {
-  group: 'space' | 'radius' | 'shadow';
+  group: 'space' | 'fontSize' | 'radius' | 'shadow';
   /** The kit's tokens of this kind. */
   has: number;
   /** What the examples use, most used first. */
@@ -16,9 +16,8 @@ export type ScaleGroup = {
 
 /** A value counts only when it is used at least this many times. */
 const MIN_USES = 3;
-/** Space steps a kit needs before nothing is proposed. */
-const SPACE_HAS = 4;
 const SPACE_MAX = 8;
+const TYPE_MAX = 8;
 const RADIUS_MAX = 3;
 const SHADOW_MAX = 3;
 /** Names by size, by how many values are taken. */
@@ -85,6 +84,14 @@ function shadowOf(css: string) {
   };
 }
 
+/** The dimension group of steps named `x1`, `x2`, … in the order given. */
+function numbered(values: readonly number[]) {
+  return {
+    $type: 'dimension',
+    ...Object.fromEntries(values.map((at, index) => [`x${index + 1}`, { $value: dimension(at) }])),
+  };
+}
+
 /** `{ <name>: { $value } }` of the values, named by size. */
 function named<T>(values: readonly T[], value: (item: T) => unknown): Record<string, unknown> {
   const names = NAMES[values.length] ?? [];
@@ -93,31 +100,40 @@ function named<T>(values: readonly T[], value: (item: T) => unknown): Record<str
 
 export function proposeScale(
   counts: StyleCounts,
-  tokens: readonly { path: readonly string[]; type: string }[],
+  /** The kit's tokens, each by its `--kit-*` name, which is what the kinds are told by. */
+  tokens: readonly { name: string; type: string }[],
 ): { groups: ScaleGroup[]; tokens: Record<string, unknown> } {
-  const [spaceKind, radiusKind] = SIZE_KINDS;
+  const [spaceKind, radiusKind, typeKind] = SIZE_KINDS;
+  // Never a colour: the word `background` holds `round`.
   const matching = (kind: RegExp): number =>
-    tokens.filter((one) => kind.test(one.path.join('-'))).length;
+    tokens.filter((one) => one.type !== 'color' && kind.test(one.name)).length;
   const has = {
     space: matching(spaceKind.token),
+    fontSize: matching(typeKind.token),
     radius: matching(radiusKind.token),
     shadow: tokens.filter((one) => one.type === 'shadow').length,
   };
   const groups: ScaleGroup[] = [
     { group: 'space', has: has.space, used: counts.spacing },
+    { group: 'fontSize', has: has.fontSize, used: counts.sizes },
     { group: 'radius', has: has.radius, used: counts.radii },
     { group: 'shadow', has: has.shadow, used: counts.shadows },
   ];
   const proposal: Record<string, unknown> = {};
 
-  const space = has.space < SPACE_HAS ? spread(steps(counts.spacing, 2, Infinity), SPACE_MAX) : [];
-  if (space.length > 0) {
-    proposal.space = {
-      $type: 'dimension',
-      ...Object.fromEntries(space.map((at, index) => [`x${index + 1}`, { $value: dimension(at) }])),
-    };
-  }
-  const radii = has.radius === 0 ? spread(steps(counts.radii, 1, 48), RADIUS_MAX) : [];
+  const space =
+    has.space < spaceKind.least ? spread(steps(counts.spacing, 2, Infinity), SPACE_MAX) : [];
+  if (space.length > 0) proposal.space = numbered(space);
+  // Not through `spread`: 12, 14 and 16 px are three steps of type.
+  const sizes =
+    has.fontSize < typeKind.least
+      ? steps(counts.sizes, 10, Infinity)
+          .slice(0, TYPE_MAX)
+          .map((step) => step.at)
+          .sort((a, b) => a - b)
+      : [];
+  if (sizes.length > 0) proposal.fontSize = numbered(sizes);
+  const radii = has.radius < radiusKind.least ? spread(steps(counts.radii, 1, 48), RADIUS_MAX) : [];
   if (radii.length > 0) proposal.radius = { $type: 'dimension', ...named(radii, dimension) };
 
   const shadows =

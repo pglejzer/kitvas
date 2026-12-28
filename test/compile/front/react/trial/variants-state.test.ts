@@ -3,6 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { fullerForms } from '../../../../../src/compile/domain/front/react/trial/second-phase.ts';
 import {
   withColors,
   withDefaults,
@@ -181,6 +182,28 @@ test('withSamples: an optional number is written 1, beside the required ones, no
     withSamples(meter, ex('<Meter size={3} max={0} label="label" />', ['Meter'])).code,
     `<Meter size={3} max={1} label="${SRC_SAMPLE}" />`,
   );
+});
+
+test('fullerForms: a required flag is on and a number 1 with its words kept, before a string is a source', () => {
+  const codes = (c: ReturnType<typeof unit>, code: string): string[] =>
+    fullerForms(c, ex(code, [c.name]), []).map((one) => one.example.code);
+  const dialog = unit('Dialog', {
+    props: [
+      { name: 'open', type: 'boolean', required: true },
+      { name: 'title', type: 'string', required: true },
+    ],
+  });
+  const forms = codes(dialog, '<Dialog open={false} title="title" />');
+  const kept = forms.indexOf('<Dialog open={true} title="title" />');
+  assert.ok(kept >= 0, forms.join('\n'));
+  assert.ok(kept < forms.indexOf(`<Dialog open={true} title="${SRC_SAMPLE}" />`));
+  const gauge = unit('Gauge', {
+    props: [
+      { name: 'of', type: 'number', required: true },
+      { name: 'unit', type: 'string', required: true },
+    ],
+  });
+  assert.ok(codes(gauge, '<Gauge of={0} unit="unit" />').includes('<Gauge of={1} unit="unit" />'));
 });
 
 test('withZeros: every number is 0, the required ones, the optional ones and one written 1', () => {

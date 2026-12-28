@@ -16,10 +16,17 @@ import {
   FOCUS_MARK,
   OPEN_MARK,
   OPENED_MARK,
+  OUTSIDE_MARK,
+  POINT_MARK,
   PRESS_MARK,
   SCOPE_MARK,
 } from '../../../src/checks/domain/kit/original-page.ts';
-import type { ReferenceDrawn, ReferenceExample, ReferenceRun } from '../../../src/kit/index.ts';
+import type {
+  ReferenceDrawn,
+  ReferenceExample,
+  ReferenceRun,
+  ReferenceState,
+} from '../../../src/kit/index.ts';
 import { PLUGIN_ROOT } from '../../../src/shared/index.ts';
 import { closeRenderTools, projectStylesOf, renderTools } from '../../helpers/draft/render.ts';
 import { tempDir } from '../../helpers/tmp.ts';
@@ -110,6 +117,7 @@ function runOnce(): Promise<ReferenceRun> {
         browser,
         bundler: tools.bundler,
         projectStyles: projectStylesOf(tools),
+        pages: 1,
         starter: () => STARTER,
         makeDir: (path) => {
           mkdirSync(path, { recursive: true });
@@ -157,27 +165,49 @@ function drawn(ran: Ran, key: string): Extract<ReferenceDrawn, { state: 'drawn' 
  * was), of each state in order.
  */
 const written = (ran: Ran, key: string, name: string): (string | undefined)[] =>
-  (drawn(ran, key).states ?? []).map(
+  pressedOf(drawn(ran, key).states).map(
     ({ html }) => new RegExp(`data-wd-${name}="(\\d+)"`).exec(html)?.[1],
   );
 
-test('an example opened by a press is walked once open: a press of each control it drew is kept, in each window', async (t) => {
+/** The states of a press alone. */
+const pressedOf = (states: ReferenceState[] = []): ReferenceState[] =>
+  states.filter(({ state }) => state === 'active');
+
+/** What the walk keeps of a list: its tip under the pointer, and its press, in each window. */
+const VISITED = [1280, 390].flatMap((width) =>
+  [0, 1].flatMap((control) => [
+    ['hover', control, width],
+    ['active', control, width],
+  ]),
+);
+
+test('an example opened by a press is walked once open: a press of each control it drew is kept, in each window, and none is clicked', async (t) => {
   const ran = await live(t);
   if (!ran) return;
 
   for (const key of ['TinyList.1', 'TinyList.2']) {
-    // The package marks an option on a press only: under the pointer and with focus given by a key
-    // it shows what a page with no script shows.
+    // The package marks an option on a press only: with focus given by a key it shows what a page
+    // with no script shows.
     assert.deepEqual(
       drawn(ran, key).states?.map(({ state, control, width }) => [state, control, width]),
-      [
-        ['active', 0, 1280],
-        ['active', 1, 1280],
-        ['active', 0, 390],
-        ['active', 1, 390],
-      ],
+      VISITED,
       key,
     );
+  }
+});
+
+// Failed while only the example's own element was read: under the pointer it is as at rest.
+test('what a hover opens outside the example is kept beside its markup, while it stands there', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  const { states = [] } = drawn(ran, 'TinyList.1');
+  assert.ok(states.length > 0);
+  for (const { html, outside = '' } of states) {
+    assert.match(outside, new RegExp(`^<div\\b[^>]*\\bwd-tip\\b[^>]*${OUTSIDE_MARK}=""`));
+    // The tip alone: the pane the list stands in was open before the pointer came.
+    assert.doesNotMatch(outside, /wd-overlay/);
+    assert.doesNotMatch(html, /wd-tip/);
   }
 });
 
@@ -185,7 +215,8 @@ test('a state of an opened example is what opening drew then, in the frame of it
   const ran = await live(t);
   if (!ran) return;
 
-  const { html, states = [] } = drawn(ran, 'TinyList.1');
+  const { html, states: kept } = drawn(ran, 'TinyList.1');
+  const states = pressedOf(kept);
   // The original is read before the walk: neither the press nor the walk's own mark is in it.
   assert.doesNotMatch(html, new RegExp(`wd-list__option--down|data-wd-|${OPENED_MARK}`));
   assert.equal(states.length, 4);
@@ -205,7 +236,8 @@ test('a state of an opened example is what opening drew then, in the frame of it
     const rest = each.html
       .replace(' wd-list__option--down', () => '')
       .replace(/ data-wd-top="\d+" data-wd-width="\d+"/, () => '')
-      .replace(` ${FOCUS_MARK}=""`, () => '');
+      .replace(` ${FOCUS_MARK}=""`, () => '')
+      .replace(new RegExp(` ${POINT_MARK}="[^"]*"`), () => '');
     assert.equal(rest, html);
   }
 });
@@ -233,6 +265,9 @@ test("an opened example is walked in the page's flow, as the judge's page holds 
   // the pointer once the list stands in the flow under it: every state of both windows is kept.
   // The lock an example before it left on the page moves none of that frame.
   assert.deepEqual(written(ran, 'TinyList.1', 'width'), ['1248', '1248', '358', '358']);
+  // Failed while it stood under its opener: what its code places by where a control lies, as a
+  // tip, was lower than on the judge's page by the opener's height.
+  assert.equal(written(ran, 'TinyList.1', 'top')[0], '16');
 });
 
 test('an opened example that drew no control is walked with nothing kept, and one that drew nothing is not walked', async (t) => {
@@ -253,15 +288,9 @@ test('a part found by its class is read on the element its opening drew, never o
 
   const { html, states = [] } = drawn(ran, 'TinyList.3');
   assert.match(html, /^<div\b[^>]*class="wd-list__panel"/);
-  // Only the presses differ from rest, as for the lists marked at their root.
   assert.deepEqual(
     states.map(({ state, control, width }) => [state, control, width]),
-    [
-      ['active', 0, 1280],
-      ['active', 1, 1280],
-      ['active', 0, 390],
-      ['active', 1, 390],
-    ],
+    VISITED,
   );
   for (const each of states) assert.doesNotMatch(each.html, /wd-tip/);
 });

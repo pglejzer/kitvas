@@ -164,6 +164,50 @@ test('a component a method opens given a number above an input gains the open st
   }
 });
 
+/** A component that draws once what `read` answers passes `compared`, with one input, `least`. */
+const passing = (name: string, turn: string, compared: string): string =>
+  declaration(
+    `class ${name}`,
+    'Component',
+    [
+      ...drawn(`wd-${name.toLowerCase()}`, '@if (shown()) {<a class="wd-up"></a>}'),
+      'inputs: { least: { classPropertyName: "least", publicName: "least", isSignal: true, isRequired: false, transformFunction: null } }',
+    ],
+    [
+      'least = input(400);',
+      'height = settled("least", this.least, 400);',
+      'most = 10;',
+      'shown = signal(false);',
+      'read() { return window.scrollY; }',
+      'look() {',
+      `  if (this.shown() === this.read() > this.${compared}) return;`,
+      `  ${turn}`,
+      '}',
+    ],
+  );
+
+test('a component its own code draws once the page scrolled past an input is given one below its top', () => {
+  const ir = irOfPackage(
+    packageOf(
+      '@tiny/scrolled',
+      [
+        "import * as i0 from '@angular/core';",
+        passing('TinyUp', 'this.shown.update((on) => !on);', 'height()'),
+        passing('TinyNear', 'this.shown.set(true);', 'least()'),
+        passing('TinyMost', 'this.shown.set(true);', 'most'),
+        passing('TinyDown', 'this.shown.set(false);', 'least()'),
+      ],
+      ['TinyDown', 'TinyMost', 'TinyNear', 'TinyUp'],
+    ),
+  );
+  // Failed while only a method given the depth was read: these read it themselves, at a page's top.
+  assert.deepEqual(componentIn(ir, 'TinyUp').stand.starts, { least: '-1' });
+  assert.deepEqual(componentIn(ir, 'TinyNear').stand.starts, { least: '-1' });
+  // One compared with no input, and one the method only hides, start with nothing.
+  assert.equal(componentIn(ir, 'TinyMost').stand.starts, undefined);
+  assert.equal(componentIn(ir, 'TinyDown').stand.starts, undefined);
+});
+
 test('a method that compares its number with no input opens nothing so', () => {
   const gauge = componentIn(irOfPackage(NUMBERS), 'TinyGauge');
   assert.equal(gauge.stand.call, undefined);

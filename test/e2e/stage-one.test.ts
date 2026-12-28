@@ -144,7 +144,7 @@ async function writeSection(box: Sandbox, section: SectionSource, version: numbe
   }
   for (const token of tokensUsed(section.scss)) {
     assert.ok(
-      context.kit.tokens.some((entry) => entry.name === token),
+      Object.values(context.kit.tokens).some((group) => token in group),
       `${section.id} uses ${token}, not a kit token`,
     );
   }

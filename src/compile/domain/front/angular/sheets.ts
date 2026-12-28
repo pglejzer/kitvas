@@ -90,9 +90,12 @@ function readBlock(css: string, selector: string | null, into: Seen): void {
   if (selector !== null) named(selector, looks, into);
 }
 
-/** What the sheets that style one component name: its own styles and the package's shared ones. */
-export function readSheets(styles: string[]): Sheets {
-  const into: Seen = { classes: new Set(), attributes: new Set() };
+/** What the sheets that style one component name: its own `styles` and what the package's `shared` ones do. */
+export function readSheets(styles: string[], shared?: Sheets): Sheets {
+  const into: Seen = {
+    classes: new Set(shared?.classes),
+    attributes: new Set(shared?.attributes),
+  };
   for (const style of styles) readBlock(style.replace(/\/\*[\s\S]*?\*\//g, ''), null, into);
   return into;
 }

@@ -291,7 +291,7 @@ test('a provider is tried once more with its optional booleans on: one that show
   assert.deepEqual(keeps(gate, inGate, 'Latch', open)?.chain, ['Gate']);
 });
 
-test('a component is tried inside the kit component its error names, by its name or by the same words in another order (Label, Handle)', () => {
+test('a component is tried inside the kit component its error names, by its name, by the same words in another order or by its tag (Label, Handle, Lens)', () => {
   const binder = [unit('Binder'), unit('Label'), unit('Row')];
   const inBinder = '<Binder><Label>Label</Label></Binder>';
   const label: Draw = (name, variant) =>
@@ -309,6 +309,14 @@ test('a component is tried inside the kit component its error names, by its name
       ? CLEAN
       : drawing({ shown: true, errors: ['Missing a parent <FrameScrolling />'] });
   assert.deepEqual(keeps(frame, handle, 'Handle', inFrame)?.chain, ['ScrollingFrame']);
+
+  const camera = [unit('AppCamera'), unit('Lens')];
+  const inCamera = '<AppCamera><Lens>Lens</Lens></AppCamera>';
+  const lens: Draw = (name, variant) =>
+    name !== 'Lens' || variant.example.code === inCamera
+      ? CLEAN
+      : drawing({ shown: true, errors: ['<app-lens> must be used inside app-camera.'] });
+  assert.deepEqual(keeps(camera, lens, 'Lens', inCamera)?.chain, ['AppCamera']);
 });
 
 // HTML lets a button or a link hold no other one.

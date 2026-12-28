@@ -1,11 +1,22 @@
 // The project's root file, read off TypeScript's syntax tree through the package's unstable sync
 // API: the file that makes the React root (`createRoot(…)` then `.render(<…>)`, `hydrateRoot(…, <…>)`)
-// or whose default export renders `<html>`. A text test picks the files worth parsing; only those
-// join a small project of their own, kept in kitvas's cache folder.
+// or whose default export renders `<html>`; of a Vue application, the file that calls `createApp`, or
+// the Nuxt configuration that names its sheets.
+// A text test picks the files worth parsing; only those join a small project of their own, kept in
+// kitvas's cache folder.
 
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, posix, sep } from 'node:path';
-import { KitvasError, loadDep, ownPath, typesDir } from '../../shared/index.ts';
+import {
+  KitvasError,
+  loadDep,
+  ownPath,
+  pathInside,
+  pathTargets,
+  readNuxtConfig,
+  readProjectResolve,
+  typesDir,
+} from '../../shared/index.ts';
 import type { ReadProjectRoot, RootElement, RootFacts, RootValue } from '../ports/project-root.ts';
 import { createProjectFiles } from './project-files.ts';
 
@@ -65,8 +76,12 @@ type SyncApi = { API: new (options: { cwd: string }) => Api };
 const SCRIPT = /\.(?:[jt]sx?|mjs)$/;
 const TYPES = /\.d\.m?ts$/;
 /** The text test: a file without one of these is never parsed. */
-const MAYBE_ROOT = /\bcreateRoot\s*\(|\bhydrateRoot\s*\(|<html[\s>]/;
+const MAYBE_ROOT = {
+  react: /\bcreateRoot\s*\(|\bhydrateRoot\s*\(|<html[\s>]/,
+  vue: /\bcreateApp\s*\(/,
+};
 const PROVIDER = /Provider$/;
+const STYLE = /\.(?:css|s[ac]ss)$/;
 const FILES_MAX = 20_000;
 
 const slashes = (path: string): string => path.split(sep).join('/');
@@ -75,6 +90,8 @@ const slashes = (path: string): string => path.split(sep).join('/');
 type Imported = { from: string; name: string; relative: boolean };
 
 type Reading = { k: Kinds; imports: Map<string, Imported> };
+
+type Syntax = { k: Kinds; ownFile: (specifier: string) => string | undefined };
 
 function eachUnder(node: Node, visit: (node: Node) => void): void {
   node.forEachChild((child) => {
@@ -104,11 +121,14 @@ const isJsx = (node: Node | undefined, k: Kinds): node is Node =>
 const tagOf = (node: Node, k: Kinds): Node | undefined =>
   node.kind === k.JsxElement ? node.openingElement?.tagName : node.tagName;
 
-/** The side-effect `.css` imports and the named imports of a file, in order. */
+/**
+ * The side-effect imports of style files and the named imports of a file, in order. `ownFile`: the
+ * file of the project a specifier leads to by the project's own patterns.
+ */
 function importsOf(
   file: Node,
   path: string,
-  k: Kinds,
+  { k, ownFile }: Syntax,
 ): { imports: Map<string, Imported>; styles: string[] } {
   const imports = new Map<string, Imported>();
   const styles: string[] = [];
@@ -120,7 +140,7 @@ function importsOf(
     const from = relative ? posix.join(dir, specifier) : specifier;
     const clause = statement.importClause;
     if (clause === undefined) {
-      if (specifier.endsWith('.css')) styles.push(from);
+      if (STYLE.test(specifier)) styles.push(relative ? from : (ownFile(specifier) ?? from));
       continue;
     }
     const named = clause.namedBindings;
@@ -218,24 +238,55 @@ function providersFrom(root: Node, reading: Reading): RootElement[] {
   return found;
 }
 
-function rootOf(source: Node, path: string, k: Kinds): RootFacts | undefined {
+function rootOf(source: Node, path: string, syntax: Syntax): RootFacts | undefined {
+  const { k } = syntax;
   const root = renderedJsx(source, k) ?? layoutHtml(source, k);
   if (root === undefined) return undefined;
-  const { imports, styles } = importsOf(source, path, k);
+  const { imports, styles } = importsOf(source, path, syntax);
   return { file: path, elements: providersFrom(root, { k, imports }), styles };
 }
 
+/** A file that calls the `createApp` it imports from `vue`. */
+function vueRootOf(source: Node, path: string, syntax: Syntax): RootFacts | undefined {
+  const { k } = syntax;
+  const { imports, styles } = importsOf(source, path, syntax);
+  let creates = false;
+  eachUnder(source, (node) => {
+    if (node.kind !== k.CallExpression || node.expression?.kind !== k.Identifier) return;
+    const imported = imports.get(node.expression.text ?? '');
+    if (imported?.from === 'vue' && imported.name === 'createApp') creates = true;
+  });
+  return creates ? { file: path, elements: [], styles } : undefined;
+}
+
+const ROOT_OF = { react: rootOf, vue: vueRootOf };
+
 export function createRootReader({ roots }: { roots: string[] }): ReadProjectRoot {
-  return async (project, workspace) => {
+  return async (project, workspace, framework) => {
     const home = realpathSync.native(project);
     const disk = createProjectFiles(home);
     const decoder = new TextDecoder();
+    const { paths } = readProjectResolve(home, undefined);
+    const ownFile = (specifier: string): string | undefined =>
+      pathTargets(paths, specifier)
+        .flatMap((target) => pathInside(home, target) ?? [])
+        .find((path) => disk.readBytes(path) !== undefined);
+    if (framework === 'vue') {
+      const nuxt = readNuxtConfig((path) => {
+        const bytes = disk.readBytes(path);
+        return bytes && decoder.decode(bytes);
+      });
+      if (nuxt !== undefined && nuxt.css.length > 0) {
+        const styles = nuxt.css.map((sheet) => ownFile(sheet) ?? sheet);
+        return { file: nuxt.file, elements: [], styles };
+      }
+    }
     const candidates = disk
       .walk('', { skip: ['node_modules', '.*'], cap: FILES_MAX })
       .filter((path) => SCRIPT.test(path) && !TYPES.test(path))
       .filter((path) => {
         const bytes = disk.readBytes(path);
-        return bytes !== undefined && MAYBE_ROOT.test(decoder.decode(bytes));
+        return bytes !== undefined && MAYBE_ROOT[framework].test(decoder.decode(bytes));
       });
     if (candidates.length === 0) return undefined;
 
@@ -270,7 +321,10 @@ export function createRootReader({ roots }: { roots: string[] }): ReadProjectRoo
       const program = api.updateSnapshot({ openProjects: [configFile] }).getProjects()[0]?.program;
       for (const path of candidates) {
         const source = program?.getSourceFile(absolute(path));
-        const facts = source === undefined ? undefined : rootOf(source, path, SyntaxKind);
+        const facts =
+          source === undefined
+            ? undefined
+            : ROOT_OF[framework](source, path, { k: SyntaxKind, ownFile });
         if (facts !== undefined) return facts;
       }
       return undefined;

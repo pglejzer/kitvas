@@ -289,7 +289,7 @@ test('required-marks is silent for consistent forms and separate forms', () => {
 });
 
 test('label-position reviews a label beside the field at 390 only', () => {
-  const beside = input({ labelBox: [0, 40, 80, 20] }, {}, 30);
+  const beside = input({ labelBox: [0, 40, 80, 20] }, { box: [90, 30, 200, 40] });
   const facts = page([beside]);
   const found = run('ux/label-position', facts);
   assert.equal(found.length, 1);
@@ -299,11 +299,19 @@ test('label-position reviews a label beside the field at 390 only', () => {
   assert.deepEqual(run('ux/label-position', wide), []);
 });
 
-test('label-position is silent for a label above, a checkbox and a wrapping label', () => {
+test('label-position reviews a label under its field', () => {
+  const under = input({ labelBox: [0, 72, 80, 20] }, { box: [0, 30, 200, 40] });
+  assert.equal(run('ux/label-position', page([under])).length, 1);
+});
+
+// Failed for a field whose label lies on its top border, or in the field until a value stands there.
+test('label-position is silent for a label above or in its field, a checkbox and a wrapping label', () => {
   const above = input({ labelBox: [0, 0, 100, 24] }, {}, 30);
+  const border = input({ labelBox: [40, 474, 41, 18] }, { box: [72, 483, 144, 56] });
+  const inside = input({ labelBox: [16, 612, 60, 20] }, { box: [0, 600, 300, 48] });
   const checkbox = input({ type: 'checkbox', labelBox: [30, 100, 80, 20] }, {}, 100);
   const wrapping = input({ labelBox: [0, 150, 300, 80] }, {}, 160);
-  assert.deepEqual(run('ux/label-position', page([above, checkbox, wrapping])), []);
+  assert.deepEqual(run('ux/label-position', page([above, border, inside, checkbox, wrapping])), []);
 });
 
 test('single-column reviews two text fields on one row at 390', () => {

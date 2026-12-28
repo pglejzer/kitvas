@@ -45,7 +45,7 @@ export const json = <T>(text: string): T => JSON.parse(text) as T;
 
 function pricingDrafts(): DraftStore {
   const { store } = tempDrafts();
-  const kit = { id: 'kitvas-ui', version: '1.8.0', hash: 'b'.repeat(64) };
+  const kit = { id: 'kitvas-ui', version: '1.9.0', hash: 'b'.repeat(64) };
   createDraft(store, { slug: 'shop', title: 'Shop', kit, now: NOW });
   store.writeText('shop', 'v1/md/layout.md', '# Layout: Shop\n\n## pricing\nPurpose: Plans.\n');
   store.writeText('shop', `v1/${TSX_FILE}`, PRICING);
@@ -86,6 +86,7 @@ export async function messageStudio(drafts: DraftStore = pricingDrafts()) {
     call(studio.port, { method: 'POST', path, headers, body: JSON.stringify(body) });
   const version = () => latestVersion(loadDraft(drafts, 'shop'));
   return {
+    project,
     drafts,
     studio,
     errors,

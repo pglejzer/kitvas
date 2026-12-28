@@ -11,6 +11,7 @@ import {
   type ProjectFiles,
   parseReference,
   REFERENCE_FILE,
+  runsItsSource,
 } from '../../kit/index.ts';
 import {
   type BuildFs,
@@ -43,7 +44,7 @@ import { type RenderResult, renderStep } from './verify/render.ts';
 import { schemaStep } from './verify/schema.ts';
 import { type Pages, SKIPPED, type StepResult } from './verify/step.ts';
 import { mappedVariables, tokensStep, writtenTokensStep } from './verify/tokens.ts';
-import { typesStep } from './verify/types.ts';
+import { refusedKeys, typesStep } from './verify/types.ts';
 
 /** Told after each example of `render` and each component of `look` and `original`. */
 export type VerifyProgress = (step: VerifyStep, done: number, total: number) => void;
@@ -147,10 +148,16 @@ async function pageSteps(deps: VerifyDeps, input: PageInput): Promise<PageSteps>
       }))
       .filter(({ name }) => only === undefined || only.has(name));
     const record = parseReference(deps.render.fs.readText(join(loaded.dir, REFERENCE_FILE)));
+    const entries = Object.entries(record?.examples ?? {});
     const heldWhole = new Set(
-      Object.entries(record?.examples ?? {})
+      entries
         .filter(([, drawn]) => drawn.by === 'package' && drawn.whole === true)
         .map(([key]) => componentOf(key)),
+    );
+    const packageErrors = new Map(
+      entries.flatMap(([key, drawn]): [string, string[]][] =>
+        drawn.by === 'package' && drawn.errors ? [[key, drawn.errors]] : [],
+      ),
     );
     const render = await renderStep({
       build,
@@ -158,10 +165,11 @@ async function pageSteps(deps: VerifyDeps, input: PageInput): Promise<PageSteps>
       examples,
       reported,
       heldWhole,
+      packageErrors,
       inspect,
       bundler,
-      forwards: isWritten(loaded) ? components : [],
-      compiled: ['npm', 'repo'].includes(loaded.kit.source.type),
+      forwards: isWritten(loaded) && !runsItsSource(loaded.kit) ? components : [],
+      compiled: runsItsSource(loaded.kit),
       components,
       tokens: loaded.tokens,
       ...pages('render'),
@@ -277,13 +285,6 @@ function setClassName(
   return changed;
 }
 
-const exampleKeys = (issues: VerifyIssue[]): Set<string> =>
-  new Set(
-    issues
-      .filter((issue) => issue.key === 'kitIssue.exampleRejected')
-      .map((issue) => String(issue.params.key)),
-  );
-
 /**
  * Runs the six steps, writes verify.json into `catalogDir(project, kitId)` and returns it.
  * A kit that is not there throws `KIT_NOT_FOUND`; everything else is in the answer.
@@ -332,7 +333,7 @@ export async function verifyKit(
       kitId,
       dir,
       examples,
-      reported: exampleKeys(types.issues),
+      reported: refusedKeys(types.issues),
       only: part,
     });
     // What `render` measured is kept in kit.json; the answer is the kit's as it is now.
@@ -341,8 +342,8 @@ export async function verifyKit(
     const removed = dropsClass !== undefined && setClassName(deps, kitId, dropsClass, 'remove');
     if (added || removed) loaded = loadKit(deps.kits, kitId);
     // A written kit has no variables of a design system to read: its `tokens` holds the names its
-    // components use, and needs no browser.
-    if (isWritten(loaded)) {
+    // components use, and needs no browser. One that runs its source's code has them on the page.
+    if (isWritten(loaded) && !runsItsSource(loaded.kit)) {
       page = {
         ...page,
         tokens: writtenTokensStep(loaded, tree),

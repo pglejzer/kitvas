@@ -170,6 +170,30 @@ test('a state a run kept stands in the original while it is read at its width, a
   });
 });
 
+// Failed while the walk went on after such a state: the next control was read on markup the
+// package's code had already taken off the page.
+test('a state that took the example off the page, or hid all of it, ends its walk', async (t) => {
+  await inSession(t, async (session) => {
+    const dir = tempDir('kitvas-measure-');
+    const root =
+      '<div id="root"><button type="button">A</button><button type="button">B</button></div>';
+    const page = writePage(join(dir, 'closed.html'), '', root);
+    for (const html of ['', '<div style="display: none"><button type="button">B</button></div>']) {
+      const report = await measureOf(session, page, [
+        { state: 'focus', control: 0, html, width: 1280 },
+      ]);
+      assert.deepEqual(
+        report.frames.map(({ state, control }) => [state, control]),
+        [
+          ['rest', -1],
+          ['hover', 0],
+          ['active', 0],
+        ],
+      );
+    }
+  });
+});
+
 test('a rest a run kept at its width stands from the start, its controls read there', async (t) => {
   await inSession(t, async (session) => {
     const dir = tempDir('kitvas-measure-');
@@ -196,14 +220,20 @@ test('a state a run kept stands scrolled as the page stood when it is swapped in
       '.reel { height: 60px; overflow: auto; }',
       '.reel button { display: block; height: 40px; font: 14px/20px Arial, sans-serif; }',
     ].join('\n');
-    const reel = (down: number) =>
-      `<div class="reel">${[0, 1, 2, 3]
+    const reel = (down: number, scrolled = '') =>
+      `<div class="reel"${scrolled}>${[0, 1, 2, 3]
         .map((at) => `<button type="button"${at === down ? ' class="down"' : ''}>${at}</button>`)
         .join('')}</div>`;
     const page = writePage(join(dir, 'reel.html'), css, `<div id="root">${reel(-1)}</div>`);
     const report = await measureOf(session, page, [
       { state: 'hover', control: 2, html: reel(-1), width: 1280 },
       { state: 'active', control: 2, html: reel(2), width: 1280 },
+      {
+        state: 'focus',
+        control: 2,
+        html: reel(2, ' data-kv-prop-scroll-top="100" data-kv-focus="ring"'),
+        width: 1280,
+      },
     ]);
     const top = (state: MeasureState, control = 2) =>
       report.frames
@@ -214,6 +244,9 @@ test('a state a run kept stands scrolled as the page stood when it is swapped in
     // Failed while the page's own nodes came back unscrolled after a swap: the kept press, swapped
     // in after the kept hover, stood at the list's top.
     assert.equal(top('active'), top('hover'));
+    // Failed while a scroll the run kept with the state was not read: the package's code had moved
+    // the list with focus, and the kept focus stood where the pointer had left it.
+    assert.equal(top('focus'), (top('rest', -1) ?? 0) - 100);
   });
 });
 
@@ -288,6 +321,46 @@ test('the pointer and a press reach the markup a kept state holds', async (t) =>
       ['active', 0, true, { place: '/0', element: 'button' }],
       ['focus', 0, false, { place: '/0', element: 'button' }],
     ]);
+  });
+});
+
+test('a pressed element whose mark says ring shows one, as focus a script gave it before the press left it', async (t) => {
+  await inSession(t, async (session) => {
+    const dir = tempDir('kitvas-measure-');
+    const css = '.knob { font: 14px/20px Arial, sans-serif; padding: 8px 16px; }';
+    const knob = (more: string) => `<button type="button" class="knob${more}>Mark</button>`;
+    const page = writePage(join(dir, 'ring.html'), css, `<div id="root">${knob('"')}</div>`);
+    const rings = async (mark: string) => {
+      const report = await measureOf(session, page, [
+        {
+          state: 'active',
+          control: 0,
+          html: knob(` knob-down" data-kv-focus="${mark}"`),
+          width: 1280,
+        },
+      ]);
+      return report.frames.find((frame) => frame.state === 'active')?.outlines.length;
+    };
+    assert.deepEqual([await rings('ring'), await rings('')], [1, 0]);
+  });
+});
+
+test('a control that learns it was left by a timer is given focus after that, as it was left', async (t) => {
+  await inSession(t, async (session) => {
+    const dir = tempDir('kitvas-measure-');
+    const css = '.knob { font: 14px/20px Arial, sans-serif; } .knob-lit { opacity: 0.5; }';
+    const root = '<div id="root"><button type="button" class="knob">Mark</button></div>';
+    const script = [
+      '<script>',
+      "const knob = document.querySelector('.knob');",
+      "knob.addEventListener('focus', () => knob.classList.add('knob-lit'));",
+      "knob.addEventListener('blur', () => setTimeout(() => knob.classList.remove('knob-lit'), 150));",
+      '</script>',
+    ].join('\n');
+    const page = writePage(join(dir, 'left.html'), css, `${root}\n${script}`);
+    const { frames } = await measureOf(session, page);
+    const focused = frames.find((frame) => frame.state === 'focus');
+    assert.equal(focused?.facts.nodes.find((node) => node.tag === 'button')?.opacity, 0.5);
   });
 });
 
@@ -418,6 +491,22 @@ test('an element clipped to nothing is no part of the picture', async (t) => {
       const score = lookScore(plain.pixels, quiet(plain.pixels, anchored.pixels, ORIGINAL_NOISE));
       assert.equal(score.score, 100, `${kind}: ${JSON.stringify(score)}`);
     }
+  });
+});
+
+// Failed as empty: the picture was the hidden mark's, and by the end of the walk the note was gone.
+test('a note beside the hidden mark it is placed by is pictured, though a press closes it', async (t) => {
+  await inSession(t, async (session) => {
+    const body = [
+      '<div id="root"><span style="display: none"></span><button type="button">Close</button></div>',
+      '<script>',
+      'const note = document.querySelector("button");',
+      'note.addEventListener("pointerdown", () => { note.hidden = true; });',
+      '</script>',
+    ].join('\n');
+    const css = 'button { position: absolute; }';
+    const page = writePage(join(tempDir('kitvas-measure-'), 'note.html'), css, body);
+    assert.ok((await measureOf(session, page)).pixels.width > 0);
   });
 });
 
@@ -555,6 +644,22 @@ test('an element the code moved out of an empty root stands back before the root
       const texts = report.frames[0]?.facts.nodes.map((node) => node.text?.characters) ?? [];
       assert.ok(texts.includes('Moved'), `${name}: the moved element is read: ${texts}`);
     }
+  });
+});
+
+// Failed while each fixed root was stood: the frame a script had put around the step stayed behind.
+test('a fixed root beside another keeps its fixed place, where the other stands around it', async (t) => {
+  await inSession(t, async (session) => {
+    const css = [
+      '.wd-frame, .wd-step { top: 120px; left: 40px; width: 200px; height: 48px; }',
+      '.wd-frame { position: absolute; background: #e8e6ee; }',
+      '.wd-step { position: fixed; font: 14px/20px Arial, sans-serif; }',
+    ].join('\n');
+    const body = '<div id="root"><div class="wd-frame"></div><div class="wd-step">Step</div></div>';
+    const page = writePage(join(tempDir('kitvas-measure-'), 'step.html'), css, body);
+    const { nodes } = (await measureOf(session, page)).frames[0]?.facts ?? { nodes: [] };
+    const step = nodes.find((node) => node.text?.characters === 'Step');
+    assert.deepEqual(step?.box, [40, 120, 200, 48]);
   });
 });
 

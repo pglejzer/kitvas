@@ -1,7 +1,7 @@
 // A template's `this` and a pipe of the package, in a real page: `this` is the copy's instance of
 // its class, given in an object to a method of the class or alone to a part; a value through a pipe
-// is what the pipe's transform returns for it and its arguments, the pipe made once for the view
-// with what it injects, and a bound inner markup is the element's markup. Needs Chrome, Edge or
+// is what the pipe's transform returns for it and its arguments, the pipe made once for each
+// place of the view with what it injects, and a bound inner markup is the element's markup. Needs Chrome, Edge or
 // Chromium; skips when none starts. The packages, the classes and their names are invented.
 
 import assert from 'node:assert/strict';
@@ -125,6 +125,48 @@ test("a value through a pipe of the package draws what the pipe's transform retu
     '<TinyName name="ada" />',
   );
   assert.match(name, /<b class="wd-name"[^>]*>ADA<\/b>/, name);
+});
+
+test('a pipe that keeps what it was given last is made once for each place of the view that names it', async (t) => {
+  // Failed while one pipe served the whole view: each place handed it another place's value.
+  const page = await opened(t);
+  if (page === undefined) return;
+  const pair = await drawnOf(
+    page,
+    [
+      declaration(
+        'class TinyKeep',
+        'Pipe',
+        ['name: "wdKeep"'],
+        [
+          '_kept = null;',
+          '_turns = 0;',
+          'transform(value) {',
+          '  if (value !== this._kept) this._turns += 1;',
+          '  this._kept = value;',
+          '  return value + this._turns;',
+          '}',
+        ],
+      ),
+      declaration(
+        'class TinyPair',
+        'Component',
+        [
+          ...drawn(
+            'wd-pair',
+            '<b class="wd-pair-one">{{ one | wdKeep }}</b><i class="wd-pair-two">{{ two | wdKeep }}</i>',
+          ),
+          'inputs: { one: "one", two: "two" }',
+        ],
+        ['one = null;', 'two = null;'],
+      ),
+    ],
+    ['TinyPair'],
+    'TinyPair',
+    '<TinyPair one="a" two="b" />',
+  );
+  assert.match(pair, /<b class="wd-pair-one"[^>]*>a1<\/b>/, pair);
+  assert.match(pair, /<i class="wd-pair-two"[^>]*>b1<\/i>/, pair);
 });
 
 test("a pipe given an argument, that injects a service of the package and the framework's sanitizer and checks the platform is the browser, draws the markup it returns inside the element bound to it", async (t) => {

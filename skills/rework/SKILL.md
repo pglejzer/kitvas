@@ -88,7 +88,7 @@ Before the layout, read `${CLAUDE_PLUGIN_ROOT}/reference/anti-slop.md`, then ope
 - `## shared` names the type step of the lead, and that no section goes above it.
 - The theme of the original: when the original is dark (or light) and the kit has that theme (`KITVAS kit show --json` lists its themes), the version starts in it: the option `theme` (always written, light and dark) defaults to the one that matches the original. A kit without that theme is a gap for `kit-lacks.md`.
 
-When the layout needs what the kit lacks (a theme, tokens, spacing steps, radii or shadows), read `${CLAUDE_PLUGIN_ROOT}/skills/compose/kit-lacks.md` whole and follow it: ask once before the makers, add nothing without a yes.
+When the layout needs what the kit lacks (a theme, tokens, spacing steps, sizes of type, radii or shadows), read `${CLAUDE_PLUGIN_ROOT}/skills/compose/kit-lacks.md` whole and follow it: ask once before the makers, add nothing without a yes.
 
 Then run `KITVAS layout <slug> --json`, and fix the lines in `data.issues` until `data.valid` is true.
 

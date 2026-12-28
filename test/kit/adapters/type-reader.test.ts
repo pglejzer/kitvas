@@ -426,7 +426,7 @@ test("an Omit whose properties are only an index signature has its first argumen
   const shelf = exported(await readShapes(), 'Shelf');
   assert.equal(shelf.component, true);
   const level = prop(shelf, 'level');
-  assert.deepEqual(level.type, { ...NONE, kinds: ['number'] });
+  assert.deepEqual(level.type, { ...NONE, kinds: ['number'], number: 1 });
   assert.equal(level.optional, true);
   assert.equal(
     shelf.signatures[0]?.some((item) => item.name === 'ref'),
@@ -446,6 +446,7 @@ test("the project's own augmentation of the package joins the read", async () =>
 test('a prop of `unknown` and a prop of an enum are unknown', async () => {
   const chip = exported(await readShapes(), 'Chip');
   assert.equal(prop(chip, 'value').type.unknown, true);
+  assert.equal(prop(chip, 'value').takes, 'unknown');
   // JSX takes no string for an enum's member: the kit can say nothing of it.
   assert.equal(prop(chip, 'kind').type.unknown, true);
   assert.equal(prop(chip, 'variant').type.unknown, false);

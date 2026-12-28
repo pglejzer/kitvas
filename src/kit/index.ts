@@ -1,7 +1,7 @@
 // Public API of the kit module. Adapters are wired in src/main.ts, not exported here.
 
 export { type BriefKitDeps, type BriefReport, briefKit } from './app/brief-kit.ts';
-export { compileDescribedKit, type DescribedReport } from './app/compile-described.ts';
+export { compileDescribedKit, type DescribedReport, openAfter } from './app/compile-described.ts';
 export {
   type CompileKitDeps,
   type CompileReport,
@@ -21,7 +21,10 @@ export { type AddedImages, addImages, type SkippedImage } from './app/new-writte
 export * from './app/origins.ts';
 export * from './app/project-checks.ts';
 export * from './app/source-place.ts';
+export { compileVueKit, type VueReport } from './app/vue/compile-vue.ts';
 export * from './domain/additions.ts';
+export type { ExportedObject } from './domain/base/exported-theme.ts';
+export type { ThemeProperty } from './domain/base/theme-sheet.ts';
 export * from './domain/breakpoints.ts';
 export { type CssColor, cssColors, type SwapRole } from './domain/colors/css-colors.ts';
 export { swapColors, swapOf } from './domain/colors/swap-css.ts';
@@ -44,6 +47,7 @@ export type * from './ports/draw.ts';
 export type * from './ports/kit-compiler.ts';
 export type * from './ports/kit-store.ts';
 export type * from './ports/kit-writer.ts';
+export type * from './ports/package-facts.ts';
 export type * from './ports/package-reference.ts';
 export type * from './ports/project-files.ts';
 export type * from './ports/project-root.ts';

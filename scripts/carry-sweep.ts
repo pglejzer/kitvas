@@ -7,8 +7,8 @@
 // page draws it, the default first; one that no state draws is carried all the same, held to no
 // page, and reported as `undrawn`, which is no failure. One the page draws more than once, which a
 // move would take out of every place, and one the server cannot move, go out as a copy that keeps
-// its original, with the values of its first copy, and are put back over that original; one whose
-// values cannot be written (a function it reads) is refused.
+// its original, with the values of its first copy, and are put back over that original, as does one
+// whose move the server refuses.
 //
 //   node scripts/carry-sweep.ts                         the sweep test's fixture draft
 //   node scripts/carry-sweep.ts <project> <draft slug>  a draft of a project, on its kits
@@ -58,6 +58,7 @@ import {
 } from './sweep/browser.ts';
 import {
   type AfterOut,
+  CARD,
   type Carried,
   type Failure,
   FIXTURE,
@@ -170,7 +171,9 @@ function pageFailures(
 }
 
 /** The draft's page in one of its states, before any carry. */
-type Shown = { state: string; drawn: Drawn };
+type Shown = { state: string; drawn: Drawn; reads: ReadonlyMap<string, CopyRead[]> };
+/** The page that draws an element: `at` is its id, or that of the nearest element around it. */
+type Place = Shown & { at: string };
 
 type Sweep = SweepDraft & { render: RenderDeps; browser: Browser; before: Shown[]; shots: string };
 
@@ -189,12 +192,13 @@ function drawnIn(
   entry: StructureEntryView,
   structure: StructureView,
   before: readonly Shown[],
-): Shown | undefined {
+): Place | undefined {
   let at: StructureEntryView | undefined = entry;
   while (at !== undefined) {
     const now: StructureEntryView = at;
     const page = before.find((one) => (one.drawn.counts[now.id] ?? 0) > 0);
-    if (page !== undefined || isHost(now.tag)) return page;
+    if (page !== undefined) return { ...page, at: now.id };
+    if (isHost(now.tag)) return undefined;
     at = structure.elements.find((one) => one.id === now.parent);
   }
   return undefined;
@@ -205,7 +209,7 @@ function drawnIn(
  * browser's checks. An element no state draws has no page to be held to: only the build.
  */
 const drawnChecks =
-  (sweep: Sweep, index: number, before: Shown | undefined): AfterOut =>
+  (sweep: Sweep, index: number, before: Place | undefined): AfterOut =>
   async ({ entry, how, thing, root }) => {
     const report = await buildDraft(sweep.render, sweep.slug);
     if (!report.built) return [buildFailure(report)];
@@ -227,8 +231,12 @@ const drawnChecks =
       failures.push({ step: 'drawn', detail });
     };
     if (alone.mark !== 'shown') fail(`the thing's page marks ${alone.mark ?? 'nothing'}`);
-    // The element's own box: a root holding only an absolute, clipped text is 0 tall, rightly.
-    if (alone.own === null || alone.own.width <= 0 || alone.own.height <= 0) {
+    // The element's own box: a root holding only an absolute, clipped text is 0 tall, rightly. One
+    // that takes no room on the page either (a closed panel), or a component that hands its id on
+    // in neither, is held to none.
+    const boxed = alone.own !== null && alone.own.width > 0 && alone.own.height > 0;
+    const unmarked = alone.own === null && before.at !== entry.id;
+    if (!boxed && !unmarked && !drawn.hidden.includes(before.at)) {
       fail(`the element draws no box in the thing (${JSON.stringify(alone.own)})`);
     }
     for (const error of minus(alone.errors, drawn.errors)) fail(error);
@@ -314,24 +322,22 @@ async function sweepDrawn(sweep: Sweep): Promise<number> {
   for (const state of [...new Set([states.default, ...states.states.map((one) => one.id)])]) {
     const drawn = await readPage(sweep.browser, first.path, state);
     for (const error of drawn.errors) say(`the draft itself says in ${state}: ${error}`);
-    sweep.before.push({ state, drawn });
+    // The values a carry takes along are read now, while the build is the start's.
+    const reads = await readCopies(sweep.browser, first.path, state);
+    sweep.before.push({ state, drawn, reads });
   }
   sweep.start = startFiles(sweep.drafts, sweep.slug);
   const structure = await structureOf(sweep);
-  // Drawn more than once: a move of it leaves as a copy with the values of its first copy. They
-  // are read now, while the build is the start's: each carry below builds over it.
-  const copies = new Map<string, CopyRead[]>();
-  for (const entry of pageElements(structure)) {
-    const before = drawnIn(entry, structure, sweep.before);
-    if (before === undefined || (before.drawn.counts[entry.id] ?? 0) < 2) continue;
-    const input = { id: entry.id, state: before.state };
-    copies.set(entry.id, await readCopies(sweep.browser, first.path, input));
-  }
   const rows: Row[] = [];
   for (const [at, entry] of pageElements(structure).entries()) {
     const before = drawnIn(entry, structure, sweep.before);
     const checks = drawnChecks(sweep, at + 1, before);
-    const outcome = await sweepElement(sweep, entry, structure, checks, copies.get(entry.id));
+    const page = before && {
+      reads: before.reads.get(entry.id) ?? [],
+      room: before.drawn.rooms[before.at] ?? CARD,
+      times: before.drawn.counts[entry.id] ?? 1,
+    };
+    const outcome = await sweepElement(sweep, entry, structure, checks, page);
     resetDraft(sweep, outcome.thing === null ? [] : [outcome.thing.name]);
     const row: Row = { outcome, state: before?.state ?? null };
     rows.push(row);
@@ -357,7 +363,7 @@ async function main(args: string[]): Promise<number> {
   const roots = defaultDepRoots();
   const jsxRuntime = join(PLUGIN_ROOT, 'client', 'jsx', 'jsx-dev-runtime.ts');
   const styles = createSassPipeline({ roots });
-  const bundler = createEsbuildBundler({ roots, jsxRuntime, scss: styles.compileFile });
+  const bundler = createEsbuildBundler({ roots, jsxRuntime, sass: styles });
   const utility = createTailwindCss();
   const compiler = createEsbuildCompiler(roots);
   const fs = createNodeBuildFs();

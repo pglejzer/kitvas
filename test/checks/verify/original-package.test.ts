@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { parseExamples } from '../../../src/checks/app/verify/example-parse.ts';
 import { originalStep } from '../../../src/checks/app/verify/original.ts';
 import type { Measure, MeasuredFrame, PlacedRead } from '../../../src/checks/index.ts';
+import { RUN_LINE } from '../../../src/kit/index.ts';
 import {
   ACME_CATALOG,
   catalog,
@@ -23,13 +24,13 @@ const COMPONENT_SHEET = 'src/button.css';
 const PAGE = join(ACME_CATALOG, 'originals', 'Button.1.html');
 
 /** The record of a package's render, as a run of `kit compile` leaves it beside `origins.json`. */
-const record = (by: 'package' | 'compiler') =>
+const record = (by: 'package' | 'compiler', sheets?: number[]) =>
   JSON.stringify({
     source: { package: '@tiny/widgets', version: '1.0.0' },
     examples: {
       'Button.1':
         by === 'package'
-          ? { by, markup: ORIGINAL_MARKUP, values: {} }
+          ? { by, markup: ORIGINAL_MARKUP, values: {}, sheets }
           : { by, why: 'the example did not settle' },
     },
   });
@@ -38,17 +39,23 @@ type States = NonNullable<Measure['states']>;
 
 /**
  * The step over one example whose original `by` drew; `states` is what the run's walk kept of it
- * (none when the run did not walk it), `measure` what the pages answer.
+ * (none when the run did not walk it), `measure` what the pages answer, `sheets` the numbers of its
+ * page's own sheets in the package's `css`.
  */
 async function run(
   by: 'package' | 'compiler',
-  { states, measure = fakeMeasure() }: { states?: States; measure?: FakeMeasure } = {},
+  {
+    states,
+    measure = fakeMeasure(),
+    css = '.marker-package { color: blue; }',
+    sheets,
+  }: { states?: States; measure?: FakeMeasure; css?: string; sheets?: number[] } = {},
 ) {
   const loaded = codeLoaded();
   const fs = memoryFs();
   fs.writeText(join(loaded.dir, 'originals', 'Button.1.html'), ORIGINAL_MARKUP);
-  fs.writeText(join(loaded.dir, 'originals', 'package.css'), '.marker-package { color: blue; }');
-  fs.writeText(join(loaded.dir, 'reference.json'), record(by));
+  fs.writeText(join(loaded.dir, 'originals', 'package.css'), css);
+  fs.writeText(join(loaded.dir, 'reference.json'), record(by, sheets));
   if (states !== undefined) {
     fs.writeText(join(loaded.dir, 'originals', 'Button.1.states.json'), JSON.stringify(states));
   }
@@ -83,6 +90,21 @@ test("an original the package drew is styled by the kit's sheets and the package
   assert.ok(kit >= 0, 'the kit sheet is in the page');
   assert.ok(pack > kit, "the package's sheet follows the kit's");
   assert.equal(page.includes('.marker-component'), false);
+});
+
+test("an original wears the css the package's modules import and its own page's sheets, in that page's order", async () => {
+  const put = ['one', 'other', 'three'].map((name) => `${RUN_LINE}\n.put-${name} { top: 0; }\n`);
+  const css = `.marker-package { color: blue; }\n${put.join('')}`;
+  const worn = async (sheets?: number[]): Promise<string[]> => {
+    const { page = '' } = await run('package', sheets ? { css, sheets } : { css });
+    return page.match(/\.marker-package|\.put-\w+/g) ?? [];
+  };
+  // Failed while each wore the whole text: also what a component of another example had written.
+  assert.deepEqual(await worn([2, 0]), ['.marker-package', '.put-three', '.put-one']);
+  assert.deepEqual(await worn([]), ['.marker-package']);
+  // A record that names none is of a page that drew every example.
+  const all = ['.marker-package', '.put-one', '.put-other', '.put-three'];
+  assert.deepEqual(await worn(), all);
 });
 
 test('an original the compiler drew is styled as today', async () => {
@@ -147,6 +169,43 @@ test("the states the run kept reach the original's measure alone, and a copy tha
   assert.equal(mine?.states, undefined);
 });
 
+// Failed while the copy was asked for no click: what a click opens was never held to the package.
+test('a copy is clicked where the run kept a click in that window, on nothing where it kept none, and not at all where it did not walk', async () => {
+  const [focus] = KEPT;
+  assert.ok(focus);
+  const click = { ...focus, state: 'click' as const };
+  const asked = async (states?: States) => {
+    const { measure } = await run('package', states === undefined ? {} : { states });
+    return measure.asked
+      .filter(({ width }) => width === 1280)
+      .map(({ search, clicks }) => [search === '' ? 'original' : 'copy', clicks]);
+  };
+  const other = { ...click, control: 1, width: 390 };
+  assert.deepEqual(await asked([focus, click, other]), [
+    ['original', undefined],
+    ['copy', [0]],
+  ]);
+  assert.deepEqual((await asked([focus]))[1], ['copy', []]);
+  assert.deepEqual((await asked())[1], ['copy', undefined]);
+});
+
+test('what the run visited besides the controls is visited on both pages, each place once', async () => {
+  const [focus] = KEPT;
+  assert.ok(focus);
+  const at = { ...focus, control: 4, on: 'li 1' };
+  const states = [focus, { ...at, state: 'hover' as const }, { ...at, state: 'click' as const }];
+  const { measure } = await run('package', { states });
+  const [theirs, mine] = measure.asked;
+  for (const asked of [theirs, mine]) assert.deepEqual(asked?.heard, [{ control: 4, on: 'li 1' }]);
+  assert.deepEqual(mine?.clicks, [4]);
+});
+
+test("a state that draws nothing reaches the original's measure with the others", async () => {
+  const closed = KEPT.map((one) => ({ ...one, html: '' }));
+  const { measure } = await run('package', { states: closed });
+  assert.deepEqual(measure.asked[0]?.states, closed);
+});
+
 test('a copy that does less than the package fails: the state is compared, and where focus is with it', async () => {
   // The copy sets no class and keeps focus on the button.
   const { result } = await run('package', { states: KEPT, measure: pages(lit(AT_LABEL), plain()) });
@@ -189,4 +248,20 @@ test('where no script set the state on either page, the place of focus is the st
   const other = { ...plain(), focus: AT_LABEL };
   const { result } = await run('package', { states: [], measure: pages(plain(), other) });
   assert.deepEqual(result.issues, []);
+});
+
+// Failed while such a copy was not measured: one that drew a box of its own passed as not compared.
+test('where the package draws nothing, a copy that draws is a fault, and one that draws nothing is not', async () => {
+  const nothing = { state: 'empty' } as const;
+  const issuesWith = async (by: 'package' | 'compiler', copyDraws: boolean) => {
+    const measure = fakeMeasure((input) =>
+      input.search !== '' && copyDraws ? measured({}) : nothing,
+    );
+    const { result } = await run(by, { measure });
+    return result.issues.map((issue) => issue.key);
+  };
+  assert.deepEqual(await issuesWith('package', true), ['kitIssue.originalUnreadable']);
+  assert.deepEqual(await issuesWith('package', false), ['kitIssue.originalNotCompared']);
+  // One the compiler drew stands otherwise than its copy does: it says nothing of it.
+  assert.deepEqual(await issuesWith('compiler', true), ['kitIssue.originalNotCompared']);
 });

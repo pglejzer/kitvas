@@ -6,14 +6,16 @@ import { pureMath } from '../members.ts';
 
 export type Literal = Extract<IrExpr, { kind: 'literal' }>;
 export const isLiteral = (expr: IrExpr): expr is Literal => expr.kind === 'literal';
+/** A literal but the null of a member of the class, whose code may hold a value there. */
+const isKnown = (expr: IrExpr): expr is Literal => isLiteral(expr) && expr.member === undefined;
 export const literal = (value: Literal['value']): Literal => ({ kind: 'literal', value });
 
 /**
  * Rule 7: the parts of an expression that read only literals, worked out as the source would at
  * rest: `null?.inert ?? false` is `false`. A member of a missing value is `null`: the source drew,
  * so it was read safely. A member of `{}` is missing, and one of an object with entries is its
- * entry of that key. A null worked out from the null of a member
- * of the class is a value of its own: it does not keep that member's name.
+ * entry of that key. Nothing is worked out from the null of a member of the class (`isKnown`): it is
+ * read at each drawing, as the part it asks for may stand around the copy.
  */
 export function fold(expr: IrExpr): IrExpr {
   if (expr.kind === 'member') {
@@ -24,29 +26,29 @@ export function fold(expr: IrExpr): IrExpr {
       if (own === undefined && object.spreads !== undefined) return { ...expr, object };
       return own?.[1] ?? literal(null);
     }
-    return isLiteral(object) && object.value === null ? literal(null) : { ...expr, object };
+    return isKnown(object) && object.value === null ? literal(null) : { ...expr, object };
   }
   if (expr.kind === 'unary') {
     const arg = fold(expr.arg);
-    return isLiteral(arg) && expr.op === '!' ? literal(!arg.value) : { ...expr, arg };
+    return isKnown(arg) && expr.op === '!' ? literal(!arg.value) : { ...expr, arg };
   }
   if (expr.kind === 'conditional') {
     const test = fold(expr.test);
-    if (isLiteral(test)) return fold(test.value ? expr.yes : expr.no);
+    if (isKnown(test)) return fold(test.value ? expr.yes : expr.no);
     return { ...expr, test, yes: fold(expr.yes), no: fold(expr.no) };
   }
   if (expr.kind === 'binary') {
     const left = fold(expr.left);
     const right = fold(expr.right);
-    if (isLiteral(left) && expr.op === '&&') return left.value ? right : literal(left.value);
-    if (isLiteral(left) && expr.op === '||') return left.value ? left : right;
-    if (isLiteral(left) && expr.op === '??') return left.value === null ? right : left;
-    if (isLiteral(left) && isLiteral(right) && expr.op === '===')
+    if (isKnown(left) && expr.op === '&&') return left.value ? right : literal(left.value);
+    if (isKnown(left) && expr.op === '||') return left.value ? left : right;
+    if (isKnown(left) && expr.op === '??') return left.value === null ? right : left;
+    if (isKnown(left) && isKnown(right) && expr.op === '===')
       return literal(left.value === right.value);
-    if (isLiteral(left) && isLiteral(right) && expr.op === '!==')
+    if (isKnown(left) && isKnown(right) && expr.op === '!==')
       return literal(left.value !== right.value);
     const worked =
-      isLiteral(left) && isLiteral(right) ? workedOut(expr.op, left.value, right.value) : null;
+      isKnown(left) && isKnown(right) ? workedOut(expr.op, left.value, right.value) : null;
     return worked ?? { ...expr, left, right };
   }
   return expr;

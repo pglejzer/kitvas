@@ -147,6 +147,7 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
     const step: Gesture = { ops: sent.ops, label: sent.label, ...messageOf(sent) };
     if (outcome.inverse.length > 0) step.undoOps = [...outcome.inverse];
     if (Object.keys(renames).length > 0) step.renames = { ...renames };
+    if (outcome.created.length > 0) step.created = outcome.created;
     return step;
   }
 
@@ -236,14 +237,18 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
     // Undoing a step turns its renames round. The server's answer says the same for the elements
     // outside the hunks it put back and wins there; inside them only the step's own renames know.
     const renames = { ...invertRenames(renamesOf(original)), ...outcome.renames };
-    const step = stepOf(sent, outcome, renames);
-    const moved = remapCurrent(state, renames, outcome.created);
+    const { created = [] } = original;
+    const step = stepOf(sent, { ...outcome, created: [...created] }, renames);
+    const selection = state.selection.filter((id) => kind === 'redo' || !created.includes(id));
+    const moved = remapCurrent({ ...state, selection }, renames, outcome.created);
     const kept = copiesBack(state.copies, sent.ops, renames, outcome.created);
     // The copies are set with the selection, which the store settles them by.
     const chosen =
-      moved.selection === undefined && kept.length === state.copies.length
+      moved.selection === undefined &&
+      selection.length === state.selection.length &&
+      kept.length === state.copies.length
         ? {}
-        : { selection: moved.selection ?? state.selection, copies: kept };
+        : { selection: moved.selection ?? selection, copies: kept };
     const view = { ...moved, ...chosen };
     const listed = view.changes ?? state.changes;
     if (kind === 'undo') {

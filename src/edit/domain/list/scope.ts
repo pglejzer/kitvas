@@ -130,13 +130,26 @@ function arrowBodyEnd(reader: Reader, from: number): number {
   return reader.tokens.length - 1;
 }
 
+/** The `{` that opens a function's body after the `)` at `close`, past the type it returns; `-1` without one. */
+function bodyOpen(reader: Reader, close: number): number {
+  for (let k = close + 1; k < reader.tokens.length; k += 1) {
+    const char = charAt(reader, k);
+    // A `{` right after one of these is a type of its own.
+    const typed = char === '{' && /^[:|&<,]$/.test(charAt(reader, k - 1));
+    if (char === '{' && !typed) return k;
+    if (typed || char === '(' || char === '[') k = closeOf(reader, k);
+    if (k < 0 || char === ';') return -1;
+  }
+  return -1;
+}
+
 /** The `function` at token `k`, named or not, with a block body. */
 function namedFunction(reader: Reader, k: number): Fn | null {
   const paren = charAt(reader, k + 1) === '(' ? k + 1 : k + 2;
   if (charAt(reader, paren) !== '(') return null;
   const close = closeOf(reader, paren);
-  if (close < 0 || charAt(reader, close + 1) !== '{') return null;
-  const body = closeOf(reader, close + 1);
+  const open = close < 0 ? -1 : bodyOpen(reader, close);
+  const body = open < 0 ? -1 : closeOf(reader, open);
   if (body < 0) return null;
   return { span: spanOf(reader, k, body), params: { from: paren + 1, to: close } };
 }
@@ -176,9 +189,9 @@ function importEnd(reader: Reader, k: number): number {
 function importBinds(reader: Reader, from: number, to: number, name: string): boolean {
   if (wordAt(reader, from) === 'type') return false;
   for (let k = from; k < to; k += 1) {
-    if (wordAt(reader, k) !== name) continue;
-    if (wordAt(reader, k + 1) === 'as' || wordAt(reader, k - 1) === 'type') continue;
-    return true;
+    if (wordAt(reader, k) !== name || wordAt(reader, k - 1) === 'type') continue;
+    // The name an entry binds is its last word: the `type` and the `Row` of `type Row as Line` are none.
+    if (['', 'from'].includes(wordAt(reader, k + 1))) return true;
   }
   return false;
 }

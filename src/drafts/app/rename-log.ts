@@ -6,6 +6,7 @@ import { z } from '../../shared/index.ts';
 import { serializeJson } from '../domain/draft.ts';
 import { versionFolder } from '../domain/names.ts';
 import type { DraftStore } from '../ports/draft-store.ts';
+import { writeSideFile } from './load-draft.ts';
 
 export const RENAMES_FILE = 'edit/renames.json';
 
@@ -25,16 +26,15 @@ const RenameLogSchema = z.strictObject({
 
 const logPath = (version: number): string => `${versionFolder(version)}/${RENAMES_FILE}`;
 
-/** Appends one step to the version's log, creating the file on the first step. */
+/** Appends one step to the version's log, made on the first step. A broken log stays as it is. */
 export function appendRenames(
   store: DraftStore,
   slug: string,
   version: number,
   step: RenameStep,
 ): void {
-  // A broken log reads as empty, so the first step after it starts the log again.
   const log: RenameLog = { schemaVersion: 1, steps: [...readRenames(store, slug, version), step] };
-  store.writeText(slug, logPath(version), serializeJson(log));
+  writeSideFile(store, slug, logPath(version), RenameLogSchema, serializeJson(log));
 }
 
 /** The version's steps, oldest first; `[]` when there is no log or it does not read. */

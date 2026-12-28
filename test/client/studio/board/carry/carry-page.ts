@@ -176,7 +176,11 @@ export const said = (from: Frame, data: Posted): Event =>
  * below them, whose figure is 100 px wide at (450, 900), with its `home`, and the thing Card2 right
  * of card b, its figure 100 by 50 at (1200, 0). The board's requests answer `outcome`.
  */
-export function page(state: Partial<EditorState> = {}, outcome = 'applied', home?: Home) {
+export function page(
+  state: Partial<EditorState> = {},
+  outcome: string | ((ops: EditOp[]) => string) = 'applied',
+  home?: Home,
+) {
   const a = card('a', 0);
   const b = card('b', 600);
   const t = card('t', 450, 880);
@@ -280,14 +284,15 @@ export function page(state: Partial<EditorState> = {}, outcome = 'applied', home
     canvas: {
       locate(frame, id, item) {
         located.push([frame.channel, id, item]);
-        return Promise.resolve({ x: 10, y: 20, width: 120, height: 40 });
+        return Promise.resolve({ x: 10, y: 20, width: 120, height: 40, room: 120 });
       },
     },
     spare: fake,
     editing: {
       lay(ops, label) {
         lays.push([ops, label]);
-        return Promise.resolve({ outcome } as unknown as EditOutcome);
+        const answer = typeof outcome === 'string' ? outcome : outcome(ops);
+        return Promise.resolve({ outcome: answer } as unknown as EditOutcome);
       },
     },
   });

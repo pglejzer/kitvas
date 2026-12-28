@@ -228,6 +228,23 @@ test('a code source has a root only beside a folder', () => {
   assert.deepEqual(codeSourceIssues({ root: '../ds', ...installed }), [ONE_OF]);
 });
 
+test('a code source runs the files of a folder only', () => {
+  const issuesOf = (source: Record<string, unknown>): string[] => {
+    const raw = tinyKitJson();
+    raw.source = { type: 'code', runs: 'vue', ...source };
+    return sourceIssues(parseKit(raw, 'tiny')).map((issue) => issue.key);
+  };
+  assert.ok(!issuesOf({ path: 'src/ui' }).includes('kitIssue.codeRunsFolder'));
+  const installed = { package: '@acme/ng', version: '3.1.0' };
+  assert.ok(issuesOf(installed).includes('kitIssue.codeRunsFolder'));
+  assert.match(
+    invalid((raw) => {
+      raw.source = { type: 'code', path: 'src/ui', runs: 'other' };
+    }),
+    /^source\.runs:/,
+  );
+});
+
 test('a package without its version is an issue', () => {
   assert.deepEqual(codeSourceIssues({ package: '@acme/ng' }), [ONE_OF]);
   // A version belongs to a package only.

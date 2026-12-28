@@ -3,9 +3,16 @@
 // props type has.
 
 import type { TypeFacts } from '../../compile/index.ts';
-import type { TsSignature, TsType } from './type-reader-api.ts';
+import type { TsSignature, TsSymbol, TsType } from './type-reader-api.ts';
 import { basesOf, typesOf } from './type-reader-checker.ts';
 import { branches, namedKey, type Reading } from './type-reader-props.ts';
+
+/** Only TypeScript's lib or React's types declare it. */
+export const isOutside = ({ libDir, reactDir }: Reading, symbol: TsSymbol): boolean =>
+  symbol.declarations.every((handle) => {
+    const path = handle.path.toLowerCase();
+    return path.startsWith(libDir) || path.startsWith(reactDir);
+  });
 
 /**
  * The key of the declaration `namedKey` keys, whatever its type arguments: its alias's or its
@@ -17,12 +24,7 @@ import { branches, namedKey, type Reading } from './type-reader-props.ts';
 export function familyKey(reading: Reading, type: TsType): string {
   const { Interface, Class } = reading.ts.SymbolFlags;
   const symbol = type.getAliasSymbol() ?? type.getSymbol();
-  if (symbol === undefined || namedKey(type) === '') return '';
-  const outside = symbol.declarations.every((handle) => {
-    const path = handle.path.toLowerCase();
-    return path.startsWith(reading.libDir) || path.startsWith(reading.reactDir);
-  });
-  if (outside) return '';
+  if (symbol === undefined || namedKey(type) === '' || isOutside(reading, symbol)) return '';
   const own = String(symbol.id);
   // Read off the syntax, which is held already: a question to the checker is a round trip.
   const isEmpty =

@@ -4,13 +4,16 @@ import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { PLUGIN_ROOT, resolveDataDir } from '../env/paths.ts';
+import { depsDir, lockHash, PLUGIN_ROOT, resolveDataDir } from '../env/paths.ts';
 import { KitvasError } from '../errors/errors.ts';
+
+/** Read once: a studio that runs keeps its packages when an update writes over the plugin folder. */
+const LOCK = lockHash(PLUGIN_ROOT);
 
 export function defaultDepRoots(): string[] {
   // Only kitvas's own variable: CLAUDE_PLUGIN_DATA in a shell may belong to another plugin.
   const dataDir = resolveDataDir({ env: process.env.KITVAS_DATA_DIR, home: homedir() });
-  return [dataDir, PLUGIN_ROOT];
+  return [depsDir(dataDir, LOCK), PLUGIN_ROOT];
 }
 
 function tryResolve(name: string, root: string): string | undefined {

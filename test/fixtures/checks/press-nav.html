@@ -27,6 +27,10 @@
           <summary data-ks="sections/People:main/returns/summary">Returns</summary>
           <p data-ks="sections/People:main/returns/p">Thirty days to send it back.</p>
         </details>
+        <nav aria-label="Pages" data-ks="sections/People:main/pages">
+          <button id="last" type="button" data-ks="sections/People:main/pages/last">Last page</button>
+          <button id="next" type="button" data-ks="sections/People:main/pages/next">Next page</button>
+        </nav>
         <p id="opened" data-ks="sections/People:main/opened">Nothing opened</p>
       </main>
     </div>
@@ -38,6 +42,10 @@
           byId('title').textContent = event.currentTarget.textContent;
         });
       }
+      byId('last').addEventListener('click', () => {
+        byId('title').textContent = 'People, the last page';
+        byId('next').disabled = true;
+      });
       byId('returns').addEventListener('toggle', () => {
         byId('opened').textContent = 'Returns opened';
       });

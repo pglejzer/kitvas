@@ -4,6 +4,7 @@
 // `textContent`, so nothing here is HTML.
 
 import type { StyleProperty, TokenOption } from '../../../../src/edit/index.ts';
+import { shortHash } from '../../../../src/shared/values/numbers.ts';
 import type { KitLens } from '../../../../src/studio/api/edit/kit-lens-schemas.ts';
 import {
   type LensPin,
@@ -24,17 +25,10 @@ const cut = (value: string, max: number): string =>
 /** `12px` is `12`; another unit stays as written. */
 const bare = (css: string): string => /^(-?\d+(?:\.\d+)?)px$/.exec(css.trim())?.[1] ?? css.trim();
 
-/** A short stable hash of an id, for a key too long to carry it. */
-function hashOf(value: string): string {
-  let hash = 2166136261;
-  for (const char of value) hash = Math.imul(hash ^ (char.codePointAt(0) ?? 0), 16777619) >>> 0;
-  return hash.toString(36);
-}
-
 /** `kit:<id>:<what>`; a long id is replaced by its hash so the key fits and stays unique. */
 function keyOf(id: string, what: string): string {
   const key = `kit:${id}:${what}`;
-  return key.length <= MAX_PIN_KEY ? key : `kit:${hashOf(id)}:${what}`;
+  return key.length <= MAX_PIN_KEY ? key : `kit:${shortHash(id).toString(36)}:${what}`;
 }
 
 const styleProperty = (name: string): StyleProperty | null =>

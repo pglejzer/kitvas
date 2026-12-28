@@ -35,7 +35,7 @@ Where kitvas keeps things: the data folder, your user folder, the `.kitvas/` fol
 
 ### The data folder
 
-The data folder holds the plugin's npm packages (installed on the first run), Chromium in `browsers/` and the studio's state in `studio/`. kitvas looks for it in this order and takes the first that is set:
+The data folder holds the plugin's npm packages in `deps/` (installed on the first run after an install or an update, each set in a folder of its own; an older set goes once a newer one has been there for a month), Chromium in `browsers/` and the studio's state in `studio/`. kitvas looks for it in this order and takes the first that is set:
 
 1. `--data <folder>` on the command line.
 2. The environment variable `KITVAS_DATA_DIR`.
@@ -136,7 +136,7 @@ drafts/<slug>/
   v2/ ...
 ```
 
-A new draft starts with `draft.json` and `v1/`. `kitvas draft version` starts the next version by copying `md/`, `src/`, `why/` and `board/` of the latest one, never `build/`. Every file with a `schemaVersion` is strict: an unknown field makes the draft invalid (`DRAFT_INVALID`).
+A new draft starts with `draft.json` and `v1/`. `kitvas draft version` starts the next version by copying `md/`, `src/`, `why/` and `board/` of the latest one, never `build/`. Every file with a `schemaVersion` is strict: an unknown field in `draft.json` makes the draft invalid (`DRAFT_INVALID`). Notes, locks, accepted findings, links, flows and requests that do not read show as empty, and kitvas does not write over such a file: the change fails with `FILE_UNREADABLE` until you repair it. A folder or file whose name ends in `.kitvas-tmp` was left behind by a process that stopped halfway; delete it once you need nothing in it.
 
 ### Files beside the versions
 

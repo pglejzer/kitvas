@@ -1,10 +1,16 @@
 // A theme sheet: a stylesheet whose every rule is for the page's root and sets only custom
 // properties. Pure.
 
-export type ThemeProperty = { name: string; value: string };
+/**
+ * A custom property of a theme. `valueOnly`: a `var()` of its name on the page's root does not give
+ * `value`: the property holds only a colour's channels (`24, 103, 192`), which the sheets read as
+ * `rgb(var(--x))`, and `value` is that whole colour, or it stands on a class and not on the root.
+ */
+export type ThemeProperty = { name: string; value: string; valueOnly?: true };
 
-const COMMENT = /\/\*[\s\S]*?\*\//g;
-const RULE = /([^{}]*)\{([^{}]*)\}/g;
+export const COMMENT = /\/\*[\s\S]*?\*\//g;
+/** A rule with no block inside it: its selectors and its body. */
+export const RULE = /([^{}]*)\{([^{}]*)\}/g;
 /** `:host` is the root of a shadow tree: a sheet written for both names it beside the page's root. */
 const ROOTS = new Set(['html', ':root', 'body', ':host']);
 const PROPERTY = /^--[A-Za-z0-9_-]+$/;

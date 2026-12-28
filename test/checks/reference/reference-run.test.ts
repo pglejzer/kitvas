@@ -5,26 +5,27 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { after, test } from 'node:test';
-import { type ReferenceRunDeps, referenceRun } from '../../../src/checks/app/reference-run.ts';
+import { after, type TestContext, test } from 'node:test';
+import { referenceRun } from '../../../src/checks/app/reference-run.ts';
 import { pinnedFrame } from '../../../src/checks/domain/kit/original-page.ts';
-import type { Browser, BrowserSession, PageRun, PageRunReport } from '../../../src/checks/index.ts';
-import type {
-  ReferenceDrawn,
-  ReferenceExample,
-  ReferenceRequest,
-  ReferenceRun,
-  StartOutput,
+import {
+  type AngularRequest,
+  type ReferenceDrawn,
+  type ReferenceExample,
+  type ReferenceRun,
+  RUN_LINE,
+  type VueRequest,
 } from '../../../src/kit/index.ts';
-import type {
-  BuildError,
-  BundleInput,
-  Bundler,
-  ProjectStyleInput,
-  ProjectStyleResult,
-} from '../../../src/render/index.ts';
 import { CATALOG_BODY_RULE } from '../../../src/render/index.ts';
-import { KitvasError, referenceDir } from '../../../src/shared/index.ts';
+import { referenceDir } from '../../../src/shared/index.ts';
+import {
+  answer,
+  askedKeys,
+  BUNDLE_JS,
+  drewAll,
+  type ShopOptions,
+  shop,
+} from './helpers/run-shop.ts';
 import {
   namedProject,
   removeProject,
@@ -36,8 +37,6 @@ import {
 /** A project that names every package a starter loads; the fakes read nothing else of it. */
 const PROJECT = namedProject();
 after(() => removeProject(PROJECT));
-
-const BUNDLE_JS = '/* the starter and the package, as one script */';
 
 const button = { name: 'TinyButton', from: `${TINY}/button` };
 const EXAMPLES: ReferenceExample[] = [
@@ -64,7 +63,7 @@ const EXAMPLES: ReferenceExample[] = [
 /** The frame the judge's pages have, last on the page: what a package's code puts there moves none of it. */
 const FRAME = [CATALOG_BODY_RULE, pinnedFrame('html, body', 'body')];
 
-const request = (project = PROJECT): ReferenceRequest => ({
+const request = (project = PROJECT): AngularRequest => ({
   project,
   package: TINY,
   technology: 'angular',
@@ -72,27 +71,6 @@ const request = (project = PROJECT): ReferenceRequest => ({
   styles: ['src/theme.scss', 'src/base.css'],
   providers: [],
   examples: EXAMPLES,
-});
-
-/** What a page answers for `EXAMPLES`: two drawn, one the package refused. */
-const answer = (): StartOutput => ({
-  examples: [
-    {
-      key: 'TinyButton.1',
-      state: 'drawn',
-      html: '<button wd-button="" data-kv-scope="TinyButton" class="wd-button">Save</button>',
-      values: { tone: 'plain' },
-    },
-    {
-      key: 'TinyButton.2',
-      state: 'drawn',
-      html: '<button wd-button="" data-kv-scope="TinyButton" class="wd-button wd-button--quiet">Save</button>',
-      values: { tone: 'quiet', sizes: [1, 2], open: null, state: { open: false } },
-    },
-    { key: 'TinyListItem.1', state: 'refused', why: 'wd-list-item must stand in a wd-list.' },
-  ],
-  css: '.wd-button { display: inline-flex; }',
-  written: [],
 });
 
 /** The answer with its example at `index` swapped for `other`. */
@@ -108,100 +86,6 @@ const NO_ANSWER: ReferenceRun = {
   state: 'not-run',
   why: 'the page gave no answer kitvas can read',
 };
-
-type Shop = {
-  deps: ReferenceRunDeps;
-  runs: PageRun[];
-  bundles: BundleInput[];
-  sheets: ProjectStyleInput[];
-  /** Each folder made and each bundle's working folder, in the order they came. */
-  steps: string[];
-  opened: () => number;
-  closed: () => number;
-};
-
-type ShopOptions = {
-  /** What the page answers; the good answer when left out. */
-  page?: (input: PageRun) => PageRunReport;
-  /** Why the bundle failed. */
-  errors?: BuildError[];
-  /** What compiling a sheet answers; its file in a comment when left out. */
-  sheet?: (input: ProjectStyleInput) => ProjectStyleResult | undefined;
-  /** `none`: no browser dep. `missing`: none can start. `no-run`: its pages run no script. */
-  browser?: 'none' | 'missing' | 'no-run';
-};
-
-function shop(options: ShopOptions = {}): Shop {
-  const runs: PageRun[] = [];
-  const bundles: BundleInput[] = [];
-  const sheets: ProjectStyleInput[] = [];
-  const steps: string[] = [];
-  let opened = 0;
-  let closed = 0;
-  const page = options.page ?? ((): PageRunReport => ({ state: 'returned', value: answer() }));
-  const bare: BrowserSession = {
-    name: 'fake',
-    visit: () => Promise.reject(new Error('a reference run visits no page')),
-    async close() {
-      closed += 1;
-    },
-  };
-  const session: BrowserSession = {
-    ...bare,
-    async run(input) {
-      runs.push(input);
-      return page(input);
-    },
-  };
-  const browser: Browser = {
-    async open() {
-      if (options.browser === 'missing') throw new KitvasError('BROWSER_MISSING', { dir: 'x' });
-      opened += 1;
-      return options.browser === 'no-run' ? bare : session;
-    },
-  };
-  const errors = options.errors ?? [];
-  const bundler: Bundler = {
-    async transform() {
-      return undefined;
-    },
-    async bundle(input) {
-      bundles.push(input);
-      steps.push(`bundle ${input.workingDir}`);
-      return { js: errors.length > 0 ? '' : BUNDLE_JS, css: '', errors };
-    },
-    async draftPart() {
-      return { js: '', css: '', errors: [], outside: [], setup: '', read: [] };
-    },
-    async vendorPart() {
-      return { js: '', css: '', errors: [] };
-    },
-    async exportNames() {
-      return { names: [], errors: [] };
-    },
-    async dispose() {},
-  };
-  return {
-    deps: {
-      browser: options.browser === 'none' ? undefined : browser,
-      bundler,
-      async projectStyles(input) {
-        sheets.push(input);
-        return options.sheet?.(input) ?? { ok: true, css: `/* ${input.file} */` };
-      },
-      starter: () => join(PROJECT, 'tiny-starter.ts'),
-      makeDir(path) {
-        steps.push(`folder ${path}`);
-      },
-    },
-    runs,
-    bundles,
-    sheets,
-    steps,
-    opened: () => opened,
-    closed: () => closed,
-  };
-}
 
 test("a page that does not answer in its time is the run's reason: the package did not settle in 60 s", async () => {
   const { deps, runs } = shop({ page: () => ({ state: 'late' }) });
@@ -292,7 +176,7 @@ test("a bundle error is the run's reason with its first line", async () => {
   assert.equal(runs.length, 0);
 });
 
-test("the page is asked once, with every example in the request's order", async () => {
+test("a kit that fits one page is asked of it once, with every example in the request's order", async () => {
   const { deps, runs, bundles } = shop();
   const asked = request();
 
@@ -421,7 +305,8 @@ test("an answer that is not the contract's is refused whole", async () => {
     ['nothing', undefined],
     ['a text', 'drawn'],
     ['no list of examples', { ...good, examples: 'TinyButton.1' }],
-    ['a style text that is no text', { ...good, css: 7 }],
+    ['style texts that are no list', { ...good, css: '.wd-button {}' }],
+    ['a style text that is no text', { ...good, css: [7] }],
     ['no style text', { examples: good.examples }],
     ['a drawn example with no markup', withExample(0, noMarkup)],
     ['markup that is no text', withExample(0, { ...drawn, html: 5 })],
@@ -436,7 +321,7 @@ test("an answer that is not the contract's is refused whole", async () => {
   ];
 
   for (const [what, value] of bad) {
-    const { deps } = shop({ page: () => ({ state: 'returned', value }) });
+    const { deps } = shop({ page: () => ({ state: 'returned', errors: [], value }) });
     // One part that does not hold refuses the examples beside it too.
     assert.deepEqual(await referenceRun(deps, request()), NO_ANSWER, what);
   }
@@ -447,7 +332,8 @@ test('a drawn example and a refused one both come back, each under its key', asy
 
   const run = await referenceRun(deps, request());
 
-  const expected: ReferenceRun = { state: 'ran', ...answer() };
+  const { css, ...rest } = answer();
+  const expected: ReferenceRun = { state: 'ran', ...rest, css: css.join('\n') };
   assert.deepEqual(run, expected);
   assert.ok(run.state === 'ran');
   const states = run.examples.map((example: ReferenceDrawn) => [example.key, example.state]);
@@ -458,10 +344,24 @@ test('a drawn example and a refused one both come back, each under its key', asy
   ]);
 });
 
+test('what a page of the package reported comes back with each example it drew there', async () => {
+  const errors = ['cannot load the editor', 'assets/editor.js (Not Found)'];
+  const { deps } = shop({ page: () => ({ state: 'returned', errors, value: answer() }) });
+
+  const run = await referenceRun(deps, request());
+
+  assert.ok(run.state === 'ran');
+  for (const one of run.examples) {
+    if (one.state === 'drawn') assert.deepEqual(one.errors, errors, one.key);
+  }
+});
+
 test('an example the page held whole comes back held whole', async () => {
   const stand = '<wd-list><wd-list-item data-kv-scope="TinyListItem">Mail</wd-list-item></wd-list>';
   const whole = { key: 'TinyListItem.1', state: 'drawn', html: stand, values: {}, whole: true };
-  const { deps } = shop({ page: () => ({ state: 'returned', value: withExample(2, whole) }) });
+  const { deps } = shop({
+    page: () => ({ state: 'returned', errors: [], value: withExample(2, whole) }),
+  });
 
   const run = await referenceRun(deps, request());
 
@@ -501,7 +401,11 @@ test('the states the walk kept of an example come back with it, and a state that
     width: 1280,
   };
   const walked = shop({
-    page: () => ({ state: 'returned', value: withExample(0, { ...first, states: [lit] }) }),
+    page: () => ({
+      state: 'returned',
+      errors: [],
+      value: withExample(0, { ...first, states: [lit] }),
+    }),
   });
 
   const run = await referenceRun(walked.deps, request());
@@ -510,7 +414,11 @@ test('the states the walk kept of an example come back with it, and a state that
   assert.deepEqual(run.examples[0], { ...first, states: [lit] });
   // Walked with nothing kept is an answer too.
   const none = shop({
-    page: () => ({ state: 'returned', value: withExample(0, { ...first, states: [] }) }),
+    page: () => ({
+      state: 'returned',
+      errors: [],
+      value: withExample(0, { ...first, states: [] }),
+    }),
   });
   const quiet = await referenceRun(none.deps, request());
   assert.ok(quiet.state === 'ran');
@@ -524,7 +432,11 @@ test('the states the walk kept of an example come back with it, and a state that
   ];
   for (const state of bad) {
     const { deps } = shop({
-      page: () => ({ state: 'returned', value: withExample(0, { ...first, states: [state] }) }),
+      page: () => ({
+        state: 'returned',
+        errors: [],
+        value: withExample(0, { ...first, states: [state] }),
+      }),
     });
     assert.deepEqual(await referenceRun(deps, request()), NO_ANSWER, JSON.stringify(state));
   }
@@ -532,7 +444,7 @@ test('the states the walk kept of an example come back with it, and a state that
 
 test('the session is closed after a run and after a failure', async () => {
   const pages: [string, NonNullable<ShopOptions['page']>][] = [
-    ['a run', () => ({ state: 'returned', value: answer() })],
+    ['a run', () => ({ state: 'returned', errors: [], value: answer() })],
     ['a page that failed', () => ({ state: 'failed', error: 'E100: no compiler is loaded.' })],
     [
       'a page that threw',
@@ -540,7 +452,7 @@ test('the session is closed after a run and after a failure', async () => {
         throw new Error('The page has been closed.');
       },
     ],
-    ['an answer that is refused', () => ({ state: 'returned', value: 'drawn' })],
+    ['an answer that is refused', () => ({ state: 'returned', errors: [], value: 'drawn' })],
   ];
 
   for (const [what, page] of pages) {
@@ -554,7 +466,7 @@ test('the session is closed after a run and after a failure', async () => {
 test("the page's script makes each call the project makes of a provider function, with what the call imports and the constants it uses", async () => {
   const { deps, bundles } = shop();
   const preset = `import { Ink } from "${PROJECT.replaceAll('\\', '/')}/src/ink";`;
-  const asked: ReferenceRequest = {
+  const asked: AngularRequest = {
     ...request(),
     providers: [
       {
@@ -586,9 +498,203 @@ test("the page's script makes each call the project makes of a provider function
   assert.ok(source.includes(`const ${handed} = {`), source);
 });
 
+/** A project with a framework's folder in it, for the test alone. */
+function vueProject(t: TestContext): string {
+  const project = namedProject();
+  t.after(() => removeProject(project));
+  const folder = join(project, 'node_modules', 'vue');
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, 'package.json'), '{"name":"vue","version":"3.0.0"}\n');
+  return project;
+}
+
+const vueRequest = (project: string): VueRequest => ({
+  project,
+  package: TINY,
+  technology: 'vue',
+  kit: join(project, 'kit.ts'),
+  styles: [],
+  examples: [
+    { key: 'TinyButton.1', code: '<TinyButton>Save</TinyButton>', imports: ['TinyButton'] },
+    { key: 'TinyButton.2', code: '<TinyOpen>', imports: ['TinyOpen', 'TinyButton'] },
+    { key: 'TinyListItem.1', code: '<TinyListItem />', imports: ['TinyListItem'] },
+  ],
+});
+
+test("a Vue package's examples are bundled as JSX over the kit's entry, with Vue's own names", async (t) => {
+  const { deps, bundles, runs } = shop({ page: drewAll });
+  const asked = vueRequest(vueProject(t));
+
+  const run = await referenceRun(deps, asked);
+
+  assert.equal(run.state, 'ran');
+  assert.equal(bundles.length, 1);
+  const [bundle] = bundles;
+  assert.ok(bundle);
+  // Read as TSX, `@kit` the kit's entry and `vue` the project's own.
+  assert.match(bundle.entry.name, /\.tsx$/);
+  assert.deepEqual(bundle.alias, { '@kit': asked.kit });
+  assert.equal(bundle.vue, 'own');
+  assert.equal(bundle.project, asked.project);
+  const { source } = bundle.entry;
+  // Each name once, however many examples use it.
+  assert.ok(source.includes('const { TinyButton, TinyOpen, TinyListItem } = KitvasKit;'), source);
+  assert.match(source, /function KitvasExample0\(\) \{\n\s*return \(<>\n<TinyButton>Save</);
+  // The starter is handed Vue, what the kit gives an application, and the example the page is asked
+  // for, by its key.
+  assert.ok(
+    source.includes(
+      '{ "TinyButton.1": KitvasExample0, "TinyButton.2": KitvasExample1, "TinyListItem.1": KitvasExample2 }',
+    ),
+    source,
+  );
+  assert.ok(source.includes(`globalThis.${runs[0]?.call} = ({ examples: [{ key }] }) =>`), source);
+  assert.deepEqual(runs[0]?.input, { examples: asked.examples.slice(0, 1) });
+});
+
+/** A Vue request of `count` examples, `Tiny.1` and on. */
+const manyVue = (project: string, count: number): VueRequest => ({
+  ...vueRequest(project),
+  examples: Array.from({ length: count }, (_, at) => ({
+    key: `Tiny.${at + 1}`,
+    code: '<Tiny />',
+    imports: ['Tiny'],
+  })),
+});
+
+test('each example of a Vue package is drawn on a page of its own, a few at once, and they come back in order whichever page ends first', async (t) => {
+  let open = 0;
+  let most = 0;
+  const { deps, runs, bundles, opened, closed } = shop({
+    async page(input) {
+      open += 1;
+      most = Math.max(most, open);
+      // The first page is the last to answer.
+      await new Promise((resolve) =>
+        setTimeout(resolve, askedKeys(input)[0] === 'Tiny.1' ? 40 : 1),
+      );
+      open -= 1;
+      return drewAll(input);
+    },
+  });
+  const asked = manyVue(vueProject(t), 5);
+  const keys = asked.examples.map(({ key }) => key);
+
+  const run = await referenceRun(deps, asked);
+
+  // Failed while a page drew several: one wore the sheets another's component had written.
+  assert.deepEqual(
+    runs.map(askedKeys),
+    keys.map((key) => [key]),
+  );
+  assert.equal(most, deps.pages);
+  assert.ok(run.state === 'ran');
+  assert.deepEqual(
+    run.examples.map(({ key }) => key),
+    keys,
+  );
+  // One bundle and one browser for them all.
+  assert.deepEqual([bundles.length, opened(), closed()], [1, 1, 1]);
+  const [first] = runs;
+  assert.deepEqual([first?.timeoutMs, first?.walk?.ms], [30_000, 10_000]);
+});
+
+test("a style written on several pages stands once, and each example names its own page's in their order, whichever ends first", async (t) => {
+  // The second page has a sheet ahead of the one it shares with the first; the third has none.
+  const sheets: Record<string, string[]> = {
+    'Tiny.1': ['.base{}', '.button{}'],
+    'Tiny.2': ['.reset{}', '.base{}'],
+  };
+  const project = vueProject(t);
+  for (const slow of ['Tiny.1', 'Tiny.2']) {
+    const { deps } = shop({
+      async page(input) {
+        const [key = ''] = askedKeys(input);
+        await new Promise((resolve) => setTimeout(resolve, key === slow ? 20 : 1));
+        return drewAll(input, sheets[key]);
+      },
+    });
+
+    const run = await referenceRun(deps, manyVue(project, 3));
+
+    assert.ok(run.state === 'ran');
+    assert.deepEqual(run.written, ['.base{}', '.button{}', '.reset{}'], `${slow} ends last`);
+    const put = run.written.map((text) => `${RUN_LINE}\n${text}\n`);
+    assert.equal(run.css, put.join(''));
+    const worn = run.examples.map((one) => (one.state === 'drawn' ? one.sheets : undefined));
+    assert.deepEqual(worn, [[0, 1], [2, 0], []]);
+  }
+});
+
+test("the css the package's modules import is on the page after the kit's sheets, and comes back ahead of what its code wrote", async (t) => {
+  const css = '.wd-button { border: 0; }\n';
+  const asked = { ...vueRequest(vueProject(t)), styles: ['src/theme.scss'] };
+  const { deps, runs } = shop({ css, page: (input) => drewAll(input, ['.ran{}']) });
+
+  const run = await referenceRun(deps, asked);
+
+  // Failed while the run dropped it: the package drew, and its original stood, without its look.
+  assert.deepEqual(runs[0]?.css, ['/* src/theme.scss */', css, ...FRAME]);
+  assert.ok(run.state === 'ran');
+  assert.equal(run.css, `${css}${RUN_LINE}\n.ran{}\n`);
+  assert.deepEqual(run.written, ['.ran{}']);
+});
+
+test('the example of a page that did not answer is refused with its reason, and the other pages keep theirs', async (t) => {
+  const { deps } = shop({
+    page: (input) => (askedKeys(input).includes('Tiny.1') ? { state: 'late' } : drewAll(input)),
+  });
+
+  const run = await referenceRun(deps, manyVue(vueProject(t), 3));
+
+  assert.ok(run.state === 'ran');
+  const why = 'the package did not settle in 30 s';
+  assert.deepEqual(run.examples[0], { key: 'Tiny.1', state: 'refused', why });
+  assert.deepEqual(
+    run.examples.map(({ state }) => state),
+    ['refused', 'drawn', 'drawn'],
+  );
+});
+
+test('an example that does not parse is a function that says so, and the others are bundled', async (t) => {
+  const { deps, bundles } = shop();
+
+  await referenceRun(deps, vueRequest(vueProject(t)));
+
+  const source = bundles[0]?.entry.source ?? '';
+  // Its text in the bundle would refuse the whole script.
+  assert.ok(!source.includes('<TinyOpen>'), source);
+  assert.match(
+    source,
+    /function KitvasExample1\(\) \{\n\s*throw new Error\("[^"]*not parse"\);\n\}/,
+  );
+  assert.ok(source.includes('<TinyListItem />'), source);
+});
+
+test('a Vue run no page of which answered did not happen, with the reason of the first', async (t) => {
+  const { deps } = shop({ page: () => ({ state: 'late' }) });
+
+  assert.deepEqual(await referenceRun(deps, vueRequest(vueProject(t))), {
+    state: 'not-run',
+    why: 'the package did not settle in 30 s',
+  });
+});
+
+test('a project without Vue is told to install it', async () => {
+  const { deps, opened } = shop();
+
+  assert.deepEqual(await referenceRun(deps, vueRequest(PROJECT)), {
+    state: 'not-run',
+    why: 'vue is not installed in the project (npm install vue)',
+  });
+  assert.equal(opened(), 0);
+});
+
 test("the sheets the package's own code wrote come back in page order, and an answer without them is refused", async () => {
   const written = [':root{--wd-ink:#102030}', '.wd-swatch{color:var(--wd-ink)}'];
-  const wrote = shop({ page: () => ({ state: 'returned', value: { ...answer(), written } }) });
+  const wrote = shop({
+    page: () => ({ state: 'returned', errors: [], value: { ...answer(), written } }),
+  });
 
   const run = await referenceRun(wrote.deps, request());
 
@@ -602,7 +708,7 @@ test("the sheets the package's own code wrote come back in page order, and an an
     { ...answer(), written: ':root{}' },
     { ...answer(), written: [1] },
   ]) {
-    const { deps } = shop({ page: () => ({ state: 'returned', value }) });
+    const { deps } = shop({ page: () => ({ state: 'returned', errors: [], value }) });
     assert.deepEqual(await referenceRun(deps, request()), NO_ANSWER, JSON.stringify(value));
   }
 });

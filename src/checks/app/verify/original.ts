@@ -19,6 +19,7 @@ import {
   parseStates,
   REFERENCE_FILE,
   statesPath,
+  wornSheet,
 } from '../../../kit/index.ts';
 import {
   type BuildFs,
@@ -38,6 +39,7 @@ import {
   compareOutlines,
   DIFFS_MAX,
   type OriginalDiff,
+  showsSeconds,
 } from '../../domain/kit/original-compare.ts';
 import {
   hasBreakpoint,
@@ -45,6 +47,7 @@ import {
   type OriginalStyle,
   originalMarks,
   originalPage,
+  type StyleScan,
   scanStyles,
   sheetCss,
 } from '../../domain/kit/original-page.ts';
@@ -53,7 +56,7 @@ import type { ParsedExample } from './example-parse.ts';
 import { exampleSearch } from './render.ts';
 import { eachPage, type Pages, SKIPPED, type StepResult } from './step.ts';
 
-/** The most controls whose three states are read. */
+/** The most controls whose states are read. */
 export const CONTROLS_MAX = 4;
 /** The window an original and its copy are read in, and at a width breakpoint also the phone's. */
 export const DESKTOP = 1280;
@@ -84,9 +87,9 @@ const label = (frame: MeasuredFrame): string =>
   frame.state === 'rest' ? 'rest' : `${frame.state} ${frame.control + 1}`;
 const labels = (frames: MeasuredFrame[]): string => frames.map(label).join(', ');
 
-/** A path from the folder kitvas runs in, forward slashes, for a person to open. */
-const fromWorkspace = (workspace: string, file: string): string =>
-  relative(workspace, file).replaceAll('\\', '/');
+/** The path of `file` from `folder`, forward slashes. */
+const fromFolder = (folder: string, file: string): string =>
+  relative(folder, file).replaceAll('\\', '/');
 
 const failure = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -98,9 +101,15 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
   if (kit.source.type !== 'code' || !build.built) return empty;
   if (project === undefined || workspace === undefined) return empty;
   const source = kit.source;
+  // `source.styles` names no file outside the project: where the kit runs the files of a folder of
+  // another project, its own sheets come from here.
+  const kitSheets =
+    source.runs === undefined || source.root === undefined
+      ? []
+      : kit.runtime.styles.files.map((file) => fromFolder(project, join(loaded.dir, file)));
 
   const record = parseReference(input.fs.readText(join(loaded.dir, REFERENCE_FILE)));
-  /** The style text the package put in its page, for the originals it drew. */
+  /** The style text the package brought to its pages, for the originals it drew. */
   const packageSheet = input.fs.readText(join(loaded.dir, ...PACKAGE_SHEET.split('/')));
   const byKey = new Map(examples.map((example) => [example.key, example]));
   const shown = new Set(build.shown);
@@ -137,6 +146,9 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
   const owners: Owner[] = kit.components.flatMap(({ project: from }) =>
     from?.name === undefined ? [] : [{ name: from.name, files: from.files ?? [] }],
   );
+
+  // The examples a package drew share their styles: one text is scanned once.
+  const scans = new Map<string, StyleScan>();
 
   /** One component's examples, one after another: a style it cannot draw ends its run. */
   const oneComponent = async (component: KitComponent, index: number): Promise<Part> => {
@@ -200,19 +212,31 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
       ];
       // What the package drew is styled by the kit's sheets and the package's own sheet; the
       // sheets of the components its markup marks belong to the compiler's drawing.
-      const byPackage = record?.examples[key]?.by === 'package';
+      const entry = record?.examples[key];
+      const byPackage = entry?.by === 'package';
       // The states the package's own code sets, when its run walked the example; each is markup
-      // that stands in the page, so it is held to what an original may hold, as the original is.
+      // that stands in the page, so it is held to what an original may hold, as the original is,
+      // or nothing, where an input took the example off the page.
       const walked = byPackage
         ? parseStates(input.fs.readText(join(loaded.dir, ...statesPath(key).split('/'))))
         : undefined;
       // What the package drew is the markup its page gave: an element HTML refuses in a table part
       // stands there in a template, as in the compiler's own originals, so it is read where it stood.
-      const recorded = walked?.every((one) => originalIssue(one.html) === undefined)
+      const recorded = walked?.every(
+        (one) => one.html === '' || originalIssue(one.html) === undefined,
+      )
         ? walked.map((one) => ({ ...one, html: keptInPlace(one.html) }))
         : undefined;
+      // What that walk visited besides the controls of the page, each once.
+      const heard = [
+        ...new Map(
+          recorded?.flatMap(({ control, on }) =>
+            on === undefined ? [] : [[control, { control, on }] as const],
+          ),
+        ).values(),
+      ];
       const wanted: { file: string; scope: string | undefined }[] = [
-        ...source.styles.map((file) => ({ file, scope: undefined })),
+        ...[...source.styles, ...kitSheets].map((file) => ({ file, scope: undefined })),
         ...kit.components
           .filter((other) => !byPackage && marks.has(other.name))
           .flatMap((other) =>
@@ -244,10 +268,11 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
       }
 
       if (byPackage && packageSheet !== undefined) {
-        styles.push({ css: packageSheet, scope: undefined });
+        styles.push({ css: wornSheet(packageSheet, entry.sheets), scope: undefined });
       }
       const sheets = styles.map(sheetCss).join('\n');
-      const scan = scanStyles(sheets);
+      const scan = scans.get(sheets) ?? scanStyles(sheets);
+      scans.set(sheets, scan);
       const page = join(dir, 'originals', `${key}.html`);
       input.fs.writeText(
         page,
@@ -287,24 +312,34 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
             shot: shot('original'),
             controls: CONTROLS_MAX,
             probe: { selectors: scan.selectors, declarations: scan.declarations },
-            ...(recorded === undefined ? {} : { states: recorded }),
+            ...(recorded === undefined ? {} : { states: recorded, heard }),
           });
+          const copyWith = (clicks: number[] | undefined) =>
+            input.measure({
+              page: build.path,
+              search: exampleSearch(key),
+              width,
+              height: HEIGHT,
+              shot: shot('copy'),
+              controls: CONTROLS_MAX,
+              ...(clicks === undefined ? {} : { clicks, heard }),
+            });
           if (theirs.state === 'empty') {
             empty = true;
+            // The package drew it where its copy stands, so what the copy draws there is its own.
+            if (byPackage && (await copyWith(undefined)).state === 'measured')
+              throw new Error('its copy draws where the package draws nothing');
             continue;
           }
           drew = true;
           if (theirs.state === 'failed') throw new Error(theirs.error);
           partial = needsBuild(scan, theirs.unread);
           if (partial.length > 0) break;
-          const mine = await input.measure({
-            page: build.path,
-            search: exampleSearch(key),
-            width,
-            height: HEIGHT,
-            shot: shot('copy'),
-            controls: CONTROLS_MAX,
-          });
+          // Clicked where the package's own page changed on a click, and nowhere else.
+          const clicks = recorded
+            ?.filter((one) => one.state === 'click' && one.width === width)
+            .map(({ control }) => control);
+          const mine = await copyWith(clicks);
           // A copy that draws nothing beside an original that draws is a fault.
           if (mine.state === 'empty') throw new Error('its copy draws nothing where it stands');
           if (mine.state === 'failed') throw new Error(mine.error);
@@ -354,9 +389,12 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
               params: { key, count: more },
             });
           }
-          // A picture of no area shows nothing: the layers hold what differs.
+          // A picture of no area, or of a clock that runs: the layers hold what differs.
+          const [rest] = theirs.frames;
           const score =
-            theirs.pixels.width < 1 || mine.pixels.width < 1
+            theirs.pixels.width < 1 ||
+            mine.pixels.width < 1 ||
+            (rest !== undefined && showsSeconds(rest.facts))
               ? { score: 100, size: 100, colour: 100, structure: 100 }
               : lookScore(theirs.pixels, quiet(theirs.pixels, mine.pixels, ORIGINAL_NOISE));
           if (score.score < ORIGINAL_LINE) {
@@ -371,8 +409,8 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
                 size: score.size,
                 colour: score.colour,
                 structure: score.structure,
-                copy: fromWorkspace(workspace, shot('copy')),
-                original: fromWorkspace(workspace, shot('original')),
+                copy: fromFolder(workspace, shot('copy')),
+                original: fromFolder(workspace, shot('original')),
               },
             });
           }

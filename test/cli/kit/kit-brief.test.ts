@@ -167,7 +167,7 @@ test('`kit brief` of a kit that is not a package code kit, or of a package no fr
   assert.deepEqual(h.failure(), {
     code: 'KIT_SOURCE_INVALID',
     message:
-      'The kit source is not usable: kitvas compiles Angular packages so far. A folder of your project still works: code:<folder>.',
+      'The kit source is not usable: kitvas compiles Angular and Vue packages so far. A folder of your project still works: code:<folder>.',
   });
   assert.equal(await h.run('brief', 'tiny', '--json'), 36);
   assert.deepEqual(h.failure(), {

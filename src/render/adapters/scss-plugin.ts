@@ -20,13 +20,15 @@ export type ScssPluginOptions = {
 
 /**
  * Where the Sass of a project looks a load up: its import patterns (the record `found`), then its
- * `node_modules`. The bundler and the project's style files both use it.
+ * `node_modules`; and the text its build puts before a sheet. The bundler and the project's style
+ * files both use it.
  */
 export function scssLookup(project: string, found: ProjectResolve): ScssLookup {
-  return { paths: found.paths, loadPaths: nodeModulesFrom(project) };
+  return { paths: found.paths, loadPaths: nodeModulesFrom(project), before: found.sassBefore };
 }
 
-function failureMessage(cause: unknown, path: string, workingDir: string): PartialMessage {
+/** A `ScssFailure`, or anything else thrown over `path`, as esbuild's message. */
+export function failureMessage(cause: unknown, path: string, workingDir: string): PartialMessage {
   const failure = cause as { message?: unknown; file?: unknown; line?: unknown; column?: unknown };
   const file = typeof failure.file === 'string' ? failure.file : path;
   const line = typeof failure.line === 'number' ? failure.line : 0;

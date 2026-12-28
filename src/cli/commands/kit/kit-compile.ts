@@ -1,6 +1,6 @@
 // `kitvas kit compile <id> [--names <Name>[,<Name>…]]`: a package `code` kit written again from its
-// installed package (ADR 0112), or an `npm` or `repo` kit from the types of its source, its examples
-// then tried in the catalog. `kit.ts` routes here.
+// installed package (ADR 0112), or an `npm` or `repo` kit, and the kit of a Vue package, from the
+// types of its source, its examples then tried in the catalog. `kit.ts` routes here.
 
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,7 +9,9 @@ import {
   type CompileReport,
   compileDescribedKit,
   compileKit,
+  compileVueKit,
   type DescribedReport,
+  openAfter,
   type ReferenceReport,
   sourceFolder,
   type TrialReport,
@@ -29,8 +31,8 @@ export function chosenNames(ctx: CommandContext): string[] | undefined {
   return names.length > 0 ? names : undefined;
 }
 
-/** A kit read from types, with what its trial in the catalog gave. */
-export type DescribedView = DescribedReport & { trial: TrialReport };
+/** A kit read from types, with what its trial in the catalog gave and, of a Vue package, its own render. */
+export type DescribedView = DescribedReport & { trial: TrialReport; reference?: ReferenceReport };
 
 export type KitCompileDescribedView = { view: 'compile-described'; id: string } & DescribedView;
 
@@ -39,8 +41,26 @@ export async function compileView(
   ctx: CommandContext,
   id: string,
 ): Promise<KitCompileView | KitCompileDescribedView> {
-  const { kits, kitWriter, compiler, reference, projectFiles, root, draw } = deps;
+  const view = await compiledView(deps, ctx, id);
+  // What the compiler rewrote is no agent's fix: the next verify starts the log's comparison anew.
+  rmSync(ownPath(join(catalogDir(ctx.cwd, id), FIX_BASE_FILE)), { force: true });
+  return view;
+}
+
+/** The kit compiled by the road of its source: a Vue package or folder, an `npm` or `repo` source, else a package copied. */
+async function compiledView(
+  deps: KitDeps,
+  ctx: CommandContext,
+  id: string,
+): Promise<KitCompileView | KitCompileDescribedView> {
+  const { kits, kitWriter, compiler, reference, projectFiles, root, draw, packageFacts } = deps;
   const names = chosenNames(ctx);
+  const vue = await compileVueKit(
+    { kits, kitWriter, compiler, reference, projectFiles, root, draw, packageFacts },
+    id,
+    names,
+  );
+  if (vue !== undefined) return { view: 'compile-described', id, ...vue };
   // The bundler reads what a package exports at run time, as `kit exports` does.
   const tools = deps.render();
   let described: Awaited<ReturnType<typeof compileDescribedKit>>;
@@ -53,49 +73,32 @@ export async function compileView(
   } finally {
     await disposeRenderTools(tools);
   }
-  let view: KitCompileView | KitCompileDescribedView;
   if (described === undefined) {
-    view = {
+    return {
       view: 'compile',
       id,
       ...(await compileKit({ kits, kitWriter, compiler, reference, projectFiles }, id, names)),
     };
-  } else {
-    // The examples read from the types, tried in the catalog.
-    const trial = await trialKit(
-      { kits, kitWriter, draw },
-      ctx.cwd,
-      id,
-      described.described,
-      described.named,
-    );
-    view = {
-      view: 'compile-described',
-      id,
-      ...described.report,
-      // A category the drawing named is no longer open.
-      open: described.report.open
-        .map((one) => ({
-          name: one.name,
-          open: trial.categorised.includes(one.name)
-            ? one.open.filter((place) => place !== 'category')
-            : one.open,
-        }))
-        .filter((one) => one.open.length > 0),
-      trial,
-    };
   }
-  // What the compiler rewrote is no agent's fix: the next verify starts the log's comparison anew.
-  rmSync(ownPath(join(catalogDir(ctx.cwd, id), FIX_BASE_FILE)), { force: true });
-  return view;
+  // The examples read from the types, tried in the catalog.
+  const trial = await trialKit(
+    { kits, kitWriter, draw, projectFiles },
+    ctx.cwd,
+    id,
+    described.described,
+    described.named,
+  );
+  const open = openAfter(described.report.open, trial.categorised);
+  return { view: 'compile-described', id, ...described.report, open, trial };
 }
 
-/** The trial's lines: skipped without a browser, else the provider kept, what drew and what is open. */
+/** The trial's lines: skipped without a browser, else the provider kept, what drew, the tokens read and what is open. */
 function trialLines({ trial }: DescribedView, t: Translate): string[] {
   if (!trial.browser) return [t('kits.compile.trialSkipped')];
   return [
     ...trial.providers.map((name) => t('kits.compile.trialProvider', { name })),
     t('kits.compile.trialDrawn', { drawn: trial.drawn, rounds: trial.rounds }),
+    ...(trial.tokens === 0 ? [] : [t('kits.compile.trialTokens', { count: trial.tokens })]),
     ...(trial.open.length === 0
       ? []
       : [t('kits.compile.trialOpen', { names: trial.open.join(', ') })]),
@@ -142,7 +145,7 @@ export function renderDescribed(id: string, report: DescribedView, t: Translate)
     ...(root.open.length === 0
       ? []
       : [t('kits.compile.describedOpen', { names: root.open.join(', ') })]),
-    ...(!report.unstyled
+    ...(!report.unstyled || report.trial.tokens > 0
       ? []
       : [
           t(
@@ -155,6 +158,7 @@ export function renderDescribed(id: string, report: DescribedView, t: Translate)
             : [t('kits.compile.describedNoStyleUnset', { count: report.unset })]),
         ]),
     ...trialLines(report, t),
+    ...(report.reference === undefined ? [] : referenceLines(report.reference, t)),
   ].join('\n');
 }
 

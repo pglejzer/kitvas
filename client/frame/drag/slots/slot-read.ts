@@ -38,7 +38,8 @@ const markedParent = (element: Element): Element | null =>
 
 /** The marked elements right under `element`: wrappers without an id are looked through. */
 function markedChildren(element: Element, found: Element[] = []): Element[] {
-  for (const child of element.children) {
+  // Never `element.children`: on a form, a field named `children` answers in its place.
+  for (const child of element.querySelectorAll(':scope > *')) {
     if (found.length >= MAX_CHILDREN) break;
     if (child.hasAttribute(ATTRIBUTE)) found.push(child);
     else markedChildren(child, found);

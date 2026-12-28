@@ -23,6 +23,7 @@ import type { Phase, Round, Tried, Variant } from './trial.ts';
 import {
   withAttrs,
   withButton,
+  withDates,
   withOwnFlags,
   withOwnSamples,
   withSamples,
@@ -31,25 +32,60 @@ import {
 import { settled } from './verdicts.ts';
 
 /** The words of a name in any order, as one text. */
-const wordsOf = (name: string): string => inWords(name).toLowerCase().split(' ').sort().join(' ');
+const wordsOf = (name: string): string =>
+  inWords(name).toLowerCase().split(/[ -]/).sort().join(' ');
 
-/** The kit names that errors name: a capitalised name of the same words, in any order. */
+/** The kit names that errors name: a capitalised name of the same words, in any order, or a tag. */
 function namedIn(errors: string[], names: string[]): string[] {
-  const capitalised = errors.join('\n').match(/\b[A-Z]\w*/g);
-  if (capitalised === null) return [];
-  const said = new Set(capitalised.map(wordsOf));
+  const written = errors.join('\n').match(/\b[A-Z]\w*|\b[a-z]\w*(?:-\w+)+/g);
+  if (written === null) return [];
+  const said = new Set(written.map(wordsOf));
   return names.filter((name) => said.has(wordsOf(name)));
 }
 
 /**
- * The contexts a variant of `c` missed: the last one read when it did not show (the read that threw);
+ * The contexts a variant of `c` missed: when it did not show, the last one read that another
+ * component provides (the read that threw, or one of those read before a render that threw);
  * when it showed, each one `c` itself read with its default, or every one of the page when React never
  * mounted `c`: what holds it may leave it out for want of one.
  */
-export function missedBy(c: DescribedComponent, { drawing }: Tried): number[] {
+export function missedBy(
+  { providing }: Round,
+  c: DescribedComponent,
+  { drawing }: Tried,
+): number[] {
   const { shown, missing, misses, rendered } = drawing;
-  if (!shown) return missing.slice(-1);
+  if (!shown) {
+    return missing.filter((id) => providing.get(id)?.some((name) => name !== c.name)).slice(-1);
+  }
   return c.name in rendered ? (misses[c.name] ?? []) : missing;
+}
+
+/** In how many of its providers a context may not help before the others are not asked. */
+const HELPLESS = 3;
+
+/** What came of `c` where it was mounted: the error that spoiled the page and the element it drew. */
+const fate = (c: DescribedComponent, { drawing }: Tried): string =>
+  `${drawing.errors[0] ?? ''}|${drawing.rendered[c.name]}`;
+
+/**
+ * The components that provide the context `id`, which `c` missed. None once `c` stood in `HELPLESS`
+ * of them and came to what it does without it, as what it lacks is not that context: where a base
+ * they all extend provides it, that is every component of the kit.
+ */
+function providersOf(round: Round, c: DescribedComponent, id: number): string[] {
+  const mounted = (round.trial.get(c.name) ?? []).filter((t) => c.name in t.drawing.rendered);
+  const without = new Set(
+    mounted.filter((t) => missedBy(round, c, t).includes(id)).map((t) => fate(c, t)),
+  );
+  const all = round.providing.get(id) ?? [];
+  const helpless = mounted.filter(
+    (t) =>
+      !missedBy(round, c, t).includes(id) &&
+      t.chain.some((n) => all.includes(n)) &&
+      without.has(fate(c, t)),
+  );
+  return helpless.length < HELPLESS ? all : [];
 }
 
 /**
@@ -59,17 +95,17 @@ export function missedBy(c: DescribedComponent, { drawing }: Tried): number[] {
  * component its errors name too, and each holder stands at every depth of the chain, outermost first,
  * then innermost with its optional booleans on. Deeper in, only one that threw goes on, innermost, and
  * not one in an open sibling of a large family (`inOpenSibling`): a level above that misses a second
- * context is not covered.
+ * context, and a part that threw on a page that shows, are left to the late rounds (`inMissed`).
  */
 function inHolders(round: Round, c: DescribedComponent, t: Tried): Variant[] {
-  const { chosen, names, of, providing, tags } = round;
+  const { chosen, names, of, tags } = round;
   const { tag, family } = round.shapeOf(c);
   const { shown, errors } = t.drawing;
   const inside = outOfChain(of(t.chain), t.example);
   const placed = t.chain.every((n) => family.some((f) => f.name === n));
   if (inside === undefined || (shown && !placed) || inOpenSibling(round, c, t.chain)) return [];
-  const providers = missedBy(c, t).flatMap((id) => {
-    const all = providing.get(id) ?? [];
+  const providers = missedBy(round, c, t).flatMap((id) => {
+    const all = providersOf(round, c, id);
     return t.chain.some((n) => all.includes(n)) ? [] : all;
   });
   const named = placed ? namedIn(errors, names) : [];
@@ -97,7 +133,7 @@ const withId = (c: DescribedComponent, code: string): string =>
     : code;
 
 /** The components that drew whose name parent is `parent`, but `c`. */
-const siblingsOf = (
+export const siblingsOf = (
   { kit, parents, chosen }: Round,
   c: DescribedComponent,
   parent: string | undefined,
@@ -217,9 +253,20 @@ function inRefused(round: Round, c: DescribedComponent, t: Tried): Variant[] {
   ];
 }
 
+/** What a page says of words where a date belongs: the browser's own words for it. */
+const NO_DATE = /\bInvalid (?:time value|Date)\b|\bIntl\.RelativeTimeFormat\b/;
+
+/** The first variant that failed for want of a date, with dates in place of its words. */
+function dated(tried: Tried[]): Variant[] {
+  const failed = tried.find((t) => t.drawing.errors.some((error) => NO_DATE.test(error)));
+  if (failed === undefined) return [];
+  const { example, chain } = failed;
+  return withDates(example.code).map((code) => ({ example: { ...example, code }, chain }));
+}
+
 /** Phase one: its own variants, then, unless one of them `settled` it, the ones that need what other components drew. */
 export function firstPhase(round: Round, c: DescribedComponent, tried: Tried[]): Phase {
-  const { kit, names, of, parents, providing, chosen, tags, inner } = round;
+  const { kit, names, of, parents, chosen, tags, inner } = round;
   const { tag, held, family } = round.shapeOf(c);
   const button = withButton(c);
   const own: Variant[] = [];
@@ -256,7 +303,10 @@ export function firstPhase(round: Round, c: DescribedComponent, tried: Tried[]):
     return true;
   });
   const rest = missed.flatMap((t) => inHolders(round, c, t));
-  const replaced = tried.flatMap((t) => [...inPlace(round, c, t), ...inRefused(round, c, t)]);
+  const replaced = [
+    ...dated(tried),
+    ...tried.flatMap((t) => [...inPlace(round, c, t), ...inRefused(round, c, t)]),
+  ];
   if (held === null) return { own, rest: [...rest, ...replaced] };
   const parent = parents.get(c.name);
   rest.push(
@@ -278,7 +328,7 @@ export function firstPhase(round: Round, c: DescribedComponent, tried: Tried[]):
   const holders = new Set([
     ...family.slice(-1).map((f) => f.name),
     ...others,
-    ...missed.flatMap((t) => missedBy(c, t)).flatMap((id) => providing.get(id) ?? []),
+    ...missed.flatMap((t) => missedBy(round, c, t)).flatMap((id) => providersOf(round, c, id)),
     ...[parent, ...others].flatMap((p) => siblingsOf(round, c, p).map((s) => s.name)),
   ]);
   rest.push(

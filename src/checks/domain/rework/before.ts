@@ -80,7 +80,7 @@ export type Before = {
   inventory: Inventory;
   problems: Problems | null;
   protected: Protected | null;
-  /** What the original uses of spacing, radii and shadows at 1280 px; null for a draft with no file. */
+  /** What the original uses of spacing, radii, shadows and sizes of type at 1280 px; null for a draft with no file. */
   counts: StyleCounts | null;
   /** The cards, list rows and panels of the original at 1280 px; [] for a draft with no file. */
   modules: PageModule[];

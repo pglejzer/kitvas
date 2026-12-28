@@ -10,6 +10,7 @@ export type TypedValue =
   | { type: 'duration'; value: { value: number; unit: 'ms' | 's' } }
   | { type: 'fontFamily'; value: string[] }
   | { type: 'fontWeight'; value: number }
+  | { type: 'number'; value: number }
   | { type: 'shadow'; value: ShadowLayer[] }
   | { type: 'cubicBezier'; value: [number, number, number, number] };
 
@@ -20,7 +21,7 @@ const DURATION = new RegExp(`^(${NUMBER})(ms|s)$`);
 const HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const CALL = /^([a-z]+)\((.*)\)$/;
 const BEZIER = /^cubic-bezier\(([^()]*)\)$/;
-const FAMILY_NAME = /^(?:"[^"]+"|'[^']+'|[A-Za-z][A-Za-z0-9 _-]*)$/;
+const FAMILY_NAME = /^(?:"[^"]+"|'[^']+'|-?[A-Za-z][A-Za-z0-9 _-]*)$/;
 /** A CSS-wide keyword: the value leaves the property to the page, it names no font. */
 const WIDE_KEYWORD = /^(?:inherit|initial|unset|revert|revert-layer)$/i;
 const ZERO: DimensionValue = { value: 0, unit: 'px' };
@@ -51,6 +52,15 @@ const srgb = ([red, green, blue]: [number, number, number], alpha: number): Colo
 });
 
 function colorCall(name: string, args: string[]): ColorValue | undefined {
+  if (name === 'color') {
+    // The same channels as `rgb()` with percentages, from 0 to 1.
+    const [space, ...parts] = args;
+    const [red, green, blue] = parts.slice(0, 3).map((part) => amount(part, 1));
+    const alpha = amount(parts[3] ?? '1', 1);
+    if (space !== 'srgb' || parts.length > 4 || alpha === undefined) return undefined;
+    if (red === undefined || green === undefined || blue === undefined) return undefined;
+    return srgb([red, green, blue], alpha);
+  }
   const [first = '', second = '', third = '', fourth = '1'] = args;
   const alpha = amount(fourth, 1);
   if (args.length < 3 || args.length > 4 || alpha === undefined) return undefined;
@@ -149,9 +159,9 @@ function familyOf(text: string): string[] | undefined {
 
 /**
  * The value of the custom property `name` (with its `--`) as a token value, or `undefined` for a
- * value that is not one: a colour (hex, rgb, hsl or oklch, read as sRGB), a single px or rem
+ * value that is not one: a colour (hex, rgb, hsl, oklch or `color(srgb)`, read as sRGB), a single px or rem
  * length, a duration, a cubic-bezier, a shadow list, an integer weight in a name that holds
- * `weight`, or a font family list in a name that ends in `font` or `family`.
+ * `weight` or `weights`, a line height written as a number, or a font family list in a name that ends in `font` or holds `family` or `fonts`.
  */
 export function typedValue(name: string, text: string): TypedValue | undefined {
   const color = colorOf(text);
@@ -165,11 +175,16 @@ export function typedValue(name: string, text: string): TypedValue | undefined {
   const shadow = shadowOf(text);
   if (shadow !== undefined) return { type: 'shadow', value: shadow };
   const words = name.slice(2).split('-');
-  if (/^\d+$/.test(text) && words.includes('weight')) {
+  if (/^\d+$/.test(text) && words.some((word) => /^weights?$/.test(word))) {
     const weight = Number(text);
     return weight >= 1 && weight <= 1000 ? { type: 'fontWeight', value: weight } : undefined;
   }
-  if (['font', 'family'].includes(words.at(-1) ?? '')) {
+  const factor = /line-heights?(?:-|$)/.test(name) ? number(text) : undefined;
+  if (factor !== undefined) {
+    // More is a count of pixels, and names no unit.
+    return factor > 0 && factor <= 4 ? { type: 'number', value: factor } : undefined;
+  }
+  if (words.at(-1) === 'font' || words.includes('family') || words.includes('fonts')) {
     const family = familyOf(text);
     return family === undefined ? undefined : { type: 'fontFamily', value: family };
   }

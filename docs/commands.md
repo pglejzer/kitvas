@@ -104,7 +104,7 @@ A `kit` sub-command that needs an id and gets none, or an unknown sub-command, i
 | `--only` | `verify` | component names, comma separated | all | Only these components go through render, look and original. The record of the run stays the last whole run. |
 | `--current` | `verify` | component names, comma separated | none | Components that were looked at against the project and needed no change. |
 | `--theme` | `colors` | a theme of the kit | none | Shows each colour's new value and opens every example in this theme. A theme the kit lacks is a usage error that names its themes. |
-| `--draft` | `scale` | a draft made by `rework new` | none | Adds the spacing, radii and shadows measured on that draft's original. |
+| `--draft` | `scale` | a draft made by `rework new` | none | Adds the spacing, sizes of type, radii and shadows measured on that draft's original. |
 
 ### Sources of kit new
 
@@ -126,7 +126,7 @@ A source of another shape is a usage error. A folder may be written with `\`, a 
 
 ### kit scale
 
-`kit scale <id> [--draft <slug>]` draws every example of the kit once and counts the spacing, radii and shadows its styles use. With `--draft` it adds those of the original of a rework. A value counts at three uses. It prints, per group (space, radius, shadow), how many the kit has and the values in use, and the tokens it would add; `--json` answers `groups` and `tokens`. A group the kit has is left alone. A kit styled with Tailwind classes answers `classes: true` and no tokens, and opens no browser. Without a browser the command fails with `BROWSER_MISSING`.
+`kit scale <id> [--draft <slug>]` draws every example of the kit once and counts the spacing, sizes of type, radii and shadows its styles use. With `--draft` it adds those of the original of a rework. A value counts at three uses. It prints, per group (space, fontSize, radius, shadow), how many the kit has and the values in use, and the tokens it would add; `--json` answers `groups` and `tokens`. A group the kit has is left alone. A kit styled with Tailwind classes answers `classes: true` and no tokens, and opens no browser. Without a browser the command fails with `BROWSER_MISSING`.
 
 ### kit colors
 
@@ -362,7 +362,7 @@ With `--json`, `studio` answers `started`, `url`, `port`, `pid`, `version`, `dra
 | --- | --- |
 | `studio status` | Running or not, the address, the version and the process id. `--json`: `running`, `url`, `pid`, `version`. |
 | `studio stop` | Stops the studio started for this project: "stopped (process N)", or "No studio runs". |
-| `studio serve` | Runs the servers in the foreground. This is what the started studio runs; you do not need it. |
+| `studio serve` | Runs the servers in the foreground. This is what the started studio runs; you do not need it. It ends at once when the project has a studio that runs. |
 
 | Flag | Value | Default | What it does |
 | --- | --- | --- | --- |
@@ -513,3 +513,5 @@ Success exits 0. An error exits with the number of its code. The studio's API us
 | `SHARE_FULL` | 88 | The sharing holds its most guests. | Studio API. Remove a guest first. |
 | `WORKSPACE_LINK` | 89 | A file or folder inside `.kitvas/` is a link, which may lead to your other files. | Delete the link and run the command again. |
 | `STUDIO_NOT_STOPPED` | 90 | The studio is busy and still runs. | Try again in a moment, or end the process named in the message. |
+| `VERSION_TAKEN` | 91 | Another command, or the studio, started the same version of the draft at the same moment. | Look at that version, or try again in a minute. |
+| `FILE_UNREADABLE` | 92 | A file kitvas was about to write (notes, locks, accepted findings, links, flows, requests) does not read, so it was left as it is. | Repair the file named in the message: a git conflict, or a newer kitvas wrote it. |

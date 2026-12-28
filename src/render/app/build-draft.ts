@@ -72,9 +72,11 @@ export type RenderDeps = {
  * Fast Refresh, ADR 0103; 8: Tailwind 4 classes read whole and the fonts of its sheet inlined;
  * 9: a mapped token keeps its own value where the system has no variable, and a provider takes
  * props per theme; 10: the project's colour swaps in the kit's CSS; 11: no file from outside the
- * draft, its kit and packages, ADR 0175).
+ * draft, its kit and packages, ADR 0175; 12: a module `import()` gives says that it is one, and an
+ * application's router keeps its address in memory; 13: the vendor part holds only the icons the
+ * draft names, ADR 0186).
  */
-const OUTPUT_FORMAT = 11;
+const OUTPUT_FORMAT = 13;
 
 /** What the entry imports as `kitvas-frame`: the prototype's end of the studio channel. */
 const FRAME_RUNTIME = join(PLUGIN_ROOT, 'client', 'frame', 'runtime.ts');
@@ -132,7 +134,7 @@ function readStamp(text: string | undefined, versionDir: string): Stamp | undefi
 /** The vendor part's key: what it is made of, the bundler's setup and the files it holds. */
 const vendorKey = (made: string, part: DraftPartOutput): string =>
   createHash('sha256')
-    .update(JSON.stringify([made, part.setup, part.outside]))
+    .update(JSON.stringify([made, part.setup, part.outside, part.icons]))
     .digest('hex');
 
 /** A name for the draft part's text: the vendor key it runs on, its element ids and its code. */
@@ -263,6 +265,7 @@ export async function buildDraft(deps: RenderDeps, slug: string): Promise<BuildR
     const vendor = await vendorPart({ bundler, styles, fs }, kit, {
       ...common,
       modules: [FIND_DOM_NODE_RUNTIME, ...part.outside],
+      ...(part.icons ? { icons: part.icons } : {}),
       key: vendorKey(inputs, part),
       prologue: REFRESH_PROLOGUE,
     });

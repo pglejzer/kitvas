@@ -4,16 +4,18 @@
 // wrap calls the browser's function first and returns its answer, then notes the call under the
 // kit component React renders or runs an effect for; a call made outside both notes nothing. React
 // tells nobody whose effect runs, so its effect hooks are wrapped too: they keep the name of the
-// component that renders for the effect and its cleanup.
+// component that renders for the effect and its cleanup. What a Vue component runs once its draw is
+// in the page (its `mounted` hooks) keeps it as well (`held` of `client/vue/instance/reads.ts`).
 // `__KITVAS_EFFECTS__()` gives the notes, `__KITVAS_FIRE__()` fires every listener and observer a
 // kit component gave the page, and `__KITVAS_CONTEXTS_CLEAR__()` empties the notes too.
 //
 // Not covered: a property set with no call (`html.className = …`, `localStorage.x = …`), a node put
 // under `head` by `append`, and what runs in a class's lifecycle methods, a ref callback, the
 // subscribe function of an external store, or later than the effect that started it (a timer, a
-// promise). A listener taken off again is still noted. React's own listeners, which it puts on a
+// promise, a Vue watcher). A listener taken off again is still noted. React's own listeners, which it puts on a
 // portal's container while a component renders, are left out: they are not the component's.
 
+import { reader } from '../../../vue/instance/reads.ts';
 import { type Call, callable, holderOf, keptOn, react, renderingFiber } from './contexts.ts';
 
 /** The part of the three observers this file uses; a mutation observer has no `unobserve`. */
@@ -48,6 +50,13 @@ function workAs(name: string | undefined, work: () => unknown): unknown {
     working = before;
   }
 }
+
+reader.held = (job) => {
+  const name = holder();
+  return () => {
+    workAs(name, job);
+  };
+};
 
 for (const hook of ['useEffect', 'useLayoutEffect', 'useInsertionEffect']) {
   const native = callable(react[hook]);

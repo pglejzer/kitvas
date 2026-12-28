@@ -42,6 +42,8 @@ const EXPORT_ALL = /^export\s*\*\s*from\s*(['"])([^'"]+)\1/u;
 const EXPORTED = /^export\s+/u;
 const FUNCTION = new RegExp(String.raw`^(?:async\s+)?function\s*\*?\s*(${ID})`, 'u');
 const CLASS = new RegExp(String.raw`^class\s+(${ID})`, 'u');
+/** A class with no name of its own, which takes that of the variable it is given to. */
+const BARE_CLASS = /^\s*class(?:\s+extends\b|\s*\{)/u;
 const VALUES = /^(const|let|var)\s/u;
 const DECLARATOR = new RegExp(String.raw`^(${ID})\s*(?:=([\s\S]*))?$`, 'u');
 const FILLS = new RegExp(
@@ -90,16 +92,20 @@ export function readModule(text: string): Module {
       continue;
     }
     // `(function (A) { … })(A || (A = {}));` fills the `var A;` before it, as an enum is written:
-    // A holds what that call fills.
+    // A holds what that call fills, and each later one, as a namespace in parts is written, adds to it.
     const name = FILLS.exec(own)?.[1] ?? '';
     const filled = read.declared.get(name);
-    if (filled?.kind === 'value' && filled.text === '') {
-      const call = (from: string): string => {
+    if (filled?.kind === 'value') {
+      const call = (from: string, held: string): string => {
         const statement = from.slice(start, end).trimEnd();
         const expr = statement.endsWith(';') ? statement.slice(0, -1) : statement;
-        return `((${name}) => (${expr}, ${name}))()`;
+        return `((${name}) => (${expr}, ${name}))(${held})`;
       };
-      read.declared.set(name, { ...filled, text: call(text), code: call(code) });
+      read.declared.set(name, {
+        ...filled,
+        text: call(text, filled.text),
+        code: call(code, filled.code),
+      });
       continue;
     }
     // `export class A`, `export const a = …`: the declaration, offered under its own name.
@@ -139,12 +145,14 @@ function declarationsIn(text: string, code: string, { start, end }: Span): Decla
     if (one === null) return [];
     const [, name = '', value = ''] = one;
     const from = part.end - value.length;
-    // `var A = class A …`, as a build writes a class: the class A.
-    if (CLASS.exec(value.trim())?.[1] === name) {
+    // `var A = class A …` or `var A = class …`, as a build writes a class: the class A.
+    const bare = BARE_CLASS.test(value);
+    if (bare || CLASS.exec(value.trim())?.[1] === name) {
       const at = from + value.length - value.trimStart().length;
       const to = at + value.trim().length;
-      const kind = 'class' as const;
-      return [{ name, kind, at, text: text.slice(at, to), code: code.slice(at, to), keyword: '' }];
+      const named = (own: string): string =>
+        bare ? `class ${name}${own.slice(at + 'class'.length, to)}` : own.slice(at, to);
+      return [{ name, kind: 'class', at, text: named(text), code: named(code), keyword: '' }];
     }
     return [
       {

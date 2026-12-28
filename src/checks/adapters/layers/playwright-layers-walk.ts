@@ -365,7 +365,11 @@ export function readLayers(options: LayerWalkOptions): RawLayers {
       clips: style.overflowX !== 'visible' || style.overflowY !== 'visible',
     };
     if (role === 'image' && element instanceof HTMLImageElement) {
-      const src = (element.currentSrc || element.src).replace(/["\\]/g, '\\$&');
+      // In kept markup a picture its page made itself holds the data in place of that page's address.
+      const address = element.matches('[data-kv-blob]')
+        ? 'blob:'
+        : element.currentSrc || element.src;
+      const src = address.replace(/["\\]/g, '\\$&');
       const image = `url("${src}")`;
       return { ...painted, kind: 'image', image, fit: style.objectFit, clips: true };
     }

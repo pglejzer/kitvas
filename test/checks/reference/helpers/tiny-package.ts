@@ -113,6 +113,7 @@ class TinyBadge {
 
 class TinyChoice {
   picked = true;
+  name = 'Ada';
   ${factory('TinyChoice', version, 'Component')}
   static ɵcmp = i0.ɵɵngDeclareComponent({
     minVersion: '14.0.0',
@@ -123,7 +124,7 @@ class TinyChoice {
     host: { classAttribute: 'wd-choice' },
     ngImport: i0,
     template:
-      '<input type="radio" class="wd-choice__radio" [checked]="picked"><select class="wd-choice__size"><option>Small</option><option [selected]="picked">Large</option></select>',
+      '<input type="radio" class="wd-choice__radio" [checked]="picked"><select class="wd-choice__size"><option>Small</option><option [selected]="picked">Large</option></select><input class="wd-choice__name" [value]="name"><textarea [value]="name"></textarea>',
     isInline: true,
     encapsulation: i0.ViewEncapsulation.None,
   });
@@ -132,7 +133,10 @@ class TinyChoice {
 export { TinyBadge, TinyButton, TinyChoice };
 `;
 
-/** A part that needs its parent, and a component that throws its own words when it stands alone. */
+/**
+ * A part that needs its parent, a component that throws its own words when it stands alone, and a
+ * directive that throws given nothing, with the component whose view writes it on a template.
+ */
 const list = (version: string): string => `import * as i0 from '@angular/core';
 import { InjectionToken, inject } from '@angular/core';
 
@@ -196,7 +200,41 @@ class TinyCrumb {
   });
 }
 
-export { TINY_CRUMBS, TinyCrumb, TinyList, TinyListItem };
+class TinyPeg {
+  held;
+  ngOnInit() {
+    if (this.held === undefined) throw new Error('wd-peg holds nothing');
+  }
+  ${factory('TinyPeg', version, 'Directive')}
+  static ɵdir = i0.ɵɵngDeclareDirective({
+    minVersion: '14.0.0',
+    version: '${version}',
+    type: TinyPeg,
+    isStandalone: true,
+    selector: '[wdPeg]',
+    inputs: { held: 'wdPeg' },
+    ngImport: i0,
+  });
+}
+
+class TinyRail {
+  hat = 'hat';
+  ${factory('TinyRail', version, 'Component')}
+  static ɵcmp = i0.ɵɵngDeclareComponent({
+    minVersion: '14.0.0',
+    version: '${version}',
+    type: TinyRail,
+    isStandalone: true,
+    selector: 'wd-rail',
+    ngImport: i0,
+    template: '<b>Rail</b><ng-template [wdPeg]="hat"></ng-template>',
+    isInline: true,
+    dependencies: [{ kind: 'directive', type: TinyPeg, selector: '[wdPeg]', inputs: ['wdPeg'] }],
+    encapsulation: i0.ViewEncapsulation.None,
+  });
+}
+
+export { TINY_CRUMBS, TinyCrumb, TinyList, TinyListItem, TinyPeg, TinyRail };
 `;
 
 /**
@@ -282,6 +320,7 @@ class TinyScale {
 class TinyState {
   open = false;
   size = { width: 4, unit: 'px' };
+  note = undefined;
   constructor(owner) {
     this.owner = owner;
   }
@@ -294,6 +333,7 @@ class TinyGauge {
   state = new TinyState(this);
   gap = getComputedStyle(document.documentElement).getPropertyValue('--wd-gap').trim();
   pending = undefined;
+  range = { low: 1, high: undefined, step: null };
   format = (value) => value + ' %';
   scale = new TinyScale();
   loop = {};

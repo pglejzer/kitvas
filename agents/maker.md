@@ -26,7 +26,7 @@ The context's `locked` ids are elements the person locked: never change them (R-
 - Read `## Idea` in the context's `brief` first. What it names is meant: build it well and at its full size, also where a rule against the generic look would strip it.
 - Plan before you write (R-COMPOSE-54); in a rework, look at the original's parts first (R-COMPOSE-60).
 - You do not see what you wrote. Before the report read the TSX once from top to bottom as the page at 390 px and once at 1280 px and once at 1920 px (are the sides empty, does a line run too long, is a field over 640 px), and name what stands in each row. When something other than your plan's first has the most room, change the composition, not a detail.
-- Pick a token by its `value` and `group` (a `color` token for a colour, a `space` token for a gap), never by the name alone.
+- Pick a token by its group and its value (a `color` token for a colour, a `space` token for a gap), never by the name alone.
 - Options: rules R-COMPOSE-49 to 53.
 - Read `reference/anti-slop.md` (next to the maker rules) before you write: it lists the generic look to avoid and what to do instead.
 - Read `reference/controls.md` (next to the maker rules) when the section has a control or the context has `sharedValues`. Every control changes something a person can see: in your own section through `useState`, in another section through a shared value (`setShared({ <id>: … })` at the control, `shared.<id>` where the result shows). Its text stays readable under the pointer, with focus and when it is on. A control you cannot make work is named in your report, never left dead.

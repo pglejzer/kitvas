@@ -83,16 +83,40 @@ function propType(type: string): Pick<Prop, 'type' | 'values'> {
   return { type: type.includes('=>') ? 'callback' : 'object' };
 }
 
+/** A comment, a string or an arrow whole, else one character. */
+const TYPE_TOKEN = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|(['"`])(?:\\[\s\S]|(?!\1)[^\\])*\1|=>|[\s\S]/g;
+
+/**
+ * The texts of the members between the brace that starts `text` and the one that closes it,
+ * comments left out. Brackets are counted, so what stands inside them ends no member; the `>` of
+ * an arrow closes nothing.
+ */
+function membersOf(text: string): string[] {
+  let depth = 0;
+  let body = '';
+  for (const [token] of text.matchAll(TYPE_TOKEN)) {
+    if (token.startsWith('//') || token.startsWith('/*')) continue;
+    if ('{([<'.includes(token)) depth += 1;
+    else if ('})]>'.includes(token)) depth -= 1;
+    if (depth === 0) break;
+    if (depth === 1 && (token === ';' || token === ',')) body += '\0';
+    else body += depth > 1 && token === '\n' ? ' ' : token;
+  }
+  // A line end ends a member too, unless its type goes on: a union or an arrow over more lines.
+  return body.slice(1).split(/\0|(?<!(?:[:|&]|=>)\s*)\n(?!\s*[|&])/);
+}
+
 /** The members of the exported props type (`interface XProps { … }` or `type XProps = { … }`). */
 export function propsOf(text: string): Prop[] {
-  const body = /(?:interface\s+\w*Props[^{]*|type\s+\w*Props\s*=\s*)\{([^}]*)\}/.exec(text)?.[1];
-  if (body === undefined) return [];
-  const members = body.matchAll(/^\s*([A-Za-z_]\w*)(\?)?\s*:\s*([^;,\n]+?)\s*[;,]?\s*$/gm);
-  return [...members].map((member) => ({
-    name: member[1] ?? '',
-    ...propType((member[3] ?? '').trim()),
-    ...(member[2] === undefined ? { required: true } : {}),
-  }));
+  const head = /(?:interface\s+\w*Props[^{]*|type\s+\w*Props\s*=\s*)(?=\{)/.exec(text);
+  if (head === null) return [];
+  return membersOf(text.slice(head.index + head[0].length)).flatMap((member) => {
+    const [, name, optional, type = ''] =
+      /^\s*([A-Za-z_]\w*)(\?)?\s*:([\s\S]+)$/.exec(member) ?? [];
+    if (name === undefined) return [];
+    const facts = propType(type.trim().replace(/^\|\s*/, ''));
+    return [{ name, ...facts, ...(optional === undefined ? { required: true } : {}) }];
+  });
 }
 
 /** Props of an icon or a logo are fixed, whatever the sketch declares. */

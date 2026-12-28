@@ -20,8 +20,12 @@ export const VERIFY_FILE = 'verify.json';
 /** Beside it: the answer of the last run of named components (`--only`), each run writes over. */
 export const VERIFY_ONLY_FILE = 'verify-only.json';
 
-/** Issues of `original` that say what could not be drawn or compared: nothing in the kit is wrong. */
+/**
+ * Issues with nothing wrong in the kit: what could not be drawn or compared, and a font that only the
+ * person can install.
+ */
 const ADVICE = new Set([
+  'kitIssue.fontMissing',
   'kitIssue.originalNotCompared',
   'kitIssue.originalNotDrawn',
   'kitIssue.originalPartial',

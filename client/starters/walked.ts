@@ -51,7 +51,7 @@ function withinOf({ host, rest }: Stand): string | undefined {
 export function walkOf(
   stands: Stand[],
   opens: () => Promise<Opened | undefined>,
-): Omit<Started, 'end'> {
+): Omit<Started, 'markup' | 'end'> {
   const walked = new Map<string, Opened>();
   const walk: Started['walk'] = [];
   for (const stand of stands) {

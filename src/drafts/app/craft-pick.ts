@@ -7,11 +7,10 @@ import {
   latestVersion,
   SKETCHES,
   type Sketch,
-  serializeJson,
 } from '../domain/draft.ts';
 import { versionFolder } from '../domain/names.ts';
 import type { DraftStore } from '../ports/draft-store.ts';
-import { loadDraft } from './load-draft.ts';
+import { loadDraft, saveDraft } from './load-draft.ts';
 import { addVersion } from './new-version.ts';
 
 /** Path of a sketch inside the draft, in the given version. */
@@ -47,11 +46,7 @@ export function pickSketch(
   if (store.readText(slug, sketchFile(latestVersion(draft), sketch)) === undefined) {
     throw unknownSketch(slug, sketch);
   }
-  store.writeText(
-    slug,
-    'draft.json',
-    serializeJson({ ...draft, craft: { ...craft, picked: sketch } }),
-  );
+  saveDraft(store, slug, { ...draft, craft: { ...craft, picked: sketch } });
   const next = addVersion(store, slug, now);
   return { slug, picked: sketch, version: next.version };
 }

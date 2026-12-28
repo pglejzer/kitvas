@@ -108,7 +108,7 @@ test("each component's first shown example and the icon sheet are shot, the stam
     assert.equal(examples?.page, join(kit.dir, 'build', 'html', 'index.html'));
     assert.deepEqual(
       examples?.shots.map((shot) => [shot.search, shot.target, shot.reach]),
-      [['?example=Button.1', '#root > *', true]],
+      [['?example=Button.1', '#root > :not(style)', true]],
     );
     // The sheet is its grid exactly: no shadow reach, so its cells stay where the math puts them.
     assert.deepEqual(

@@ -40,7 +40,22 @@ export type Given = {
   named: string[];
   /** The definition that draws the part for each item of a list; null: the parts stand as given. */
   definition: IrComponent | null;
+  /** The tag the part stands on, when it is not its first (`tagIn`). */
+  tag: string | null;
 };
+
+/**
+ * The tag of `part` a slot of `component` that asks for a part by its tag takes, when that is not
+ * the part's first, which no slot takes then; null for a part that stands on its first.
+ */
+function tagIn(component: IrComponent, part: IrComponent): string | null {
+  const taken = alternatives(part.selector).find(({ tag, attributes, classes }) =>
+    component.slots.some(
+      ({ select }) => select !== null && fit(select, tag ?? 'div', attributes, classes) > 0,
+    ),
+  );
+  return taken === undefined || taken.tag === part.host.tags[0] ? null : taken.tag;
+}
 
 /**
  * The first component whose every match a content query of `component` keeps (`finds`) that stands
@@ -87,17 +102,18 @@ export function partsGiven(
     kind === 'string' && read.some((path) => path[0] === EACH && path[1] === name) ? [name] : [],
   );
   const texts = three === undefined ? [''] : [1, 2, 3].map((at) => `${label(part.name)} ${at}`);
-  return { part, texts, named, definition };
+  return { part, texts, named, definition, tag: tagIn(component, part) };
 }
 
 /**
  * The parts a parent gives, in the source's own markup: the part on the template of its
  * definition, which draws it for each item of the list and hands it the item; else the parts, each
- * with its text, in itself and in each input `named`.
+ * with its text, in itself and in each input `named`, on the tag it stands on (`tag`).
  */
-export function givenMarkup({ part, texts, named, definition }: Given): string {
+export function givenMarkup({ part, texts, named, definition, tag }: Given): string {
   const inputs = (text: string): string =>
     named.map((name) => part.stand.gives[name]?.join(scriptText(text)) ?? '').join('');
-  if (definition === null) return texts.map((text) => elementOf(part, text, inputs(text))).join('');
+  if (definition === null)
+    return texts.map((text) => elementOf(part, text, inputs(text), tag ?? undefined)).join('');
   return definedBy(definition, elementOf(part, `{{ ${ITEM} }}`), true);
 }

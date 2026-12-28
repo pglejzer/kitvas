@@ -7,11 +7,14 @@
 // in draws, its own element never, stands alone (`alone`). One whose template draws nothing until a
 // state its code sets once an input is true is shown by that input (`showing`); one whose method
 // sets that state given a person's event, or a number above an input, gains an open state that
-// method opens (`byEvent`). An effect counts whether it runs at once or after drawing. Read
-// from the classes' code and the declared types: nothing of the package runs.
+// method opens (`byEvent`). An effect counts whether it runs at once or after drawing. One that
+// shows nothing until an input makes its class call the method that opens it is shown by that
+// input and opened by that method (`byCall`). A component a directive's class makes stands within
+// that directive, which is given the texts it shows (`textsFor`). Read from the classes' code and
+// the declared types: nothing of the package runs.
 
 import { type IrComponent, type IrNode, OPEN_PROP } from '../../ir.ts';
-import { childLists } from '../../ir-walk.ts';
+import { childLists, drawnLists } from '../../ir-walk.ts';
 import { balancedAt, pattern } from './members.ts';
 import { WRITES_DISPLAY } from './package/functions.ts';
 import type { Declared, DeclaredService } from './read-package.ts';
@@ -19,11 +22,14 @@ import { serviceOf } from './service.ts';
 import {
   callOf,
   type Declarations,
+  memberType,
   namesOpen,
   OPEN,
   opened,
+  parted,
   served,
   triggerOf,
+  unaliased,
 } from './trigger.ts';
 
 /** A call whose first argument is a name: `new Portal(Panel, this)` hands `Panel`. */
@@ -50,13 +56,13 @@ function handedBy(declared: Declared): Set<string> {
 const defaultedBy = (declared: Declared): Set<string> =>
   new Set([...declared.bodies.join('\n').matchAll(DEFAULTED)].map(([, name = '']) => name));
 
-/** The names of the components the templates draw. */
+/** The names of the components the templates draw where they stand. */
 function drawnByTemplates(components: readonly IrComponent[]): Set<string> {
   const names = new Set<string>();
   const walk = (nodes: IrNode[]): void => {
     for (const node of nodes) {
       if (node.kind === 'component') names.add(node.name);
-      for (const children of childLists(node)) walk(children);
+      for (const children of drawnLists(node)) walk(children);
     }
   };
   for (const one of components) walk(one.template);
@@ -73,6 +79,14 @@ const nodeOf = (part: IrComponent): IrNode => ({
   listeners: [],
   children: [],
 });
+
+/**
+ * True when the package shows nothing of `one` where it stands until something opens it: its
+ * template is empty, parts no trigger opens, or templates handed on to be drawn somewhere else.
+ */
+const showsNothing = (one: IrComponent): boolean =>
+  one.stand.trigger === null ||
+  one.template.every((node) => node.kind === 'views' && node.elsewhere !== undefined);
 
 /**
  * `one` with no element of its own (`stand.alone`), when its template is parts no trigger opens
@@ -103,9 +117,11 @@ function alone(one: IrComponent, all: readonly IrComponent[]): IrComponent {
  * opens, and the component another's code draws stands within: the first that defines it as the
  * part of its definition, or, for a component no template draws, the first opened one whose code
  * hands it to a call, or the first whose code hands it as the fallback of a call's first argument
- * (it draws that one by default). The run finds such a part in what that one drew. One whose own
- * element the package never draws stands alone (`alone`). Each gains the input that shows it,
- * when one does (`showing`).
+ * (it draws that one by default). The run finds such a part in what that one drew. One that shows
+ * nothing alone stands within the first directive whose class makes it. A directive whose code names
+ * a component no template draws is given the texts that one shows (`textsFor`). One whose own
+ * element the package never draws stands alone (`alone`). Each gains the input that shows it, when
+ * one does (`showing`).
  */
 export function openedByCode(
   made: readonly IrComponent[],
@@ -131,13 +147,22 @@ export function openedByCode(
     return service === null ? one : served(one, service);
   });
   const defaulted = drawn.map(defaultedBy);
-  // Drawn by another's code: the code that draws a definition's part, an opened one's, or one
-  // that draws it by default.
+  // The directives whose class, or a base of it, makes components.
+  const makers = new Set(
+    drawn
+      .filter((one) => one.kind === 'directive' && one.bodies.join().includes('.createComponent('))
+      .map((one) => one.className),
+  );
+  const makes = (maker: IrComponent, one: IrComponent): boolean =>
+    makers.has(maker.name) && one.template.length > 0 && showsNothing(one);
+  // Drawn by another's code: the code that draws a definition's part, an opened one's, one that
+  // draws it by default, or a directive's that makes it.
   const standsIn = (one: IrComponent, other: IrComponent, at: number): boolean =>
     other.stand.defines?.part === one.name ||
     (one.origin.kind === 'component' &&
       !templated.has(one.name) &&
-      ((Boolean(other.stand.trigger) && handed[at]?.has(one.name) === true) ||
+      (((Boolean(other.stand.trigger) || makes(other, one)) &&
+        handed[at]?.has(one.name) === true) ||
         defaulted[at]?.has(one.name) === true));
   const placed = opening.map((one) => {
     if (one.stand.trigger) return one;
@@ -146,7 +171,82 @@ export function openedByCode(
       ? alone(one, opening)
       : { ...one, stand: { ...one.stand, within: parent.name } };
   });
-  return showing(placed, drawn);
+  const worded = placed.map((one, at) => {
+    const declared = drawn[at];
+    const part = placed.find(
+      (other) =>
+        other.stand.within === one.name ||
+        (other.origin.kind === 'component' &&
+          !templated.has(other.name) &&
+          declared?.bodies.some((body) => new RegExp(`\\b${pattern(other.name)}\\b`).test(body))),
+    );
+    return declared?.kind !== 'directive' || part === undefined
+      ? one
+      : withTexts(one, textsFor(one, part, declared, declarations));
+  });
+  return showing(worded, drawn, declarations);
+}
+
+/** A member of a type an input made for a text takes: the text, a template, a component, nothing. */
+const TEXT_OR_TEMPLATE = /^(?:string|null|undefined|(?:\w+\.)?(?:TemplateRef|Type)<.*>)$/;
+/** A member of a type an input made for a plain text takes: the text, a number, nothing. */
+const PLAIN_TEXT = /^(?:string|number|null|undefined)$/;
+const NOTHING: unknown[] = [null, 'null', "''", '""'];
+
+/**
+ * The inputs of `one`, whose class `declared` is, that are made for a text to show: each starts
+ * with nothing, and its declared type, each alias in it read, takes a text or a template in its
+ * place, and nothing else that draws; or, when `plain`, a text alone.
+ */
+const textInputs = (
+  one: IrComponent,
+  declared: Declared,
+  declarations: Declarations,
+  plain = false,
+): string[] =>
+  one.props.flatMap(({ name, initial }) => {
+    const type = memberType(declared.className, name, declarations) ?? '';
+    const members = parted(type, '|').flatMap((each) => parted(unaliased(each, declarations), '|'));
+    const taken =
+      members.includes('string') &&
+      members.some((each) => plain || each.includes('TemplateRef<')) &&
+      members.every((each) => (plain ? PLAIN_TEXT : TEXT_OR_TEMPLATE).test(each));
+    return taken && NOTHING.includes(initial) ? [name] : [];
+  });
+
+/** `one` given a text in each of `texts` in its examples (`stand.texts`); as it is with none. */
+const withTexts = (one: IrComponent, texts: string[]): IrComponent =>
+  texts.length === 0 ? one : { ...one, stand: { ...one.stand, texts } };
+
+/** The members of its class a template draws as text; one only other code sets is read as a literal. */
+const textsDrawn = (nodes: IrNode[]): string[] =>
+  nodes.flatMap((node) => {
+    const expr = node.kind === 'value' ? node.expr : undefined;
+    const member = expr?.kind === 'read' ? expr.name : expr?.kind === 'literal' && expr.member;
+    return [...(member ? [member] : []), ...childLists(node).flatMap(textsDrawn)];
+  });
+
+/**
+ * The inputs the directive `one`, whose class `declared` is, hands a text by to `part`, the
+ * component its class makes: for each member `part` draws as text, the first input made for a text
+ * (`textInputs`: a plain one when none may be a template) that a line of the class names together
+ * with that member.
+ */
+function textsFor(
+  one: IrComponent,
+  part: IrComponent,
+  declared: Declared,
+  declarations: Declarations,
+): string[] {
+  const rich = textInputs(one, declared, declarations);
+  const inputs = rich.length > 0 ? rich : textInputs(one, declared, declarations, true);
+  const lines = declared.bodies.join('\n').split('\n');
+  const texts = textsDrawn(part.template).flatMap((member) => {
+    const named = lines.filter((line) => new RegExp(`["'.]${pattern(member)}\\b`).test(line));
+    const read = (input: string): RegExp => new RegExp(`\\b${pattern(input)}\\b`);
+    return inputs.find((input) => named.some((line) => read(input).test(line))) ?? [];
+  });
+  return [...new Set(texts)];
 }
 
 /**
@@ -263,6 +363,38 @@ const comparedAbove = (one: IrComponent, body: string, given: string): boolean =
     new RegExp(`\\b${pattern(given)} >=? this\\.${pattern(name)}\\b`).test(body),
   );
 
+/** A method of a class's body that takes nothing, up to the brace its body opens with. */
+const BARE_METHOD = /^ {2}[\w$]+\(\) \{$/gm;
+/** What a body compares a value it reads itself above: `this.depth() > this.limit()`. */
+const ABOVE = /[\w$)] >=? this\.([\w$]+)/g;
+
+/**
+ * `one`, of the class code `code`, given -1 in the input a method that takes nothing compares a value
+ * it reads itself (how far the page scrolled) above, when that method then sets one of `states`
+ * true, or turns it: at rest that value is 0, so the class draws. The input is compared itself, or
+ * a field of the class made of it. Any other as it is.
+ */
+function pastAtRest(one: IrComponent, code: string, states: string[]): IrComponent {
+  const turns = states.map(
+    (state) => new RegExp(`\\bthis\\.${pattern(state)}\\.update\\(\\(([\\w$]+)\\) => !\\1\\)`),
+  );
+  for (const found of code.matchAll(BARE_METHOD)) {
+    const body = balancedAt(code, (found.index ?? 0) + found[0].length - 1);
+    if (!setsTrue(body, states) && !turns.some((turn) => turn.test(body))) continue;
+    for (const [, member = ''] of body.matchAll(ABOVE)) {
+      const made = new RegExp(`^ {2}${pattern(member)} = .*$`, 'm').exec(code)?.[0] ?? '';
+      const input = one.props.find(
+        ({ name }) =>
+          name === member || new RegExp(`\\bthis\\.${pattern(name)}(?![\\w$])`).test(made),
+      );
+      if (input === undefined) continue;
+      const starts = { ...one.stand.starts, [input.name]: '-1' };
+      return { ...one, stand: { ...one.stand, starts } };
+    }
+  }
+  return one;
+}
+
 /**
  * `one`, whose class `declared` is, opened by a person's event: with no prop of the open state's
  * name, and a template that draws nothing until a state of its class is true (`testedStates`), the
@@ -270,7 +402,8 @@ const comparedAbove = (one: IrComponent, body: string, given: string): boolean =
  * (`EVENT_READ`), or compares that parameter above an input (`comparedAbove`, a scroll's depth), and
  * sets one of those states true. It gains the open state, first among its props, shown in each
  * example (`stand.shows`), and that method (`stand.call`), which the run calls with an event made
- * on its own element, which stands above any number it is compared with. Any other as it is.
+ * on its own element, which stands above any number it is compared with. Any other as `pastAtRest`
+ * gives it.
  */
 function byEvent(one: IrComponent, declared: Declared): IrComponent {
   const states = testedStates(one);
@@ -287,22 +420,72 @@ function byEvent(one: IrComponent, declared: Declared): IrComponent {
         stand: { ...one.stand, call: method, shows: OPEN_PROP },
       };
   }
-  return one;
+  return pastAtRest(one, code, states);
 }
 
 /**
- * `made` with the input that shows each component its own code shows (`ownShows`, `hostShows`), else the open
- * state of one a person's event opens (`byEvent`), and, for one whose template is one such
- * component, the prop of its own it gives that input.
+ * True when the method or setter `member` of the class code `code` calls the method `call` in a
+ * test that reads `given`, its own parameter when none is named, and not that it is false:
+ * `if (this.shown) this.open();`, `value ? this.open() : this.close()`.
  */
-function showing(made: IrComponent[], drawn: readonly Declared[]): IrComponent[] {
+function callsOnce(code: string, member: string, call: string, given?: string): boolean {
+  const head = new RegExp(`^ *${member}\\(([^)\\n]*)\\) \\{$`, 'm').exec(code);
+  if (head === null) return false;
+  const body = balancedAt(code, head.index + head[0].length - 1);
+  const read = new RegExp(`(?<!![\\w$.]*)\\b${pattern(given ?? head[1] ?? '')}\\b`);
+  const calls = new RegExp(
+    `(?:\\bif \\((.*)\\)(?: \\{)?\\s*|(\\S+) \\? )this\\.${call}\\(\\)`,
+    'g',
+  );
+  return [...body.matchAll(calls)].some(([, test, chosen = '']) => read.test(test ?? chosen));
+}
+
+/**
+ * `one`, whose class `declared` is, opened by an input: a component with no trigger and no service
+ * that shows nothing where it stands (`showsNothing`), whose class has a method that opens it
+ * (`callOf`), which its changes hook, or the input's own setter, calls once the input is true. Each
+ * example sets that input (`stand.shows`) and gives each input made for a text its text, and the
+ * run opens it by that method (`stand.call`). Undefined for any other.
+ */
+function byCall(
+  one: IrComponent,
+  declared: Declared,
+  declarations: Declarations,
+): IrComponent | undefined {
+  const { trigger, service } = one.stand;
+  const call = callOf(declared.className, declarations);
+  const closed = one.origin.kind === 'component' && !trigger && !service && showsNothing(one);
+  if (!closed || call === undefined) return undefined;
+  const code = declared.bodies.join('\n');
+  const shows = one.props.find(
+    ({ name }) =>
+      callsOnce(code, 'ngOnChanges', call, name) || callsOnce(code, `set ${pattern(name)}`, call),
+  )?.name;
+  if (shows === undefined) return undefined;
+  return withTexts(
+    { ...one, stand: { ...one.stand, shows, call } },
+    textInputs(one, declared, declarations),
+  );
+}
+
+/**
+ * `made` with the input that shows each component its own code shows (`ownShows`, `hostShows`,
+ * `byCall`), else the open state of one a person's event opens (`byEvent`), and, for one whose
+ * template is one such component, the prop of its own it gives that input.
+ */
+function showing(
+  made: IrComponent[],
+  drawn: readonly Declared[],
+  declarations: Declarations,
+): IrComponent[] {
   const shown = (one: IrComponent, shows: string | undefined): IrComponent =>
     shows === undefined ? one : { ...one, stand: { ...one.stand, shows } };
   const own = made.map((one, at) => {
     const declared = drawn[at];
     if (declared === undefined) return one;
     const shows = ownShows(one, declared) ?? hostShows(one, declared);
-    return shows === undefined ? byEvent(one, declared) : shown(one, shows);
+    if (shows !== undefined) return shown(one, shows);
+    return byCall(one, declared, declarations) ?? byEvent(one, declared);
   });
   return own.map((one) => {
     const [node, ...more] = one.template;

@@ -93,6 +93,22 @@ test('a reason is required and has at most 300 characters', async () => {
   assert.deepEqual(errors, []);
 });
 
+// Failed: the route answered 200 and the accepted findings in the file were gone.
+test('a waivers file that does not read is a typed error, and the studio goes on', async () => {
+  const { store, studio, errors, get, post } = await waiverStudio();
+  try {
+    store.writeText('shop', 'waivers.json', '<<<<<<< ours\n');
+    const answer = await post(WAIVERS, accept('ok'));
+    assert.equal(answer.status, 422, answer.text);
+    assert.equal(json<Problem>(answer.text).code, 'FILE_UNREADABLE');
+    assert.equal(store.readText('shop', 'waivers.json'), '<<<<<<< ours\n');
+    assert.equal((await get(WAIVERS)).status, 200);
+  } finally {
+    await studio.close();
+  }
+  assert.deepEqual(errors, []);
+});
+
 test('the waiver routes need the write checks and a draft that exists', async () => {
   const { studio, errors, auth, post } = await waiverStudio();
   try {

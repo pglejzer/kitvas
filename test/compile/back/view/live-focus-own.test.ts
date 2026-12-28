@@ -1,6 +1,7 @@
 // A `(focus)` or `(blur)` of a template runs when its element itself gains or loses focus, not when a
-// descendant does (the framework's event does not bubble; the React prop it becomes does). Drawn in
-// a real page, where a class focuses its own elements. Skips when this machine has no browser. The
+// descendant does (the framework's event does not bubble; the React prop it becomes does), and so do
+// `(load)` and `(error)`; each other event of an element reaches its listener. Drawn in a real page,
+// where a class focuses its own elements. Skips when this machine has no browser. The
 // package, the classes and their names are invented.
 
 import assert from 'node:assert/strict';
@@ -80,4 +81,30 @@ test('a (blur) on a wrapper does not run when an input inside it loses focus; on
   );
   assert.match(html, /data-out="input"/, html);
   assert.doesNotMatch(html, /data-left/, html);
+});
+
+test('an (error) of a picture runs, and not on the element around it', async (t) => {
+  if (session === undefined) return t.skip(NO_BROWSER);
+  const html = await drawnOf(
+    session,
+    'TinyPicture',
+    'wd-picture',
+    `<div class="wd-frame" (error)="${SET('data-heard', 'frame')}"><img alt="" src="data:," (error)="${SET('data-broken', 'yes')}"></div>`,
+    '',
+  );
+  assert.match(html, /data-broken="yes"/, html);
+  assert.doesNotMatch(html, /data-heard/, html);
+});
+
+test('each event of a pointer, a wheel and a dragged thing reaches the element that listens', async (t) => {
+  if (session === undefined) return t.skip(NO_BROWSER);
+  const events = ['mouseover', 'mouseout', 'wheel', 'dragover', 'dragleave', 'drop', 'touchend'];
+  const html = await drawnOf(
+    session,
+    'TinyDropArea',
+    'wd-drop-area',
+    `<div class="wd-area" ${events.map((name) => `(${name})="${SET(`data-${name}`, 'yes')}"`).join(' ')}></div>`,
+    `for (const name of ${JSON.stringify(events).replaceAll('"', "'")}) root.querySelector('.wd-area').dispatchEvent(new Event(name, { bubbles: true }));`,
+  );
+  for (const name of events) assert.match(html, new RegExp(`data-${name}="yes"`), html);
 });

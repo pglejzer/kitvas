@@ -68,7 +68,8 @@ test('a kit tsc has nothing to say about passes; tsc runs in the catalog folder'
   ]);
   assert.ok(text.includes('import { TextField } from "@kit";\n'));
   assert.ok(text.includes('import type { ComponentProps } from "react";\n'));
-  assert.ok(text.includes('KitvasPropOf<ComponentProps<typeof Badge>, "tone"> = "warn";\n'));
+  assert.match(text, /KitvasPropOf<ComponentProps<typeof Badge>, "tone"> = .*"warn"/);
+  assert.equal(text.includes('tone={"warn"}\n'), false);
   assert.ok(text.includes('void (<Badge\n  children={"x"}\n/>);\n'));
   assert.ok(text.includes('void (<TextField\n  label={"x"}\n/>);\n'));
   assert.ok(
@@ -85,6 +86,10 @@ test('messages about the generated file lead back to the prop, the value and the
   const types = fakeChecker((input) => {
     // The fake reads what the step wrote, like tsc would.
     const text = fs.files.get(input.entry) ?? '';
+    // First every value of the prop at once, then that prop's values one by one.
+    if (!text.includes('variant={"ghost"}')) {
+      return [tscMessage(OWN, lineOf(text, ', "variant"> ='), 'Not every value is taken.')];
+    }
     lines = {
       ghost: lineOf(text, ', "variant"> = "ghost";'),
       ghostUse: lineOf(text, 'variant={"ghost"}'),

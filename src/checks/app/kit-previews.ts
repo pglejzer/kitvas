@@ -32,6 +32,7 @@ import { catalogDir, KitvasError } from '../../shared/index.ts';
 import {
   BACKDROP,
   componentFile,
+  EXAMPLE_ROOT,
   PREVIEWS_DIR,
   PREVIEWS_FORMAT,
   PREVIEWS_STAMP,
@@ -91,8 +92,6 @@ export type PreviewsOnDisk = {
   fresh: boolean;
 };
 
-/** The element a component's shot takes: the first one the example renders. */
-const EXAMPLE_ROOT = '#root > *';
 /** Room around the sheet in its page: the catalog body's padding on both sides, and some. */
 const SHEET_ROOM = 64;
 

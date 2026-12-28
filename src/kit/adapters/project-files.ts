@@ -10,6 +10,7 @@ import {
   statSync,
 } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
+import { importable } from '../../compile/index.ts';
 import { isRecord, packageDirFrom } from '../../shared/index.ts';
 import { PACKAGE_SPECIFIER, PROJECT_PATH } from '../domain/contract.ts';
 import { packageOf } from '../domain/sources.ts';
@@ -185,12 +186,13 @@ export function createProjectFiles(project: string): ProjectSetup {
       return typeof version === 'string' && version !== '' ? version : undefined;
     },
     packageStyles(name) {
-      const dir = packageJson(name) === undefined ? undefined : packageDirFrom(root, name);
-      if (dir === undefined) return [];
+      const manifest = packageJson(name);
+      const dir = packageDirFrom(root, name);
+      if (manifest === undefined || dir === undefined) return [];
       const found: string[] = [];
       walkUnder(dir, '', { skip: new Set(['node_modules']), dots: false, cap: Infinity }, found);
       return found
-        .filter((path) => path.endsWith('.css'))
+        .filter((path) => path.endsWith('.css') && importable(manifest, `./${path}`))
         .sort((a, b) => (a < b ? -1 : Number(a > b)))
         .flatMap((path) => {
           try {

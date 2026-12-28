@@ -99,6 +99,33 @@ test("a component drawn only in another's chosen example is read there", async (
   assert.deepEqual(report.categorised, ['Inner']);
 });
 
+test('a component drawn as a button takes what every button takes, once; another does not', async () => {
+  const asButton = [{ name: 'onClick', type: 'callback' as const }];
+  const push = open('Push', { asButton });
+  const pane = open('Pane', { asButton });
+  const project = npmProject([push, pane]);
+  const { draw } = drawing(({ code }: Page) => ({
+    rendered: code.includes('<Push') ? { Push: 'button' } : { Pane: 'div' },
+  }));
+  const propsOf = () =>
+    (
+      JSON.parse(kitText(project, 'kit.json')) as {
+        components: { name: string; props: { name: string }[] }[];
+      }
+    ).components.map((one) => [one.name, one.props.map((prop) => prop.name)]);
+  const before = propsOf();
+  for (const _ of ['first', 'again']) {
+    await trial(project, describedOf([push, pane]), draw);
+    assert.deepEqual(
+      propsOf(),
+      before.map(([name, props]) => [
+        name,
+        name === 'Push' ? [...(props ?? []), 'onClick'] : props,
+      ]),
+    );
+  }
+});
+
 test('the tags that say a category by themselves, and no category for nothing', () => {
   const tagged = (tag: string) => categoryOf({ host: { tags: [tag], role: null }, controls: [] });
   assert.equal(tagged('nav'), 'navigation');

@@ -32,7 +32,7 @@ import {
   syncImports,
   type Work,
 } from '../request-state.ts';
-import { carryAcross, carryCopy } from './carry.ts';
+import { carryAcross, carryCopy, classesAround, type IntoThing } from './carry.ts';
 import { placedReads, type Read } from './detach.ts';
 import { type Applied, engine, type Ready } from './engine.ts';
 import { keepHome, keepOnThing } from './renamed.ts';
@@ -54,15 +54,23 @@ function scssOf(work: Work, tsx: string): Change | null {
   return file === null || text === null ? null : { file, text };
 }
 
+/** Where an element landed: the file it went into and that file with it, before it is written. */
+export type Landed = { file: string; applied: Applied };
+
 /**
- * Into a thing (plan 31): the declarations the carry brings along (`needs`), whose classes' rules
- * come too (`CarryInput`'s `thing`), and the skeleton the element stands in (`skeleton`); nothing
- * into a section.
+ * Into a thing (`IntoThing`): the declarations the carry brings along (`needs`) and the skeleton
+ * the element stands in (`skeleton`), and the classes around its place; nothing into a section.
  */
-function intoThing(to: string, needs: Needs | null, skeleton = ''): { thing?: readonly string[] } {
-  if (!isThingFile(to)) return {};
+function intoThing(
+  { file, applied }: Landed,
+  needs: Needs | null,
+  skeleton = '',
+): { thing?: IntoThing } {
+  if (!isThingFile(file)) return {};
   const pieces = needs === null ? [] : [...needs.module, ...needs.body];
-  return { thing: [...pieces.map((piece) => piece.text), skeleton] };
+  const at = applied.created[0];
+  const around = at === undefined ? [] : classesAround(applied.text, at);
+  return { thing: { brings: [...pieces.map((piece) => piece.text), skeleton], around } };
 }
 
 /**
@@ -164,11 +172,11 @@ function scssChanges(carried: { scss: Change | null; next: string | null }[]): C
 export function copyRules(
   work: Work,
   from: string,
-  to: string,
+  to: Landed,
   source: string,
   needs: Needs | null,
 ): Change[] | Stop {
-  const target = scssOf(work, to);
+  const target = scssOf(work, to.file);
   const fromScss = scssOf(work, from)?.text ?? null;
   const targetScss = target?.text ?? null;
   const copied = carryCopy({ source, fromScss, targetScss, ...intoThing(to, needs) });
@@ -244,17 +252,17 @@ function leftBehind(
 /** The class rules of a move: they leave the source when nothing there uses them any more. */
 function movedRules(
   work: Work,
-  at: { target: Found; anchor: Found; span: Span; needs: Needs; skeleton: string },
+  at: { target: Found; landed: Landed; span: Span; needs: Needs; skeleton: string },
 ): Change[] | Stop {
-  const { target, anchor, span, needs, skeleton } = at;
+  const { target, landed, span, needs, skeleton } = at;
   const from = scssOf(work, target.file);
-  const to = scssOf(work, anchor.file);
+  const to = scssOf(work, landed.file);
   const carried = carryAcross({
     sourceText: target.text,
     sourceScss: from?.text ?? null,
     targetScss: to?.text ?? null,
     subtree: span,
-    ...intoThing(anchor.file, needs, skeleton),
+    ...intoThing(landed, needs, skeleton),
   });
   if ('refused' in carried) return carried;
   return scssChanges([
@@ -337,9 +345,10 @@ export async function moveAcross(
   // The class rules go along; a copy out of a list leaves its template the rules it uses.
   const moving = needs.mode === 'move';
   const skeleton = stand?.skeleton ?? '';
+  const landed = { file: anchor.file, applied: brought };
   const rules = moving
-    ? movedRules(work, { target, anchor, span, needs: all, skeleton })
-    : copyRules(work, target.file, anchor.file, source, all);
+    ? movedRules(work, { target, landed, span, needs: all, skeleton })
+    : copyRules(work, target.file, landed, source, all);
   if (!Array.isArray(rules)) return rules;
   const held =
     stand === null

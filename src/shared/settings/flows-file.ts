@@ -1,8 +1,9 @@
 // The project's `.kitvas/flows.json`: the click-through flows, read and written whole.
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ownPath, workspaceDir } from '../env/paths.ts';
+import { requireReadable } from '../files/readable.ts';
 import { FLOWS_FILE, type FlowsFile, FlowsFileSchema } from '../values/flows.ts';
 
 const flowsPath = (cwd: string): string => join(workspaceDir(cwd), FLOWS_FILE);
@@ -18,7 +19,15 @@ export function readFlows(cwd: string): FlowsFile {
   return { schemaVersion: 1, flows: [] };
 }
 
+/** Throws `FILE_UNREADABLE` when the flows file is there and does not read. */
+export function requireFlows(cwd: string): void {
+  const file = flowsPath(cwd);
+  const text = existsSync(file) ? readFileSync(file, 'utf8') : undefined;
+  requireReadable(file, text, FlowsFileSchema);
+}
+
 export function writeFlows(cwd: string, file: FlowsFile): void {
+  requireFlows(cwd);
   mkdirSync(workspaceDir(cwd), { recursive: true });
   writeFileSync(ownPath(flowsPath(cwd)), `${JSON.stringify(file, null, 2)}\n`);
 }

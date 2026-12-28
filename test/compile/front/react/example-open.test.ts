@@ -72,6 +72,18 @@ test('A2: a required prop of kind component that takes a tag is written "svg", b
   assert.equal(byName([widget('Badge', [icon])], 'Badge').example?.code, '<Badge icon="svg" />');
 });
 
+test('a required prop that takes a string or a Vue component is written "div", and one that takes any other object beside a string its name', () => {
+  const kinds: ('callable' | 'object' | 'string')[] = ['callable', 'object', 'string'];
+  const tag = prop('tag', { optional: false, type: typeFacts({ takesTag: true, kinds }) });
+  const children = prop('children', { type: NODE });
+  assert.equal(
+    byName([widget('Frame', [tag, children])], 'Frame').example?.code,
+    '<Frame tag="div">Frame</Frame>',
+  );
+  const target = prop('target', { optional: false, type: typeFacts({ kinds }) });
+  assert.equal(byName([widget('Hop', [target])], 'Hop').example?.code, '<Hop target="target" />');
+});
+
 test('A2: a required prop of kind component that takes no tag is written as a component that draws an element and hands nothing on', () => {
   const render = prop('render', {
     optional: false,

@@ -3,7 +3,12 @@
 // that is none of them is open, and is listed; nothing is guessed. The parser's classes come from
 // the parser the front end is handed.
 
-import type { AST, DomElementSchemaRegistry } from '@angular/compiler';
+import type {
+  AST,
+  DomElementSchemaRegistry,
+  PropertyRead,
+  SafePropertyRead,
+} from '@angular/compiler';
 import { HOST_TAG, type IrExpr, type IrOpen, type Rest } from '../../ir.ts';
 import type { AngularParser } from '../../source.ts';
 import { stringOf } from '../../string-literal.ts';
@@ -36,7 +41,10 @@ export type Members = {
    * Members that only return an expression; `call` is false for a getter, `params` are a method's
    * parameters when it takes some.
    */
-  returns: ReadonlyMap<string, { expression: string; call: boolean; params?: string[] }>;
+  returns: ReadonlyMap<
+    string,
+    { expression: string; call: boolean; params?: string[]; alone?: boolean }
+  >;
   /** For each host tag (a `div` when there is none), the attributes its element holds at rest. */
   holds: ReadonlyMap<string, ReadonlySet<string>>;
 };
@@ -57,13 +65,26 @@ export type Reading = {
   inside: Set<string>;
   /** The classes of the package's pipes read. */
   pipes: Set<string>;
+  /** True while a template its directive draws somewhere else is read: none of it shows at rest. */
+  elsewhere: boolean;
+  /** The open names read where the component stands: outside any such template. */
+  inPlace: Set<string>;
+  /** The members of the class the view writes: a listener's `x = …`, a two-way `[(name)]="x"`. */
+  wrote: Set<string>;
 };
 
 /**
  * The names a template gives where an expression stands: null for a value of its own (a loop's
- * item, a reference), an expression for a name it declares for one.
+ * item, a reference), an expression for a name it declares for one, a read of the template for its
+ * own `<ng-template #name>`.
  */
 export type Scope = ReadonlyMap<string, IrExpr | null>;
+
+/** Whether `scope` reads `name` as the template's own `<ng-template #name>`. */
+export function isTemplate(scope: Scope, name: string): boolean {
+  const local = scope.get(name);
+  return local?.kind === 'read' && local.from === 'template' && local.name === name;
+}
 
 /** `scope` with more names of the template's own values. */
 export const withNames = (scope: Scope, names: readonly string[]): Scope =>
@@ -77,6 +98,19 @@ export type Use = {
   sets?: string;
 };
 
+/**
+ * What the names of the template make of a name read alone (`x`): undefined when it is none of them.
+ * `this.x` reads the class's member, never the template's own `<ng-template #x>`.
+ */
+function localOf(
+  read: PropertyRead | SafePropertyRead,
+  { locals }: Use,
+  parser: AngularParser,
+): IrExpr | null | undefined {
+  const member = read.receiver instanceof parser.ThisReceiver && isTemplate(locals, read.name);
+  return member ? undefined : locals.get(read.name);
+}
+
 export const newReading = (tools: Tools, members: Members, sheets: Sheets): Reading => ({
   tools,
   members,
@@ -87,6 +121,9 @@ export const newReading = (tools: Tools, members: Members, sheets: Sheets): Read
   misses: 0,
   inside: new Set(),
   pipes: new Set(),
+  elsewhere: false,
+  inPlace: new Set(),
+  wrote: new Set(),
 });
 
 /** Counts `make` as one part, written when it met nothing open. */
@@ -101,8 +138,8 @@ export function part<T>(reading: Reading, make: () => T): T {
 /**
  * Lists an open name once for each way it is read (and for each class or attribute it sets).
  * `look` is false for what changes behaviour only: a handler, an input of a directive, a state
- * whose value at rest is known; and (rule 11) a class or an attribute no sheet of the component
- * names.
+ * whose value at rest is known; (rule 11) a class or an attribute no sheet of the component names;
+ * and what only a template drawn somewhere else reads.
  */
 export function miss(
   reading: Reading,
@@ -117,8 +154,11 @@ export function miss(
   const sets = use.sets ?? null;
   const known = (entry: IrOpen): boolean =>
     entry.name === name && entry.readBy === use.readBy && entry.sets === sets;
-  if (reading.open.some(known)) return;
-  reading.open.push({ name, source, where: use.where, sets, readBy: use.readBy, look });
+  const seen = look && !reading.elsewhere;
+  if (!reading.elsewhere) reading.inPlace.add(name);
+  const before = reading.open.find(known);
+  if (before !== undefined) before.look ||= seen;
+  else reading.open.push({ name, source, where: use.where, sets, readBy: use.readBy, look: seen });
 }
 
 /** A value of the source as an attribute's text, in the quotes it does not hold. */
@@ -172,8 +212,9 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
   };
 
   /**
-   * What a member that only returns an expression returns, read in this component. One that takes
-   * parameters is read only where a call gives them (`returnedObject` of `outlets.ts`).
+   * What a member that only returns an expression returns, read in this component: its code sees no
+   * name of the template. One that takes parameters is read only where a call gives them
+   * (`returnedObject` of `outlets.ts`).
    */
   const through = (read: string, call: boolean): IrExpr | null => {
     const member = reading.members.returns.get(read);
@@ -182,9 +223,9 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
     const returned = parsed(member.expression, parser);
     if (returned === null) return null;
     reading.inside.add(read);
-    const made = toExpr(returned, member.expression, reading, use);
+    const made = toExpr(returned, member.expression, reading, { ...use, locals: new Map() });
     reading.inside.delete(read);
-    return made;
+    return member.alone && made.kind === 'literal' ? { ...made, member: read } : made;
   };
 
   /**
@@ -210,8 +251,9 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
       .reduce((left, right) => ({ kind: 'binary', op: '||', left, right }));
   };
 
-  const name = (read: string): IrExpr => {
-    const local = use.locals.get(read);
+  const name = (node: PropertyRead | SafePropertyRead): IrExpr => {
+    const read = node.name;
+    const local = localOf(node, use, parser);
     if (local !== undefined) return local ?? { kind: 'read', from: 'local', name: read };
     if (read === HOST_TAG) return { kind: 'read', from: 'tag', name: read };
     if (reading.members.props.has(read)) return { kind: 'read', from: 'prop', name: read };
@@ -291,7 +333,7 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
     if (node instanceof parser.NonNullAssert) return go(node.expression);
     if (node instanceof parser.PropertyRead || node instanceof parser.SafePropertyRead) {
       if (isMath(node.receiver)) return mathOf(node.name, null) ?? unknown(node);
-      if (own(node.receiver)) return name(node.name);
+      if (own(node.receiver)) return name(node);
       return { kind: 'member', object: go(node.receiver), name: node.name };
     }
     // `list[0]`: a key written as a text or a number is read as the member it names; any other key
@@ -306,13 +348,22 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
     }
     if (node instanceof parser.Call || node instanceof parser.SafeCall) {
       const callee = node.receiver;
+      // `$any(x)` is a cast for the check of the template's types: what runs is `x`.
+      const [cast] = node.args;
+      if (
+        callee instanceof parser.PropertyRead &&
+        callee.name === '$any' &&
+        callee.receiver instanceof parser.ImplicitReceiver &&
+        cast !== undefined
+      )
+        return go(cast);
       if (callee instanceof parser.PropertyRead && isMath(callee.receiver)) {
         const args = node.args.map(go);
         if (!pureMath(callee.name)) return unknown(node);
         return mathOf(callee.name, args) ?? { kind: 'math', member: callee.name, args };
       }
-      // `$has(<name>)`, written by rule 2 for an attribute the element is asked for.
       const [asked, ...more] = node.args;
+      // `$has(<name>)`, written by rule 2 for an attribute the element is asked for.
       if (
         callee instanceof parser.PropertyRead &&
         callee.name === HOST_HAS &&
@@ -330,13 +381,13 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
         node.args.length === 0 &&
         callee instanceof parser.PropertyRead &&
         own(callee.receiver) &&
-        !use.locals.has(callee.name);
+        localOf(callee, use, parser) === undefined;
       if (bare) {
         // A signal input is read by a call with no argument.
         if (reading.members.props.get(callee.name) === true)
           return { kind: 'read', from: 'prop', name: callee.name };
         // A state held in a signal is read the same way: its value at rest is known.
-        if (reading.members.states.has(callee.name)) return name(callee.name);
+        if (reading.members.states.has(callee.name)) return name(callee);
         const returned = through(callee.name, true);
         if (returned !== null) return returned;
       }
@@ -344,6 +395,8 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
     }
     if (node instanceof parser.PrefixNot)
       return { kind: 'unary', op: '!', arg: go(node.expression) };
+    if (node instanceof parser.TypeofExpression)
+      return { kind: 'unary', op: 'typeof', arg: go(node.expression) };
     // `Unary` extends `Binary`, so it is asked first.
     if (node instanceof parser.Unary)
       return { kind: 'unary', op: node.operator, arg: go(node.expr) };
@@ -362,16 +415,17 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
         no: go(node.falseExp),
       };
     if (node instanceof parser.Interpolation || node instanceof parser.TemplateLiteral) {
-      // `id="{{ a }}-label"` and `${a}-label`: the strings and the values joined.
-      const strings =
-        node instanceof parser.Interpolation
-          ? node.strings
-          : node.elements.map((element) => element.text);
+      // `id="{{ a }}-label"` and `${a}-label`: the strings and the values joined. The framework
+      // writes a value that is missing as no text between `{{` and `}}`; the script writes its name.
+      const inText = node instanceof parser.Interpolation;
+      const strings = inText ? node.strings : node.elements.map((element) => element.text);
       const pieces: IrExpr[] = [];
       strings.forEach((piece, index) => {
         if (piece !== '') pieces.push({ kind: 'literal', value: piece });
         const value = node.expressions[index];
-        if (value !== undefined) pieces.push(go(value));
+        if (value === undefined) return;
+        const left = go(value);
+        pieces.push(inText ? { kind: 'binary', op: '??', left, right: literal('') } : left);
       });
       const [first, ...rest] = pieces;
       return rest.reduce<IrExpr>(
@@ -394,11 +448,12 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
 function memberSet(root: AST, reading: Reading, use: Use): string | null {
   const { parser } = reading.tools;
   const ast = root instanceof parser.ASTWithSource ? root.ast : root;
-  if (!(ast instanceof parser.PropertyRead) || use.locals.has(ast.name)) return null;
+  if (!(ast instanceof parser.PropertyRead) || localOf(ast, use, parser) !== undefined) return null;
   const from = ast.receiver;
-  return from instanceof parser.ImplicitReceiver || from instanceof parser.ThisReceiver
-    ? ast.name
-    : null;
+  if (!(from instanceof parser.ImplicitReceiver || from instanceof parser.ThisReceiver))
+    return null;
+  reading.wrote.add(ast.name);
+  return ast.name;
 }
 
 /** A write, `left = right`, with the member of the class it sets (`memberSet`) when it sets one. */

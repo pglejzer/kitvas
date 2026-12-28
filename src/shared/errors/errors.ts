@@ -108,6 +108,10 @@ export const ERROR_TABLE = {
   WORKSPACE_LINK: { exit: 89, http: 409 },
   // A studio too busy to answer did not end, and its pid is not sure enough to end by force.
   STUDIO_NOT_STOPPED: { exit: 90, http: 503 },
+  // Another process is starting the same version of a draft.
+  VERSION_TAKEN: { exit: 91, http: 409 },
+  // A small file of the person's work does not read, so a write would lose what is in it.
+  FILE_UNREADABLE: { exit: 92, http: 422 },
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_TABLE;

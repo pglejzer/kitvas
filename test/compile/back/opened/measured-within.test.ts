@@ -50,7 +50,7 @@ const builds = (name: string): IrComponent['open'][number] =>
 
 /** What the package drew of each example, by component and index. */
 const drawnBy =
-  (list: Record<string, (string | undefined)[]>) =>
+  (list: Record<string, string[]>) =>
   (name: string, index: number): Drawn | undefined => {
     const html = list[name]?.[index];
     return html === undefined ? undefined : { html: `${html}\n`, values: {} };
@@ -112,7 +112,7 @@ const COMPILED = describeIr(
   noValues,
   drawnBy({
     Pane: [paneDrawn('Pane')],
-    Picker: [undefined, paneDrawn('Picker')],
+    Picker: [paneDrawn('Picker')],
     Board: [
       `<wd-board ${SCOPE_MARK}="Board" class="wd-board">${HEADER}<div class="wd-board__body">May</div></wd-board>`,
     ],

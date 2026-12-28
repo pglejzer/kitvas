@@ -11,6 +11,7 @@ import type {
   InspectReport,
 } from '../../../../../src/checks/ports/browser.ts';
 import { createFolderKitStore } from '../../../../../src/kit/adapters/folder-store.ts';
+import type { KitStore } from '../../../../../src/kit/index.ts';
 import { buildCatalog } from '../../../../../src/render/index.ts';
 import { openSession } from '../../../../checks/adapters/site.ts';
 import { closeRenderTools, renderTools } from '../../../../helpers/draft/render.ts';
@@ -33,9 +34,10 @@ export const part = (
 /**
  * A look at an example of the tiny kit that also exports `code` and lists `parts`, on a page kept
  * loaded when `warm` names the build; undefined without a browser. The catalog is built once, by
- * the first look, and the session closes after the file's tests.
+ * the first look, and the session closes after the file's tests. `project`: the folder whose packages
+ * `code` takes.
  */
-export function partsPage(code: string, parts: ReturnType<typeof part>[]) {
+export function partsPage(code: string, parts: ReturnType<typeof part>[], project?: string) {
   const tools = renderTools();
   let session: BrowserSession | undefined;
   let page: Promise<string> | undefined;
@@ -56,7 +58,15 @@ export function partsPage(code: string, parts: ReturnType<typeof part>[]) {
     json.components.push(...parts);
     writeFileSync(join(root, 'tiny', 'kit.json'), JSON.stringify(json, null, 2));
     const dir = join(tempDir('kitvas-parts-'), 'tiny');
-    const report = await buildCatalog({ kits: createFolderKitStore(root), ...tools }, 'tiny', dir);
+    const store = createFolderKitStore(root);
+    const kits: KitStore = {
+      ...store,
+      read(id) {
+        const files = store.read(id);
+        return files === undefined || project === undefined ? files : { ...files, project };
+      },
+    };
+    const report = await buildCatalog({ kits, ...tools }, 'tiny', dir);
     assert.deepEqual(report.errors, []);
     return report.path;
   };

@@ -14,6 +14,7 @@ import {
 } from '../../../src/shared/values/board.ts';
 import { isRecord } from '../../../src/shared/values/guards.ts';
 import { isReadValue, type Recorded } from '../../../src/shared/values/reads.ts';
+import { isId } from '../../channel/guards.ts';
 import { MAX_REACH, type Reach } from '../../channel/protocol.ts';
 import { isPath } from '../../channel/structure-protocol.ts';
 import { type Box, PAD, type Pad, type Placement, type Point } from '../canvas/zoom.ts';
@@ -129,22 +130,21 @@ const isRecordedList = (value: unknown): value is Recorded[] =>
       isReadValue(one.value),
   );
 
+type Marks = Pick<Thing, 'home' | 'variant' | 'origin' | 'held' | 'fit'>;
+
 /**
  * The marks a thing carries (plan 31): where it came from in the page (with the copy of its lists
  * it was, FX4, the whitespace it left with and the names of the kit import there), the variant it
- * shows, the element a detached copy was taken from, and that its box hugs what it holds.
+ * shows, the element a detached copy was taken from, the element it stands in its ancestors, and
+ * that its box hugs what it holds.
  */
-function marksOf(
-  home: unknown,
-  variant: unknown,
-  origin: unknown,
-  fit: unknown,
-): Pick<Thing, 'home' | 'variant' | 'origin' | 'fit'> {
-  const marks: Pick<Thing, 'home' | 'variant' | 'origin' | 'fit'> = {};
+function marksOf({ home, variant, origin, held, fit }: Record<string, unknown>): Marks {
+  const marks: Marks = {};
   // An origin that does not read is left out: the thing offers no Put back then.
   if (isRecord(origin) && typeof origin.id === 'string' && isRecordedList(origin.reads)) {
     marks.origin = { id: origin.id, reads: origin.reads };
   }
+  if (isId(held)) marks.held = held;
   if (fit === true) marks.fit = true;
   if (isRecord(home) && typeof home.anchor === 'string') {
     const place = PLACES.find((one) => one === home.place);
@@ -177,13 +177,12 @@ export function boardData(text: string | undefined): Placed[] {
   const placed: Placed[] = [];
   for (const one of read) {
     if (!isRecord(one)) continue;
-    const { name, x, y, box, card, channel, home, variant, origin, fit } = one;
+    const { name, x, y, box, card, channel } = one;
     if (typeof name !== 'string' || !THING_NAME.test(name) || seen.has(name)) continue;
     if (!isPlace(x) || !isPlace(y) || !isWidth(box) || !isWidth(card)) continue;
     if (typeof channel !== 'string' || !CHANNEL.test(channel)) continue;
     seen.add(name);
-    const marks = marksOf(home, variant, origin, fit);
-    placed.push({ thing: { name, x, y, box, card, ...marks }, channel });
+    placed.push({ thing: { name, x, y, box, card, ...marksOf(one) }, channel });
   }
   return placed;
 }

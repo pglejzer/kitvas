@@ -458,7 +458,7 @@ const PANES = '@tiny/panes';
  * A pane service that keeps the shells it made in a field of its own, whose method requires the
  * pane's settings after the component and answers a reference that does not hold the shell.
  */
-function panes(): PackageSource {
+function panes(open = 'component: TinyType<T>, settings: TinyPaneSettings<D>'): PackageSource {
   const lines = [
     declaration(
       'class TinyPaneShell',
@@ -492,9 +492,15 @@ function panes(): PackageSource {
     'interface TinyPaneSettings<D = unknown> {',
     '    data?: D;',
     '}',
+    'declare class TinyPaneOptions<T, D = unknown> {',
+    '    chosen?: EventEmitter<T>;',
+    '    title?: string | TemplateRef<{}>;',
+    '    body?: string | TemplateRef<{}> | Type<T>;',
+    '    data?: D;',
+    '}',
     'declare class TinyPanes {',
     '    shells: Map<TinyPaneRef<unknown>, TinyRef<TinyPaneShell>>;',
-    '    open<T, D = unknown>(component: TinyType<T>, settings: TinyPaneSettings<D>): TinyPaneRef<T> | null;',
+    `    open<T, D = unknown>(${open}): TinyPaneRef<T> | null;`,
     '    static ɵprov: i0.ɵɵInjectableDeclaration<TinyPanes>;',
     '}',
     'declare class TinyRef<C> {',
@@ -702,5 +708,20 @@ test('a service whose own field holds the component draws it, through a method t
     method: 'open',
     gives: 'content',
     settings: 1,
+  });
+});
+
+// Failed while the component was handed as the object itself, whose field held nothing: the package
+// drew an empty body, and the copy the example's words in it. The object's other members that take
+// a text or a template are named: a part of what the service draws may show one.
+test('a service whose method takes an object with a field for a component is given the component in that field', () => {
+  const shell = componentIn(irOfPackage(panes('options: TinyPaneOptions<T, D>')), 'TinyPaneShell');
+  assert.deepEqual(standField(shell.stand, 'service'), {
+    name: 'TinyPanes',
+    from: PANES,
+    method: 'open',
+    gives: 'content',
+    member: 'body',
+    texts: ['title'],
   });
 });

@@ -11,6 +11,7 @@ import { nameChain, nameParent } from './family.ts';
 import { firstPhase } from './first-phase.ts';
 import { asChosen } from './holder.ts';
 import { NO_TEXT } from './html-content.ts';
+import { modelRound } from './models.ts';
 import { secondPhase } from './second-phase.ts';
 import { chosenVariants, firstOf, tagsOf } from './verdicts.ts';
 
@@ -36,16 +37,20 @@ export type Drawing = {
   misses: Record<string, number[]>;
   /** Kit name to the ids of the contexts whose provider stands nearest under it in the drawn tree. */
   provides: Record<string, number[]>;
+  /** Kit name written in the example to the ids of the contexts a kit component it draws provides. */
+  through: Record<string, number[]>;
   /** Kit name to the distinct tags (lower case) of the elements inside its element. */
   inner: Record<string, string[]>;
   /** The kit names whose mark has a box. */
   drawn: string[];
-  /** Kit name to the tag of its first host element in layout, `#text` when only text, `''` when nothing of it is in layout. */
+  /** Kit name to the tag of its first host element in layout, `#text` when a text stands before it, `''` when nothing of it is in layout. */
   rendered: Record<string, string>;
   /** Kit name to what it did to the page outside its own boxes. */
   effects: Record<string, string[]>;
-  /** The kit names whose first element in layout is a live region with no visible text. */
+  /** Of `blank`, the kit names whose first element in layout is a live region. */
   silent: string[];
+  /** The kit names with something in layout, none of which shows a text, a graphic or a control. */
+  blank: string[];
   /** Kit name to the `role` of its first element in layout, for the names whose first element has one. */
   roles: Record<string, string>;
   /** Kit name to the distinct tags of every host element made under it. */
@@ -64,6 +69,10 @@ export type Variant = {
   opens?: true;
   server?: true;
   act?: Act;
+  /** One of `modelRound`: where it draws a box it is kept before the compiled example, which may be closed. */
+  model?: true;
+  /** Drawn around a part that reads what the component gives (`aroundReaders`): where the page shows something it is kept before a variant that shows nothing. */
+  holds?: true;
   /** Words the page must show as whole words for this variant to count as drawn: shown and clean with them showing, it counts whether or not a mark landed. */
   shows?: string;
   /** This variant counts as drawn only once React rendered something of the component, or mounted it and the page shows its words (a hidden copy draws the item): never by a landed mark, nor by words where React never mounted it, as what holds it may read it as data. */
@@ -101,7 +110,7 @@ export type Round = {
   chosen: Map<string, Tried>;
   tags: Map<string, string>;
   inner: Map<string, string[]>;
-  /** Context id to the components some clean drawing lists as providing it, in kit order, each once. */
+  /** Context id to the components that provide it (`providingOf`), in kit order, each once. */
   providing: Map<number, string[]>;
   /** The components some chosen chain holds. */
   inChains: Set<string>;
@@ -123,6 +132,28 @@ export function firstRound(components: DescribedComponent[]): Map<string, Varian
   return round;
 }
 
+/**
+ * Each context's id to the components that provide it in some clean drawing, in kit order, each once:
+ * the ones an example wrote there; for a context that only comes from a component others draw
+ * themselves, the ones an example wrote around it, as that one alone gives nothing.
+ */
+function providingOf(components: DescribedComponent[], trial: Trial): Map<number, string[]> {
+  const clean = components.flatMap((c) => (trial.get(c.name) ?? []).filter((t) => t.drawing.clean));
+  const listed = (idsOf: (one: Tried) => [string, number[]][]): Map<number, string[]> => {
+    const found = new Map<number, Set<string>>();
+    for (const [name, ids] of clean.flatMap(idsOf)) {
+      for (const id of ids) found.set(id, (found.get(id) ?? new Set()).add(name));
+    }
+    const inOrder = (names: Set<string>): string[] =>
+      components.flatMap((c) => (names.has(c.name) ? [c.name] : []));
+    return new Map([...found].map(([id, names]) => [id, inOrder(names)]));
+  };
+  const written = listed(({ example, drawing }) =>
+    Object.entries(drawing.provides).filter(([name]) => example.imports.includes(name)),
+  );
+  return new Map([...listed(({ drawing }) => Object.entries(drawing.through)), ...written]);
+}
+
 /** What the trial so far says of the kit (`unmarked`: the components written with no mark). */
 export function roundOf(
   components: DescribedComponent[],
@@ -139,22 +170,7 @@ export function roundOf(
     (trial.get(name) ?? []).flatMap((t) => (t.drawing.shown ? [t.drawing] : []));
   const tags = tagsOf(components, trial);
   const inner = firstOf(components, trial, (drawing) => drawing.inner);
-  const clean = components.flatMap((c) =>
-    (trial.get(c.name) ?? []).flatMap((t) => (t.drawing.clean ? [t.drawing] : [])),
-  );
-  // Context id to the components some clean drawing lists as providing it, in kit order, each once.
-  const provided = new Map<string, Set<number>>();
-  for (const d of clean) {
-    for (const [n, ids] of Object.entries(d.provides)) {
-      const all = provided.get(n) ?? new Set<number>();
-      for (const id of ids) all.add(id);
-      provided.set(n, all);
-    }
-  }
-  const providing = new Map<number, string[]>();
-  for (const n of names) {
-    for (const id of provided.get(n) ?? []) providing.set(id, [...(providing.get(id) ?? []), n]);
-  }
+  const providing = providingOf(components, trial);
   const shapeOf = (c: DescribedComponent): Shape => {
     const tag = tags.get(c.name);
     const held = tag !== undefined && NO_TEXT.has(tag) ? c.bare : c.alone;
@@ -178,7 +194,7 @@ export function roundOf(
   };
 }
 
-/** The variants to draw next, per component, in the order tried: only for components none of whose variants is chosen (`unmarked`: the components written with no mark), each variant at most once; phase one's while it offers any, else phase two's. Empty when the trial is done. Only `taking` is offered any: one never drawn would keep phase one going for ever. */
+/** The variants to draw next, per component, in the order tried: `modelRound` first, by itself, so what it opens holds its parts from the start; then only for components none of whose variants is chosen (`unmarked`: the components written with no mark), each variant at most once; phase one's while it offers any, else phase two's. Empty when the trial is done. Only `taking` is offered any: one never drawn would keep phase one going for ever. */
 export function nextRound(
   components: DescribedComponent[],
   trial: Trial,
@@ -186,6 +202,8 @@ export function nextRound(
   taking: ReadonlySet<string> = new Set(components.map((c) => c.name)),
 ): Map<string, Variant[]> {
   const round = roundOf(components, trial, unmarked);
+  const models = modelRound(round, taking);
+  if (models.size > 0) return models;
   const first = offered(round, taking, firstPhase);
   return first.size > 0 ? first : offered(round, taking, secondPhase);
 }

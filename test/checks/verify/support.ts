@@ -252,9 +252,10 @@ export const report = (over: Partial<InspectReport> = {}): InspectReport => ({
   // Every element id the page holds is drawn, unless a test says otherwise.
   drawn: over.marks ?? [],
   tags: {},
-  contexts: { missing: [], misses: {}, provides: {}, rendered: {} },
+  contexts: { missing: [], misses: {}, provides: {}, through: {}, rendered: {} },
   hosts: {},
   silent: [],
+  blank: [],
   roles: {},
   effects: {},
   expands: false,
@@ -262,7 +263,7 @@ export const report = (over: Partial<InspectReport> = {}): InspectReport => ({
   // Every variable the page reads resolves, unless a test says otherwise.
   unresolved: 0,
   lightness: 1,
-  counts: { spacing: [], radii: [], shadows: [] },
+  counts: { spacing: [], radii: [], shadows: [], sizes: [] },
   matched: [],
   stays: [],
   images: 0,
@@ -273,6 +274,9 @@ export const report = (over: Partial<InspectReport> = {}): InspectReport => ({
   // No visible text, unless a test says otherwise.
   text: '',
   fonts: {},
+  root: [],
+  paints: [],
+  lacking: { classes: [], fonts: [] },
   ...over,
 });
 

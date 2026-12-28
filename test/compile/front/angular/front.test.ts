@@ -15,6 +15,8 @@ import {
   irOfPackage,
   modulesOf,
   packageOf,
+  packageWith,
+  typesOf,
 } from '../../helpers/inline-package.ts';
 import { drawCopy, stopDrawing } from '../../helpers/parity.ts';
 import { named, parser, tinyIr } from '../../helpers/tiny-ir.ts';
@@ -105,6 +107,52 @@ test("a base package's sheet the package's own code names is one of its sheets; 
     ir.components.map((one) => one.name),
     ['WdBadge'],
   );
+});
+
+test('the sheet a package names for the whole of itself is told to its user, and a look it gives is a look', () => {
+  const lines = [
+    declaration(
+      'class WdBell',
+      'Component',
+      drawn('wd-bell', '<i class="wd-bell__mark" [class.wd-bell__mark--loud]="_loud()"></i>', ''),
+      ['_loud() { return this.volume > 3; }'],
+    ),
+  ];
+  const source = packageOf('wd-bells', lines, ['WdBell']);
+  const files: Record<string, string> = {
+    'package.json': JSON.stringify({
+      name: 'wd-bells',
+      version: '1.0.0',
+      exports: {
+        '.': './fesm2022/wd-bells.mjs',
+        './wd-bells.night.css': { style: './wd-bells.night.css' },
+        './wd-bells.css': { style: './wd-bells.min.css' },
+      },
+    }),
+    'wd-bells.min.css': '.wd-bell__mark--loud { color: red; }',
+  };
+  const ir = irOfPackage({ ...source, read: (path) => files[path] ?? source.read(path) });
+  assert.deepEqual(ir.styles, ['wd-bells/wd-bells.css']);
+  assert.equal(stateOf(componentIn(ir, 'WdBell')), 'look');
+  // With no sheet that names the class, what it does is no look.
+  assert.equal(stateOf(componentIn(irOfPackage(source), 'WdBell')), 'behaviour');
+});
+
+test('the provider functions that ask for nothing are the ones a run calls with nothing', () => {
+  const names = ['provideWdDates', 'provideWdInk', 'provideWdPair', 'provideWdPlain'];
+  const lines = names.map((name) => `function ${name}(config, other) { return [config, other]; }`);
+  const types = typesOf(
+    [
+      'declare function provideWdDates(config?: WdDates | WdDatesOf): Provider[];',
+      'declare function provideWdInk(ink: string): Provider[];',
+      'declare function provideWdPair(name: string, config?: WdDates): Provider[];',
+      // One that takes nothing at all is called without the types' word.
+      'declare function provideWdPlain(): Provider[];',
+    ],
+    names,
+  );
+  const ir = irOfPackage(packageWith('wd-dates', 'wd-dates', lines, names, types));
+  assert.deepEqual(ir.free, [{ name: 'provideWdDates', from: 'wd-dates' }]);
 });
 
 test("a minVersion above the parser's major is not compiled and the reason names both", () => {
@@ -228,6 +276,26 @@ test('a mark on a template that nothing of the package asks for draws nothing, a
   );
 });
 
+test('a component declared with no selector that another one extends is a base class, and is skipped', () => {
+  // The framework names each declared with none the same: one a class extends, one nothing extends.
+  const source = packageOf(
+    'wd-shapes',
+    [
+      declaration('class WdShape', 'Component', drawn('ng-component', '')),
+      declaration('class WdRing extends WdShape', 'Component', drawn('wd-ring', '<i></i>')),
+      declaration('class WdNote', 'Component', drawn('ng-component', '<p>Saved</p>')),
+    ],
+    ['WdNote', 'WdRing', 'WdShape'],
+  );
+  const ir = irOfPackage(source);
+  // Failed while it was compiled: its example stood as an element no page writes, and threw.
+  assert.deepEqual(ir.skipped, [{ name: 'WdShape', why: 'a base class with no selector' }]);
+  assert.deepEqual(
+    ir.components.map((one) => one.name),
+    ['WdRing', 'WdNote'],
+  );
+});
+
 test('an element is the component whose selector asks the value its attribute holds', () => {
   const mark = (name: string, kind: string, path: string): string =>
     declared(name, `[wdMark="${kind}"]`, `<svg:path d="${path}" />`, '{ attributes: {} }');
@@ -288,6 +356,46 @@ test('a binding of the whole style is drawn: an object of properties, or the tex
     await draw('"height: 1rem; color: red"'),
     /^<wd-bar[^>]* style="height:1rem;color:red"/,
   );
+});
+
+test('a binding of the whole class is drawn: a text, a list of names, or an object of names that hold', async () => {
+  const fields = [
+    ...drawn('wd-tag', '<i></i>'),
+    'inputs: { look: "look" }',
+    'host: { properties: { "class": "look" } }',
+  ];
+  const source = packageOf(
+    'wd-tags',
+    [declaration('class WdTag', 'Component', fields, ['look = null;'])],
+    ['WdTag'],
+  );
+  const compiled = describeIr(irOfPackage(source), noValues);
+  const [first] = compiledIn(compiled, 'WdTag').examples;
+  assert.ok(first, 'WdTag has an example');
+  const draw = (look: string): Promise<string> =>
+    drawCopy(compiled, 'WdTag', { ...first, code: `<WdTag look=${look} />` });
+  assert.match(await draw('"wd-a wd-b"'), /^<wd-tag[^>]* class="wd-a wd-b"/);
+  // Failed while only a text was read as a class: the root held none of the list's names.
+  assert.match(await draw('{["wd-a", "wd-b"]}'), /^<wd-tag[^>]* class="wd-a wd-b"/);
+  assert.match(await draw('{{ "wd-a": true, "wd-b": false }}'), /^<wd-tag[^>]* class="wd-a"/);
+});
+
+test("a component's own element is named by its tag in its styles; one that stands on a plain tag keeps them", () => {
+  const styles = ':host { display: block; } :host(.wd-tall) b { top: 0; }';
+  const source = packageOf(
+    'wd-sheets',
+    [
+      declaration('class WdPage', 'Component', drawn('wd-page', '<b></b>', styles)),
+      declaration('class WdLine', 'Component', drawn('p[wdLine]', '<b></b>', styles)),
+    ],
+    ['WdPage', 'WdLine'],
+  );
+  const ir = irOfPackage(source);
+  // Failed while the copy's sheet held `:host`, which matches nothing there: its root had no look.
+  assert.deepEqual(componentIn(ir, 'WdPage').styles, [
+    'wd-page { display: block; } wd-page:is(.wd-tall) b { top: 0; }',
+  ]);
+  assert.deepEqual(componentIn(ir, 'WdLine').styles, [styles]);
 });
 
 test("an outlet of a choice draws the branch its test picks: the template's own part by its name", async () => {

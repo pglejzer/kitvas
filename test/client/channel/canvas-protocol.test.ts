@@ -40,7 +40,7 @@ test('a frame may send the zoom wheel, Space, a screen key and where an element 
     const pressed = sent({ type: 'shell-key', key });
     assert.deepEqual(parseFrameMessage(pressed, CHANNEL), pressed, key);
   }
-  const box = { x: -10, y: 20.5, width: 300, height: 0 };
+  const box = { x: -10, y: 20.5, width: 300, height: 0, room: 640 };
   const located = sent({ type: 'located', request: 4, box });
   assert.deepEqual(parseFrameMessage(located, CHANNEL), located);
   const gone = sent({ type: 'located', request: 5, box: null });
@@ -200,10 +200,15 @@ test('bad canvas messages from a frame are refused', () => {
     { type: 'located', request: 1.5, box: null },
     { type: 'located', request: 1, box: 'here' },
     { type: 'located', request: 1, box: [] },
-    { type: 'located', request: 1, box: { x: 0, y: 0, width: -1, height: 2 } },
-    { type: 'located', request: 1, box: { x: 0, y: 0, width: 1 } },
-    { type: 'located', request: 1, box: { x: 0, y: 0, width: MAX_CANVAS_PX + 1, height: 2 } },
-    { type: 'located', request: 1, box: { x: Number.NaN, y: 0, width: 1, height: 2 } },
+    { type: 'located', request: 1, box: { x: 0, y: 0, width: -1, height: 2, room: 1 } },
+    { type: 'located', request: 1, box: { x: 0, y: 0, width: 1, room: 1 } },
+    { type: 'located', request: 1, box: { x: 0, y: 0, width: 1, height: 2 } },
+    {
+      type: 'located',
+      request: 1,
+      box: { x: 0, y: 0, width: MAX_CANVAS_PX + 1, height: 2, room: 1 },
+    },
+    { type: 'located', request: 1, box: { x: Number.NaN, y: 0, width: 1, height: 2, room: 1 } },
   ];
   for (const fields of bad) {
     assert.equal(parseFrameMessage(sent(fields), CHANNEL), undefined, JSON.stringify(fields));

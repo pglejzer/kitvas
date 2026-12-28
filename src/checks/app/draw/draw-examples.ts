@@ -7,21 +7,54 @@
 // outside its boxes, whether the page shows anything, its visible text, and the page's font. A key
 // with an act has it done on its page before the page is read.
 // Each example is drawn first in a page of the build kept loaded (`warm`, the draw's number in the
-// session, so a page loads again for each new build), which skips starting the package again. Only
-// a `failed` answer there is final: React and libraries warn some things once per page, so any other
-// answer is drawn again on a fresh page, and that report is the drawing.
+// session, so a page loads again for each new build), which skips starting the package again. An
+// answer there is final when the example failed, or when nothing of its component is on the page
+// (`lacks`). React and libraries warn some things once per page, so any other answer is drawn again
+// on a fresh page, and that report is the drawing.
+// `refused` runs the step `types` of verify on the kit as it is written.
 
-import { type DrawSession, requireKit } from '../../../kit/index.ts';
-import { buildCatalog, exampleMarkOf, type SessionBundler } from '../../../render/index.ts';
+import { posix } from 'node:path';
+import { type DrawSession, type ProjectSetup, requireKit } from '../../../kit/index.ts';
+import {
+  buildCatalog,
+  exampleMarkOf,
+  type SassVariables,
+  type SessionBundler,
+} from '../../../render/index.ts';
 import { catalogDir, KitvasError } from '../../../shared/index.ts';
+import { componentOf } from '../../domain/kit/compared.ts';
 import { isDeprecation, isNotice } from '../../domain/page/page.ts';
+import type { InspectReport } from '../../ports/inspect.ts';
+import { packageExports } from '../reference/package-exports.ts';
+import type { PackagePageDeps } from '../reference/package-page.ts';
+import { parseExamples } from '../verify/example-parse.ts';
 import { EXAMPLE_VIEWPORT, exampleSearch } from '../verify/render.ts';
 import { buildErrorText, eachPage } from '../verify/step.ts';
+import { refusedKeys, typesStep } from '../verify/types.ts';
 import type { VerifyDeps } from '../verify-kit.ts';
 
 export type DrawDeps = Pick<VerifyDeps, 'kits' | 'kitWriter' | 'render' | 'pages'> & {
   browser: NonNullable<VerifyDeps['browser']>;
 };
+
+/**
+ * A page shown with no error has nothing of the component of `key` on it: no mark or class of it, no
+ * element or text React made of it, no change by it, and its name in words nowhere. No second look
+ * would find it drawn.
+ */
+function lacks({ contexts, ...page }: InspectReport, key: string): boolean {
+  const name = componentOf(key);
+  const mark = exampleMarkOf(key, name);
+  return (
+    page.example === 'shown' &&
+    page.errors.length + page.failed.length === 0 &&
+    !(mark in page.tags) &&
+    !page.classes.includes(mark) &&
+    (contexts.rendered[name] ?? '') === '' &&
+    (page.hosts[name] ?? []).length + (page.effects[name] ?? []).length === 0 &&
+    !page.text.replaceAll(' ', '').toLowerCase().includes(name.toLowerCase())
+  );
+}
 
 /**
  * Opens a drawing session for kit `id`: each `draw` builds the catalog and opens the pages of its
@@ -30,7 +63,13 @@ export type DrawDeps = Pick<VerifyDeps, 'kits' | 'kitWriter' | 'render' | 'pages
  * can be opened.
  */
 export async function drawExamples(
-  deps: DrawDeps & { render: { bundler: SessionBundler } },
+  deps: DrawDeps &
+    Pick<VerifyDeps, 'types'> &
+    Pick<PackagePageDeps, 'starter' | 'makeDir'> & {
+      render: { bundler: SessionBundler };
+      projectFiles: (project: string) => Pick<ProjectSetup, 'listFiles'>;
+      sassVariables: SassVariables;
+    },
   project: string,
   id: string,
 ): Promise<DrawSession | undefined> {
@@ -78,6 +117,7 @@ export async function drawExamples(
             rendered: {},
             hosts: {},
             silent: [],
+            blank: [],
             roles: {},
             effects: {},
             expands: false,
@@ -88,10 +128,14 @@ export async function drawExamples(
             missing: [],
             misses: {},
             provides: {},
+            through: {},
             inner: {},
             unresolved: 0,
             lightness: 1,
             deprecations: [],
+            root: [],
+            paints: [],
+            lacking: { classes: [], fonts: [] },
           };
         }
         const act = acts?.get(key);
@@ -106,7 +150,13 @@ export async function drawExamples(
           ...(act === undefined ? {} : { act }),
         };
         const warm = await inspect({ ...look, warm: name });
-        const report = warm.example === 'failed' ? warm : await inspect(look);
+        // A draw of every example also reads what the page's root holds and the colours it paints
+        // (the package's theme, or what tells it among the package's exports), and the icons and
+        // fonts it lacks.
+        const report =
+          warm.example === 'failed' || (keys !== undefined && lacks(warm, key))
+            ? warm
+            : await inspect(keys === undefined ? { ...look, root: true } : look);
         // The example's own marks, `<key>:<Name>`, by kit name.
         const prefix = exampleMarkOf(key, '');
         const byName = <T>(marks: Record<string, T>): Record<string, T> =>
@@ -129,6 +179,7 @@ export async function drawExamples(
           rendered: report.contexts.rendered,
           hosts: report.hosts,
           silent: report.silent,
+          blank: report.blank,
           roles: report.roles,
           effects: report.effects,
           expands: report.expands,
@@ -139,12 +190,51 @@ export async function drawExamples(
           missing: report.contexts.missing,
           misses: report.contexts.misses,
           provides: report.contexts.provides,
+          through: report.contexts.through,
           inner: byName(report.inner),
           unresolved: report.unresolved,
           lightness: report.lightness,
           deprecations,
+          root: report.root,
+          paints: report.paints,
+          lacking: report.lacking,
         };
       });
+    },
+    async exported() {
+      const { kit, project: at = project } = requireKit(deps.kits, id);
+      const { source, runtime } = kit;
+      const name = source.type === 'npm' || source.type === 'code' ? source.package : undefined;
+      if (name !== undefined) {
+        return packageExports({ ...deps, bundler: deps.render.bundler }, at, name);
+      }
+      // A kit of a project folder: the variables of its sheets are the one object it exports.
+      const folder = source.type === 'repo' || source.type === 'code' ? source.path : undefined;
+      if (folder === undefined) return [];
+      const own = deps
+        .projectFiles(at)
+        .listFiles(folder)
+        .filter((file) => /\.(?:vue|scss|sass)$/i.test(file))
+        .map((file) => posix.join(folder, file));
+      const wide = source.type === 'code' ? source.styles : runtime.styles.imports;
+      const sheets = [...wide, ...own];
+      const variables = await deps.sassVariables({ project: at, sheets, resolve: kit.resolve });
+      return variables.length === 0 ? [] : [variables];
+    },
+    async refused() {
+      const loaded = requireKit(deps.kits, id);
+      const examples = await parseExamples(deps.render.bundler, loaded.kit);
+      // Asked of the examples alone, so no prop's values are read.
+      const components = loaded.kit.components.map((one) => ({ ...one, props: [] }));
+      const { issues } = await typesStep({
+        loaded: { ...loaded, kit: { ...loaded.kit, components } },
+        dir: catalogDir(project, id),
+        examples,
+        types: deps.types,
+        bundler: deps.render.bundler,
+        fs: deps.render.fs,
+      });
+      return [...refusedKeys(issues)];
     },
     async close() {
       try {

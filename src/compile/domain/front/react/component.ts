@@ -2,9 +2,9 @@
 // polymorphism and styling. The example, its pieces and the parts are added by the caller.
 
 import type { DescribedComponent, DescribedProp } from '../../described.ts';
-import type { DocTag, ExportFacts, PropFacts } from '../../type-facts.ts';
-import { describeProp, propType } from './props.ts';
-import { firstSentence, inWords } from './words.ts';
+import type { DocTag, ExportFacts, PropFacts, TypeFacts } from '../../type-facts.ts';
+import { describeProp, isForm, isSlot, propType } from './props.ts';
+import { inWords, summaryOf } from './words.ts';
 
 export type Entry = {
   /** The kit name. */
@@ -16,8 +16,7 @@ export type Entry = {
 
 /**
  * TypeScript infers from the last signature, so does the description. JSX nests anything between
- * the tags, so a `children` whose type nothing declares (`any`, `unknown`) is a node. Not covered:
- * a `children` typed "a node or a render function" stays a union and does not nest.
+ * the tags, so a `children` whose type nothing declares (`any`, `unknown`) is a node.
  */
 export const lastProps = (facts: ExportFacts): PropFacts[] =>
   (facts.signatures.at(-1) ?? []).map((p) =>
@@ -59,15 +58,19 @@ const BUTTON_KEEP = ['onClick', 'disabled', 'type'];
 const IMAGE_KEEP = ['src', 'alt'];
 const FIELD_KEEP = ['name', 'autoComplete', 'inputMode', 'required', 'placeholder', 'disabled'];
 
-const cap = (text: string): string => text.slice(0, 1).toUpperCase() + text.slice(1);
+export const cap = (text: string): string => text.slice(0, 1).toUpperCase() + text.slice(1);
 
-/** A prop `x` with its change handler (and `defaultX` when there is one) is a state pair. */
+/**
+ * A prop `x` with its change handler (and `defaultX` when there is one) is a state pair. A Vue
+ * component's handler is its event `update:x`, which stands before a plain `onChange`.
+ */
 function pairsOf(props: PropFacts[]): DescribedComponent['pairs'] {
   const names = new Set(props.map((p) => p.name));
   const pairs: DescribedComponent['pairs'] = [];
   for (const { name } of props) {
     const handlers = [
       `on${cap(name)}Change`,
+      `onUpdate${cap(name)}`,
       ...(name === 'value' || name === 'checked' ? ['onChange'] : []),
     ];
     const onChange = handlers.find((handler) => names.has(handler));
@@ -89,15 +92,25 @@ const NEVER_SHARED = ['children', 'ref', 'key', 'className', 'style'];
  * The own props more than half of the components take, each with one declaration and one type
  * wherever it is taken, never the props of NEVER_SHARED or a polymorphic prop: their names, sorted.
  * A type's `named` and `family` key it within one reading only, so they are left out of the
- * comparison.
+ * comparison; its members count by their names and places, as the types of a style prop's members
+ * are megabytes.
  */
 export function sharedStyleProps(all: PropFacts[][]): string[] {
   if (all.length < 2) return [];
+  const byPlace = (key: string, value: unknown): unknown =>
+    key === 'members' ? (value as PropFacts[]).map((p) => [p.name, p.declaration]) : value;
+  // One type's facts are one object wherever a prop of it is taken.
+  const texts = new WeakMap<TypeFacts, string>();
+  const textOf = (type: TypeFacts): string => {
+    const text = texts.get(type) ?? JSON.stringify({ ...type, named: '', family: '' }, byPlace);
+    texts.set(type, text);
+    return text;
+  };
   const seen = new Map<string, { same: string; count: number; equal: boolean }>();
   for (const props of all) {
     for (const p of props) {
       if (p.fromReact || NEVER_SHARED.includes(p.name) || isPolymorphic(p)) continue;
-      const same = JSON.stringify([p.declaration, { ...p.type, named: '', family: '' }]);
+      const same = `${p.declaration} ${textOf(p.type)}`;
       const before = seen.get(p.name);
       seen.set(p.name, {
         same: before?.same ?? same,
@@ -149,14 +162,22 @@ export function describeComponent(entry: Entry, styleProps: string[]): Described
     if (p.name === 'className' || p.name === 'style' || isShared(p)) return false;
     return !p.fromReact || p.name === 'children' || paired.has(p.name) || keeps(p.name);
   });
-  // A prop nothing declares a type for is named open, never guessed; a required one stays, as a union.
-  const kept = shown.filter((p) => !p.type.unknown || !p.optional);
+  // What a prop of no declared type takes is never guessed: it is a union, and is named open.
+  const typed = shown.filter((p) => !p.type.unknown || !p.optional);
   const joined = facts.signatures
     .slice(0, -1)
     .flat()
     .filter((p) => p === polymorphicProp(facts) && !props.some((q) => q.name === p.name))
     .map((p): DescribedProp => describeProp({ ...p, optional: true }));
-  const description = firstSentence(facts.doc);
+  const slots = typed
+    .filter(({ type }) => isSlot(type))
+    .map((p) => p.name)
+    .filter((name) => name !== 'children' && !isForm(name));
+  const asButton = props.filter(
+    (p) => p.fromReact && BUTTON_KEEP.includes(p.name) && !shown.includes(p),
+  );
+  const clicked = typed.find((p) => p.type.literals.includes('click'))?.name;
+  const description = summaryOf(facts);
   const polymorphic = polymorphicOf(facts, props);
   const open: string[] = [];
   if (description === '') open.push('description');
@@ -169,7 +190,7 @@ export function describeComponent(entry: Entry, styleProps: string[]): Described
     deprecated: isDeprecated(facts.tags),
     host: { tags, role: null },
     controls,
-    props: [...kept.map(describeProp), ...joined],
+    props: [...shown.map(describeProp), ...joined],
     pairs,
     ...(polymorphic === undefined ? {} : { polymorphic }),
     parts: entry.parts,
@@ -184,6 +205,9 @@ export function describeComponent(entry: Entry, styleProps: string[]): Described
     full: null,
     fullOpening: null,
     last: [],
+    ...(slots.length === 0 ? {} : { slots }),
+    ...(asButton.length === 0 ? {} : { asButton: asButton.map(describeProp) }),
+    ...(clicked === undefined ? {} : { clicked }),
     ...(facts.pushes.length === 0 ? {} : { pushes: facts.pushes }),
     ...(facts.base ? { base: true as const } : {}),
     open,

@@ -27,6 +27,7 @@ test("the root's provider becomes kit.json's, its styles the imports and the Tai
       facts: facts(),
       source: NPM,
       packages: ['react', 'react-dom', 'shapes-ui'],
+      own: [],
       tailwind: ['src/index.css'],
     }),
     {
@@ -53,6 +54,7 @@ test('an open prop is left out of the provider and named open', () => {
     }),
     source: NPM,
     packages: ['shapes-ui'],
+    own: [],
     tailwind: undefined,
   });
   assert.deepEqual(base.providers, [
@@ -76,6 +78,7 @@ test("only the kit source's providers are kept: its package and a subpath of it"
     }),
     source: NPM,
     packages: ['shapes-ui'],
+    own: [],
     tailwind: undefined,
   });
   assert.deepEqual(base.providers, [
@@ -93,6 +96,7 @@ test("a repo kit's providers are the ones imported from a module under its folde
     }),
     source: { type: 'repo', path: 'src/ds' },
     packages: [],
+    own: [],
     tailwind: undefined,
   });
   assert.deepEqual(base.providers, [
@@ -113,6 +117,7 @@ test('a style import is kept when its package is one of the packages, a scoped o
     }),
     source: NPM,
     packages: ['@letters/serif', 'shapes-ui', 'type-face'],
+    own: [],
     tailwind: undefined,
   });
   assert.deepEqual(base.imports, [
@@ -122,15 +127,39 @@ test('a style import is kept when its package is one of the packages, a scoped o
   ]);
 });
 
+test("the source's own sheets of the root are kept in its order, but the one Tailwind builds", () => {
+  const styles = [
+    'src/reset.css',
+    'type-face/latin.css',
+    'src/tw.css',
+    'virtual.css',
+    'src/app.scss',
+  ];
+  const base = rootBase({
+    facts: facts({ styles }),
+    source: { type: 'repo', path: 'src/ds' },
+    packages: ['type-face'],
+    own: ['src/reset.css', 'src/tw.css', 'src/app.scss'],
+    tailwind: ['src/tw.css'],
+  });
+  assert.deepEqual(base.imports, ['src/reset.css', 'type-face/latin.css', 'src/app.scss']);
+});
+
 test('a source not styled with the project Tailwind gets no entry and names nothing open', () => {
-  const base = rootBase({ facts: facts(), source: NPM, packages: [], tailwind: undefined });
+  const base = rootBase({
+    facts: facts(),
+    source: NPM,
+    packages: [],
+    own: [],
+    tailwind: undefined,
+  });
   assert.equal(base.tailwind, undefined);
   assert.deepEqual(base.open, []);
 });
 
 test('no Tailwind sheet, or several, gives no entry and names it open', () => {
   for (const tailwind of [[], ['src/a.css', 'src/b.css']]) {
-    const base = rootBase({ facts: facts(), source: NPM, packages: [], tailwind });
+    const base = rootBase({ facts: facts(), source: NPM, packages: [], own: [], tailwind });
     assert.equal(base.tailwind, undefined);
     assert.deepEqual(base.open, ['styles.tailwind.entry']);
   }
@@ -138,7 +167,13 @@ test('no Tailwind sheet, or several, gives no entry and names it open', () => {
 
 test('no root gives no provider and no import, and still the one Tailwind sheet', () => {
   assert.deepEqual(
-    rootBase({ facts: undefined, source: NPM, packages: ['shapes-ui'], tailwind: ['src/app.css'] }),
+    rootBase({
+      facts: undefined,
+      source: NPM,
+      packages: ['shapes-ui'],
+      own: [],
+      tailwind: ['src/app.css'],
+    }),
     { providers: [], imports: [], tailwind: { entry: 'src/app.css' }, open: [] },
   );
 });

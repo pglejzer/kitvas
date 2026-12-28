@@ -11,11 +11,16 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
-import { KitvasError, ownPath } from '../../shared/index.ts';
+import {
+  isHeldError,
+  KitvasError,
+  ownPath,
+  renameWithRetry,
+  sleepSync,
+} from '../../shared/index.ts';
 import { isSlug } from '../domain/names.ts';
 import { parseTrashEntry, TRASH_FILE } from '../domain/trash.ts';
 import type { DraftTrash } from '../ports/draft-store.ts';
-import { isHeldError, renameWithRetry, sleepSync } from './rename-retry.ts';
 
 /** The two calls that can fail because another program holds a file. A test swaps one. */
 export type TrashIo = {
@@ -32,9 +37,9 @@ const NODE_IO: TrashIo = {
 };
 
 /** A file another program still holds after the tries says so; every other failure is thrown as it is. */
-function untilFree(slug: string, action: () => void): void {
+export function untilFree<T>(slug: string, action: () => T): T {
   try {
-    action();
+    return action();
   } catch (error) {
     if (error instanceof KitvasError || !isHeldError(error)) throw error;
     throw new KitvasError('DRAFT_LOCKED', { slug });

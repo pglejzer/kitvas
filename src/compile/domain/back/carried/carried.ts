@@ -2,52 +2,53 @@
 // members that code answers, the component as left open without them, the view's part that reads
 // them, and the files the kit gets.
 
+import { MODEL, MODEL_CHANGE, takesModel } from '../../form-model.ts';
 import { CARRIED_RUNTIME, type Ir, type IrComponent } from '../../ir.ts';
-import { directivesMade, stateOf } from '../../ir-walk.ts';
+import { directivesMade, inputsRead, stateOf } from '../../ir-walk.ts';
+import { alternatives } from '../../selector.ts';
 import { memberValues } from '../behaviour.ts';
+import type { Measuring } from '../measured.ts';
 import { each, eventName, expressions, openMembers, propNames, slotProp } from '../names.ts';
 import { key } from '../view-script.ts';
 import { CLASS_RUNTIME } from './runtime.ts';
 import { CARRIED_TYPES, CLASS_RUNTIME_TYPES } from './types.ts';
 
-/** The members the view reads that are null where the component stands alone (`member`). */
-function nullMembers(component: IrComponent): string[] {
-  const found: string[] = [];
+/** The members the view reads whose value is known only where the component stands alone (`member`): that value. */
+function aloneMembers(component: IrComponent): Map<string, string> {
+  const found = new Map<string, string>();
   for (const { expr } of expressions(component))
     each(expr, (inner) => {
-      if (inner.kind === 'literal' && inner.member !== undefined) found.push(inner.member);
+      if (inner.kind === 'literal' && inner.member !== undefined)
+        found.set(inner.member, JSON.stringify(inner.value));
     });
   return found;
 }
 
 /**
- * The inputs the view reads of a component another may hold (`stand.holder`): there a getter of its
- * class may ask the holder, and the holder's code may set one, so what the copy is given is not
- * what the class holds. None for any other.
- */
-function heldInputs(component: IrComponent): string[] {
-  const { holder, gives } = component.stand;
-  if (holder === undefined) return [];
-  const found: string[] = [];
-  for (const { expr } of expressions(component))
-    each(expr, (inner) => {
-      if (inner.kind === 'read' && inner.from === 'prop' && Object.hasOwn(gives, inner.name))
-        found.push(inner.name);
-    });
-  return found;
-}
-
-/**
- * The open members the view reads that the component's carried class answers. A copy that makes
- * its class for one of them, or though it answers none (`made`), reads from it each member that is
- * null standing alone too, and each input of one another may hold (`heldInputs`): the class's code
- * runs there, and may hold a value.
+ * The members the view reads that the component's carried class answers: open ones, and inputs its
+ * code starts or writes, as the last write wins. A copy that makes its class for one of them, or though it
+ * answers none (`made`), reads from it each member known only standing alone too, as the class's
+ * code runs there and may hold a value, each input with a transform, which the class holds
+ * transformed, each input whose first value the source does not tell (`initial` null), which only
+ * the class holds, and each input where another may hold the component (`stand.holder`) or a tag of
+ * it brings a directive (`host.onTag`): a getter may ask that one, and its code may set one.
  */
 export function carriedMembers(component: IrComponent): Set<string> {
-  const read = openMembers(component);
-  const answered = (component.carried?.members ?? []).filter((name) => read.has(name));
+  const open = openMembers(component);
+  const inputs = inputsRead(component);
+  const answered = (component.carried?.members ?? []).filter(
+    (name) => open.has(name) || inputs.has(name),
+  );
   if (answered.length === 0 && component.carried?.made !== true) return new Set();
-  return new Set([...answered, ...nullMembers(component), ...heldInputs(component)]);
+  const held = [...inputs.keys()].filter(
+    (name) =>
+      component.stand.holder !== undefined ||
+      component.host.onTag !== undefined ||
+      component.props.some(
+        (prop) => prop.name === name && (prop.transformed || prop.initial === null),
+      ),
+  );
+  return new Set([...answered, ...aloneMembers(component).keys(), ...held]);
 }
 
 /**
@@ -85,14 +86,34 @@ export function leftOpen(component: IrComponent): IrComponent {
   };
 }
 
+/** The inputs the component's selector asks for by an attribute. */
+function askedInputs(component: IrComponent): IrComponent['props'] {
+  const attributes = new Set(alternatives(component.selector).flatMap((one) => one.attributes));
+  return component.props.filter((prop) => attributes.has(prop.source.toLowerCase()));
+}
+
+/**
+ * The inputs the selector's bare attribute gives the empty text: those the package's own render
+ * held so in every example drawn that sets no input the selector asks for, and in one at least.
+ */
+export function bareInputs(component: IrComponent, examples: Measuring[]): string[] {
+  const asked = askedInputs(component).map((prop) => prop.name);
+  const resting = examples.flatMap(({ set, drawn }) =>
+    drawn === undefined || asked.some((name) => Object.hasOwn(set, name)) ? [] : [drawn.values],
+  );
+  if (resting.length === 0) return [];
+  return asked.filter((name) => resting.every((values) => values[name] === ''));
+}
+
 /** The local of a view that holds its copy's instance of the carried class. */
 export const MADE = '$made';
 
 /**
  * What a view reads of its carried class: the line that keeps the instance its copy keeps
  * (`made`: `useCarried` of the runtime, its host where nothing is drawn of the tag the view draws,
- * `tag` the view's text of it, given each prop the copy is given by its member, each template it
- * is given by its reference name and each callback by its output), and the
+ * `tag` the view's text of it, given each prop the copy is given by its member, or the empty text
+ * its selector's bare attribute gives (`bare`, from `bareInputs`), each template it is given by its reference name and each
+ * callback by its output), and the
  * entries of what that instance answers (`fallback`, for `carry`), each member with the value the
  * skeleton would hold (`memberValues`), which answers when the class's code cannot. Null when the
  * copy makes no class (`makesClass`).
@@ -101,45 +122,74 @@ export function carriedSelf(
   component: IrComponent,
   measured: Record<string, unknown>,
   tag: string,
+  bare: string[],
 ): { made: string; fallback: string[] } | null {
   if (!makesClass(component)) return null;
   const carried = carriedMembers(component);
   const names = propNames(component);
+  // The form's value and what hears it are no input and no output of the class: the runtime hands
+  // them to it, only where the copy is given one of them.
+  const modeled = takesModel(component);
+  const model = modeled
+    ? `, "${MODEL}" in given || "${eventName(MODEL_CHANGE)}" in given ? given : undefined`
+    : '';
   // Only a prop the copy is given is bound: one given nothing is given nothing, one not given is not.
-  const inputs = component.props.map((prop) => {
+  const own = component.props.filter((prop) => !modeled || prop.name !== MODEL);
+  const inputs = own.map((prop) => {
     const local = names.get(prop.name) ?? prop.name;
     return `...(${JSON.stringify(local)} in given ? { ${key(prop.name)}: given.${local} } : {})`;
   });
+  // The bare attribute its selector asks for is an input the source gives the empty text, as the
+  // package's own render held it (`bare`): given while the copy is given no input the selector
+  // asks for.
+  const locals = askedInputs(component).map((prop) => names.get(prop.name) ?? prop.name);
+  for (const name of bare)
+    inputs.push(
+      `...(${JSON.stringify(locals)}.some((one) => one in given) ? {} : { ${key(name)}: "" })`,
+    );
   // A template the user gives by a reference name goes to the class by that name (`#label`).
   for (const { name, template } of component.slots)
     if (template !== undefined && name !== null)
       inputs.push(`${JSON.stringify(`#${template}`)}: given.${slotProp(name)}`);
-  const events = component.events.map((event) => `${key(event.name)}: ${eventName(event.source)}`);
+  const events = component.events
+    .filter((event) => !modeled || event.name !== MODEL_CHANGE)
+    .map((event) => `${key(event.name)}: ${eventName(event.source)}`);
   const values = memberValues(component, measured);
-  // What answers for a member that is no open one: an input by what the copy is given, and any other,
-  // null standing alone, by null.
+  // What answers for a member that is no open one: an input by what the copy is given, and any other
+  // by what it holds standing alone.
+  const alone = aloneMembers(component);
   const fallback = [...carried].map((name) => {
-    const alone = `${names.get(name) ?? 'null'} as unknown`;
-    return `${key(name)}: ${values.get(name)?.value ?? alone}`;
+    const held = `${names.get(name) ?? alone.get(name) ?? 'null'} as unknown`;
+    return `${key(name)}: ${values.get(name)?.value ?? held}`;
   });
   return {
-    made: `  const ${MADE} = useCarried($carried, ${tag}, { ${inputs.join(', ')} }, { ${events.join(', ')} });`,
+    made: `  const ${MADE} = useCarried($carried, ${tag}, { ${inputs.join(', ')} }, { ${events.join(', ')} }${model});`,
     fallback,
   };
 }
 
 /**
  * The lines of a view that carries its class, makes a directive of the package on an element
- * (`directed`) or a pipe of the package (`piped`): its carried file and the runtime's functions its `body` calls; none when it calls
+ * (`directed`) or where a template stands (`drawnBy`, `elsewhere`), or a pipe of the package (`piped`): its carried file and the runtime's functions its `body` calls; none when it calls
  * none.
  */
 export function carriedImports(name: string, body: string): string[] {
   const calls = [
     'apart',
+    'asOpened',
     'asParent',
+    'awaited',
     'carry',
+    'contentAt',
     'directed',
+    'drawnBy',
+    'drawsAgain',
+    'elsewhere',
+    'emits',
+    'fragmentOf',
+    'inPart',
     'keptBy',
+    'makes',
     'named',
     'outlet',
     'piped',

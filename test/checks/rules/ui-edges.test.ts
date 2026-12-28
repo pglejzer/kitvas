@@ -452,6 +452,30 @@ test('frame-on-edge: a framed part inside the same element (a thumb in its track
   assert.deepEqual(run('ui/frame-on-edge', nodes), []);
 });
 
+test('frame-on-edge: the track of a choice is no ground for the mark of its chosen part', () => {
+  const track = (role: string | null) => [
+    node({
+      tag: 'div',
+      role,
+      ks: 'sections/Hero:div/SegmentRoot',
+      box: [48, 824, 378, 40],
+      ownKs: true,
+      style: { background: '#f4f4f5ff', ground: '#f4f4f5ff' },
+    }),
+    node({
+      tag: 'div',
+      parent: 0,
+      ks: 'sections/Hero:div/SegmentRoot/SegmentMark',
+      box: [48, 824, 90, 40],
+      ownKs: true,
+      style: { border: [1, 1, 1, 1], borderColor: '#202020ff' },
+    }),
+  ];
+  assert.deepEqual(run('ui/frame-on-edge', track('radiogroup')), []);
+  assert.deepEqual(run('ui/frame-on-edge', track('tablist')), []);
+  assert.equal(run('ui/frame-on-edge', track(null)).length, 1);
+});
+
 test('frame-on-edge: a part inside a kit component is not held to a ground outside it', () => {
   const nodes = [
     node({

@@ -52,6 +52,14 @@ export interface DraftStore {
   /** Copies a folder inside the draft. Does nothing when the source is missing. */
   copyDir(slug: string, fromRel: string, toRel: string): void;
   /**
+   * Makes the folder of a version `draft.json` does not name yet, whole or not at all: `fill` writes
+   * it under the temporary path it gets, then it is moved to `relPath` in one move. `false` when
+   * another process made that folder. One that was there before for over a minute is what a process
+   * that died left behind, and is moved aside. DRAFT_LOCKED when another program holds the files of
+   * the copy and the move still fails after the tries.
+   */
+  placeDir(slug: string, relPath: string, fill: (temporary: string) => void): boolean;
+  /**
    * Writes every file or none (spec 4a, decision 10): each text goes to a temporary file beside its
    * file, then each is moved over its file. When a move fails, the files already moved get their old
    * text back (a file that did not exist is removed), the temporary files are removed, and the

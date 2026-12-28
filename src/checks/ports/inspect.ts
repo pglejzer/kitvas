@@ -1,7 +1,7 @@
 // A look at one example page of a kit's catalog (`BrowserSession.inspect`) and what it reports.
 
 import type { Act } from '../../compile/index.ts';
-import type { SwapRole } from '../../kit/index.ts';
+import type { Lacking, SwapRole, ThemeProperty } from '../../kit/index.ts';
 import type { StyleCounts } from '../domain/scan/style-counts.ts';
 
 /** A colour the page should paint no more in its role; what stands in `except` (a selector) may. */
@@ -39,12 +39,17 @@ export type Inspect = {
    * field of `#root`; `fire` makes the page fire each listener and observer a kit component gave it.
    */
   act?: Act;
-  /** Count the spacing, radii and shadows of what `#root` draws (`InspectReport.counts`). */
+  /** Count the spacing, radii, shadows and sizes of type of what `#root` draws (`InspectReport.counts`). */
   counts?: true;
   /** Selectors to look for under the body (`InspectReport.matched`). */
   matches?: readonly string[];
   /** Given, an empty list too: `InspectReport.stays` for these colours, `images` and `lowContrast`. */
   painted?: readonly PaintedColor[];
+  /**
+   * Read what tells the page's theme, `InspectReport.root` and `InspectReport.paints`, and what the
+   * page lacks, `InspectReport.lacking`.
+   */
+  root?: true;
 };
 
 export type InspectReport = {
@@ -64,17 +69,20 @@ export type InspectReport = {
   inner: Record<string, string[]>;
   /**
    * React's contexts on a catalog page (`client/frame/page/react/contexts.ts`), each by its id: its
-   * creation order in the page, the same on every page of one catalog. `missing`: the contexts read
+   * creation order in the page, or, for a key of Vue's `provide` and `inject`, a number made from its
+   * text; the same on every page of one catalog. `missing`: the contexts read
    * with no provider above, in read order. `misses`: each kit name to those of them read in that kit
    * component or in anything it draws or holds. `provides`: each kit name to the contexts whose
-   * provider stands nearest under that kit component in the drawn tree. `rendered`: each kit name
-   * React mounted to the lower-case tag of its first host element in layout, `#text` when it has
-   * only text, `''` when nothing of it is in layout. Empty on any other page.
+   * provider stands nearest under that kit component in the drawn tree. `through`: each kit name an
+   * example writes to those a kit component it draws itself provides. `rendered`: each kit name
+   * React mounted to the lower-case tag of its first host element in layout, `#text` when a text
+   * of it stands before that, `''` when nothing of it is in layout. Empty on any other page.
    */
   contexts: {
     missing: number[];
     misses: Record<string, number[]>;
     provides: Record<string, number[]>;
+    through: Record<string, number[]>;
     rendered: Record<string, string>;
   };
   /**
@@ -83,10 +91,12 @@ export type InspectReport = {
    */
   hosts: Record<string, string[]>;
   /**
-   * The kit names whose first element in layout is a live region (`aria-live`, or role `status`,
-   * `alert` or `log`) with no visible text and no graphic with a box.
+   * Of `blank`, the kit names whose first element in layout is a live region (`aria-live`, or role
+   * `status`, `alert` or `log`).
    */
   silent: string[];
+  /** The kit names with something in layout, none of which shows a text, a graphic or a control. */
+  blank: string[];
   /** Each kit name whose first element in layout has a `role` attribute to that role. */
   roles: Record<string, string>;
   /**
@@ -165,8 +175,21 @@ export type InspectReport = {
    */
   base: { margin: boolean; font: boolean };
   /**
-   * Each asked family: whether the page draws it (a face it loaded or one installed on the machine,
-   * and a generic family always). One that could not be read counts as drawn.
+   * Each asked family: whether the page draws it (a face it loaded or one installed on the
+   * machine). One that could not be read counts as drawn.
    */
   fonts: Record<string, boolean>;
+  /**
+   * With `Inspect.root`, the custom properties a rule for the page's root alone declares, then those
+   * of a theme on a class of the page, each with its computed value there, once each in the order of
+   * the sheets; else empty.
+   */
+  root: ThemeProperty[];
+  /**
+   * With `Inspect.root`, the distinct computed text, ground and border colours of the elements under
+   * and with the body that have a box, as the browser writes them; else empty.
+   */
+  paints: string[];
+  /** With `Inspect.root`, what the page has no style and no font for; else empty lists. */
+  lacking: Lacking;
 };
