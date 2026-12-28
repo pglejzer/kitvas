@@ -121,7 +121,8 @@ function afterMotion(node: Element, done: () => void): void {
     );
   requestAnimationFrame(() => {
     const length = motionLength(node);
-    if (length > 0) setTimeout(settled, length + 50);
+    // In a frame: the page tells of an animation's end before it, late as a busy page may be.
+    if (length > 0) setTimeout(() => requestAnimationFrame(settled), length + 50);
     else settled();
   });
   setTimeout(end, MOTION_LIMIT);

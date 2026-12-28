@@ -191,6 +191,24 @@ test('an element with leaving classes and a handler of leaving holds the classes
   assert.doesNotMatch(html, /<div class="wd-box/, html);
 });
 
+// Failed while the element went by the clock alone: on a busy page its time was up before the frame
+// that says the animation ended, so the handler never heard it.
+test('a handler of leaving hears the animation end on a page busy as it ends', async (t) => {
+  if (session === undefined) return t.skip(NO_BROWSER);
+  const html = await drawnOf(
+    session,
+    `@if (_open()) {<div class="wd-box" [animate.leave]="'wd-out'" (animate.leave)="_gone($event)"><span>x</span></div>}`,
+    ANIMATED('wd-out'),
+    'setTimeout(() => this._open.set(false));',
+    ENDED_BY(
+      'animationend',
+      '  setTimeout(() => { const free = performance.now() + 400; while (performance.now() < free); }, 40);',
+    ),
+  );
+  assert.match(html, /data-told="yes"/, html);
+  assert.doesNotMatch(html, /<div class="wd-box/, html);
+});
+
 test('a handler of entering is called with the element as it is made', async (t) => {
   if (session === undefined) return t.skip(NO_BROWSER);
   const html = await drawnOf(
