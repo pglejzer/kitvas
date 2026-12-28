@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { test } from 'node:test';
 import {
   compileTailwind,
@@ -13,6 +13,7 @@ import {
   TAILWIND_PACKAGES,
   TAILWIND_SOURCE,
   tempProject,
+  writeFile,
 } from './helpers/temp-project.ts';
 
 const slashes = (path: string): string => path.split('\\').join('/');
@@ -111,6 +112,37 @@ test('a font an imported sheet points to is inlined: the built sheet needs no fi
     answer.css.slice(0, 600),
   );
   assert.ok(!answer.css.includes('face.woff2'));
+});
+
+// Failed: every relative `url()` of the sheet was inlined, one a draft's class wrote among them.
+test('a class that names a picture outside the project puts nothing of it in the sheet', async () => {
+  const request = projectOf({ 'src/app.css': TAILWIND_ENTRY }, ['src/Box.tsx']);
+  const outside = tempProject([], { 'photo.png': 'PNG' });
+  const path = slashes(relative(join(request.project, 'src'), join(outside, 'photo.png')));
+  writeFile(
+    request.project,
+    'src/Box.tsx',
+    `<div className="bg-[url(${path})] bg-[theme(--none,url)(${path})]" />\n`,
+  );
+  const answer = await compileTailwind(request);
+  assert.ok(answer.ok, JSON.stringify(answer));
+  assert.ok(answer.css.includes(`url(${path})`), answer.css);
+  assert.ok(!answer.css.includes('data:image/png'));
+});
+
+test("a picture of the project's own utility is inlined beside a class that names a file", async () => {
+  const request = projectOf(
+    {
+      'src/app.css':
+        '@import "tailwindcss";\n@utility hero {\n  background-image: url(./hero.png);\n}\n',
+      'src/hero.png': 'PNG',
+      'src/Box.tsx': '<div className="data-[open]:hero bg-[url(./gone.png)]" />\n',
+    },
+    ['src/Box.tsx'],
+  );
+  const answer = await compileTailwind(request);
+  assert.ok(answer.ok, JSON.stringify(answer));
+  assert.ok(answer.css.includes('url("data:image/png;base64,UE5H")'), answer.css);
 });
 
 test('a probed variable is in the CSS even when no class uses it', async () => {

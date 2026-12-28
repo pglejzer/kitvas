@@ -169,6 +169,42 @@ function themeOf(design: TailwindDesignSystem | undefined): TailwindTheme {
   };
 }
 
+/** A class part with text of its own: `[…]`, or the `(…)` shorthand with its fallback. */
+const OWN_TEXT = /[[(]/;
+
+/**
+ * The files the built sheet may take in. A draft is not trusted (ADR 0175) and its class can write
+ * a `url()`, spelled out or joined by Tailwind (`theme(--x,url)(…)`). So a file counts only when
+ * the sheet of the same classes names it with every part that holds text of its own left out: what
+ * stays can only pick what the project's CSS holds. That second build runs only when the sheet
+ * names a file and a class has such a part.
+ * shortcut: a picture of the project's own `@utility` used only with an arbitrary value stays a
+ * path; build those utilities apart when a project has one.
+ */
+async function projectFiles(
+  compile: () => Promise<TailwindCompiler>,
+  candidates: string[],
+  built: string,
+  base: string,
+): Promise<Set<string>> {
+  const named = new Set<string>();
+  const note = (file: string): undefined => {
+    named.add(file);
+  };
+  inlineUrls(built, base, note);
+  if (named.size === 0 || !candidates.some((name) => OWN_TEXT.test(name))) return named;
+  // By part, not by class: `data-[x]:hero` still names what `hero` names.
+  const plain = candidates.map((name) =>
+    name
+      .split(':')
+      .filter((part) => !OWN_TEXT.test(part))
+      .join(':'),
+  );
+  named.clear();
+  inlineUrls((await compile()).build(plain), base, note);
+  return named;
+}
+
 async function compileTailwind4(input: UtilityInput): Promise<TailwindAnswer> {
   const loaded = await loadNode(input.project);
   if ('answer' in loaded) return loaded.answer;
@@ -180,20 +216,23 @@ async function compileTailwind4(input: UtilityInput): Promise<TailwindAnswer> {
   const base = dirname(input.entry);
   const files = new Set<string>([input.entry]);
   try {
-    const compiler = await tailwind.compile(css, {
-      base,
-      onDependency: (path) => {
-        files.add(path);
-      },
-      shouldRewriteUrls: true,
-    });
+    const compile = () =>
+      tailwind.compile(css, {
+        base,
+        onDependency: (path) => {
+          files.add(path);
+        },
+        shouldRewriteUrls: true,
+      });
+    const compiler = await compile();
     const candidates = fileCandidates(input.sources, readText);
     const built = compiler.build(candidates);
+    const allowed = await projectFiles(compile, candidates, built, base);
     const load = tailwind.__unstable__loadDesignSystem;
     const design = typeof load === 'function' ? await load(css, { base }) : undefined;
     return {
       ok: true,
-      css: inlineUrls(built, base, readBytes),
+      css: inlineUrls(built, base, (file) => (allowed.has(file) ? readBytes(file) : undefined)),
       unknown: unknownOf(design, candidates, built),
       files: [...files],
       theme: themeOf(design),
