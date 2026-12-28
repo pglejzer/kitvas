@@ -35,7 +35,7 @@ Where kitvas keeps things: the data folder, your user folder, the `.kitvas/` fol
 
 ### The data folder
 
-The data folder holds the plugin's npm packages (installed on the first run), Chromium in `browsers/` and the studio's state in `studio/`. kitvas looks for it in this order and takes the first that is set:
+The data folder holds the plugin's npm packages in `deps/` (installed on the first run after an install or an update, each set in a folder of its own; an older set goes once a newer one has been there for a month), Chromium in `browsers/` and the studio's state in `studio/`. kitvas looks for it in this order and takes the first that is set:
 
 1. `--data <folder>` on the command line.
 2. The environment variable `KITVAS_DATA_DIR`.

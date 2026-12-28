@@ -1,25 +1,33 @@
 // Installs the plugin's npm packages into the data folder. Node builtins only: this runs before any package exists.
 
-import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
-import { userDir } from '../env/paths.ts';
+import { depsDir, lockHash, userDir } from '../env/paths.ts';
+import { renameWithRetry, sleepSync } from '../files/rename-retry.ts';
 
 export type Runner = (command: string, args: string[], cwd: string) => number;
 
-const STAMP = 'package-lock.sha256';
 const MANIFESTS = ['package.json', 'package-lock.json'];
 
-export function lockHash(root: string): string {
-  return createHash('sha256')
-    .update(readFileSync(join(root, 'package-lock.json')))
-    .digest('hex');
-}
+/**
+ * How long the packages of a newer version lie beside older ones before the older go. No process
+ * says which packages it uses, and a studio loads some of them only when they are asked for; one
+ * nobody uses has stopped by itself long before.
+ */
+const KEEP_OLD_MS = 30 * 24 * 60 * 60_000;
 
 export function depsAreFresh(root: string, dataDir: string): boolean {
-  if (existsSync(join(root, 'node_modules'))) return true;
-  const stamp = join(dataDir, STAMP);
-  return existsSync(stamp) && readFileSync(stamp, 'utf8').trim() === lockHash(root);
+  return existsSync(join(root, 'node_modules')) || existsSync(depsDir(dataDir, lockHash(root)));
 }
 
 /** npm as `node npm-cli.js` when it ships beside node, so no shell is needed on Windows. */
@@ -36,16 +44,71 @@ export function npmInvocation(
   return cli ? [execPath, [cli]] : ['npm', []];
 }
 
+/** Deletes what nobody uses. A folder that stays is never taken for packages, and goes later. */
+function remove(dir: string): void {
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch {
+    // A virus scanner holds a file of it.
+  }
+}
+
+/**
+ * Deletes a folder of packages whole or not at all. Windows stops a delete half way at a program
+ * that runs, but does not start a move of the folder around it.
+ */
+function takeAway(dir: string, aside: string): boolean {
+  try {
+    renameSync(dir, aside);
+  } catch {
+    return false;
+  }
+  remove(aside);
+  return true;
+}
+
+/** Deletes every folder of packages older than one that has been there for `KEEP_OLD_MS`. */
+function dropOld(dataDir: string): void {
+  const deps = join(dataDir, 'deps');
+  const sets = readdirSync(deps).map((name) => ({
+    name,
+    made: statSync(join(deps, name), { throwIfNoEntry: false })?.mtimeMs ?? 0,
+  }));
+  // A name with a dot is an install that did not end.
+  const settled = sets
+    .filter(({ name, made }) => !name.includes('.') && made < Date.now() - KEEP_OLD_MS)
+    .reduce((newest, { made }) => Math.max(newest, made), 0);
+  if (settled === 0) return;
+  for (const { name, made } of sets) {
+    if (made < settled) takeAway(join(deps, name), join(deps, `${name}.${process.pid}`));
+  }
+  // Up to 1.8.0 the packages lay in the data folder itself, beside a stamp with the lockfile's hash.
+  if (takeAway(join(dataDir, 'node_modules'), join(deps, `old.${process.pid}`))) {
+    for (const name of [...MANIFESTS, 'package-lock.sha256']) remove(join(dataDir, name));
+  }
+}
+
+/**
+ * Installs into a folder of its own and moves it into place whole. So a studio of an older version
+ * keeps its packages, and two installs at once never write into one folder.
+ */
 export function installDeps(root: string, dataDir: string, run: Runner): boolean {
-  mkdirSync(dataDir, { recursive: true });
-  const stamp = join(dataDir, STAMP);
-  rmSync(stamp, { force: true });
-  for (const name of MANIFESTS) copyFileSync(join(root, name), join(dataDir, name));
+  const place = depsDir(dataDir, lockHash(root));
+  mkdirSync(dirname(place), { recursive: true });
+  const own = mkdtempSync(`${place}.`);
+  for (const name of MANIFESTS) copyFileSync(join(root, name), join(own, name));
   const [command, prefix] = npmInvocation(process.execPath, existsSync);
   const args = [...prefix, 'ci', '--ignore-scripts', '--omit=dev', '--no-audit', '--no-fund'];
-  if (run(command, args, dataDir) !== 0) return false;
-  writeFileSync(stamp, `${lockHash(root)}\n`);
-  return true;
+  if (run(command, args, own) === 0) {
+    try {
+      renameWithRetry(own, place, { rename: renameSync, wait: sleepSync });
+      dropOld(dataDir);
+    } catch {
+      // Another process was first, and its packages are those of the same lockfile.
+    }
+  }
+  remove(own);
+  return existsSync(place);
 }
 
 export type EnsureInput = {

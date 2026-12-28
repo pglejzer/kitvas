@@ -1,5 +1,6 @@
 // Where kitvas keeps things: the plugin folder, the user folder, a project's workspace, the data folder.
 
+import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,6 +36,17 @@ export function resolveDataDir({ flag, env, home }: DataDirInput): string {
   }
   return join(userDir(home), 'data');
 }
+
+/** Names the packages of a version. Short, because paths on Windows are. */
+export function lockHash(root: string): string {
+  return createHash('sha256')
+    .update(readFileSync(join(root, 'package-lock.json')))
+    .digest('hex')
+    .slice(0, 16);
+}
+
+/** The folder of the packages of the lockfile with this hash. It is there only once they are whole. */
+export const depsDir = (dataDir: string, hash: string): string => join(dataDir, 'deps', hash);
 
 /** Two absolute folders are one, in the letter case the system reads them in. */
 export const sameFolder = (a: string, b: string): boolean =>
