@@ -2,7 +2,6 @@
 // what differs between two boards, so an answer moves, adds or removes figures without a load.
 // `board-edit.ts` wires them to the board's view.
 
-import type { EditOp } from '../../../../src/edit/index.ts';
 import { BOARD_FILE, type Thing } from '../../../../src/shared/values/board.ts';
 
 /** What the page does to go from one board to another. */
@@ -51,13 +50,3 @@ export function codeChanged(
   }
   return !board;
 }
-
-/** Whether `ops` write the board file. */
-export const writesBoard = (ops: readonly EditOp[]): boolean =>
-  ops.some(
-    (op) =>
-      op.op === 'addThing' ||
-      op.op === 'placeThing' ||
-      op.op === 'removeThing' ||
-      op.op === 'unmarkThing',
-  );
