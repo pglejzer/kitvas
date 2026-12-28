@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { KitvasError } from '../../../src/shared/index.ts';
@@ -44,6 +44,44 @@ test('a file is found by its path below build/, with its content type', () => {
   assert.equal(frameFile(dir, 'img/photos/a.png')?.type, 'image/png');
   const refused = ['json/ids.json', 'img/notes.txt', 'html/../json/ids.json', 'html/missing.html'];
   for (const rel of refused) assert.equal(frameFile(dir, rel), undefined, rel);
+});
+
+// Failed with ENOTDIR: every request listed every served folder.
+test('a request reads the file it asks for and no other folder', () => {
+  const dir = buildDir();
+  rmSync(join(dir, 'shots'), { recursive: true });
+  writeFileSync(join(dir, 'shots'), 'a file where the folder was, which cannot be listed');
+  assert.ok(frameFile(dir, 'css/index.css'));
+});
+
+test('only the path the map lists is served, by no other spelling and through no link', () => {
+  const dir = buildDir();
+  mkdirSync(join(dir, 'img', 'folder.png'));
+  symlinkSync(join(dir, 'img', 'photos'), join(dir, 'img', 'linked'), 'junction');
+  const refused = [
+    'img/linked/a.png',
+    'img/folder.png',
+    'img/photos/../photos/a.png',
+    'img/./photos/a.png',
+    'img//photos/a.png',
+    'img/photos\\a.png',
+    'img%2Fphotos%2Fa.png',
+    'img/photos%2Fa.png',
+    'img/Photos/a.png',
+    'img/photos/A.png',
+    'IMG/photos/a.png',
+    'img/photos./a.png',
+    'img/photos /a.png',
+    'img/photos/a.png.',
+    'img/photos/a.png ',
+    'img/photos/a.png::$DATA',
+    'img/C:/photos/a.png',
+    '/img/photos/a.png',
+    join(dir, 'img', 'photos', 'a.png'),
+    'img/photos/a.png\0.png',
+  ];
+  for (const rel of refused) assert.equal(frameFile(dir, rel), undefined, rel);
+  assert.ok(frameFile(dir, 'img/photos/a.png'));
 });
 
 test("a build folder that is a link inside .kitvas serves nothing of the person's folder", () => {

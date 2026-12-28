@@ -1,6 +1,7 @@
-// Files of a built version that the prototype origin serves: a map from path to file, nothing else.
+// Files of a built version that the prototype origin serves: those of the served folders with a
+// served type, nothing else.
 
-import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { extname, join, sep } from 'node:path';
 import { PREVIEWS_DIR } from '../../checks/index.ts';
 import { CONTENT_TYPES, ownPath } from '../../shared/index.ts';
@@ -52,21 +53,32 @@ export function frameFileMap(buildDir: string, served: Served = BUILD): Map<stri
 }
 
 /**
- * The file for `relPath` when the map has it and it really lies inside `buildDir`. `served` names
- * the folders and types of the address: a built version's or catalog's `build/` by default, or a
- * kit's previews with `SERVED_PREVIEWS` over its catalog folder. Throws `WORKSPACE_LINK` when a link
- * in the project's `.kitvas/` leads to the file: the folder itself may be that link.
+ * The file for `relPath` when `frameFileMap` would list it, asked of that one file only: a page asks
+ * for each of its files. `served` names the folders and types of the address: a built version's or
+ * catalog's `build/` by default, or a kit's previews with `SERVED_PREVIEWS` over its catalog folder.
+ * Throws `WORKSPACE_LINK` when a link in the project's `.kitvas/` leads to the file: the folder
+ * itself may be that link.
  */
 export function frameFile(
   buildDir: string,
   relPath: string,
   served: Served = BUILD,
 ): { file: string; type: string } | undefined {
-  const file = frameFileMap(buildDir, served).get(relPath);
-  if (!file) return undefined;
-  const root = realpathSync.native(buildDir);
-  const real = realpathSync.native(ownPath(file));
-  if (!real.startsWith(`${root}${sep}`)) return undefined;
-  const type = served.types[extname(file).toLowerCase()];
-  return type ? { file: real, type } : undefined;
+  const parts = relPath.split('/');
+  const type = served.types[extname(relPath).toLowerCase()];
+  // A backslash is a separator on Windows only, and no path of the map has one.
+  if (!type || !served.dirs.includes(parts[0] ?? '') || relPath.includes('\\')) return undefined;
+  let file: string;
+  try {
+    file = [realpathSync.native(buildDir), ...parts].join(sep);
+    // The file system's own name of the path is the path asked for only when no part of it is a
+    // link or a junction, `..`, `.`, empty, a short name or another letter case, and none ends in a
+    // dot, a space or `::$DATA`, which Windows would settle.
+    if (realpathSync.native(file) !== file || !statSync(file).isFile()) return undefined;
+  } catch {
+    // Not there, or no path at all.
+    return undefined;
+  }
+  ownPath(join(buildDir, ...parts));
+  return { file, type };
 }
