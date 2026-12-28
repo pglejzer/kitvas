@@ -40,6 +40,15 @@ All notable changes to this project are documented here. The format follows [Kee
   - **A part you add to another:** When you wrapped a part on the board, for example in a card, and then put another part next to it, the new one could lose some of its look there. Now it keeps it.
   - **Its size:** A part you dragged out of the page could come out narrower than it was, with its text broken into more lines. It now keeps the width it had.
 - **The editor, pictures of components:** In the Insert pane, dialogs, drawers and open lists of some kits had no picture, and with Mantine no component had one. Now they do.
+- **Your work in a draft is safer:** kitvas no longer writes over what it cannot read or what another window is writing.
+  - **Two at once:** When Claude and the studio started a new version of a draft at the same moment, both could write into one version, and the draft's file could break. Now one of them starts it and the other tells you so.
+  - **A file that does not read:** Your notes, locks, accepted findings, links and flows are small files. When one held a git conflict or came from a newer kitvas, your next change deleted the rest of it. Now kitvas leaves the file alone and tells you which one to repair.
+- **After an update:** On Windows, an update with a studio open could leave kitvas without its packages, and every command failed. Two sessions opened right after an update could do the same on any system. Now each version keeps its own packages.
+- **One studio for a project:** Two studios could start for one project at the same moment, and stopping the studio ended only one. Now the second one sees the first and ends itself.
+- **Drafts with many pictures:** The preview looked through the whole draft for every file it sent, so a page with hundreds of pictures loaded slowly. Now it looks at that file only.
+- **Drafts from other people:** A draft you got from somebody could take a picture from elsewhere on your computer into its styles, and sharing it would send the picture along. Now a draft's styles take only the pictures your own project names.
+- **Components you make:** kitvas told Claude only a part of the options of some components you crafted. Now it names them all.
+- **The editor, booking forms:** On a page with a form that has a field named `children`, a part you dragged could stay in the air or land in the wrong place. Now it lands where you drop it.
 - **The editor, undo:** When you undo a step that made an element, that element now leaves your selection.
 - **Checks, fewer false alarms:** The checks no longer report these, which were never mistakes.
   - **A picture that is there:** When a page stopped loading a picture by itself, a check could say that the picture could not be loaded. Now only a missing picture is reported.
@@ -51,6 +60,7 @@ All notable changes to this project are documented here. The format follows [Kee
   - **A button that is switched off:** Some buttons switch off after a press, such as "Next" on the last page of a list. Such a button could be called dead.
   - **Its icon:** The icon in a switched-off button was said to be too pale, though a switched-off button is meant to be.
   - **A row of choices:** In a switch with a few choices, the mark of the chosen one could be said to touch the edge of its background. That is how such a switch looks.
+- **Checks, pages that move on:** A page that reloads or goes elsewhere by itself, such as a splash screen, stopped the check, or one of its widths was left out without a word. Now it is checked at every width, and the report names a width it could not measure.
 - **Angular kits:** Kits made from an Angular package now look and work more like the package. We compared two whole packages with their originals, at rest, under the pointer and after a click: all 181 components of Angular Material and 330 of the 332 of NG-ZORRO match.
   - **What opens:** A menu, a dialog, a side panel or a tip is now compared with the package's own once it is open, not only as the button that opens it. Its animation, its place and the way it closes follow the package.
   - **Pressing and clicking:** A switch, a tab, a step or a list item did not change when you pressed it in a draft. Now it does. kitvas also clicks each component of the package and its copy and compares what they show, so days of a calendar and other parts that are no buttons count too.
