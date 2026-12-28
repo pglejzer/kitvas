@@ -21,6 +21,7 @@ import type { BuildError } from '../domain/report.ts';
 import type { BundleInput, BundleOutput, BundleSession, SessionBundler } from '../ports/bundler.ts';
 import { exportedNames, exportsProbe, probeEntries } from './exports-probe.ts';
 import { escapeRegExp, missingPackagePlugin, missingPackages } from './missing-package.ts';
+import { nextPlugin } from './next-names.ts';
 import { projectPackagesPlugin } from './project-packages.ts';
 import { realPath } from './real-path.ts';
 import type { SassPipeline, ScssCompile, ScssLookup } from './sass-pipeline.ts';
@@ -269,6 +270,7 @@ export function createEsbuildBundler({
       plugins: [
         ...plugins,
         ...names.plugins,
+        nextPlugin,
         ...(sass ? [scssPlugin({ compile: sass, lookup, workingDir })] : []),
         ...(elsewhere ? [projectPackagesPlugin(project)] : []),
         ...(missing.length > 0 ? [missingPackagePlugin(missing)] : []),

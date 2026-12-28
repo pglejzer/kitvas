@@ -101,6 +101,7 @@ export const RUNTIME_FILES: readonly string[] = [
     'frame/refresh/refresh.ts',
     'frame/edit/structure.ts',
     'frame/edit/tree.ts',
+    'next/router.ts',
     'vue/bridge/given.ts',
     'vue/bridge/models.ts',
     'vue/bridge/nodes.ts',

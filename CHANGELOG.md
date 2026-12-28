@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- **Next.js:** Components that use Next's router now draw in your drafts and move between pages in them, so a menu that marks the current page works. Before, such a component showed an error. A component that loads a font through Next draws too, in the kit's own font.
+
 ## [1.9.0] - 2026-12-28
 
 ### Highlights
