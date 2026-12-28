@@ -128,9 +128,17 @@ function withMasks(page: Page, before: Set<Element>, drew: Element[]): Element[]
   return [...new Set(stood)].sort(inPage);
 }
 
+/** Whether an instance of `type` stands on `one` itself, not on an element or a view around it. */
+const standsOn = (page: Page, type: Standing['type'], one: Element): boolean =>
+  type !== undefined &&
+  Boolean(page.core.getDebugNode(one)?.injector.get(type, null, { optional: true, self: true }));
+
 /**
  * What an example drew at rest, read on its root, or why it drew nothing. One with no root is a
  * part another component draws, found in what its example drew (`partOf`), or again by opening.
+ * Where its markup marks the root and the page has none, an element an instance stands on is
+ * another instance's, whose values are not the example's: none is read in what holds it. What the
+ * example's own drew there without its element is read.
  * One the run stood in a parent (its root marked in the mount, drawn or not; `viewed`: stood again
  * in one whose template draws it, which gave it all, so nothing is read), or that draws nothing
  * there, is held whole when the parent draws, or when the parent draws no area (its children are
@@ -156,13 +164,16 @@ export function drawnOf(
     (whole ? undefined : partIn(page, new Set(), stood.host, stood.type));
   const stand = [...stood.host.children].find((one) => own === undefined || one.contains(own));
   const viewed = root === null && example.held !== undefined;
-  const placed = example.markup.includes(SCOPE_MARK) || viewed || drawsNothing(own);
+  const marked = example.markup.includes(SCOPE_MARK);
+  const placed = marked || viewed || drawsNothing(own);
   // A root that draws nothing is what its components drew outside every example.
   const moved = root !== null && drawsNothing(root) ? movedFrom(page, root) : [];
   const standsIn = !drawsNothing(stand) || (root !== null && moved.length === 0);
   const held = stoodAgain ? { held: true as const } : {};
   if (stand && stand !== own && placed && standsIn) {
-    const values = own && !viewed ? valuesOf(page, stood.type, [own, [own]], reads) : {};
+    const another = marked && root === null && own && standsOn(page, stood.type, own);
+    const values =
+      own && !viewed && !another ? valuesOf(page, stood.type, [own, [own]], reads) : {};
     const html = [...stood.host.children].map((one) => markupOf(one)).join('');
     return { key, state: 'drawn', html, values, whole: true, ...held };
   }

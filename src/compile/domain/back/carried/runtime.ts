@@ -208,17 +208,21 @@ const AGAIN = 10;
 /**
  * An effect: run once its class is made, before the parts its view draws start (one the root makes,
  * once now), and again at a drawing of its copy after a signal it read in its last run has changed
- * (again), AGAIN times in a row at most.
+ * (again), AGAIN times in a row at most. at: when each run comes, once it is due (afterDrawing); the
+ * framework's own options change nothing.
  */
-export function after(run) {
+export function after(run, { at = (work) => work() } = {}) {
   let read = new Map();
   let runs = 0;
   const once = () => {
-    try {
-      watched((read = new Map()), () => run(() => undefined));
-    } catch {
-      // An effect that fails changes nothing.
-    }
+    const now = (read = new Map());
+    at(() => {
+      try {
+        watched(now, () => run(() => undefined));
+      } catch {
+        // An effect that fails changes nothing.
+      }
+    });
   };
   once.again = () => {
     if (runs < AGAIN && [...read].some(([signal, version]) => signal[VERSION] !== version)) {
@@ -303,7 +307,7 @@ function constructed(carried, element, redraw, parents, injector) {
     const instance = itemed(new carried.type());
     $settle(instance);
     holder.line = [instance, ...parents];
-    kept.set(instance, Object.assign(holder, { instance, made: { ...instance } }));
+    kept.set(instance, Object.assign(holder, { instance, made: Object.fromEntries(Object.entries(instance).map(([name, held]) => [name, plainOf(held)])) }));
     templated(holder);
   } catch {
     holder.instance = null;

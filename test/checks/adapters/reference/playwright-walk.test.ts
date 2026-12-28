@@ -11,28 +11,36 @@ type WalkPage = Parameters<typeof walkStates>[0];
 beforeEach(() => mock.timers.enable({ apis: ['Date'], now: 0 }));
 afterEach(() => mock.timers.reset());
 
-/** A page whose examples hold no control; `late` passes the time when the window turns to it. */
-function fakePage(late: number) {
+/**
+ * A page whose examples hold `controls` controls each, all in reach; `late` passes the time when the
+ * window turns to it. `kept`: each state it kept, with its example, the rest as its walk begins.
+ */
+function fakePage(late: number, controls = 0) {
   const dropped: unknown[] = [];
   const steps: string[] = [];
+  const kept: string[] = [];
   const page = {
     viewportSize: () => ({ width: 1280, height: 900 }),
     setViewportSize: async (size: { width: number }) => {
       steps.push(`${size.width}`);
       if (size.width === late) mock.timers.tick(60_000);
     },
-    evaluate: async (script: { name: string }, arg?: unknown) => {
+    evaluate: async (script: { name: string }, arg?: { key?: string; state?: string }) => {
       steps.push(script.name);
+      if (script.name === 'beginExample') kept.push(`${arg?.key} rest`);
+      if (script.name === 'keepState') kept.push(`${arg?.key} ${arg?.state}`);
       if (script.name === 'dropExample') dropped.push(arg);
-      if (script.name === 'beginExample') return true;
-      if (script.name === 'prepareStates') return [];
+      if (['beginExample', 'keepState', 'reached'].includes(script.name)) return true;
+      if (script.name === 'prepareStates') return Array.from({ length: controls }, (_, at) => at);
+      if (script.name === 'aim') return [10, 10];
       if (script.name === 'heardIn') return [];
       return script.name === 'openIn' ? null : undefined;
     },
     evaluateHandle: async () => ({ dispose: async () => undefined }),
-    mouse: { move: async () => undefined },
+    mouse: { move: async () => undefined, down: async () => undefined, up: async () => undefined },
+    keyboard: { press: async () => undefined },
   };
-  return { page: page as unknown as WalkPage, dropped, steps };
+  return { page: page as unknown as WalkPage, dropped, steps, kept };
 }
 
 const EXAMPLES = [
@@ -84,5 +92,28 @@ test('what the examples mounted anew do as they enter is over before the first o
     'finishEntrances',
     'timersOver',
     'settle',
+  ]);
+});
+
+// Failed while each example was clicked right after its walk: a click closes what another example
+// shows open, whose package hears a click anywhere on the page, and that one's rest was read closed.
+test('no example is clicked before every example of the window has been walked', async () => {
+  const { page, kept } = fakePage(0, 1);
+  await walkStates(page, EXAMPLES, WALK);
+  assert.deepEqual(kept, [
+    'Chip.1 rest',
+    'Chip.1 active',
+    'Chip.1 focus',
+    'Chip.2 rest',
+    'Chip.2 active',
+    'Chip.2 focus',
+    'Chip.1 click',
+    'Chip.2 click',
+    'Chip.1 rest',
+    'Chip.1 active',
+    'Chip.1 focus',
+    'Chip.2 rest',
+    'Chip.2 active',
+    'Chip.2 focus',
   ]);
 });

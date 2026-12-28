@@ -245,20 +245,21 @@ function attributeAfter(tag: string, name: string, value: unknown): string | und
  * does not have is an input of a directive on it, which draws nothing here. \`false\` where a fresh
  * element holds \`false\` already changes nothing and is left out, but for the switches React sets
  * itself: React writes any other name as an attribute, and refuses a boolean there. A bound \`checked\`
- * or \`value\` comes with an empty \`onChange\`; a \`value\` that holds nothing is the empty text. A
- * bound \`innerHTML\` is the element's markup.
+ * or \`value\` comes with an empty \`onChange\`; a \`value\` that holds nothing is the empty text, a
+ * \`checked\` that holds nothing is \`false\`. A bound \`innerHTML\` is the element's markup.
  */
 export function props(tag: string, bound: Record<string, unknown>): Record<string, unknown> {
   const element = document.createElement(tag);
   const out: Record<string, unknown> = {};
   for (const [given, bare] of Object.entries(bound)) {
     const name = PROPERTY[given] ?? given;
-    // A bound value that holds nothing is the empty text, as the page writes null: the field stays
-    // controlled when the value comes later. The source sets any other one too, and the element
-    // keeps the attribute it turns it into (the text \`undefined\`, a tab order of 0), or none. A
-    // number that is not one (NaN) is turned into the property's default as well: a tab order of 0.
+    // A bound value that holds nothing is the empty text, and a bound checked is off, as the page
+    // writes null: the field stays controlled when the value comes later. The source sets any other
+    // one too, and the element keeps the attribute it turns it into (the text \`undefined\`, a tab
+    // order of 0), or none. A number that is not one (NaN) is turned into the property's default as
+    // well: a tab order of 0.
     const holdsNothing = bare === null || bare === undefined || (typeof bare === 'number' && Number.isNaN(bare));
-    const value = !holdsNothing ? bare : given === 'value' ? '' : attributeAfter(tag, name, bare);
+    const value = !holdsNothing ? bare : given === 'value' ? '' : given === 'checked' ? false : attributeAfter(tag, name, bare);
     if (value === undefined) continue;
     const unchanged = value === false && !SWITCHES.has(name) && Reflect.get(element, name) === false;
     if (/^aria[A-Z]/.test(name)) out[\`aria-\${name.slice(4).toLowerCase()}\`] = value;

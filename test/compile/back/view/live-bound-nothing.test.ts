@@ -82,6 +82,31 @@ test('a property bound to nothing holds what the element turns it into, as the s
   assert.doesNotMatch(markup, /\sdisabled/, markup);
 });
 
+const PICK = component('Pick', {
+  props: [input('on', 'unknown')],
+  template: [
+    element('input', 'wd-pick-box', [], {
+      attributes: { type: 'radio' },
+      bound: [property('checked', prop('on'))],
+    }),
+  ],
+});
+
+// Failed while a checked state that holds nothing was left out: React left the field to the page
+// (a press ticked it), and reported an error once its class gave it a state.
+test('a checked state bound to nothing is off, and the view keeps holding it', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const compiled = describeIr(irOf([PICK]), noValues);
+  const [first] = componentOf(compiled, 'Pick').examples;
+  assert.ok(first, 'Pick has an example');
+  const press =
+    '(box) => { setTimeout(() => { const field = box.querySelector("input"); field.click(); box.title = String(field.checked); }, 100); }';
+  const code = `<div ref={${press}}><Pick /></div>`;
+  const markup = await drawLive(page, compiled, 'Pick', { ...first, code });
+  assert.match(markup, /^<div title="false">/, markup);
+});
+
 const CELL = component('Cell', {
   props: [input('span', 'unknown')],
   template: [element('td', 'wd-cell-in', [], { bound: [property('colSpan', prop('span'))] })],

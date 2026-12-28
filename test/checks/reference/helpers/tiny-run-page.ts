@@ -1,10 +1,10 @@
 // An invented published package for the reference run, with parts whose drawing depends on the
 // page the run stands them in: parts that fill a parent that takes no area, a component that adds a
-// style to the page for one instance and removes it when that instance is gone, and panels that
-// place themselves by the room around the element that opens them, and a component that loads a file
-// the project does not serve. Built as `tiny-package.ts`
-// builds its package: the framework's own declarations, the framework linked from kitvas's
-// node_modules.
+// style to the page for one instance and removes it when that instance is gone, panels that
+// place themselves by the room around the element that opens them, one that hides by how far the
+// page is scrolled, one a pressed pointer drags, and a component that loads a file the project does
+// not serve. Built as `tiny-package.ts` builds its package: the framework's own declarations, the
+// framework linked from kitvas's node_modules.
 
 import { tempProject } from '../../../render/helpers/temp-project.ts';
 import { BESIDE, factory, frameworkVersion, STARTED } from './tiny-package.ts';
@@ -107,6 +107,51 @@ ${component(
 )}
 
 ${component(
+  'TinyLift',
+  version,
+  ['wd-lift', '@if (shown()) {<div class="wd-lift__up" style="position: fixed">Up</div>}'],
+  `shown = signal(false);
+  ngOnInit() {
+    // As a button that takes a person back up, out of the page's flow: hidden while the page is
+    // scrolled less than this.
+    window.addEventListener('scroll', () => this.check(window.scrollY));
+  }
+  check(depth) {
+    this.shown.set(depth > 100000);
+  }`,
+)}
+
+${component(
+  'TinyFlap',
+  version,
+  [
+    'wd-flap',
+    '<button>Open</button><div class="wd-flap__panel" style="position: absolute">Hi</div>',
+  ],
+  `${styled('display:block;position:relative')}
+  ngAfterViewInit() {
+    // As a panel open from the start: under its opener, or above it where the window has no room.
+    const room = innerHeight - this.host.getBoundingClientRect().bottom;
+    this.host.querySelector('.wd-flap__panel').style.top = room > 120 ? '35px' : '-135px';
+  }`,
+)}
+
+${component(
+  'TinyGrip',
+  version,
+  ['wd-grip', '<button>Move</button>'],
+  `${styled('display:block;position:relative')}
+  ngAfterViewInit() {
+    let down = false;
+    this.host.addEventListener('mousedown', () => { down = true; });
+    document.addEventListener('mouseup', () => { down = false; });
+    document.addEventListener('mousemove', (event) => {
+      if (down) this.host.style.left = event.pageX + 'px';
+    });
+  }`,
+)}
+
+${component(
   'TinyEditor',
   version,
   ['wd-editor', 'Editor'],
@@ -120,7 +165,7 @@ ${component(
   }`,
 )}
 
-export { TinyBox, TinyDrop, TinyEditor, TinyFrame, TinyLeaf, TinyLid, TinyPane, TinyReel, TinySlide, TinyTall };
+export { TinyBox, TinyDrop, TinyEditor, TinyFlap, TinyFrame, TinyGrip, TinyLeaf, TinyLid, TinyLift, TinyPane, TinyReel, TinySlide, TinyTall };
 `;
 
 /** The package's files by their path in the project, forward slashes. */

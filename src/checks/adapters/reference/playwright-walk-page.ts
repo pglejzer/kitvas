@@ -17,8 +17,6 @@ type WalkStore = {
   rest: string;
   /** What stands under the pointer before a press. */
   pressed: Element | null;
-  /** Stops a click the walk does not make (`holdClicks`). */
-  hold: (event: Event) => void;
   /** What `standOut` moved, with where it stood. */
   moved: { node: Element; parent: ParentNode; next: ChildNode | null }[];
 };
@@ -92,6 +90,17 @@ export function standFixed({ within, id }: { within: string; id: string }): void
   style.textContent = `:is(${within})${path} { position: relative !important; inset: auto !important; }`;
   document.head.append(style);
   if (!sized(own)) style.remove();
+}
+
+/**
+ * Runs in the page: the example `within` names is or holds an element with an inline `top`,
+ * `right`, `bottom`, `left` or `inset`, as a script writes it to place something by the room there.
+ */
+export function placedIn(within: string): boolean {
+  const styled = `:is(${within})[style], :is(${within}) [style]`;
+  return [...document.querySelectorAll<HTMLElement>(styled)].some(({ style }) =>
+    [...style].some((name) => /^(?:top|right|bottom|left|inset.*)$/.test(name)),
+  );
 }
 
 /** Runs in the page: no element of the example `within` names has focus. */

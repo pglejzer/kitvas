@@ -7,7 +7,7 @@
 import type { AST, TmplAstBoundEvent, TmplAstReference, TmplAstTemplate } from '@angular/compiler';
 import type { IrExpr, IrListener, IrNode } from '../../../ir.ts';
 import { pattern } from '../members.ts';
-import { part, type Scope, toExpr, type Use } from '../names.ts';
+import { isTemplate, part, type Scope, toExpr, type Use } from '../names.ts';
 import { fromContext, plain, sourced } from '../outlets.ts';
 import { drawnElsewhere } from '../parts.ts';
 import type { Walk } from '../template.ts';
@@ -114,7 +114,7 @@ export function viewsOf(
   }
   const handed = [...walk.fragments].filter(([name]) => {
     const read = new RegExp(`(?<![\\w$.])${pattern(name)}(?![\\w$])`);
-    return bound.some(({ source }) => read.test(source));
+    return isTemplate(use.locals, name) && bound.some(({ source }) => read.test(source));
   });
   if (handed.some(([, one]) => [one.variables, one.attributes, one.inputs].flat().length > 0))
     return other();
@@ -129,7 +129,7 @@ export function viewsOf(
   const at: Use = {
     ...use,
     readBy: elsewhere ? 'directive' : 'text',
-    locals: new Map([...own, ...use.locals]),
+    locals: new Map([...use.locals, ...own]),
   };
   for (const { directive: whose, member, inner, source } of bound)
     directives[whose] = {

@@ -24,7 +24,15 @@ import { LAYER_SVG_MAX, LAYER_TEXT_MAX, LAYERS_NODE_CAP } from '../../domain/pag
 import type { Measure, MeasuredFrame, MeasureReport, MeasureState } from '../../ports/browser.ts';
 import { openPage, routeFromDisk } from '../browser/disk-pages.ts';
 import type { KeptPages } from '../browser/kept-pages.ts';
-import { fixedClock, prepare, restartClock, stayOnPage } from '../browser/prepare.ts';
+import { readNamedClasses } from '../browser/playwright-lacking.ts';
+import {
+  fixedClock,
+  holdResize,
+  prepare,
+  quietResize,
+  restartClock,
+  stayOnPage,
+} from '../browser/prepare.ts';
 import { cancelEndless, holdTimers, settle, timersOver } from '../browser/settle.ts';
 import { STILL } from '../browser/still.ts';
 import { walkNodes } from '../facts/playwright-facts-walk.ts';
@@ -34,6 +42,7 @@ import {
   CONTROLS,
   endStates,
   focusControl,
+  holdPointer,
   hovered,
   MOTION_OFF,
   prepareStates,
@@ -154,6 +163,9 @@ async function shoot(page: Page, file: string): Promise<Uint8Array | undefined> 
     if (rect === undefined) return undefined;
     const [x, y, width, height] = rect;
     mkdirSync(dirname(ownPath(file)), { recursive: true });
+    // A picture of the full page resizes the window for a moment: code that closes what is open on
+    // a resize hears none of it.
+    await page.evaluate(holdResize, true);
     return await page.screenshot({
       path: file,
       fullPage: true,
@@ -170,6 +182,9 @@ async function shoot(page: Page, file: string): Promise<Uint8Array | undefined> 
       if (before === null) example.removeAttribute('style');
       else example.setAttribute('style', before);
     }, rootStyle);
+    // The page hears of the window's size back at its next frame.
+    await page.evaluate(settle, true);
+    await page.evaluate(holdResize, false);
   }
 }
 
@@ -192,6 +207,7 @@ export async function measurePage(
     await prepare(context);
     await context.addInitScript(fixedClock);
     await context.addInitScript(stayOnPage);
+    await context.addInitScript(quietResize);
     await routeFromDisk(context, root);
     return context.newPage();
   };
@@ -219,6 +235,23 @@ export async function measurePage(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * The markup under the root is no longer rest's, read without the classes no sheet names: a copy is
+ * made without them, so one an original's code sets is no state of it.
+ */
+async function leftRest(page: Page, atRest: string): Promise<boolean> {
+  const markup = await page.evaluate(rootMarkup);
+  if (markup === atRest) return false;
+  const named = new Set(await page.evaluate(readNamedClasses));
+  const [now, before] = [markup, atRest].map((text) =>
+    text.replace(/ class="([^"]*)"/g, (_, all: string) => {
+      const kept = all.split(/\s+/).filter((name) => named.has(name));
+      return kept.length === 0 ? '' : ` class="${kept.join(' ')}"`;
+    }),
+  );
+  return now !== before;
 }
 
 async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
@@ -354,8 +387,11 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
       await page.evaluate(timersOver);
       await page.evaluate(unscroll, before);
       await read('active', at, pressed);
+      // Left and let go off the page, the press is no drag and no click, as in the run.
+      await page.evaluate(holdPointer, true);
       await page.mouse.move(...AWAY);
       await page.mouse.up();
+      await page.evaluate(holdPointer, false);
       await page.evaluate(holdTimers, false);
       await page.evaluate(blurAll);
       // What the blur closes finishes later: focus is given on what it ended in.
@@ -377,8 +413,7 @@ async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
     // Focus a script moved off the control, or hid it with, is a state too, where the browser shows
     // it or the markup is no longer rest's: the rule by which a run keeps its states.
     const changed =
-      (own || !gone) &&
-      ((await page.evaluate(rootMarkup)) !== atRest || (await page.evaluate(opensOutside)));
+      (own || !gone) && ((await leftRest(page, atRest)) || (await page.evaluate(opensOutside)));
     if (changed || (await page.evaluate(focusShown))) await read('focus', at, !own);
     await page.evaluate(blurAll);
     await page.evaluate(timersOver);

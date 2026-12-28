@@ -51,12 +51,15 @@ const placed = new WeakMap();
 /** The elements a drawing took the mark off and has not marked again (directed). */
 const unmarked = new WeakSet();
 
-/** The directives made on node end, once the view marks it no more and it is off the page. */
+/** The directives made on node end, once the view marks it no more and it is off the page, and the queries that hold one drop it. */
 function endedOn(node) {
   const own = placed.get(node);
   if (own === undefined || !unmarked.has(node) || node.isConnected) return;
   placed.delete(node);
-  for (const holder of own.values()) ended(holder);
+  for (const holder of own.values()) {
+    ended(holder);
+    left([...holder.within]);
+  }
 }
 
 /**
@@ -74,6 +77,7 @@ function placedOn(carried, instance, name, node, inputs, heard, beside) {
     fielded(holder, node);
     begun(holder, inputs);
     connect(holder.instance, heard);
+    around(holder, owner?.directives ?? []);
     owner?.directives.push(holder);
     viewed(holder.instance, parents, []);
     for (const hook of carried.hooks.shown) run(holder.instance, hook, []);

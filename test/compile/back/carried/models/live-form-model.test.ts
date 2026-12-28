@@ -196,7 +196,8 @@ test("the props' types take both, and the kit's entry says what each is for", ()
  * text and on a tick, and hears the text beside; `.wd-type` puts a text in the field as a person's
  * keys do before the field says so, and `.wd-look` notes what the field holds. And a row that binds
  * one both ways on a control of the package, and hears it beside. And one that holds its value in a
- * control of its own, which another directive of a form ties to that control of the package.
+ * control of its own, which another directive of a form ties to that control of the package. Both
+ * directives say on their element whether a person left it, which the control hears by its own code.
  */
 const FIELDS = describeIr(
   irOfPackage(
@@ -212,9 +213,11 @@ const FIELDS = describeIr(
             'selector: "[ngModel]"',
             'inputs: { model: "ngModel" }',
             'outputs: { update: "ngModelChange" }',
+            'host: { properties: { "attr.data-left": "left" } }',
           ],
           [
             'valueAccessor = null;',
+            'left = false;',
             'model;',
             'update = new EventEmitter();',
             '_held = null;',
@@ -225,6 +228,9 @@ const FIELDS = describeIr(
             '    this.valueAccessor.registerOnChange((value) => {',
             '      this._held = value;',
             '      this.update.emit(value);',
+            '    });',
+            '    this.valueAccessor.registerOnTouched(() => {',
+            '      this.left = true;',
             '    });',
             '  }',
             '  if (this.model !== this._held) {',
@@ -269,13 +275,21 @@ const FIELDS = describeIr(
           'Component',
           drawn('wd-flip', '<button [attr.data-on]="on" (click)="press()"></button>'),
           [
+            '_element = inject(ElementRef).nativeElement;',
             'on = false;',
             '_report = () => {};',
+            '_leave = () => {};',
+            'ngOnInit() {',
+            "  this._element.addEventListener('blur', () => this._leave());",
+            '}',
             'writeValue(value) {',
             '  this.on = value;',
             '}',
             'registerOnChange(report) {',
             '  this._report = report;',
+            '}',
+            'registerOnTouched(leave) {',
+            '  this._leave = leave;',
             '}',
             'press() {',
             '  this.on = !this.on;',
@@ -295,11 +309,19 @@ const FIELDS = describeIr(
         declaration(
           'class TinyHold',
           'Directive',
-          ['selector: "[wdHold]"', 'inputs: { control: "wdHold" }'],
+          [
+            'selector: "[wdHold]"',
+            'inputs: { control: "wdHold" }',
+            'host: { properties: { "attr.data-left": "left" } }',
+          ],
           [
             'valueAccessor = null;',
+            'left = false;',
             'control;',
             'ngOnChanges() {',
+            '  this.valueAccessor.registerOnTouched(() => {',
+            '    this.left = true;',
+            '  });',
             '  this.valueAccessor.writeValue(this.control.value);',
             '  this.valueAccessor.registerOnChange((value) => {',
             '    this.control.value = value;',
@@ -357,6 +379,16 @@ test('a control of the package tied to a value by a directive of a form shows it
   const flipped = (await pressed(t, FIELDS, 'TinyHeld', '<TinyHeld />', ['wd-flip button'])) ?? '';
   assert.match(flipped, /<button [^>]*data-on="false"/, flipped);
   assert.match(flipped, /<i [^>]*data-held="false"/, flipped);
+});
+
+// Failed while a control whose view gives it its value was told nothing by the form's directive on
+// it, and while no copy was drawn again after the report: neither directive said it was left.
+test("a control of the package a person leaves tells the form's directive on it, and is drawn again", async (t) => {
+  for (const name of ['TinyFlips', 'TinyHeld']) {
+    const left = await pressed(t, FIELDS, name, `<${name} />`, [['wd-flip', 'blur']]);
+    if (left === undefined) return;
+    assert.match(left, /<wd-flip [^>]*data-left="true"/, left);
+  }
 });
 
 test('a class that is written a value and reports none has neither prop', () => {

@@ -17,15 +17,17 @@ const LISTS = irOfPackage(
     'wd-lists',
     [
       "import * as i0 from '@tiny/core';",
+      "import { signal } from '@tiny/core';",
       declaration(
         'class TinyList',
         'Component',
         drawn(
           'wd-list',
-          '<ng-template><div class="wd-list__panel" [class.wd-list--shown]="shown" (click)="turn()">@for (row of rows; track row) {<i>{{ row }}</i>}@for (name of names; track name) {<b>{{ name }}</b>}</div></ng-template>',
+          '<ng-template><div class="wd-list__panel" [class.wd-list--shown]="shown" [class.wd-list--marked]="marked()" (click)="turn()">@for (row of rows; track row) {<i>{{ row }}</i>}@for (name of names; track name) {<b>{{ name }}</b>}</div></ng-template>',
         ),
         [
           'shown = false;',
+          'marked = signal(false);',
           'rows = [];',
           'names = [];',
           'ngOnInit() {',
@@ -33,6 +35,7 @@ const LISTS = irOfPackage(
           '}',
           'turn() {',
           '  this.shown = !this.shown;',
+          '  this.marked.set(this.shown);',
           '}',
         ],
       ),
@@ -58,12 +61,12 @@ const OPENED: Ir = {
 };
 
 /** What the package's instance held once its trigger opened it. */
-const HELD = { shown: true, rows: ['Milk'], names: [] };
+const HELD = { shown: true, marked: true, rows: ['Milk'], names: [] };
 
 const compiled = describeIr(OPENED, noValues, (name, index) =>
   name === 'TinyList' && index === 0
     ? {
-        html: '<div data-kv-scope="TinyList" class="wd-list__panel wd-list--shown"><i>Milk</i></div>\n',
+        html: '<div data-kv-scope="TinyList" class="wd-list__panel wd-list--shown wd-list--marked"><i>Milk</i></div>\n',
         values: HELD,
       }
     : undefined,
@@ -75,8 +78,9 @@ const shown = (t: TestContext, presses: Press[]) =>
 test('a part drawn open holds what its trigger set, as measured, and what its class filled', async (t) => {
   const page = await shown(t, []);
   if (page === undefined) return;
-  // Failed while the class answered what no code of it had set: a closed, empty list.
-  assert.match(page, /class="wd-list__panel wd-list--shown"/, page);
+  // Failed while the class answered what no code of it had set: a closed, empty list. And while a
+  // field that is a signal counted as set by the class from the start.
+  assert.match(page, /class="wd-list__panel wd-list--shown wd-list--marked"/, page);
   // Failed while what was measured lay over the class: its own names were not there.
   assert.match(page, /<i>Milk<\/i><b>Own<\/b>/, page);
 });
@@ -230,4 +234,103 @@ test('what a copy drawn open is given stands in its class, which finds it as it 
   if (page === undefined) return;
   assert.match(page, /<div [^>]*data-found="2"/, page);
   assert.match(page, /(<wd-item[^>]*><b>Cities<\/b><\/wd-item>){2}/, page);
+});
+
+/** A stack whose rows a service puts in its class: what the class counts and drops is those rows. */
+const STACKS = irOfPackage(
+  packageOf(
+    'wd-stacks',
+    [
+      "import * as i0 from '@tiny/core';",
+      declaration(
+        'class TinyStack',
+        'Component',
+        drawn(
+          'wd-stack',
+          '@for (row of rows; track row) {<b (click)="drop()">{{ row }} of {{ count() }}</b>}',
+        ),
+        [
+          'rows;',
+          'add(row) {',
+          '  this.rows = [...(this.rows ?? []), row];',
+          '}',
+          'count() {',
+          '  const { rows } = this;',
+          '  return rows === undefined ? 0 : rows.length;',
+          '}',
+          'drop() {',
+          '  this.rows?.splice(0, 1);',
+          '}',
+        ],
+      ),
+    ],
+    ['TinyStack'],
+  ),
+);
+
+const stacked = describeIr(STACKS, noValues, (name, index) =>
+  name === 'TinyStack' && index === 0
+    ? {
+        html: '<wd-stack data-kv-scope="TinyStack"><b>Milk of 2</b><b>Tea of 2</b></wd-stack>\n',
+        values: { rows: ['Milk', 'Tea'], 'count()': 2 },
+      }
+    : undefined,
+);
+
+// Failed while only the view was handed the rows measured: its class counted none and dropped none.
+test('what stands for a member its class was never given is what its class reads too', async (t) => {
+  const rest = await pressed(t, stacked, 'TinyStack', '<TinyStack />', []);
+  if (rest === undefined) return;
+  assert.match(rest, /<b>Milk of 2<\/b><b>Tea of 2<\/b>/, rest);
+  const dropped = await pressed(t, stacked, 'TinyStack', '<TinyStack />', ['b']);
+  assert.match(dropped ?? '', /^(?!.*Milk).*<b>Tea of 1<\/b>/s);
+});
+
+/** A shelf that says how many of its books it found; it can make one itself, so it starts after its first drawing. */
+const SHELVES = irOfPackage(
+  packageOf(
+    'wd-shelves',
+    [
+      "import * as i0 from '@tiny/core';",
+      "import { createComponent } from '@tiny/core';",
+      declaration('class TinyBook', 'Component', drawn('wd-book', '<b>Book</b>'), []),
+      declaration(
+        'class TinyShelf',
+        'Component',
+        [
+          ...drawn('wd-shelf', '<p [attr.data-found]="books.length"><ng-content></ng-content></p>'),
+          'queries: [{ propertyName: "books", predicate: TinyBook }]',
+        ],
+        ['books;', 'more() {', '  return createComponent(TinyBook, {});', '}'],
+      ),
+    ],
+    ['TinyBook', 'TinyShelf'],
+  ),
+);
+
+// Failed while what was measured of a list the class finds, its length alone, became that list before
+// the class started: nothing was drawn.
+test('a list a class finds in its content stays its own, whatever was measured of it', async (t) => {
+  const shelf = describeIr(SHELVES, noValues, (name, index) =>
+    name === 'TinyShelf' && index === 0
+      ? {
+          html: '<wd-shelf data-kv-scope="TinyShelf"><p data-found="0"></p></wd-shelf>\n',
+          values: { books: { length: 0 } },
+        }
+      : undefined,
+  );
+  const files = [
+    ...shelf.files,
+    {
+      path: 'components/Page.tsx',
+      text: [
+        "import { TinyBook } from './TinyBook';",
+        "import { TinyShelf } from './TinyShelf';",
+        'export const Page = () => <TinyShelf><TinyBook /></TinyShelf>;',
+      ].join('\n'),
+    },
+  ];
+  const page = await pressed(t, { ...shelf, files }, 'Page', '<Page />', []);
+  if (page === undefined) return;
+  assert.match(page, /data-found="1"/, page);
 });

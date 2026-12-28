@@ -66,16 +66,17 @@ function modeled(holder, { ngModel: value, onNgModelChange: heard }) {
   });
 }
 
-/** What a form's directive says to an accessor. */
-const SAID = ['writeValue', 'setDisabledState', 'registerOnChange', 'registerOnTouched'];
+/** What a form's directive says to an accessor, besides what hears that a person left it. */
+const SAID = ['writeValue', 'setDisabledState', 'registerOnChange'];
 
 /**
  * The directive of holder, just made on node, given an accessor of node where it holds none (null).
  * That of a field a person types in or ticks writes the field, and reports what a person
  * gives it and that they left it, after each of which the copies draw again, as the framework's
  * hears both on the field. Any other element's is the class of the copy drawn there, made a moment
- * after the directive (asParent): it is told then what the directive says, unless the view gives the
- * copy its value itself (modeled).
+ * after the directive (asParent): it is told then what the directive says, and the copies draw again
+ * after it reports that a person left it. Where the view gives the copy its value itself (modeled),
+ * that report is all it is told of.
  */
 function fielded(holder, node) {
   if (holder.instance.valueAccessor !== null) return;
@@ -83,11 +84,19 @@ function fielded(holder, node) {
     const told = (name) => (value) =>
       later(() => {
         const own = instances.get(node);
-        if (own === undefined || models.has(own)) return;
+        if (own === undefined || (models.has(own) && name !== 'registerOnTouched')) return;
         run(own, name, [value]);
         changed();
       });
-    holder.instance.valueAccessor = Object.fromEntries(SAID.map((name) => [name, told(name)]));
+    holder.instance.valueAccessor = {
+      ...Object.fromEntries(SAID.map((name) => [name, told(name)])),
+      registerOnTouched(report) {
+        told('registerOnTouched')(() => {
+          report();
+          changed();
+        });
+      },
+    };
     return;
   }
   const [member, event] = node.type === 'checkbox' ? ['checked', 'change'] : ['value', 'input'];

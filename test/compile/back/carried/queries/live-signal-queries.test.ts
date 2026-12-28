@@ -47,7 +47,7 @@ const AT = ['_at() {', '  const at = 1;', '  return at;', '}'];
 
 /** The framework's names the invented package imports, its query functions among them. */
 const CORE =
-  "import { ElementRef, effect, inject, viewChild, viewChildren, contentChildren } from '@tiny/core';";
+  "import { ElementRef, effect, inject, linkedSignal, viewChild, viewChildren, contentChildren } from '@tiny/core';";
 
 /** The markup of `name`, of the package `lines` make, drawn in a real page with `code`. */
 async function drawnOf(
@@ -208,6 +208,51 @@ const POST = declaration(
     '}',
   ],
 );
+
+// Failed while each signal a class holds was read as the class was made: this one read the list
+// before there was one, which threw, and the class never started.
+test('a value a class works out from the parts it is given is worked out once they are there', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const row = await drawnOf(
+    page,
+    [
+      FACE,
+      declaration(
+        'class TinySplit',
+        'Component',
+        [
+          ...drawn(
+            'wd-split',
+            '<p class="wd-split-row" [attr.data-sizes]="told()"><ng-content></ng-content></p>',
+          ),
+          'queries: [{ propertyName: "_faces", predicate: TinyFace, isSignal: true }]',
+        ],
+        [
+          '_faces = contentChildren(TinyFace);',
+          '_sizes = linkedSignal({ source: () => this._faces(), computation: (faces) => faces.map((face) => face.label) });',
+          'told() {',
+          '  const sizes = this._sizes();',
+          "  return sizes.join(' ');",
+          '}',
+        ],
+      ),
+      declaration(
+        'class TinyCase',
+        'Component',
+        drawn(
+          'wd-case',
+          '<div [attr.data-at]="_at()"><wd-split><wd-face label="a"></wd-face><wd-face label="b"></wd-face></wd-split></div>',
+        ),
+        AT,
+      ),
+    ],
+    ['TinyFace', 'TinySplit', 'TinyCase'],
+    'TinyCase',
+    '<TinyCase />',
+  );
+  assert.match(row, /data-sizes="a b"/, row);
+});
 
 test('a first content query declared as a signal finds nothing in a copy given nothing, and the part in one given it', async (t) => {
   const page = await opened(t);

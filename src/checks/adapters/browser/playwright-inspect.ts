@@ -21,7 +21,7 @@ import { answerFromDisk, buildOf, onFailed, onMissing, openPage } from './disk-p
 import { drawnFonts } from './font-draws.ts';
 import type { KeptPages } from './kept-pages.ts';
 import { watchBase } from './playwright-base.ts';
-import { readLackingClasses } from './playwright-lacking.ts';
+import { readLackingClasses, readNamedClasses } from './playwright-lacking.ts';
 import { readPainted, readPaints } from './playwright-painted.ts';
 import { readRootProperties, readVars } from './playwright-vars.ts';
 import { prepare } from './prepare.ts';
@@ -454,7 +454,7 @@ export async function inspectPage(
           vars: ${vars.length > 0 ? `(${readVars})(${JSON.stringify(vars)})` : 'null'},
           root: ${input.root ? `(${readRootProperties})()` : '[]'},
           paints: ${input.root ? `(${readPaints})()` : '[]'},
-          lackingClasses: ${input.root ? `(${readLackingClasses})()` : '[]'},
+          lackingClasses: ${input.root ? `(${readLackingClasses})((${readNamedClasses})())` : '[]'},
         })`);
         report.example = read.example;
         report.tags = read.tags;

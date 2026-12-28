@@ -29,7 +29,11 @@ export const CONTROLS =
 const STYLE_ID = 'kitvas-states-style';
 
 type StatesStore = { controls: Element[]; style: HTMLStyleElement };
-export type StatesWindow = FactsWindow & { __KITVAS_STATES__?: StatesStore | undefined };
+export type StatesWindow = FactsWindow & {
+  __KITVAS_STATES__?: StatesStore | undefined;
+  /** Stops what the page's code is not to hear of the pointer (`holdPointer`). */
+  __KITVAS_HOLD__?: (event: Event) => void;
+};
 
 /** Runs in the page, with the control as its argument: its name and whether it is switched on. */
 export function describeControl(element: Element): { name: string; on: boolean } {
@@ -180,6 +184,23 @@ export function focusControl(at: number): boolean {
   if (!(element instanceof HTMLElement || element instanceof SVGElement)) return false;
   element.focus({ preventScroll: true });
   return element.matches(':focus-visible');
+}
+
+/**
+ * Runs in the page: no move of the pointer and no click reaches the page's code while `on`, and the
+ * browser drags no link or picture itself: the presses after such a drag are lost in it.
+ */
+export function holdPointer(on: boolean): void {
+  const scope = window as unknown as StatesWindow;
+  // The same function each time: only that one is taken off again.
+  scope.__KITVAS_HOLD__ ??= (event) => {
+    event.stopImmediatePropagation();
+    event.preventDefault();
+  };
+  for (const name of ['pointermove', 'mousemove', 'dragstart', 'click', 'auxclick']) {
+    if (on) window.addEventListener(name, scope.__KITVAS_HOLD__, true);
+    else window.removeEventListener(name, scope.__KITVAS_HOLD__, true);
+  }
 }
 
 /** Runs in the page: nothing has focus. */

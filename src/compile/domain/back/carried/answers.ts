@@ -61,22 +61,30 @@ function valueOf(instance, name) {
 /**
  * A member the instance holds nothing in, which the run saw holding a value, was set by code outside
  * the class (the one that opens it, a parent, a service), which the copy does not run: the value the
- * run measured stands for it. Never for an input the copy was given: nothing there is what the class
- * was given, or cleared; and never null, which says that no value is known: the class's own nothing
- * is undefined.
+ * run measured stands for it, in a field of the class as well, unless a query fills that field: what
+ * its code counts or drops is what its view draws. Never for an input the copy was given: nothing
+ * there is what the class was given, or cleared; and never null, which says that no value is known:
+ * the class's own nothing is undefined.
  */
-const orMeasured = (own, measured, given) =>
-  own === undefined && !given && measured !== null ? measured : own;
+function orMeasured(own, measured, given, instance, name) {
+  if (own !== undefined || given || measured === null) return own;
+  if (Object.hasOwn(instance, name) && instance[name] === undefined && !allQueries(instance).some((query) => query.propertyName === name))
+    instance[name] = measured;
+  return measured;
+}
+
+/** What a field holds: a signal with a value of its own by that value, for the signal itself stays the same. */
+const plainOf = (held) => (isSignal(held) && HELD in held ? held[HELD]() : held);
 
 /**
- * Whether no code of the class of holder has set its field name since the class was made: it holds
- * the plain value it held then (made), or a list with nothing in it. One it once set is its own from
+ * Whether no code of the class of holder has set its field name since the class was made: it, or the
+ * signal it holds, holds the plain value it held then (made), or a list with nothing in it. One it once set is its own from
  * then on, and so is an object it holds, whose methods its code calls, and what it answers by code
  * (an accessor), which may fail where nothing opened it.
  */
 function untouched({ instance, made }, name) {
   if (!Object.hasOwn(made, name)) return false;
-  const own = instance[name];
+  const own = plainOf(instance[name]);
   const plain = Array.isArray(own) ? own.length === 0 : Object(own) !== own;
   if (plain && Object.is(own, made[name])) return true;
   delete made[name];
@@ -113,7 +121,7 @@ export function carry(instance, fallback, opened = {}) {
         : // What a name the template gives reads is the element or the instance itself, as in a
           // loop (named): the same at each drawing, so what is bound to it is not told again.
           (referenced(instance, name, 0) ??
-          orMeasured(shielded(checked(() => valueOf(instance, name), () => measured)), measured, name in last));
+          orMeasured(shielded(checked(() => valueOf(instance, name), () => measured)), measured, name in last, instance, name));
   }
   return answers;
 }

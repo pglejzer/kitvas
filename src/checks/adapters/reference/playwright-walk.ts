@@ -29,6 +29,7 @@ import {
   CONTROLS,
   endStates,
   focusControl,
+  holdPointer,
   hovered,
   MOTION_OFF,
   prepareStates,
@@ -37,6 +38,7 @@ import { heardIn } from './playwright-heard.ts';
 import { noteOutside, OUTSIDE_MARKS } from './playwright-outside.ts';
 import {
   blurWithin,
+  placedIn,
   ruled,
   standFixed,
   standOut,
@@ -251,12 +253,12 @@ async function walkControl(
     await page.mouse.down();
     await page.evaluate(timersOver);
     await keep(page, example, { state: 'active', control: at, point });
+    // Left and let go off the page, the press is no drag and no click: what its code moves stays in
+    // its place, and what it closes on a click outside it stays open.
+    await page.evaluate(holdPointer, true);
     await page.mouse.move(...AWAY);
-    // Let go off the page, the press is no click: what its code closes on a click outside it
-    // stays open.
-    await page.evaluate(holdClicks, true);
     await page.mouse.up();
-    await page.evaluate(holdClicks, false);
+    await page.evaluate(holdPointer, false);
     await page.evaluate(holdTimers, false);
     await page.evaluate(blurAll);
     // What the blur closes finishes later: focus is given on what it ended in.
@@ -271,16 +273,6 @@ async function walkControl(
   await page.evaluate(blurAll);
   await page.evaluate(timersOver);
   return drawn;
-}
-
-/** Runs in the page: no click reaches the page's code while `on`. */
-function holdClicks(on: boolean): void {
-  const walk = (window as unknown as WalkWindow).__KITVAS_WALK__;
-  if (walk === undefined) return;
-  for (const name of ['click', 'auxclick']) {
-    if (on) window.addEventListener(name, walk.hold, true);
-    else window.removeEventListener(name, walk.hold, true);
-  }
 }
 
 /** The elements an example's markup is read from, and what they hold, that are controls. */
@@ -323,6 +315,9 @@ async function entered(page: Page): Promise<void> {
   await page.evaluate(settle);
 }
 
+/** What an example's walk visited, for its clicks: its controls, and those heard of beside them. */
+type Visited = { controls: number[]; heard: Heard[] };
+
 /**
  * Each of the example's `controls` clicked with the real pointer, each time on the example
  * mounted anew, so what a click opened or changed is gone before the next: one its code leaves in
@@ -331,8 +326,8 @@ async function entered(page: Page): Promise<void> {
 async function clickControls(
   page: Page,
   example: Example,
-  [controls, cap]: [number[], number],
-  heard: Heard[],
+  { controls, heard }: Visited,
+  cap: number,
 ): Promise<void> {
   const { key, within } = example;
   for (const at of controls) {
@@ -357,26 +352,22 @@ async function clickControls(
     await page.evaluate(timersOver, 600);
     await keep(page, example, { state: 'click', control: at, point });
   }
-  if (controls.length === 0) return;
   await page.mouse.move(...AWAY);
   await page.evaluate(endStates);
   await page.evaluate(againIn, key);
 }
 
 /**
- * One example, its controls kept as `measure` keeps a page's, then each clicked when `clicked`. Once
- * an input took it off the page its walk is at its end.
+ * `work` with the example alone in the page, as on the judge's page: what its code draws by where it
+ * lies is drawn where it lies there, no other example, nor what one opened, covers it, and nothing
+ * else of the page takes the pointer (what a code drew around what it opened, as a backdrop, stays
+ * in place over the page's flow).
  */
-async function walkExample(
+async function alone<Result>(
   page: Page,
-  example: Example,
-  { cap, clicked }: { cap: number; clicked: boolean },
-): Promise<void> {
-  const { key, within } = example;
-  // Alone in the page while it is walked, as on the judge's page: what its code draws by where it
-  // lies is drawn where it lies there, no other example, nor what one opened, covers it, and
-  // nothing else of the page takes the pointer (what a code drew around what it opened, as a
-  // backdrop, stays in place over the page's flow).
+  { key, within }: Example,
+  work: () => Promise<Result>,
+): Promise<Result> {
   const others = (mark: string): string => `[${mark}]:not([${mark}="${key}"])`;
   const own = `[${EXAMPLE_MARK}="${key}"], [${OPENED_MARK}="${key}"]`;
   const rule = [
@@ -389,22 +380,7 @@ async function walkExample(
     // code drew it in, at the pane's size.
     await page.evaluate(standOut, `[${OPENED_MARK}="${key}"]`);
     await page.evaluate(standFixed, { within, id: FLOW_ID });
-    // Moved, an element starts its entrance again: that is put at its end, as it stood before.
-    await page.evaluate(finishEntrances);
-    // Nothing of it has focus as its walk begins, as on the judge's page: focus that opening gave
-    // it is no part of its states. Focus left on what opened it stays, as its code may need it
-    // there to stay open. Its code has answered the window it is walked in.
-    await page.evaluate(blurWithin, within);
-    await page.evaluate(settle);
-    const heard = await page.evaluate(heardIn, { key, within, selector: CONTROLS, from: cap });
-    const holds = await page.evaluate(beginExample, { key, selector: controlsOf(within) });
-    if (!holds && heard.length === 0) return;
-    const controls = await prepareControls(page, example, cap, heard);
-    for (const at of controls) {
-      if (!(await walkControl(page, example, [at, cap]))) return;
-    }
-    // A click that fails is no state, and the example keeps the ones it has.
-    if (clicked) await clickControls(page, example, [controls, cap], heard).catch(() => undefined);
+    return await work();
   } finally {
     await page.mouse.move(...AWAY).catch(() => undefined);
     await page.evaluate(endStates).catch(() => undefined);
@@ -415,11 +391,41 @@ async function walkExample(
 }
 
 /**
+ * One example, its controls kept as `measure` keeps a page's, and what it visited. Once an input
+ * took it off the page its walk is at its end.
+ */
+function walkExample(page: Page, example: Example, cap: number, atRest: boolean): Promise<Visited> {
+  const { key, within } = example;
+  return alone(page, example, async () => {
+    // What its code placed by the room it had among the others is placed anew where it stands alone.
+    if (atRest && (await page.evaluate(placedIn, within))) {
+      await page.evaluate(againIn, key);
+      await entered(page);
+    }
+    // Moved, an element starts its entrance again: that is put at its end, as it stood before.
+    await page.evaluate(finishEntrances);
+    // Nothing of it has focus as its walk begins, as on the judge's page: focus that opening gave
+    // it is no part of its states. Focus left on what opened it stays, as its code may need it
+    // there to stay open. Its code has answered the window it is walked in.
+    await page.evaluate(blurWithin, within);
+    await page.evaluate(settle);
+    const heard = await page.evaluate(heardIn, { key, within, selector: CONTROLS, from: cap });
+    const holds = await page.evaluate(beginExample, { key, selector: controlsOf(within) });
+    if (!holds && heard.length === 0) return { controls: [], heard };
+    const controls = await prepareControls(page, example, cap, heard);
+    for (const at of controls)
+      if (!(await walkControl(page, example, [at, cap]))) return { controls: [], heard };
+    return { controls, heard };
+  });
+}
+
+/**
  * Walks each of `examples` (what the started run answered as its `walk`), in order, in each of
  * `windows`; then has the started run open its examples one at a time, and walks each right after
  * it is opened, in each window too, before the next is opened. Each window after the first walks
  * the examples that stand at rest mounted anew; one opened stays open. In the first window each
- * control of an example that stands at rest is also clicked. All for at most `ms`: once it is
+ * control of an example that stands at rest is also clicked, once all of them have been walked: a
+ * package may hear a click anywhere on the page, and close what another example shows. All for at most `ms`: once it is
  * over the openings go on and nothing more is walked. The page's window is as it was at each
  * opening and at the end. An example the time did not reach, one whose control the pointer cannot
  * reach, and one whose walk failed in any window (one opened that an input closed in the window
@@ -444,19 +450,29 @@ export async function walkStates(
         for (const { key } of some) await page.evaluate(againIn, key).catch(() => undefined);
         await entered(page);
       }
+      const visited = new Map<Example, Visited>();
       for (const example of some) {
         if (dropped.has(example.key)) continue;
         // One the time does not reach here is dropped, as one whose walk failed: what an earlier
         // window kept of it would stand for every window.
         const done =
-          Date.now() <= until &&
-          (await walkExample(page, example, { cap: controls, clicked: atRest && at === 0 }).then(
-            () => true,
-            () => false,
-          ));
-        if (done) continue;
+          Date.now() <= until
+            ? await walkExample(page, example, controls, atRest).catch(() => undefined)
+            : undefined;
+        if (done !== undefined) {
+          visited.set(example, done);
+          continue;
+        }
         dropped.add(example.key);
         await page.evaluate(dropExample, example.key).catch(() => undefined);
+      }
+      if (!atRest || at > 0) continue;
+      for (const [example, held] of visited) {
+        if (held.controls.length === 0 || Date.now() > until) continue;
+        // A click that fails is no state, and the example keeps the ones it has.
+        await alone(page, example, () => clickControls(page, example, held, controls)).catch(
+          () => undefined,
+        );
       }
     }
     if (before !== null) await page.setViewportSize(before);

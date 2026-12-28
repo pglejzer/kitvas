@@ -1,8 +1,8 @@
 // Where a template draws what it does not spell out in place: an outlet. The parent's content (rule
 // 10), the node a value holds (a template the component's user gives too, with the context it is
 // called with), and the template's own `<ng-template #name>`, by its name or with a context. With
-// the two small helpers the walk of a template shares with them, the template's own named parts,
-// and the name of the slot a parent's content is drawn in.
+// the two small helpers the walk of a template shares with them, the views a template makes, and
+// its own named parts with where each name is seen.
 
 import type {
   AST,
@@ -12,9 +12,9 @@ import type {
   TmplAstTemplate,
   TmplAstTextAttribute,
 } from '@angular/compiler';
-import { CONTEXT, type IrComponent, type IrExpr, type IrNode } from '../../ir.ts';
+import { CONTEXT, type IrExpr, type IrNode } from '../../ir.ts';
 import type { AngularParser } from '../../source.ts';
-import { parsed, part, type Reading, type Scope, toExpr, type Use } from './names.ts';
+import { isTemplate, parsed, part, type Reading, type Scope, toExpr, type Use } from './names.ts';
 import type { Walk } from './template.ts';
 
 /** What a template's variable is where nothing gives it a value. */
@@ -54,46 +54,76 @@ export function sourced(walk: Walk, ast: AST): { inner: AST; source: string } {
   return { inner: ast.ast, source: cut ? `${' '.repeat(start)}${source}` : source };
 }
 
-/** Every node of a template, at any depth, in its order. */
-function everyNode(parser: AngularParser, nodes: TmplAstNode[]): TmplAstNode[] {
-  return nodes.flatMap((node) => {
-    const inside: TmplAstNode[] = [];
-    if (
-      node instanceof parser.TmplAstElement ||
-      node instanceof parser.TmplAstTemplate ||
-      node instanceof parser.TmplAstContent ||
-      node instanceof parser.TmplAstForLoopBlock
-    )
-      inside.push(...node.children);
-    if (node instanceof parser.TmplAstForLoopBlock && node.empty !== null)
-      inside.push(...node.empty.children);
-    if (node instanceof parser.TmplAstIfBlock)
-      for (const branch of node.branches) inside.push(...branch.children);
-    if (node instanceof parser.TmplAstSwitchBlock)
-      for (const group of node.groups) inside.push(...group.children);
-    return [node, ...everyNode(parser, inside)];
-  });
+/** What a node of a template holds: nodes of the view it stands in, and each view it makes. */
+export function heldBy(
+  parser: AngularParser,
+  node: TmplAstNode,
+): { same: TmplAstNode[]; views: TmplAstNode[][] } {
+  if (node instanceof parser.TmplAstElement) return { same: node.children, views: [] };
+  if (node instanceof parser.TmplAstTemplate || node instanceof parser.TmplAstContent)
+    return { same: [], views: [node.children] };
+  if (node instanceof parser.TmplAstForLoopBlock)
+    return { same: [], views: [node.children, node.empty?.children ?? []] };
+  if (node instanceof parser.TmplAstIfBlock)
+    return { same: [], views: node.branches.map((branch) => branch.children) };
+  if (node instanceof parser.TmplAstSwitchBlock)
+    return { same: [], views: node.groups.map((group) => group.children) };
+  return { same: [], views: [] };
 }
 
+/** Every node of a template, at any depth, in its order. */
+const everyNode = (parser: AngularParser, nodes: TmplAstNode[]): TmplAstNode[] =>
+  nodes.flatMap((node) => {
+    const { same, views } = heldBy(parser, node);
+    return [node, ...everyNode(parser, [...same, ...views.flat()])];
+  });
+
+/** The nodes of the view `nodes` stand in, inside its elements too: none of a view inside it. */
+export const viewNodes = (parser: AngularParser, nodes: TmplAstNode[]): TmplAstNode[] =>
+  nodes.flatMap((node) => [node, ...viewNodes(parser, heldBy(parser, node).same)]);
+
 /**
- * Every `<ng-template #name>` of a template, at any depth, by name: one with an export name reads a
- * directive on the template, never the template.
+ * Each `<ng-template #name>` among `nodes`, by name: one with an export name reads a directive on
+ * the template, never the template.
  */
+const namedAmong = (parser: AngularParser, nodes: TmplAstNode[]): [string, TmplAstTemplate][] =>
+  nodes.flatMap((node): [string, TmplAstTemplate][] =>
+    node instanceof parser.TmplAstTemplate && node.tagName === 'ng-template'
+      ? node.references.filter((one) => one.value === '').map((one) => [one.name, node])
+      : [],
+  );
+
+/** Every `<ng-template #name>` of a template, at any depth, by name. */
 export const fragmentsOf = (
   parser: AngularParser,
   nodes: TmplAstNode[],
-): Map<string, TmplAstTemplate> =>
-  new Map(
-    everyNode(parser, nodes).flatMap((node): [string, TmplAstTemplate][] =>
-      node instanceof parser.TmplAstTemplate && node.tagName === 'ng-template'
-        ? node.references.filter((one) => one.value === '').map((one) => [one.name, node])
-        : [],
-    ),
+): Map<string, TmplAstTemplate> => new Map(namedAmong(parser, everyNode(parser, nodes)));
+
+/** `locals` with each of `names` read as the template's own `<ng-template #name>`. */
+const asTemplates = (locals: Scope, names: string[]): Scope =>
+  new Map([
+    ...locals,
+    ...names.map((name): [string, IrExpr] => [name, { kind: 'read', from: 'template', name }]),
+  ]);
+
+/**
+ * `outer` with the name of each `<ng-template #name>` of the view `nodes` stand in: it is seen
+ * anywhere in that view, also before the template, and in the views inside it, never in one around
+ * it.
+ */
+export const inView = (parser: AngularParser, outer: Scope, nodes: TmplAstNode[]): Scope =>
+  asTemplates(
+    outer,
+    namedAmong(parser, viewNodes(parser, nodes)).map(([name]) => name),
   );
 
-/** The template's own `<ng-template #name>` each outlet of `nodes` may draw, at any depth. */
+/**
+ * The template's own `<ng-template #name>` each outlet of `nodes` may draw, at any depth: by name
+ * alone, seen there or not, as one too many is only drawn as a function (`drawsItself`).
+ */
 function outletsIn(walk: Walk, nodes: TmplAstNode[]): string[] {
   const { TmplAstElement, TmplAstTemplate } = walk.parser;
+  const all = asTemplates(new Map(), [...walk.fragments.keys()]);
   return everyNode(walk.parser, nodes).flatMap((node) => {
     const bound: (TmplAstBoundAttribute | TmplAstTextAttribute)[] =
       node instanceof TmplAstTemplate
@@ -104,20 +134,12 @@ function outletsIn(walk: Walk, nodes: TmplAstNode[]): string[] {
     return bound.flatMap((each) => {
       if (!('type' in each) || each.name !== 'ngTemplateOutlet') return [];
       const { inner } = sourced(walk, each.value);
-      const choice = choiceOf(walk, inner);
+      const choice = choiceOf(walk, inner, all);
       const values = choice === null ? [inner] : [choice.yes, choice.no];
-      return values.flatMap((value) => ownFragment(walk, value) ?? []);
+      return values.flatMap((value) => ownFragment(walk, value, all) ?? []);
     });
   });
 }
-
-/** Each `<ng-template #name>` that holds nothing else on its tag: its name reads as that template. */
-export const bareIn = (walk: Walk): Set<string> =>
-  new Set(
-    [...walk.fragments].flatMap(([name, one]) =>
-      one.attributes.length + one.inputs.length === 0 ? [name] : [],
-    ),
-  );
 
 /**
  * Each `<ng-template #name>` with `let-` names that an outlet of the template draws and that a view
@@ -174,19 +196,6 @@ export const variablesOf = (walk: Walk, locals: Scope, node: TmplAstTemplate): S
   drawsItself(walk, node.references[0]?.name ?? '')
     ? fromContext(locals, node, CONTEXT)
     : withVariables(locals, node);
-
-/**
- * The name of the slot `<ng-content select>` draws: its selector's first word, or the attribute it
- * asks of a tag (`div[title]`), once in `taken`.
- */
-export function slotName(select: string, taken: IrComponent['slots']): string {
-  const asked = select.replace(/^(?::not\([^)]*\)|[A-Za-z][\w-]*(?=\[))/, '');
-  const word = /[A-Za-z][\w-]*/.exec(asked)?.[0] ?? 'slot';
-  const camel = word.replace(/-+(\w)/g, (_all, letter: string) => letter.toUpperCase());
-  let name = camel;
-  for (let n = 2; taken.some((slot) => slot.name === name); n += 1) name = `${camel}${n}`;
-  return name;
-}
 
 type SlotNode = Extract<IrNode, { kind: 'slot' }>;
 
@@ -271,7 +280,7 @@ export function heldOutlet(
     walk.matchers.directiveInput(tag, names, each.name) !== null;
   const [input, more] = inputs.filter((each) => each !== context && !directed(each));
   if (input === undefined || more !== undefined || others > 0) return null;
-  const given = input.name === 'ngTemplateOutlet' && fragmentName(walk, input) === null;
+  const given = input.name === 'ngTemplateOutlet' && fragmentName(walk, input, use.locals) === null;
   if (context !== undefined && !given) return null;
   const { inner, source } = sourced(walk, input.value);
   const outlet = FRAMEWORK_OUTLETS.includes(input.name) || walk.matchers.outlet(tag, input.name);
@@ -304,24 +313,28 @@ function fromUser(expr: IrExpr): boolean {
   return expr.kind === 'read' && expr.from === 'slot';
 }
 
-/** The name of the template's own `<ng-template #name>` a value is, when it is one. */
-function ownFragment(walk: Walk, value: AST): string | null {
+/** The name of the template's own `<ng-template #name>` a value is, when `locals` see it as one. */
+function ownFragment(walk: Walk, value: AST, locals: Scope): string | null {
   const { PropertyRead, ImplicitReceiver } = walk.parser;
   const own = value instanceof PropertyRead && value.receiver instanceof ImplicitReceiver;
-  return own && walk.fragments.has(value.name) ? value.name : null;
+  return own && isTemplate(locals, value.name) ? value.name : null;
 }
 
 /** The fragment a `[ngTemplateOutlet]` names, when it is one of the template's own. */
-export const fragmentName = (walk: Walk, outlet: TmplAstBoundAttribute): string | null =>
-  ownFragment(walk, sourced(walk, outlet.value).inner);
+export const fragmentName = (
+  walk: Walk,
+  outlet: TmplAstBoundAttribute,
+  locals: Scope,
+): string | null => ownFragment(walk, sourced(walk, outlet.value).inner, locals);
 
 /**
  * The choice a template outlet's value is, when one of the template's own `<ng-template #name>` is
  * a side of it: what it tests, what it draws while that holds, and what it draws else.
  * `one || other` and `one ?? other` draw `one` while there is one. Null for any other value.
  */
-function choiceOf(walk: Walk, value: AST): { test: AST; yes: AST; no: AST } | null {
+function choiceOf(walk: Walk, value: AST, locals: Scope): { test: AST; yes: AST; no: AST } | null {
   const { Binary, Conditional } = walk.parser;
+  const own = (side: AST): boolean => ownFragment(walk, side, locals) !== null;
   const either = value instanceof Binary && ['||', '??'].includes(value.operation);
   const choice =
     value instanceof Conditional
@@ -329,8 +342,7 @@ function choiceOf(walk: Walk, value: AST): { test: AST; yes: AST; no: AST } | nu
       : either
         ? { test: value.left, yes: value.left, no: value.right }
         : null;
-  if (choice === null) return null;
-  return (ownFragment(walk, choice.yes) ?? ownFragment(walk, choice.no)) === null ? null : choice;
+  return choice !== null && (own(choice.yes) || own(choice.no)) ? choice : null;
 }
 
 type Draw = (children: TmplAstNode[], scope: Scope) => IrNode[];
@@ -354,14 +366,14 @@ export function contextOf(
   if (outlet === undefined || others > 0) return null;
   if (inputs.length !== (context === undefined ? 1 : 2)) return null;
   const { inner, source } = sourced(walk, outlet.value);
-  const choice = choiceOf(walk, inner);
+  const choice = choiceOf(walk, inner, use.locals);
   if (choice === null) {
-    const name = ownFragment(walk, inner);
+    const name = ownFragment(walk, inner, use.locals);
     if (name === null || context === undefined) return null;
     return drawnWith(walk, name, context, use, draw);
   }
   const drawn = (side: AST): IrNode[] | null => {
-    const name = ownFragment(walk, side);
+    const name = ownFragment(walk, side, use.locals);
     if (name === null) return [heldNode(walk, side, source, context, use)];
     if (context === undefined) return [plain(walk, { kind: 'draw', fragment: name })];
     return drawnWith(walk, name, context, use, draw);

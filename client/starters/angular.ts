@@ -98,10 +98,12 @@ async function calledOf(
   call: () => Call,
 ): Promise<Reads> {
   const { key } = example;
+  // A person who opens it has its opener in view: what places a panel by the room around it sees
+  // that. The page hears of the scroll a frame later, and code that hears it may close what opened.
+  marked.scrollIntoView({ block: 'start' });
+  await settle(page.app.whenStable());
   const before = new Set(document.body.querySelectorAll('*'));
   const root = stood.host.querySelector(`[${SCOPE_MARK}]`);
-  // A person who opens it has its opener in view: what places a panel by the room around it sees that.
-  marked.scrollIntoView({ block: 'start' });
   try {
     const [instance, method, args] = call();
     if (!called(instance, method, args)) return refusal(key, NO_METHOD);

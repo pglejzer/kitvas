@@ -24,23 +24,23 @@ import {
   written,
 } from './names.ts';
 import {
-  bareIn,
   contextOf,
   FRAMEWORK_OUTLETS,
   fragmentName,
   fragmentsOf,
   heldOutlet,
+  inView,
   keptIn,
   type Outlet,
   outletSlot,
   outletSlots,
   plain,
-  slotName,
   sourced,
   variablesOf,
 } from './outlets.ts';
 import { definitionsOf, definitionsOnly, inPlace, onlyParts } from './parts.ts';
 import { MOTION_SIDES, type Motion, motionOf, statedMotion } from './template/motion.ts';
+import { filledIn, slotOf } from './template/slots.ts';
 import { textOf } from './template/text.ts';
 import { type DirectiveMatchers, namesOf, viewsOf } from './template/views.ts';
 
@@ -78,6 +78,8 @@ export type Walk = {
   parser: AngularParser;
   matchers: Matchers;
   slots: Slots;
+  /** The `<ng-content>`s given the content (`filledIn`). */
+  filled: ReadonlySet<TmplAstNode>;
   /** Its outlets, in reading order; their slots are made once it is read (`outletSlots`). */
   outlets: Outlet[];
   /** The template's own `<ng-template #name>` parts, by name. */
@@ -218,7 +220,7 @@ function listenerOf(
 
 function containerOf(walk: Walk, node: TmplAstElement, locals: Scope, where: string): IrNode[] {
   const outlet = node.inputs.find((input) => input.name === 'ngTemplateOutlet');
-  const drawn = outlet === undefined ? null : fragmentName(walk, outlet);
+  const drawn = outlet === undefined ? null : fragmentName(walk, outlet, locals);
   if (drawn !== null && node.inputs.length === 1 && node.attributes.length === 0)
     return [plain(walk, { kind: 'draw', fragment: drawn })];
   const use = { where, locals };
@@ -297,7 +299,7 @@ function templateOf(walk: Walk, node: TmplAstTemplate, locals: Scope, where: str
   const outlet = inputs.find((each) => FRAMEWORK_OUTLETS.includes(each.name));
   // A template outlet of one of the template's own parts: drawn in place.
   if (outlet?.name === 'ngTemplateOutlet' && bound === 1) {
-    const drawn = fragmentName(walk, outlet);
+    const drawn = fragmentName(walk, outlet, locals);
     if (drawn !== null) return [plain(walk, { kind: 'draw', fragment: drawn })];
   }
   const given = contextOf(walk, inputs, beside, use, (held, scope) =>
@@ -327,7 +329,7 @@ function templateOf(walk: Walk, node: TmplAstTemplate, locals: Scope, where: str
 
 function nodesOf(walk: Walk, nodes: TmplAstNode[], outer: Scope, where: string): IrNode[] {
   const parser = walk.parser;
-  let locals = outer;
+  let locals = inView(parser, outer, nodes);
   return nodes.flatMap((node): IrNode[] => {
     const use = { where, locals };
     if (node instanceof parser.TmplAstLetDeclaration) {
@@ -343,12 +345,9 @@ function nodesOf(walk: Walk, nodes: TmplAstNode[], outer: Scope, where: string):
       return textOf(walk, node.value, { ...use, readBy: 'text' });
     if (node instanceof parser.TmplAstElement) return elementOf(walk, node, locals);
     if (node instanceof parser.TmplAstContent) {
-      const select = node.selector === '*' ? null : node.selector;
-      const name = select === null ? null : slotName(select, walk.slots);
-      if (!walk.slots.some((slot) => slot.select === select)) walk.slots.push({ name, select });
-      const known = walk.slots.find((slot) => slot.select === select)?.name ?? name;
+      const name = slotOf(node.selector, walk.slots);
       const fallback = nodesOf(walk, node.children, locals, where);
-      return [plain(walk, { kind: 'slot', name: known, fallback })];
+      return walk.filled.has(node) ? [plain(walk, { kind: 'slot', name, fallback })] : fallback;
     }
     if (node instanceof parser.TmplAstTemplate) return templateOf(walk, node, locals, where);
     if (node instanceof parser.TmplAstIfBlock) {
@@ -441,11 +440,11 @@ export function readTemplate(
     parser,
     matchers,
     slots: [],
+    filled: filledIn(parser, nodes),
     outlets: [],
     fragments: fragmentsOf(parser, nodes),
     kept: new Set(),
   };
-  reading.templates = bareIn(walk);
   walk.kept = keptIn(walk, nodes, asked);
   const read = nodesOf(walk, nodes, NO_LOCALS, 'template');
   outletSlots(walk);
@@ -483,6 +482,7 @@ export function readHost(
     parser,
     matchers: NO_MATCHERS,
     slots: [],
+    filled: new Set(),
     outlets: [],
     fragments: new Map(),
     kept: new Set(),

@@ -1,9 +1,10 @@
 // The reference run of parts whose drawing depends on the page the run stands them in, with the real
 // bundler and a real browser: a part in a parent that takes no area is held whole in it; a style a
 // class adds to the page for one instance and removes with it is kept when the run mounts the
-// example anew; a panel opened by a call is placed with its opener in view; what the page reported
-// by itself comes back. Needs Chrome, Edge or
-// Chromium; skips when none starts.
+// example anew; a panel opened by a call is placed with its opener in view, and the page has heard
+// that scroll before the call; a panel placed at rest is walked as it stands alone; a press drags
+// nothing; what the page reported by itself comes back. Needs Chrome, Edge or Chromium; skips when
+// none starts.
 
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -59,6 +60,13 @@ const EXAMPLES: ReferenceExample[] = [
     'TinyDrop',
   ),
   example('TinyLid.1', `<wd-lid ${OPEN_MARK}="open" ${SCOPE_MARK}="TinyLid"></wd-lid>`, 'TinyLid'),
+  example(
+    'TinyLift.1',
+    `<wd-lift ${OPEN_MARK}="check" ${EVENT_MARK} ${SCOPE_MARK}="TinyLift"></wd-lift>`,
+    'TinyLift',
+  ),
+  example('TinyFlap.1', `<wd-flap ${SCOPE_MARK}="TinyFlap"></wd-flap>`, 'TinyFlap'),
+  example('TinyGrip.1', `<wd-grip ${SCOPE_MARK}="TinyGrip"></wd-grip>`, 'TinyGrip'),
   example('TinyEditor.1', `<wd-editor ${SCOPE_MARK}="TinyEditor"></wd-editor>`, 'TinyEditor'),
   // The run's page goes on below the openers, as it does in the middle of a long page: the page
   // can then scroll an opener to its top.
@@ -162,6 +170,42 @@ test('an example opened by a call is opened with its opener in view', async (t) 
 
   assert.match(drawn(ran, 'TinyDrop.1').html, /data-wd-flip="false"/);
   assert.match(drawn(ran, 'TinyLid.1').html, /data-wd-flip="false"/);
+});
+
+// Failed while the call was made in the same turn as the run's scroll: the page heard of the scroll
+// after the call, the component closed again, and the example was refused.
+test('the page has heard the scroll that brings an opener in view before the call opens it', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  assert.match(drawn(ran, 'TinyLift.1').html, /<div class="wd-lift__up"[^>]*>Up<\/div>/);
+});
+
+// Failed while the example was walked as the run's long page had drawn it: its panel stood above its
+// opener for want of room below, as it does not on the judge's page.
+test('a panel open at rest that its code places by the room around it is kept as it stands alone', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  const { html, states = [] } = drawn(ran, 'TinyFlap.1');
+  assert.match(html, /top: -135px/);
+  const rests = states.filter(({ state }) => state === 'rest');
+  assert.deepEqual(
+    rests.map(({ width }) => width),
+    [1280, 390],
+  );
+  for (const rest of rests) assert.match(rest.html, /top: 35px/);
+});
+
+// Failed while the pointer left a pressed control for the code of the page too: the states kept after
+// it had the example where it was dragged to.
+test('a press the pointer leaves drags no example', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  const { html, states = [] } = drawn(ran, 'TinyGrip.1');
+  for (const kept of [html, ...states.map((state) => state.html)])
+    assert.doesNotMatch(kept, /left:/);
 });
 
 test('an error the package throws and a file it asks for and does not get come back', async (t) => {

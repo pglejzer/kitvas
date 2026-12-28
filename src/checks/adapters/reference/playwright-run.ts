@@ -44,7 +44,6 @@ async function callIn({
       heard: new Map(),
       rest: '',
       pressed: null,
-      hold: (event: Event) => event.stopImmediatePropagation(),
       moved: [],
     };
     return { ok: true, value: run.walk };

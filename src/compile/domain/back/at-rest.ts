@@ -283,7 +283,8 @@ export function itemsOf(component: IrComponent): Record<string, Item[]> {
         looped.object.name === CONTEXT;
       const of = own ? (context[looped.name] ?? looped) : looped;
       const name = of?.kind === 'read' && of.from === 'prop' ? of.name : null;
-      const empty = component.props.some((one) => one.name === name && one.initial === null);
+      const given = component.props.find((one) => one.name === name);
+      const empty = given !== undefined && (literal(given.initial) ?? null) === null;
       // A loop that draws something for an empty list has a look at rest of its own.
       if (
         node.kind === 'for' &&

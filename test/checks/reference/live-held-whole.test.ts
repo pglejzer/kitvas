@@ -67,6 +67,14 @@ const STRAY: ReferenceExample = {
   held: { markup: '<wd-awning></wd-awning>', imports: imported('TinySlats', 'TinyAwning') },
 };
 
+/** Slats on a template the blind does not draw, beside those its own template draws. */
+const UNDRAWN: ReferenceExample = {
+  key: 'TinySlats.3',
+  markup: `<wd-blind><ng-template><div wdSlats ${SCOPE_MARK}="TinySlats"></div></ng-template></wd-blind>`,
+  imports: imported('TinySlats', 'TinyBlind'),
+  reads: [{ member: 'marks', fields: [], args: null, as: 'marks' }],
+};
+
 let shared: Promise<ReferenceRun> | undefined;
 
 /** The one run of every test of this file. */
@@ -96,7 +104,7 @@ async function run(): Promise<ReferenceRun> {
       entries: OPENERS_ENTRIES,
       styles: [FACE_SHEET],
       providers: [],
-      examples: [STRIP, AWNING, SLATS, STRAY],
+      examples: [STRIP, AWNING, SLATS, STRAY, UNDRAWN],
     });
   } finally {
     removeProject(project);
@@ -137,6 +145,21 @@ test('a part held by the component whose template draws it is read there, not in
   assert.equal(slats.whole, true);
   assert.match(slats.html, /^<wd-blind\b[\s\S]*<\/wd-blind>$/);
   assert.doesNotMatch(slats.html, /Stray/);
+});
+
+// Failed while the first instance in what holds the part was read: the marks the blind gives its own
+// slats came back as those of the slats that were not drawn.
+test('a marked part that is not drawn takes no value of another instance beside it', async (t: TestContext) => {
+  const ran = await runOnce();
+  if (ran.state !== 'ran') {
+    if (ran.why === 'no browser') return t.skip(NO_BROWSER);
+    assert.fail(`the run did not happen: ${ran.why}`);
+  }
+  const undrawn = ran.examples.find((one) => one.key === 'TinySlats.3');
+  if (undrawn?.state !== 'drawn') assert.fail('TinySlats.3 was refused');
+  assert.equal(undrawn.whole, true);
+  assert.match(undrawn.html, /<span class="wd-slats__mark">One<\/span>/);
+  assert.deepEqual(undrawn.values, {});
 });
 
 test('a part held in one that draws none of it there is the part alone, as another drew it, and says it was held', async (t: TestContext) => {

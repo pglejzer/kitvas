@@ -4,7 +4,8 @@
 // kept from the framework's declarations), once it is drawn, and the copies are drawn again; a list
 // query announces each change. What its own view draws is not its content. A directive made on an
 // element of its content (`directed`) is given to it the same way, each time the copy is drawn
-// (`contained`). A list query holds an empty list once its first inputs are given, as the framework's does. What a
+// (`contained`); one made on an element inside that of a directive of the same view is given to that
+// directive (`around`). A list query holds an empty list once its first inputs are given, as the framework's does. What a
 // copy is given that no slot of its view draws at the moment (the parts it keeps, `stand.queried`,
 // and what a slot inside an element its view does not draw now takes) is drawn off the page as its
 // content (`apart`): the framework's queries see all a component is given, drawn or not. Each item
@@ -195,9 +196,12 @@ export function keptBy(instance, member, items) {
   });
 }
 
+/** Every query of the instance's class, content and view. */
+const allQueries = (instance) => [...queriesOf(instance, '$queries'), ...queriesOf(instance, '$viewQueries')];
+
 /** Each list query of the instance's class, content or view, an empty list until something is given to it. */
 function lists(instance) {
-  for (const query of [...queriesOf(instance, '$queries'), ...queriesOf(instance, '$viewQueries')])
+  for (const query of allQueries(instance))
     if (!query.first) listOf(instance, query);
 }
 
@@ -232,29 +236,49 @@ const askers = (instance) => [
  * start hooks wait for its content (starts) once they have run: the framework starts a part first.
  */
 function found(child, parents, content) {
-  for (const parent of parents.filter((one) => content.includes(one)).flatMap((one) => askers(one))) {
-    if (parent === child) continue;
-    for (const query of queriesOf(parent, '$queries')) {
-      if (!asks(query.predicate, child)) continue;
-      kept.get(child).asked = true;
-      // What a static query holds its class read as it started, before its content was drawn.
-      if (query.static !== true) kept.get(child).taken = true;
-      const holder = kept.get(child);
-      const given = query.read === HOST ? holder.ref : query.read === TEMPLATE ? partOf(holder) : child;
-      if (query.first) {
-        const before = queried(parent, query);
-        if (before === undefined || before === null || gone(before)) fill(parent, query, given);
-        else again(child, before);
-      } else {
-        const list = listOf(parent, query);
-        list.reset([...list.filter((one) => !gone(one)), given]);
-        // What the class hears of the change may fail: what it sets is lost.
-        const tells = () => guarded(() => list.notifyOnChanges());
-        if (holder.waiting.length > 0) holder.waiting.push(tells);
-        else tells();
-      }
-      changed();
+  for (const parent of parents.filter((one) => content.includes(one)).flatMap((one) => askers(one)))
+    if (parent !== child) foundBy(parent, child, queriesOf(parent, '$queries'));
+}
+
+/** Gives child to those of queries, the content queries of the class of parent, that ask for it, as found says. */
+function foundBy(parent, child, queries) {
+  for (const query of queries) {
+    if (!asks(query.predicate, child)) continue;
+    kept.get(child).asked = true;
+    // What a static query holds its class read as it started, before its content was drawn.
+    if (query.static !== true) kept.get(child).taken = true;
+    const holder = kept.get(child);
+    const given = query.read === HOST ? holder.ref : query.read === TEMPLATE ? partOf(holder) : child;
+    if (query.first) {
+      const before = queried(parent, query);
+      if (before === undefined || before === null || gone(before)) fill(parent, query, given);
+      else again(child, before);
+    } else {
+      const list = listOf(parent, query);
+      list.reset([...list.filter((one) => !gone(one)), given]);
+      // What the class hears of the change may fail: what it sets is lost.
+      const tells = () => guarded(() => list.notifyOnChanges());
+      if (holder.waiting.length > 0) holder.waiting.push(tells);
+      else tells();
     }
+    changed();
+  }
+}
+
+/**
+ * The directive of made, just made on an element of a view, finds those of others, made on elements
+ * of that view, that its content queries ask for on an element inside its own, and is given to those
+ * whose element it stands in: one right inside it, or deeper where the query asks for descendants.
+ */
+function around(made, others) {
+  const pairs = others.flatMap((one) => [[made, one], [one, made]]);
+  for (const [outer, inner] of pairs) {
+    const [node, within] = [outer.ref.nativeElement, inner.ref.nativeElement];
+    if (inner.ended || node === within || !node.contains(within)) continue;
+    const queries = queriesOf(outer.instance, '$queries').filter((query) => query.descendants === true || within.parentElement === node);
+    if (!queries.some((query) => asks(query.predicate, inner.instance))) continue;
+    inner.within.add(outer.instance);
+    foundBy(outer.instance, inner.instance, queries);
   }
 }
 
@@ -266,7 +290,7 @@ function found(child, parents, content) {
 function left(parents) {
   for (const parent of parents.flatMap((one) => askers(one))) {
     if (gone(parent)) continue;
-    for (const query of [...queriesOf(parent, '$queries'), ...queriesOf(parent, '$viewQueries')]) {
+    for (const query of allQueries(parent)) {
       if (query.first) {
         if (!gone(queried(parent, query))) continue;
         guarded(() => fill(parent, query, undefined));

@@ -169,6 +169,23 @@ export function releaseOnBody(): void {
 }
 
 /**
+ * Runs in the page before its own code: that code hears no `resize` while `holdResize` is on. The
+ * window hears an event of its own in the order its listeners came, so only the first can stop it.
+ */
+export function quietResize(): void {
+  const scope = window as unknown as { __KITVAS_SHOT__?: boolean };
+  const stop = (event: Event): void => {
+    if (scope.__KITVAS_SHOT__ === true) event.stopImmediatePropagation();
+  };
+  addEventListener('resize', stop, true);
+}
+
+/** Runs in the page: its code hears no `resize` while `on` (`quietResize`). */
+export function holdResize(on: boolean): void {
+  (window as unknown as { __KITVAS_SHOT__?: boolean }).__KITVAS_SHOT__ = on;
+}
+
+/**
  * Runs in the page before its own code, where its controls are clicked: no click leaves the page or
  * opens a window. The page's code hears each click as it is; what the browser would do after it is
  * stopped. A link or a form for another window is one for this window while the click goes on: a

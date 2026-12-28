@@ -15,6 +15,8 @@ const UNSET = Symbol('unset');
 const LOST = Symbol('lost');
 /** How many times a signal's value has changed: an effect runs again once one it read has moved on. */
 const VERSION = Symbol('version');
+/** On a signal with a value of its own (cell): what it holds, the read noted nowhere. One worked out from others has none. */
+const HELD = Symbol('held');
 
 /** The signals the effect under way read, each at the version it read; null outside an effect. */
 let reading = null;
@@ -61,6 +63,7 @@ export function cell(initial, options) {
   });
   read[LOST] = false;
   read[VERSION] = 0;
+  read[HELD] = () => value;
   read.set = (next) => {
     read[LOST] = false;
     if (equal(value, next)) return;
@@ -77,7 +80,8 @@ export function cell(initial, options) {
  * A value that follows its source (a function, or an object with source and computation): what is
  * set holds until the source changes, then the value is worked out from the source again. A source
  * that makes a new list or object each time it is read has not changed while the signals it read have
- * not, as the framework works it out again only then.
+ * not, as the framework works it out again only then; one that gives a query's list has changed once
+ * the list has, for here it stays the same list (Found).
  */
 export function linked(spec) {
   const { source, computation = (value) => value } = typeof spec === 'function' ? { source: spec } : spec;
@@ -89,7 +93,7 @@ export function linked(spec) {
     const next = watched(now, source);
     for (const signal of now.keys()) noteRead(signal);
     const same = now.size > 0 && now.size === sources.size && [...now].every(([signal, version]) => sources.has(signal) && sources.get(signal) === version);
-    if (!same && !Object.is(next, seen)) {
+    if (!same && (!Object.is(next, seen) || next instanceof Found)) {
       value = computation(next, seen === UNSET ? undefined : { source: seen, value });
       seen = next;
       read[VERSION] += 1;

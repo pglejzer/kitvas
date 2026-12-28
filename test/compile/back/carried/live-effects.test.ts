@@ -147,6 +147,35 @@ test('an effect a hook of the class makes, with its injector, runs again when wh
   assert.match(count, /data-count="3"/, count);
 });
 
+// Failed while the framework's options of an effect were taken for when it runs: it threw, and nothing ran.
+test('an effect a function of the package makes, with its options, runs and runs again', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const told = await drawnOf(
+    page,
+    [
+      "import { ElementRef, Injector, effect, inject, signal } from '@tiny/core';",
+      'function heard(run, injector) {',
+      '  const watcher = effect(run, { injector, manualCleanup: true });',
+      '  return watcher;',
+      '}',
+      declaration('class TinyTold', 'Component', drawn('wd-told', '<i>told</i>'), [
+        '_host = inject(ElementRef).nativeElement;',
+        '_typed = signal(0);',
+        'constructor() {',
+        "  heard(() => this._host.setAttribute('data-count', String(this._typed())), inject(Injector));",
+        '}',
+        'ngAfterViewInit() {',
+        '  setTimeout(() => this._typed.set(3), 50);',
+        '}',
+      ]),
+    ],
+    ['TinyTold'],
+    'TinyTold',
+  );
+  assert.match(told, /data-count="3"/, told);
+});
+
 test('an effect that reads a required input no one gave stops there, as in the framework: it writes nothing', async (t) => {
   const page = await opened(t);
   if (page === undefined) return;

@@ -158,6 +158,95 @@ test('a press ends for code that hears it let go on the body', async (t) => {
   });
 });
 
+/** A page higher than the window, whose panel is open at rest and closed by `script` (`shut`). */
+const openPanel = (name: string, script: string): string =>
+  writePage(
+    join(tempDir('kitvas-press-'), name),
+    'p { height: 1200px; } button { padding: 8px 16px; } i { display: block; height: 8px; background: red; }',
+    `<div id="root"><p><button type="button">Up</button><i></i></p></div>
+<script>const shut = () => document.querySelector('i')?.remove();\n${script}</script>`,
+  );
+
+/** Each state read of `page`, and whether its panel is open in it. */
+async function heldIn(
+  session: Parameters<typeof measureOf>[0],
+  page: string,
+): Promise<[string, boolean][]> {
+  const { frames } = await measureOf(session, page);
+  return frames.map(({ state, facts }) => [state, facts.nodes.some(({ tag }) => tag === 'i')]);
+}
+
+const ALL_HELD = ['rest', 'hover', 'active', 'focus'].map((state) => [state, true]);
+
+// Failed while the page heard the press let go off it as a click: the panel was closed for the
+// focus of its control and for every control after it.
+test('a press let go off the page is no click for its code', async (t) => {
+  await inSession(t, async (session) => {
+    const page = openPanel('panel.html', "document.addEventListener('click', shut);");
+    assert.deepEqual(await heldIn(session, page), ALL_HELD);
+  });
+});
+
+// Failed while the pointer left a pressed control for the code of the page too: what it drags stood
+// elsewhere from then on, and in an example that stays open in the next window as well.
+test('a press the pointer leaves drags nothing', async (t) => {
+  await inSession(t, async (session) => {
+    const script = [
+      'let down = false;',
+      "document.addEventListener('mousedown', () => { down = true; });",
+      "document.addEventListener('mousemove', () => { if (down) shut(); });",
+      "document.addEventListener('mouseup', () => { down = false; });",
+    ].join('\n');
+    assert.deepEqual(await heldIn(session, openPanel('dragged.html', script)), ALL_HELD);
+  });
+});
+
+// Failed while the browser began a drag of its own as the pointer left a pressed link: the next
+// presses of the page were lost in it.
+test('a press the pointer leaves on a link takes nothing from the next press', async (t) => {
+  await inSession(t, async (session) => {
+    const page = writePage(
+      join(tempDir('kitvas-press-'), 'linked.html'),
+      'a, button { padding: 8px 16px; } button:active { opacity: 0.5; }',
+      '<div id="root"><p><a href="#there">There</a><button type="button">Up</button></p></div>',
+    );
+    const { frames } = await measureOf(session, page);
+    const pressed = frames.find(({ state, control }) => state === 'active' && control === 1);
+    const knob = pressed?.facts.nodes.find(({ tag }) => tag === 'button');
+    assert.deepEqual([knob?.opacity, pressed?.focus?.element ?? null], [0.5, 'p > button']);
+  });
+});
+
+// Failed while any change of the markup was a state of a control that takes no focus: a copy is made
+// without a class no sheet names, so its original had a state the copy never has.
+test('a class no sheet names, left by the control before, is no state of one that takes no focus', async (t) => {
+  await inSession(t, async (session) => {
+    for (const [name, shown] of [
+      ['wd-left', false],
+      ['wd-marked', true],
+    ] as const) {
+      const page = writePage(
+        join(tempDir('kitvas-press-'), `${name}.html`),
+        'button, span { padding: 8px 16px; } .wd-marked { opacity: 0.5; }',
+        `<div id="root"><p><button type="button">Up</button><span role="button">Down</span></p></div>
+<script>document.querySelector('button').onblur = () => document.querySelector('p').classList.add('${name}');</script>`,
+      );
+      const { frames } = await measureOf(session, page);
+      const focused = frames.some(({ state, control }) => state === 'focus' && control === 1);
+      assert.equal(focused, shown, name);
+    }
+  });
+});
+
+// Failed while the page heard the window resized by its own picture: the panel was closed before
+// anything was read.
+test('the picture of a page resizes nothing for its code', async (t) => {
+  await inSession(t, async (session) => {
+    const page = openPanel('sized.html', "window.addEventListener('resize', shut);");
+    assert.deepEqual(await heldIn(session, page), ALL_HELD);
+  });
+});
+
 // Failed while the pressed state was read between the timers: the ripple was there or gone by how
 // long the read took.
 test('what a press starts and ends by short timers is over when its state is read', async (t) => {

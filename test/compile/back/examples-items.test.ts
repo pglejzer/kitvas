@@ -60,6 +60,14 @@ const RIBBON = component('Ribbon', {
   template: [loop('event', 'events', [element('span', 'wd-ribbon__mark')])],
 });
 
+/** A garland, as the ribbon, whose list starts at null. */
+const GARLAND = component('Garland', {
+  selector: 'wd-garland',
+  host: { tags: ['wd-garland'], classes: ['wd-garland'] },
+  props: [input('lamps', 'unknown', 'null')],
+  template: [loop('lamp', 'lamps', [element('span', 'wd-garland__lamp')])],
+});
+
 /** A gauge whose list starts with a value of its own. */
 const GAUGE = component('Gauge', {
   selector: 'wd-gauge',
@@ -87,7 +95,7 @@ const GRID = component('Grid', {
   ],
 });
 
-const compiled = () => describeIr(irOf([STEPPER, RIBBON, GAUGE, GRID]), noValues);
+const compiled = () => describeIr(irOf([STEPPER, RIBBON, GARLAND, GAUGE, GRID]), noValues);
 
 function atRest(name: string): CompiledExample {
   const found = componentOf(compiled(), name).examples.find((one) => one.title === 'At rest');
@@ -129,6 +137,11 @@ test('an item whose loop draws no text of it is the text itself, in the run and 
   );
   assert.equal(ribbon.code, '<Ribbon events={["Ribbon 1","Ribbon 2","Ribbon 3"]} />');
   assert.equal(ribbon.original?.match(/wd-ribbon__mark/g)?.length, 3);
+});
+
+// Failed while a default of null counted as a first value: the run drew the garland with no lamp.
+test('a list that starts at null holds nothing at rest too', () => {
+  assert.equal(atRest('Garland').code, '<Garland lamps={["Garland 1","Garland 2","Garland 3"]} />');
 });
 
 // Failed while the items were the texts: the loop inside walked the characters of each text.
