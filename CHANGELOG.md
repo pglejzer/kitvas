@@ -6,14 +6,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
-- **Your app's router:** Components that ask your router where they are now draw in your drafts and move between pages in them, so a menu that marks the current page works. Before, such a component showed an error.
-  - **Next.js:** Both of its routers work. A component that loads a font through Next draws too, in the kit's own font.
-  - **React Router:** Versions 5 to 8 work. A component with a router of its own keeps it.
-  - **TanStack Router and Gatsby:** Their links and hooks work. A page has no data of Gatsby's queries and no values of your routes.
+- **Menus that know which page is open:** Parts of your app that check the current page, such as a menu that marks it, now show in your drafts. Before, you saw an error in their place. This works for apps made with Next.js, React Router (versions 5 to 8), TanStack Router and Gatsby.
+  - **Going to another page:** When a button in your component sends people to another page, the menu marks that page. A click on a link still opens nothing.
+  - **What stays empty:** A draft does not know what an address points to, such as the number of an order, and it has none of the data Gatsby loads.
+  - **Fonts in Next.js:** A component that loads its own font through Next.js now shows too, in your kit's font.
 
 ### Fixed
 
-- **Apps built on a component library:** kitvas now learns an app built on a library such as Mantine together with the library's provider and your theme. Before, it left the provider out and most of the app's components showed an error. A provider that no component needs is left out, and the report names it.
+- **Apps built on Mantine and similar libraries:** When kitvas learns your app, its components now show, in your own theme. Before, kitvas missed the piece such a library puts around the whole app, and most components showed an error. In one app of 283 components, 239 now show, up from 7. Most of the rest wait for data from the app's own server.
 
 ## [1.9.0] - 2026-12-28
 
