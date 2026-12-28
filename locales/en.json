@@ -1871,6 +1871,7 @@
   "studio.cli.stopped": "The studio (process {pid}) stopped.",
   "studio.cli.served": "The studio at {url}/ stopped.",
   "studio.log.idle": "Stopped after {minutes} min without use.",
+  "studio.log.taken": "Stopped: the studio of process {pid} runs for this project already.",
   "studio.log.share.on": "Sharing started.",
   "studio.log.share.ready": "Guests can be added.",
   "studio.log.share.stopped": "Sharing ended: it was stopped.",

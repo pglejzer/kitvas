@@ -3,6 +3,7 @@ import { readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import {
+  claimState,
   readState,
   removeState,
   studioFiles,
@@ -34,6 +35,14 @@ test('one state file per project, written whole, read back, removed only for its
   removeState(a.state);
 });
 
+test('a project is claimed once: the second studio leaves the file of the first as it is', () => {
+  const file = join(tempDir(), 'studio', 'state.json');
+  assert.equal(claimState(file, SAMPLE_STATE), true);
+  assert.equal(claimState(file, { ...SAMPLE_STATE, pid: SAMPLE_STATE.pid + 1 }), false);
+  assert.deepEqual(readState(file), SAMPLE_STATE);
+  assert.deepEqual(readdirSync(dirname(file)), ['state.json']);
+});
+
 test('a broken or foreign file reads as no studio', () => {
   const file = join(tempDir(), 'state.json');
   writeFileSync(file, '{');
@@ -46,6 +55,8 @@ test('a broken or foreign file reads as no studio', () => {
 
 test('the state file is readable by its owner only', { skip: process.platform === 'win32' }, () => {
   const file = join(tempDir(), 'studio', 'state.json');
+  claimState(file, SAMPLE_STATE);
+  assert.equal(statSync(file).mode & 0o777, 0o600);
   writeState(file, SAMPLE_STATE);
   assert.equal(statSync(file).mode & 0o777, 0o600);
 });

@@ -1,20 +1,7 @@
 // The real lifecycle of a project's studio: its state file, processes and the studio's own routes.
 
-import type { SharedBrowser } from '../../checks/index.ts';
-import type { DraftStore } from '../../drafts/index.ts';
-import type { KitStore } from '../../kit/index.ts';
-import {
-  createViewStore,
-  DEFAULT_KIT,
-  KitvasError,
-  loadSettings,
-  type Translate,
-} from '../../shared/index.ts';
-import type { EditDeps } from '../api/edit/edit-routes.ts';
-import type { ImageStore } from '../api/images/image-rules.ts';
+import { createViewStore, DEFAULT_KIT, KitvasError, loadSettings } from '../../shared/index.ts';
 import { LinkSchema } from '../api/schemas.ts';
-import type { LiveTools } from '../live/index.ts';
-import type { StudioAssets } from '../pages/asset-routes.ts';
 import type { LifecycleDeps } from './lifecycle.ts';
 import { forceKill, isAlive, spawnServer } from './processes.ts';
 import { type ServeDeps, serveStudio } from './serve.ts';
@@ -24,9 +11,7 @@ import {
   type StudioState,
   studioFiles,
 } from './state-file.ts';
-import { callStudio } from './studio-client.ts';
-
-const CALL_TIMEOUT_MS = 2_000;
+import { CALL_TIMEOUT_MS, callStudio, probeStudio } from './studio-client.ts';
 
 export type LifecycleInput = {
   dataDir: string;
@@ -54,21 +39,7 @@ export function createLifecycle(input: LifecycleInput): LifecycleDeps {
       }),
     isAlive,
     forceKill,
-    probe: async (state) => {
-      try {
-        const answer = await callStudio(state, {
-          method: 'GET',
-          path: '/api/v1/status',
-          timeoutMs: CALL_TIMEOUT_MS,
-        });
-        const body = answer.body as { name?: unknown } | undefined;
-        return answer.status === 200 && body?.name === 'kitvas' ? { answered: true } : undefined;
-      } catch (error) {
-        // A studio that is gone refuses at once: one that says nothing in time is at work.
-        const late = (error as NodeJS.ErrnoException).code === 'ETIMEDOUT';
-        return late && isAlive(state.pid) ? { answered: false } : undefined;
-      }
-    },
+    probe: probeStudio,
     shutdown: async (state) => {
       try {
         const answer = await callStudio(state, {
@@ -102,70 +73,34 @@ export function createLifecycle(input: LifecycleInput): LifecycleDeps {
   };
 }
 
-export type ServeInput = {
+/** What `src/main.ts` gives; the rest of `ServeDeps` is made here from the two folders. */
+export type ServeInput = Omit<
+  ServeDeps,
+  'files' | 'log' | 'onStop' | 'idleMinutes' | 'idleClock' | 'view' | 'projectKit'
+> & {
   dataDir: string;
   /** The user's home: `studioIdleMinutes` and the view are kept in its `.kitvas/config.json`. */
   home: string;
-  project: string;
-  version: string;
-  drafts: DraftStore;
-  kits: KitStore;
-  t: Translate;
-  assets: StudioAssets;
-  /** Starts the browser the check jobs share. */
-  browser?: () => Promise<SharedBrowser>;
-  /** The editor's compiler and hooks (stage 4a); without it the edit routes refuse. */
-  edit?: EditDeps;
-  /** The live loop's watch and warm build. */
-  live?: LiveTools;
-  /** The project's flows and the watch that tells the pages a links or flows file changed. */
-  flows?: ServeDeps['flows'];
-  /** Image uploads (stage 4c). */
-  imageStore?: ImageStore;
-  /** `kitvas doctor` for the Doctor page. */
-  doctor?: ServeDeps['doctor'];
-  /** The components of a `code` kit whose project files changed, for the kit page. */
-  outdated?: ServeDeps['outdated'];
-  /** The Insert pane's kit previews on disk (ADR 0075). */
-  previews?: ServeDeps['previews'];
-  /** The build files the warm builder wrote. */
-  buildMemory?: ServeDeps['buildMemory'];
-  /** The tunnel that shares a draft with a link. */
-  tunnel?: ServeDeps['tunnel'];
 };
 
 /** `kitvas studio serve`: errors go to stderr, which is the log file of a detached studio. */
-export function serveProject(input: ServeInput): Promise<StudioState> {
+export function serveProject({ dataDir, home, ...parts }: ServeInput): Promise<StudioState> {
+  const { project } = parts;
   return serveStudio({
-    drafts: input.drafts,
-    kits: input.kits,
-    t: input.t,
-    assets: input.assets,
-    version: input.version,
-    project: input.project,
-    ...(input.browser ? { browser: input.browser } : {}),
-    ...(input.edit ? { edit: input.edit } : {}),
-    ...(input.live ? { live: input.live } : {}),
-    ...(input.flows ? { flows: input.flows } : {}),
-    ...(input.imageStore ? { imageStore: input.imageStore } : {}),
-    ...(input.doctor ? { doctor: input.doctor } : {}),
-    ...(input.outdated ? { outdated: input.outdated } : {}),
-    ...(input.previews ? { previews: input.previews } : {}),
-    ...(input.buildMemory ? { buildMemory: input.buildMemory } : {}),
-    ...(input.tunnel ? { tunnel: input.tunnel } : {}),
+    ...parts,
     // Read on each page: `kit use` may change it while the studio runs. A config that does not
     // read is the doctor's to report; the start page then names the built-in kit.
     projectKit: () => {
       try {
-        return loadSettings({ home: input.home, cwd: input.project }).kit;
+        return loadSettings({ home, cwd: project }).kit;
       } catch {
         return DEFAULT_KIT;
       }
     },
-    files: studioFiles(input.dataDir, input.project),
-    view: createViewStore(input.home),
+    files: studioFiles(dataDir, project),
+    view: createViewStore(home),
     // Read once at the start: a changed setting applies from the next start of the studio.
-    idleMinutes: loadSettings({ home: input.home, cwd: input.project }).studioIdleMinutes,
+    idleMinutes: loadSettings({ home, cwd: project }).studioIdleMinutes,
     log: (text) => {
       process.stderr.write(`${new Date().toISOString()} ${text}\n`);
     },

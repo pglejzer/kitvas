@@ -29,7 +29,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0020](0020-checks-and-findings.md) | Checks and findings | 2026-11-22 | accepted |
 | [0021](0021-browser-checks.md) | Browser checks | 2026-11-22 | accepted |
 | [0022](0022-studio-server.md) | Studio server | 2026-11-22 | accepted, changed in part by ADR 0113 |
-| [0023](0023-studio-process.md) | Studio process | 2026-11-22 | accepted |
+| [0023](0023-studio-process.md) | Studio process | 2026-11-22 | accepted, changed in part by ADR 0188 |
 | [0024](0024-studio-events-and-jobs.md) | Studio events and jobs | 2026-11-22 | accepted |
 | [0025](0025-shared-browser.md) | One shared browser for check jobs | 2026-11-22 | accepted |
 | [0026](0026-studio-inbox.md) | The studio inbox | 2026-11-22 | accepted |
@@ -192,3 +192,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0185](0185-an-input-that-closes-an-example-ends-its-walk.md) | An input that closes an example ends its walk | 2026-12-25 | accepted |
 | [0186](0186-the-vendor-part-holds-the-icons-a-draft-names.md) | The vendor part holds the icons a draft names | 2026-12-25 | accepted |
 | [0187](0187-the-run-and-its-judge-also-click.md) | The package's run and its judge also click | 2026-12-25 | accepted |
+| [0188](0188-one-studio-per-project-is-held.md) | One studio per project is held | 2026-12-28 | accepted |

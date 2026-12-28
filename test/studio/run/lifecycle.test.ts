@@ -94,6 +94,28 @@ test('a studio that never comes up is an error naming its log, and its process i
   assert.deepEqual(fake.calls, ['spawn 7001', 'kill 7001']);
 });
 
+// Failed with STUDIO_START_FAILED after the whole wait, though a studio ran.
+test('a studio another command started at the same moment is the one both get', async () => {
+  const fake = fakeLifecycle();
+  // The other command's studio takes the project first, and the one started here ends itself.
+  const spawnServer = (): number => fake.deps.spawnServer() + 1;
+  const view = await ensureStudio({ ...fake.deps, spawnServer });
+  assert.equal(view.pid, 7001);
+  assert.equal(view.started, false);
+  assert.deepEqual(fake.calls, ['spawn 7001']);
+});
+
+test('a studio of another version that takes the project meanwhile is not taken for ours', async () => {
+  const fake = fakeLifecycle();
+  const spawnServer = (): number => fake.deps.spawnServer() + 1;
+  await assert.rejects(
+    ensureStudio({ ...fake.deps, version: '2.0.0', spawnServer }),
+    (error: unknown) => error instanceof KitvasError && error.code === 'STUDIO_START_FAILED',
+  );
+  // It was not started here, so it is not ours to end.
+  assert.deepEqual(fake.calls, ['spawn 7001']);
+});
+
 test('status says where the studio runs; stop ends it once', async () => {
   const fake = fakeLifecycle({ running: SAMPLE_STATE });
   const url = `http://kitvas.localhost:${SAMPLE_STATE.port}`;

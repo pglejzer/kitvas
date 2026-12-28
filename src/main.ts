@@ -333,8 +333,8 @@ export function main(argv: string[]): Promise<number> {
         home: homedir(),
         project,
         version,
-        drafts: drafts.draftsAt(project),
-        kits: kitsAt(project),
+        drafts: projectDrafts,
+        kits: projectKits,
         t,
         assets: createEsbuildAssets({
           roots: defaultDepRoots(),

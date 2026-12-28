@@ -1,6 +1,10 @@
 // Calls a running studio from the CLI: its Host, the token and, for changes, the studio's own Origin.
 
 import { request } from 'node:http';
+import { isAlive } from './processes.ts';
+
+/** How long a studio gets to answer a call of the CLI's own, such as its status. */
+export const CALL_TIMEOUT_MS = 2_000;
 
 export type StudioAddress = { port: number; token: string };
 
@@ -57,4 +61,23 @@ export function callStudio(address: StudioAddress, call: StudioCall): Promise<St
     req.on('error', reject);
     req.end(body);
   });
+}
+
+/** Whether the studio of a state file runs, as `LifecycleDeps.probe` says it. */
+export async function probeStudio(
+  state: StudioAddress & { pid: number },
+): Promise<{ answered: boolean } | undefined> {
+  try {
+    const answer = await callStudio(state, {
+      method: 'GET',
+      path: '/api/v1/status',
+      timeoutMs: CALL_TIMEOUT_MS,
+    });
+    const body = answer.body as { name?: unknown } | undefined;
+    return answer.status === 200 && body?.name === 'kitvas' ? { answered: true } : undefined;
+  } catch (error) {
+    // A studio that is gone refuses at once: one that says nothing in time is at work.
+    const late = (error as NodeJS.ErrnoException).code === 'ETIMEDOUT';
+    return late && isAlive(state.pid) ? { answered: false } : undefined;
+  }
 }

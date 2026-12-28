@@ -12,6 +12,7 @@ import { shopDraft } from '../../helpers/draft/drafts.ts';
 import { builtinKits } from '../../helpers/kit/kits.ts';
 import { fakeClock } from '../../helpers/studio/fake-clock.ts';
 import { call, fakeAssets } from '../../helpers/studio/studio.ts';
+import { SAMPLE_STATE } from '../../helpers/studio/studio-state.ts';
 import { tempDir } from '../../helpers/tmp.ts';
 import { t } from '../../helpers/translate.ts';
 import { until } from '../../helpers/wait.ts';
@@ -141,6 +142,45 @@ test("a studio that stops leaves a newer studio's file alone", async () => {
   run.stop();
   await run.serving;
   assert.equal(readState(run.files.state)?.pid, state.pid + 1);
+});
+
+// Failed: both ran, and `studio stop` ended only the one whose state was written last.
+test('of two studios started at once for one project one stays, the other ends itself', async () => {
+  const dir = join(tempDir(), 'studio');
+  const runs = [serve({ dir }), serve({ dir })];
+  const ended: StudioState[] = [];
+  for (const run of runs) void run.serving.then((state) => ended.push(state));
+  try {
+    const other = await until(() => ended[0]);
+    const state = await until(() => readState(filesIn(dir).state));
+    assert.notEqual(other.token, state.token);
+    assert.equal((await callStudio(state, STATUS)).status, 200);
+    // The one that ended wrote no ports: the kept address is that of the studio that runs.
+    const ports: unknown = JSON.parse(readFileSync(filesIn(dir).ports, 'utf8'));
+    assert.deepEqual(ports, { port: state.port, framePort: state.framePort });
+    const lines = runs.flatMap((run) => run.logs);
+    assert.deepEqual(lines, [t('studio.log.taken', { pid: state.pid })]);
+  } finally {
+    for (const run of runs) run.stop();
+  }
+  await Promise.all(runs.map((run) => run.serving));
+  assert.equal(readState(filesIn(dir).state), undefined);
+});
+
+test('the file of a studio that is gone, or one that does not read, is replaced', async () => {
+  const gone = { ...SAMPLE_STATE, pid: 2_000_000_000, port: 1 };
+  for (const left of [JSON.stringify(gone), '{']) {
+    const dir = join(tempDir(), 'studio');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(filesIn(dir).state, left);
+    const run = serve({ dir });
+    try {
+      await until(() => readState(run.files.state)?.pid === process.pid);
+    } finally {
+      run.stop();
+    }
+    await run.serving;
+  }
 });
 
 test('the client gives up instead of hanging', async () => {

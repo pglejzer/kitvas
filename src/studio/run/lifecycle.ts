@@ -107,7 +107,8 @@ export async function ensureStudio(
   const pid = deps.spawnServer();
   const state = await waitFor(deps, START_TIMEOUT_MS, async () => {
     const current = deps.readState();
-    if (!current || current.pid !== pid) return undefined;
+    // Another command may have started one at the same moment: only one of the two keeps the file.
+    if (current?.version !== deps.version) return undefined;
     return (await deps.probe(current)) ? current : undefined;
   });
   if (!state) {
@@ -115,7 +116,7 @@ export async function ensureStudio(
     if (deps.isAlive(pid)) deps.forceKill(pid);
     throw new KitvasError('STUDIO_START_FAILED', { log: deps.files.log });
   }
-  return { ...viewOf(state), started: true };
+  return { ...viewOf(state), started: state.pid === pid };
 }
 
 export async function studioStatus(deps: LifecycleDeps): Promise<StudioView | undefined> {

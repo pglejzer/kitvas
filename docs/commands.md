@@ -362,7 +362,7 @@ With `--json`, `studio` answers `started`, `url`, `port`, `pid`, `version`, `dra
 | --- | --- |
 | `studio status` | Running or not, the address, the version and the process id. `--json`: `running`, `url`, `pid`, `version`. |
 | `studio stop` | Stops the studio started for this project: "stopped (process N)", or "No studio runs". |
-| `studio serve` | Runs the servers in the foreground. This is what the started studio runs; you do not need it. |
+| `studio serve` | Runs the servers in the foreground. This is what the started studio runs; you do not need it. It ends at once when the project has a studio that runs. |
 
 | Flag | Value | Default | What it does |
 | --- | --- | --- | --- |
