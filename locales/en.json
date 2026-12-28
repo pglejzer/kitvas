@@ -683,7 +683,7 @@
   "studio.share.step.stop": "Stop",
   "studio.share.step.stop.text": "Press Stop, or leave the studio for {minutes} minutes.",
   "studio.share.before": "Check the page for customer data, prices and unreleased work.",
-  "studio.share.before.text": "What a guest has seen or saved cannot be taken back. Cloudflare carries the traffic and could read it.",
+  "studio.share.before.text": "What a guest has seen or saved cannot be taken back. Cloudflare carries the traffic and could read it. The draft's own code runs in your guests' browsers: share only a draft whose code you trust.",
   "studio.share.confirm": "I understand that I am sharing this draft on the internet.",
   "studio.share.confirm.needed": "Tick the box first.",
   "studio.share.own": "What I share, with whom and why is my decision. kitvas takes no responsibility for it.",

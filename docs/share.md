@@ -101,6 +101,7 @@ The next sharing has a new address, so old links are dead. `kitvas share` says w
 ## What to be careful about
 
 - Cloudflare carries the traffic and could read it.
+- The draft's own code runs in your guests' browsers. kitvas closes the network to it, but no page policy covers WebRTC, so that code could send out what the page shows, your guests' names and where they point. Share only a draft whose code you trust.
 - Anyone at a guest's open browser is that guest, until you end their access.
 - What a guest has seen or saved cannot be taken back. Share nothing you may not show.
 - Do not let Claude drive the studio's page while you share.
