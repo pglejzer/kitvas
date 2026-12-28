@@ -44,7 +44,8 @@ export function noteOutside({
   const before = new Set([...document.body.querySelectorAll('*')].filter(drawn));
   const part = (holder: Element, fresh: Set<Element>): void => {
     if (fresh.has(holder)) return;
-    for (const child of holder.children) {
+    // Never `holder.children`: on a form, a field named `children` answers in its place.
+    for (const child of holder.querySelectorAll(':scope > *')) {
       if ([...fresh].some((one) => child.contains(one))) part(child, fresh);
       else child.setAttribute(apart, '');
     }

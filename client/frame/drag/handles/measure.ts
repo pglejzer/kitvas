@@ -40,7 +40,8 @@ export function readSpots(element: Element, scale: number): Spot[] {
   // Only a child in the flow is a neighbour of a gap, and the cap counts the ones kept: a child
   // placed out of the flow takes no place among them.
   const children: Box[] = [];
-  for (const child of element.children) {
+  // Never `element.children`: on a form, a field named `children` answers in its place.
+  for (const child of element.querySelectorAll(':scope > *')) {
     if (children.length > MAX_GAPS) break;
     const { position } = getComputedStyle(child);
     if (position === 'absolute' || position === 'fixed') continue;

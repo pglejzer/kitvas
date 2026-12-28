@@ -55,8 +55,9 @@ export function standRoots(): void {
     const box = one.getBoundingClientRect();
     return box.width > 0 && box.height > 0;
   };
+  // Here and in the paths below never `children`: on a form, a field named `children` answers.
   const rootsIn = (parent: Element): Element[] =>
-    [...parent.children].flatMap((element) =>
+    [...parent.querySelectorAll(':scope > *')].flatMap((element) =>
       getComputedStyle(element).display === 'contents' || !sized(element)
         ? rootsIn(element)
         : [element],
@@ -109,7 +110,7 @@ export async function swapIn(html: string): Promise<void> {
   const pathOf = (one: Element): number[] => {
     const path: number[] = [];
     for (let at = one; at !== root && at.parentElement !== null; at = at.parentElement)
-      path.unshift([...at.parentElement.children].indexOf(at));
+      path.unshift([...at.parentElement.querySelectorAll(':scope > *')].indexOf(at));
     return path;
   };
   const scrolled = [...root.querySelectorAll('*')]
@@ -145,7 +146,10 @@ export function scrollSwapped(): void {
   const rest = (window as unknown as SwapWindow).__KITVAS_REST__;
   if (root === null || rest === undefined) return;
   for (const { path, top, left } of rest.scrolled) {
-    const one = path.reduce<Element | undefined>((at, index) => at?.children[index], root);
+    const one = path.reduce<Element | undefined>(
+      (at, index) => at?.querySelectorAll(':scope > *')[index],
+      root,
+    );
     one?.scrollTo(left, top);
   }
   for (const list of root.querySelectorAll<HTMLSelectElement>('[data-kv-prop-selected-index]'))

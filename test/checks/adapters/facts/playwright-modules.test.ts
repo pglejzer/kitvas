@@ -5,11 +5,14 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
+import { measureFacts } from '../../../../src/checks/adapters/facts/playwright-facts.ts';
+import { readModules } from '../../../../src/checks/adapters/facts/playwright-modules.ts';
 import type { PageModule } from '../../../../src/checks/domain/rework/modules.ts';
 import type { BrowserSession } from '../../../../src/checks/ports/browser.ts';
 import { tempDir } from '../../../helpers/tmp.ts';
 import { pngSize } from '../png.ts';
 import { NO_BROWSER, openSession, refusing, type Site, serveSite } from '../site.ts';
+import { closeBrowser, openBrowser, withFixture } from './fixture-page.ts';
 
 const TEST_MS = 120_000;
 
@@ -19,11 +22,39 @@ let site: Site;
 before(async () => {
   site = await serveSite();
   session = await openSession();
+  await openBrowser();
 });
 
 after(async () => {
+  await closeBrowser();
   await session?.close();
   await site.close();
+});
+
+// Failed with no module at all: on a form, a field named `children` answers `element.children`, so
+// the walk saw nothing in it, or the options of the select.
+test('the cards in a form with a field named children are found', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const card =
+    '<div style="width:200px;height:100px;border:1px solid"><h3>Room</h3><p>Two</p></div>';
+  const fields = ['<input name="children">', '<select name="children"><option>0</option></select>'];
+  const read = await withFixture(
+    'reveal.html',
+    async (page) => {
+      const found: [string, number][][] = [];
+      for (const field of fields) {
+        await page.setContent(`<form>${field}${card.repeat(3)}</form>`);
+        await measureFacts(page, { root: 'page' });
+        const modules = await page.evaluate(readModules, { max: 9, parts: 9 });
+        found.push(modules.map(({ module }) => [module.kind, module.count]));
+      }
+      return found;
+    },
+    1280,
+  );
+  if (read === undefined) return t.skip(NO_BROWSER);
+  assert.deepEqual(read, [[['repeated', 3]], [['repeated', 3]]]);
 });
 
 /** The modules of the page at 1280 px, asked for with a folder for their pictures or not. */

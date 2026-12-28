@@ -51,7 +51,10 @@ export function shownLines(): string[] {
   const lines = new Set<string>();
   const drawnWhole = (element: Element): boolean => {
     let whole = element.checkVisibility({ visibilityProperty: true });
-    for (const child of element.children) if (!drawnWhole(child)) whole = false;
+    // Never `element.children`: on a form, a field named `children` answers in its place.
+    for (const child of element.querySelectorAll(':scope > *')) {
+      if (!drawnWhole(child)) whole = false;
+    }
     const text = (element.textContent ?? '').replace(/\s+/g, ' ').trim();
     if (whole && text !== '') lines.add(text);
     return whole;

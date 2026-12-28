@@ -74,10 +74,11 @@ export function standFixed({ within, id }: { within: string; id: string }): void
     const box = one.getBoundingClientRect();
     return box.width > 0 && box.height > 0;
   };
+  // Never `children`: on a form, a field named `children` answers in its place.
   const rootsIn = (some: Element[]): Element[] =>
     some.flatMap((one) =>
       getComputedStyle(one).display === 'contents' || !sized(one)
-        ? rootsIn([...one.children])
+        ? rootsIn([...one.querySelectorAll(':scope > *')])
         : [one],
     );
   const [own, ...others] = rootsIn([...document.querySelectorAll(within)]);
@@ -85,7 +86,7 @@ export function standFixed({ within, id }: { within: string; id: string }): void
   if (getComputedStyle(own).position !== 'fixed') return;
   let path = '';
   for (let at = own; at.parentElement !== null && !at.matches(within); at = at.parentElement)
-    path = ` > :nth-child(${[...at.parentElement.children].indexOf(at) + 1})${path}`;
+    path = ` > :nth-child(${[...at.parentElement.querySelectorAll(':scope > *')].indexOf(at) + 1})${path}`;
   const style = document.createElement('style');
   style.id = id;
   style.textContent = `:is(${within})${path} { position: relative !important; inset: auto !important; }`;

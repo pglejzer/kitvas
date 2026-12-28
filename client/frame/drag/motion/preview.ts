@@ -128,9 +128,12 @@ function glide(nodes: Element[], joined: Element, change: () => void): void {
   }
   const watched = new Set<Element>(nodes);
   for (const node of nodes) {
-    for (const sibling of node.parentElement?.children ?? []) watched.add(sibling);
+    // Never `children`: on a form, a field named `children` answers in its place.
+    for (const sibling of node.parentElement?.querySelectorAll(':scope > *') ?? []) {
+      watched.add(sibling);
+    }
   }
-  for (const child of joined.children) watched.add(child);
+  for (const child of joined.querySelectorAll(':scope > *')) watched.add(child);
   // Seen before the change; a node that is not on the page yet (the placeholder) has no box.
   const first = new Map<Element, Box>();
   for (const element of watched) {
