@@ -11,7 +11,13 @@ import {
   PROJECT_PATH,
   runsItsSource,
 } from '../../kit/index.ts';
-import { ENV_FILES, packageDirFrom, TAILWIND_FILE, type TailwindFile } from '../../shared/index.ts';
+import {
+  ENV_FILES,
+  PLUGIN_ROOT,
+  packageDirFrom,
+  TAILWIND_FILE,
+  type TailwindFile,
+} from '../../shared/index.ts';
 import { CANDIDATE_LIMITS } from '../domain/candidates.ts';
 import type { MountBinding, MountProvider } from '../domain/provider-source.ts';
 import type { BuildFs } from '../ports/build-fs.ts';
@@ -48,10 +54,27 @@ export function importPath(fs: BuildFs, project: string | undefined, from: strin
     : from;
 }
 
-/** The kit's providers for a generated entry, with their bindings. */
+/** The packages that hold a router of React, by the names a project installs. */
+const ROUTERS = ['react-router', 'react-router-dom', '@tanstack/react-router', 'gatsby'];
+
+/** Stands around every other provider, which may read the address too (ADR 0190). */
+const ROUTED: MountProvider = {
+  from: join(PLUGIN_ROOT, 'client', 'routers', 'root.ts'),
+  name: 'Routed',
+  isDefault: false,
+  props: {},
+};
+
+/**
+ * The providers of a generated entry: the root of the routers for a project that has one, then the
+ * kit's own with their bindings.
+ */
 export function mountProviders(fs: BuildFs, loaded: LoadedKit): MountProvider[] {
   const resolve = (from: string): string => importPath(fs, loaded.project, from);
-  return loaded.kit.runtime.providers.map((provider) => ({
+  const { project } = loaded;
+  const routed =
+    project !== undefined && ROUTERS.some((name) => packageDirFrom(project, name) !== undefined);
+  const own = loaded.kit.runtime.providers.map((provider) => ({
     from: resolve(provider.import.from),
     name: provider.import.name,
     isDefault: provider.import.default === true,
@@ -63,6 +86,7 @@ export function mountProviders(fs: BuildFs, loaded: LoadedKit): MountProvider[] 
       bindings: bound(set.bindings),
     })),
   }));
+  return routed ? [ROUTED, ...own] : own;
   function bound(bindings: Record<string, { from: string; name: string }>): MountBinding[] {
     return Object.entries(bindings).map(([prop, binding]) => ({
       prop,

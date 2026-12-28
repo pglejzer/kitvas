@@ -24,6 +24,7 @@ import { escapeRegExp, missingPackagePlugin, missingPackages } from './missing-p
 import { nextPlugin } from './next-names.ts';
 import { projectPackagesPlugin } from './project-packages.ts';
 import { realPath } from './real-path.ts';
+import { routerPlugin } from './router-names.ts';
 import type { SassPipeline, ScssCompile, ScssLookup } from './sass-pipeline.ts';
 import { SCSS_PLUGIN, scssLookup, scssPlugin } from './scss-plugin.ts';
 import { draftPartPlugin, vendorSource } from './vendor-part.ts';
@@ -271,6 +272,7 @@ export function createEsbuildBundler({
         ...plugins,
         ...names.plugins,
         nextPlugin,
+        routerPlugin,
         ...(sass ? [scssPlugin({ compile: sass, lookup, workingDir })] : []),
         ...(elsewhere ? [projectPackagesPlugin(project)] : []),
         ...(missing.length > 0 ? [missingPackagePlugin(missing)] : []),

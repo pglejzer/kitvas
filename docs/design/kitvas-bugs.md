@@ -1,14 +1,19 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-25):** 0 open · 0 fixed in code, to confirm in the lab · 0 fixed, not committed · 385 fixed, confirmed and removed (in git).
+**Count (2026-12-28):** 1 open · 0 fixed in code, to confirm in the lab · 0 fixed, not committed · 385 fixed, confirmed and removed (in git).
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
-Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-379); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
+Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-380); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
 
 ## Open
 
-None is open.
+### KB-380: an app built on another package's components gets no provider of that package
+
+- **What happens:** `kit compile` of a project folder drops each provider of the root file that comes from a package, and says nothing of it: neither `root.providers` nor `root.open` names it. Components that need it do not draw.
+- **Seen in:** an app of 283 components built on Mantine, learned with no agent (2026-12-28): `MantineProvider` stands in its root file, 7 components drew, and 257 examples failed with "MantineProvider was not found". With the provider written into kit.json by hand, the app's largest screen draws.
+- **Cause:** `rootBase` (`src/kit/domain/described/root-base.ts`) keeps only the elements imported from the source itself (`from === base`), which fits a package learned as a kit. `createRootReader` reads the provider and its values correctly.
+- **State:** open. To settle first: which packages' providers count (those the learned components import), and what a provider that needs a server or a key does to the examples.
 
 ## Fixed in code, to confirm in the lab
 

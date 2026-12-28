@@ -194,3 +194,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0187](0187-the-run-and-its-judge-also-click.md) | The package's run and its judge also click | 2026-12-25 | accepted |
 | [0188](0188-one-studio-per-project-is-held.md) | One studio per project is held | 2026-12-28 | accepted |
 | [0189](0189-a-pages-next-router-is-kitvass.md) | A page's Next.js router is kitvas's own | 2026-12-28 | accepted |
+| [0190](0190-a-page-stands-in-the-root-of-each-router.md) | A page stands in the root of each router its code imports | 2026-12-28 | accepted |
