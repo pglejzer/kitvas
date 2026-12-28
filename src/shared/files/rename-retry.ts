@@ -1,7 +1,7 @@
 // Windows refuses to move a file over one that another process holds open for a moment (the build
-// reading a source, a virus scanner, an editor): the move fails with EPERM, EBUSY or EACCES. The
-// draft store's atomic write moves a temporary file over the real one, so it tries again after
-// short waits before it gives up with the last error.
+// reading a source, a virus scanner, an editor): the move fails with EPERM, EBUSY or EACCES. It is
+// tried again after short waits before it gives up with the last error. Node builtins only: the
+// install of the packages moves its folder before any package exists.
 
 /** The error codes of a file another process holds for a moment. */
 const HELD = new Set(['EPERM', 'EBUSY', 'EACCES']);
@@ -26,17 +26,17 @@ export function isHeldError(error: unknown): boolean {
   return code !== undefined && HELD.has(code);
 }
 
-/** Moves `from` over `to`; a held file is tried again after each of `waits`. */
+/** Moves `from` over `to`; a held file is tried again after each of `waits`. Answers how often. */
 export function renameWithRetry(
   from: string,
   to: string,
   io: RetryIo,
   waits: readonly number[] = RENAME_WAITS,
-): void {
+): number {
   for (let attempt = 0; ; attempt += 1) {
     try {
       io.rename(from, to);
-      return;
+      return attempt;
     } catch (error) {
       const wait = waits[attempt];
       const code = codeOf(error);

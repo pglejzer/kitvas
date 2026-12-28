@@ -513,3 +513,5 @@ Success exits 0. An error exits with the number of its code. The studio's API us
 | `SHARE_FULL` | 88 | The sharing holds its most guests. | Studio API. Remove a guest first. |
 | `WORKSPACE_LINK` | 89 | A file or folder inside `.kitvas/` is a link, which may lead to your other files. | Delete the link and run the command again. |
 | `STUDIO_NOT_STOPPED` | 90 | The studio is busy and still runs. | Try again in a moment, or end the process named in the message. |
+| `VERSION_TAKEN` | 91 | Another command, or the studio, started the same version of the draft at the same moment. | Look at that version, or try again in a minute. |
+| `FILE_UNREADABLE` | 92 | A file kitvas was about to write (notes, locks, accepted findings, links, flows, requests) does not read, so it was left as it is. | Repair the file named in the message: a git conflict, or a newer kitvas wrote it. |

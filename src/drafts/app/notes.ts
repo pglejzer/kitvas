@@ -13,6 +13,7 @@ import {
   NotesFileSchema,
 } from '../domain/notes.ts';
 import type { DraftStore } from '../ports/draft-store.ts';
+import { writeSideFile } from './load-draft.ts';
 import { carriedId, renameSteps } from './view.ts';
 
 const emptyNotes = (): NotesFile => ({ schemaVersion: 1, notes: [] });
@@ -30,10 +31,10 @@ export function readNotes(drafts: DraftStore, slug: string): NotesFile {
   return parsed.success ? parsed.data : emptyNotes();
 }
 
-/** Writes the notes file at once (atomic, as the other draft files). */
+/** Writes the notes file at once (atomic, as the other draft files), never over a broken one. */
 export function writeNotes(drafts: DraftStore, slug: string, file: NotesFile): void {
   const kept: NotesFile = { schemaVersion: 1, notes: file.notes.slice(0, MAX_NOTES) };
-  drafts.replaceAll(slug, [{ relPath: NOTES_FILE, text: serializeJson(kept) }]);
+  writeSideFile(drafts, slug, NOTES_FILE, NotesFileSchema, serializeJson(kept));
 }
 
 /**

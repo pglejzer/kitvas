@@ -12,7 +12,7 @@ import {
   MAX_LINKS,
 } from '../../domain/links.ts';
 import type { DraftStore } from '../../ports/draft-store.ts';
-import { loadDraft } from '../load-draft.ts';
+import { loadDraft, writeSideFile } from '../load-draft.ts';
 import { builtIds, carriedId, renameSteps } from '../view.ts';
 import { targetProblem } from './link-problems.ts';
 
@@ -89,8 +89,7 @@ export function setLink(
     .map((link) => ({ element: link.element, version: link.version, at: link.at, to: link.to }));
   if (to !== null) links.push({ element, version: latest, at: now.toISOString(), to });
   if (links.length > MAX_LINKS) throw invalid(`a draft keeps at most ${MAX_LINKS} links`);
-  drafts.replaceAll(slug, [
-    { relPath: LINKS_FILE, text: serializeJson({ schemaVersion: 1, links }) },
-  ]);
+  const text = serializeJson({ schemaVersion: 1, links });
+  writeSideFile(drafts, slug, LINKS_FILE, LinksFileSchema, text);
   return before;
 }

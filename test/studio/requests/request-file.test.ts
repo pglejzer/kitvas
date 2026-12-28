@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { KitvasError } from '../../../src/shared/index.ts';
 import {
   MAX_CLOSED_REQUESTS,
   pruneRequests,
@@ -50,7 +51,42 @@ test('requests are kept in requests.json beside draft.json and read back as writ
   assert.ok(store.exists('shop', REQUESTS_FILE));
   assert.deepEqual(readRequests(store, 'shop'), requests);
   // Written whole: no temporary file is left beside it.
-  assert.equal(store.exists('shop', `${REQUESTS_FILE}.kitvas-tmp`), false);
+  assert.deepEqual(
+    store.files('shop', '.').filter((file) => file.endsWith('.kitvas-tmp')),
+    [],
+  );
+});
+
+// Failed: the file read as empty, and the write put one request in its place.
+test('a file that does not read is never written over', () => {
+  const { store } = shopDraft();
+  for (const text of [
+    '<<<<<<< ours\n{ "schemaVersion": 1, "requests": [] }\n',
+    JSON.stringify({ schemaVersion: 1, requests: [stored(1)], later: true }),
+  ]) {
+    store.writeText('shop', REQUESTS_FILE, text);
+    assert.throws(
+      () => writeRequests(store, 'shop', [stored(2)]),
+      (error: unknown) =>
+        error instanceof KitvasError &&
+        error.code === 'FILE_UNREADABLE' &&
+        String(error.params.file).endsWith(REQUESTS_FILE),
+    );
+    assert.equal(store.readText('shop', REQUESTS_FILE), text);
+  }
+});
+
+// Failed: a write kept only the entries this version reads.
+test('an entry that does not read stays in the file through a write', () => {
+  const { store } = shopDraft();
+  const newer = { ...stored(1), mood: 'calm' };
+  const text = JSON.stringify({ schemaVersion: 1, requests: [newer, stored(2)] });
+  store.writeText('shop', REQUESTS_FILE, text);
+  writeRequests(store, 'shop', [...readRequests(store, 'shop'), stored(3)]);
+  assert.deepEqual(store.readJson('shop', REQUESTS_FILE), {
+    schemaVersion: 1,
+    requests: [newer, stored(2), stored(3)],
+  });
 });
 
 test('a broken file holds no requests, and a broken entry costs only itself', () => {

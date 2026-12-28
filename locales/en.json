@@ -2607,6 +2607,8 @@
   "error.SHARE_OFF": "No draft is shared now.",
   "error.SHARE_FULL": "{max} guests are invited, the most a sharing takes. Remove one first.",
   "error.WORKSPACE_LINK": "\"{path}\" is a link. Inside .kitvas/ kitvas writes only to real files and folders, because a link may lead to your other files. Delete the link and run the command again.",
+  "error.VERSION_TAKEN": "Version {version} of \"{slug}\" was just started by another window or command. Look at that version, or try again in a minute.",
+  "error.FILE_UNREADABLE": "\"{file}\" does not read ({detail}), so kitvas left it as it is: writing to it would lose what it holds. Repair it (a git conflict, or a newer kitvas wrote it), then try again.",
   "studio.start.name": "kitvas",
   "studio.start.lead.strong": "UI prototypes from your design system",
   "studio.start.lead.rest": ", checked and edited in a local studio.",

@@ -86,6 +86,7 @@ export async function messageStudio(drafts: DraftStore = pricingDrafts()) {
     call(studio.port, { method: 'POST', path, headers, body: JSON.stringify(body) });
   const version = () => latestVersion(loadDraft(drafts, 'shop'));
   return {
+    project,
     drafts,
     studio,
     errors,

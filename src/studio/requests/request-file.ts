@@ -5,7 +5,7 @@
 // request was made (`stamps.ts`), so an answer made before the person changed one shows as
 // out of date.
 
-import type { DraftStore } from '../../drafts/index.ts';
+import { type DraftStore, serializeJson, writeSideFile } from '../../drafts/index.ts';
 import { EditOpSchema, ELEMENT_ID, StyleContextSchema } from '../../edit/index.ts';
 import { LinkTargetSchema, type Zod, z } from '../../shared/index.ts';
 import {
@@ -101,18 +101,20 @@ const RequestsFileSchema = z.strictObject({
 export const isOpen = (request: StoredRequest): boolean =>
   request.status === 'waiting' || request.status === 'taken';
 
-/** The stored requests, oldest first. A file that is missing or does not read holds none. */
-export function readRequests(drafts: DraftStore, slug: string): StoredRequest[] {
-  let raw: unknown;
+/** The entries as written, oldest first. A file that is missing or does not read holds none. */
+function entriesOf(drafts: DraftStore, slug: string): unknown[] {
   try {
-    raw = drafts.readJson(slug, REQUESTS_FILE);
+    const file = RequestsFileSchema.safeParse(drafts.readJson(slug, REQUESTS_FILE));
+    return file.success ? file.data.requests : [];
   } catch {
     // Not JSON: the requests only help the editor, so a broken file never stops the studio.
     return [];
   }
-  const file = RequestsFileSchema.safeParse(raw);
-  if (!file.success) return [];
-  return file.data.requests.flatMap((entry) => {
+}
+
+/** The stored requests, oldest first, without the entries that do not read. */
+export function readRequests(drafts: DraftStore, slug: string): StoredRequest[] {
+  return entriesOf(drafts, slug).flatMap((entry) => {
     const parsed = StoredRequestSchema.safeParse(entry);
     return parsed.success ? [parsed.data] : [];
   });
@@ -127,17 +129,21 @@ export function pruneRequests(requests: readonly StoredRequest[]): StoredRequest
   return requests.filter((request) => !dropped.has(request.id));
 }
 
-export function requestsText(requests: readonly StoredRequest[]): string {
-  return `${JSON.stringify({ schemaVersion: 1, requests: pruneRequests(requests) }, null, 2)}\n`;
-}
-
-/** Written whole or not at all, as the other files a write of the studio changes. */
+/**
+ * Written whole or not at all, as the other files a write of the studio changes, and never over a
+ * file that does not read (`FILE_UNREADABLE`). An entry that does not read (a newer kitvas wrote
+ * it) stays in the file as it is.
+ */
 export function writeRequests(
   drafts: DraftStore,
   slug: string,
   requests: readonly StoredRequest[],
 ): void {
-  drafts.replaceAll(slug, [{ relPath: REQUESTS_FILE, text: requestsText(requests) }]);
+  const unread = entriesOf(drafts, slug).filter(
+    (entry) => !StoredRequestSchema.safeParse(entry).success,
+  );
+  const file = { schemaVersion: 1, requests: [...unread, ...pruneRequests(requests)] };
+  writeSideFile(drafts, slug, REQUESTS_FILE, RequestsFileSchema, serializeJson(file));
 }
 
 /** The list with `next` in the place of the request it was. */

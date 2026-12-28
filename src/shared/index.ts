@@ -10,6 +10,8 @@ export * from './env/page-address.ts';
 export * from './env/paths.ts';
 export * from './env/version.ts';
 export * from './errors/errors.ts';
+export * from './files/readable.ts';
+export * from './files/rename-retry.ts';
 export * from './i18n/i18n.ts';
 export type * from './issues/issue.ts';
 export { isNuxtUnprepared, readNuxtConfig } from './project/build-config.ts';

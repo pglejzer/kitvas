@@ -239,6 +239,21 @@ test('a file written again with the same text is no change and no build', () => 
   assert.deepEqual(builds, ['shop@1']);
 });
 
+// Failed: only the folder was reported, so its files were never seen and a removed one was no change.
+test('the files of a version that is moved in whole are seen, so one removed later builds', () => {
+  const { clock, files, events, builds, write, tell } = setup();
+  write('shop', `v1/${HERO}`, 'hero');
+  clock.advance(QUIET_MS);
+  files.set(`shop/v2/${HERO}`, 'hero');
+  tell('shop\\v2');
+  clock.advance(QUIET_MS);
+  files.delete(`shop/v2/${HERO}`);
+  tell(`shop\\v2\\${HERO}`);
+  clock.advance(QUIET_MS);
+  assert.equal(events.length, 1);
+  assert.deepEqual(builds, ['shop@1', 'shop@2', 'shop@2']);
+});
+
 test('a removed file builds, and so does the file made again with the old text', () => {
   const { clock, files, events, builds, write, tell } = setup();
   files.set(`shop/v1/${HERO}`, 'hero');

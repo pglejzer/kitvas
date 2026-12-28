@@ -3,9 +3,9 @@
 // version ends it too, so a session is open only while its version is the latest.
 
 import { KitvasError } from '../../shared/index.ts';
-import { type Draft, latestVersion, serializeJson } from '../domain/draft.ts';
+import { type Draft, latestVersion } from '../domain/draft.ts';
 import type { DraftStore } from '../ports/draft-store.ts';
-import { loadDraft } from './load-draft.ts';
+import { loadDraft, saveDraft } from './load-draft.ts';
 import { addVersion } from './new-version.ts';
 
 export type EditSession = { version: number; startedAt: string };
@@ -19,14 +19,13 @@ export function writingVersion(draft: Draft): number | null {
 
 /** A skill is about to write `version` (it was just made for it). */
 export function markWriting(store: DraftStore, slug: string, version: number): void {
-  const draft = loadDraft(store, slug);
-  store.writeText(slug, 'draft.json', serializeJson({ ...draft, writing: version }));
+  saveDraft(store, slug, { ...loadDraft(store, slug), writing: version });
 }
 
 /** The skill handed the draft over: no version is being written. A draft with no mark is not rewritten. */
 export function handOver(store: DraftStore, slug: string): void {
   const { writing, ...rest } = loadDraft(store, slug);
-  if (writing !== undefined) store.writeText(slug, 'draft.json', serializeJson(rest));
+  if (writing !== undefined) saveDraft(store, slug, rest);
 }
 
 /** The open session; `null` when there is none or a newer version has ended it. */
@@ -54,7 +53,7 @@ export function startEditSession(
   const { version } = addVersion(store, slug, now);
   const { writing: _taken, ...draft } = loadDraft(store, slug);
   const edit = { version, startedAt: now.toISOString() };
-  store.writeText(slug, 'draft.json', serializeJson({ ...draft, edit }));
+  saveDraft(store, slug, { ...draft, edit });
   return version;
 }
 
@@ -74,7 +73,7 @@ export function reopenEditSession(
     return { version, reopened: false };
   }
   const edit = { version: session.version, startedAt: session.startedAt };
-  store.writeText(slug, 'draft.json', serializeJson({ ...draft, edit }));
+  saveDraft(store, slug, { ...draft, edit });
   return { version, reopened: true };
 }
 
@@ -90,6 +89,6 @@ export function endEditSession(
   const draft = loadDraft(store, slug);
   const ended = editSession(draft) !== null;
   const { edit, ...rest } = draft;
-  if (edit !== undefined) store.writeText(slug, 'draft.json', serializeJson(rest));
+  if (edit !== undefined) saveDraft(store, slug, rest);
   return { version: latestVersion(draft), ended };
 }

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import {
   type FlowsFile,
+  KitvasError,
   matchRoute,
   ROUTE_PATH,
   readFlows,
@@ -43,6 +44,25 @@ test('writeFlows then readFlows round-trips', () => {
   };
   writeFlows(cwd, file);
   assert.deepEqual(readFlows(cwd), file);
+});
+
+// Failed: the file read as no flows, and the write deleted what it held.
+test('writeFlows leaves a flows file that does not read as it is, and names it', () => {
+  const cwd = tempDir();
+  const file = join(workspaceDir(cwd), 'flows.json');
+  mkdirSync(workspaceDir(cwd), { recursive: true });
+  const flow = { id: 'shop', name: 'Shop', start: { draft: 'shop' }, routes: [], later: true };
+  for (const text of ['<<<<<<< ours', JSON.stringify({ schemaVersion: 1, flows: [flow] })]) {
+    writeFileSync(file, text);
+    assert.throws(
+      () => writeFlows(cwd, EMPTY),
+      (error: unknown) =>
+        error instanceof KitvasError &&
+        error.code === 'FILE_UNREADABLE' &&
+        error.params.file === file,
+    );
+    assert.equal(readFileSync(file, 'utf8'), text);
+  }
 });
 
 const written = (routes?: unknown): string => {

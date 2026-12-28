@@ -99,7 +99,7 @@ function newFindings(
   });
 }
 
-/** Tries the links and addresses in memory; says why one cannot be set. */
+/** Tries the links and addresses in memory; says why one, or the file it is kept in, cannot be. */
 function leadsRefusal(deps: ApiDeps, slug: string, change: ChangeRequest): string | null {
   try {
     const leads = openLeads(deps, slug);

@@ -1,7 +1,9 @@
-// Use cases: read one draft, read or list all drafts.
+// Use cases: read one draft, read or list all drafts, write draft.json and the small files kitvas
+// keeps in a draft (notes, locks, accepted findings, links, renames, requests).
 
-import { KitvasError } from '../../shared/index.ts';
-import { type Draft, latestVersion, parseDraft } from '../domain/draft.ts';
+import { join } from 'node:path';
+import { KitvasError, requireReadable, type Zod } from '../../shared/index.ts';
+import { type Draft, latestVersion, parseDraft, serializeJson } from '../domain/draft.ts';
 import type { DraftStore } from '../ports/draft-store.ts';
 
 export type DraftListItem = {
@@ -19,6 +21,33 @@ export function loadDraft(store: Pick<DraftStore, 'readJson'>, slug: string): Dr
   const raw = store.readJson(slug, 'draft.json');
   if (raw === undefined) throw new KitvasError('DRAFT_NOT_FOUND', { slug });
   return parseDraft(raw, slug);
+}
+
+/** Writes draft.json whole: another process reads the old text or the new one, never half of one. */
+export function saveDraft(store: DraftStore, slug: string, draft: Draft): void {
+  store.replaceAll(slug, [{ relPath: 'draft.json', text: serializeJson(draft) }]);
+}
+
+/** Throws `FILE_UNREADABLE` when a file of the draft is there and does not read by `schema`. */
+export function requireSideFile(
+  store: DraftStore,
+  slug: string,
+  relPath: string,
+  schema: Zod.ZodType,
+): void {
+  requireReadable(join(store.dir(slug), relPath), store.readText(slug, relPath), schema);
+}
+
+/** Writes such a file whole, and never over one that does not read (`FILE_UNREADABLE`). */
+export function writeSideFile(
+  store: DraftStore,
+  slug: string,
+  relPath: string,
+  schema: Zod.ZodType,
+  text: string,
+): void {
+  requireSideFile(store, slug, relPath, schema);
+  store.replaceAll(slug, [{ relPath, text }]);
 }
 
 /** Every draft of the store, read once each; `draft` is `null` for one that cannot be read. */

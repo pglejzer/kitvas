@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { RENAME_WAITS, renameWithRetry } from '../../../src/drafts/adapters/rename-retry.ts';
+import { RENAME_WAITS, renameWithRetry } from '../../../src/shared/files/rename-retry.ts';
 
 const held = (code: string): Error => Object.assign(new Error(`${code}: held`), { code });
 
@@ -39,7 +39,7 @@ test('a rename that works is made once, without a wait', () => {
 
 test('a file another process holds for a moment is tried again after a wait', () => {
   const { io, calls, waits } = fakeIo([held('EPERM'), held('EBUSY'), held('EACCES')]);
-  renameWithRetry('a.tmp', 'a', io);
+  assert.equal(renameWithRetry('a.tmp', 'a', io), 3);
   assert.equal(calls.length, 4);
   assert.deepEqual(waits, RENAME_WAITS.slice(0, 3));
 });

@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { writeView } from '../../../../src/drafts/index.ts';
 import type {
@@ -102,6 +104,29 @@ test('a change that cannot be made says why and writes nothing', () =>
     assert.equal(one.text(), PRICING);
     // What is around the locked element may change.
     assert.equal((await one.change(id, hunk('gap="12"', 'gap="16"'))).applied, true);
+  }));
+
+// Failed: the links or flows that did not read were replaced by the change's own.
+test('a change of links or addresses whose file does not read is refused before anything is written', () =>
+  over(async (one) => {
+    const conflict = '<<<<<<< ours\n';
+    const flows = join(one.project, '.kitvas', 'flows.json');
+    one.drafts.writeText('shop', 'links.json', conflict);
+    writeFileSync(flows, conflict);
+    const id = await one.taken();
+    const to = { draft: 'shop' };
+    for (const [part, file] of [
+      [{ links: [{ element: TEXT, to }] }, /links\.json/],
+      [{ routes: [{ flow: 'buy', path: '/x', to }] }, /flows\.json/],
+    ] as const) {
+      const answer = await one.change(id, { ...textChange('Ours'), ...part });
+      assert.equal(answer.applied, false);
+      assert.match(answer.reason ?? '', file);
+    }
+    assert.equal(one.version(), 1);
+    assert.equal(one.text(), PRICING);
+    assert.equal(one.drafts.readText('shop', 'links.json'), conflict);
+    assert.equal(readFileSync(flows, 'utf8'), conflict);
   }));
 
 test('a change answers the problems it brought, and only those', () =>

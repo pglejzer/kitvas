@@ -7,8 +7,8 @@ import {
   REPLACE_SUFFIX,
   type ReplaceIo,
 } from '../../../src/drafts/adapters/fs-draft-store.ts';
-import { createDraft, type DraftStore } from '../../../src/drafts/index.ts';
-import { NOW, TINY, tempDrafts } from '../../helpers/draft/drafts.ts';
+import type { DraftStore } from '../../../src/drafts/index.ts';
+import { shopDraft } from '../../helpers/draft/drafts.ts';
 import { tempDir } from '../../helpers/tmp.ts';
 
 const HERO = 'v1/src/tsx/sections/Hero.tsx';
@@ -24,9 +24,9 @@ const leftovers = (root: string): string[] =>
 
 /** A `shop` draft whose store makes some of its `replaceAll` calls through `io`. */
 function shopWith(io: Partial<ReplaceIo>): { store: DraftStore; root: string } {
-  const { root } = tempDrafts();
+  // The draft is made without `io`: its draft.json is a `replaceAll` too.
+  const { root } = shopDraft();
   const store = createFsDraftStore(root, io);
-  createDraft(store, { slug: 'shop', title: 'Shop', kit: TINY, now: NOW });
   store.writeText('shop', HERO, 'hero 1\n');
   store.writeText('shop', SCSS, '.hero {}\n');
   return { store, root };
@@ -83,7 +83,7 @@ test('a write through a link is refused and the folder it leads to stays as it w
 test('replaceAll refuses a link planted where it writes a text before the move', () => {
   const { store, root } = shopWith({});
   const away = tempDir();
-  symlinkSync(away, join(root, 'shop', `${HERO}${REPLACE_SUFFIX}`), 'junction');
+  symlinkSync(away, join(root, 'shop', `${HERO}.${process.pid}${REPLACE_SUFFIX}`), 'junction');
   assert.throws(() => store.replaceAll('shop', [{ relPath: HERO, text: 'hero 2\n' }]), {
     code: 'DRAFT_INVALID',
   });
