@@ -41,6 +41,7 @@ import type { Bundler } from '../ports/bundler.ts';
 import type { StylePipeline } from '../ports/style-pipeline.ts';
 import type { UtilityCss } from '../ports/utility-css.ts';
 import {
+  addedFonts,
   joinSheets,
   mountProviders,
   probeNames,
@@ -326,7 +327,7 @@ export async function buildCatalog(
   // The ids first: the JSX dev runtime reads them when the examples render.
   fs.writeText(join(dir, 'build', 'js', 'index.js'), `${idsLine(ids)}\n${bundle.js}`);
   // The design system's own colours are read from `kit.css`: the page's sheet has them swapped.
-  const kitCss = joinSheets([utility?.css ?? '', sheets.css, bundle.css]);
+  const kitCss = joinSheets([addedFonts(fs, loaded), utility?.css ?? '', sheets.css, bundle.css]);
   fs.writeText(join(dir, 'build', 'css', 'kit.css'), kitCss);
   fs.writeText(
     join(dir, 'build', 'css', 'index.css'),

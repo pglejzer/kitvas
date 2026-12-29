@@ -47,6 +47,7 @@ const loadedOf = (raw: Json): LoadedKit => {
     entry: 'kit/generated/kit.ts',
     themes: { default: 'default', list: [] },
     themeTokens: {},
+    projectThemes: [],
     addedTokens: [],
     swaps: {},
   };

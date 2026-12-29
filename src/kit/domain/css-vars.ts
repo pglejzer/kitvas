@@ -115,7 +115,21 @@ export type SheetTokens = {
   themeTokens: Readonly<Record<string, readonly FlatToken[]>>;
   /** The project's colour swaps (`LoadedKit.swaps`). */
   swaps?: ThemeSwaps;
+  /** Ids of the themes the kit lacks and the project adds (`LoadedKit.projectThemes`). */
+  projectThemes?: readonly string[];
+  /** The kit's themes (`LoadedKit.themes`). */
+  themes?: { list: readonly ThemeSwitch[] };
 };
+
+type ThemeSwitch = { id: string; attributes: Readonly<Record<string, string>>; look?: string };
+
+/** The attributes of a theme as one selector: `[data-acme-scheme="dark"]`, `.dark`. */
+const switchedOn = (attributes: ThemeSwitch['attributes']): string =>
+  Object.entries(attributes)
+    .map(([name, value]) =>
+      name === 'class' ? `.${value.trim().split(/\s+/).join('.')}` : `[${name}="${value}"]`,
+    )
+    .join('');
 
 /** One rule of the sheet; none for no tokens. */
 const rule = (selector: string, lines: string[]): string[] =>
@@ -132,7 +146,10 @@ const rule = (selector: string, lines: string[]): string[] =>
  * A name that is not a custom property is ignored. Such a token is declared on the body too
  * (`:root, body`): a `var()` is worked out on the element that declares it, and a theme's
  * attributes, which switch the system's variables, are on the body. A theme's own value of a mapped token is declared on the body as well, or the body's
- * declaration would hide it there.
+ * declaration would hide it there. The system knows nothing of a theme the project adds, so that
+ * one sets the system's own variable too, and the system's components take the value. The pair of a
+ * project's look (`look`) shows on that look as well while the system's own switch is on: an app's
+ * dark mode button turns the look dark (ADR 0192).
  */
 export function tokenSheet(kit: SheetTokens): string {
   const native = (token: FlatToken): string | undefined => {
@@ -154,12 +171,25 @@ export function tokenSheet(kit: SheetTokens): string {
     ),
   ];
   for (const [id, tokens] of Object.entries(kit.themeTokens)) {
-    const at = optionSelector(THEME_OPTION, id);
+    const pair = kit.themes?.list.find((theme) => theme.id === id);
+    const at = [
+      optionSelector(THEME_OPTION, id),
+      ...(pair?.look === undefined
+        ? []
+        : [`${optionSelector(THEME_OPTION, pair.look)}${switchedOn(pair.attributes)}`]),
+    ];
     const swapped = swapValues(kit.swaps ?? {}, id).map(
       ({ name, value }) => `  ${name}: ${value};`,
     );
-    lines.push(...rule(at, [...free(tokens).map(plain), ...swapped]));
-    lines.push(...rule(`${at}, ${at} body`, mapped(tokens).map(plain)));
+    lines.push(...rule(at.join(', '), [...free(tokens).map(plain), ...swapped]));
+    const forSystem = (token: FlatToken): string[] =>
+      kit.projectThemes?.includes(id) ? [`  ${native(token)}: ${formatTokenValue(token)};`] : [];
+    lines.push(
+      ...rule(
+        at.flatMap((on) => [on, `${on} body`]).join(', '),
+        mapped(tokens).flatMap((token) => [plain(token), ...forSystem(token)]),
+      ),
+    );
   }
   return lines.length === 0 ? '' : [...lines, ''].join('\n');
 }

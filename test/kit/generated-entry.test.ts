@@ -38,6 +38,7 @@ const loadedOf = (kit: Kit, project: string | undefined, folder = kit.id): Loade
     entry: join(dir, ...kit.runtime.entry.split('/')),
     themes: { default: 'default', list: [] },
     themeTokens: {},
+    projectThemes: [],
     addedTokens: [],
     swaps: {},
   };

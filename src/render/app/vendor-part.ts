@@ -11,7 +11,7 @@ import type { BuildError } from '../domain/report.ts';
 import type { BuildFs } from '../ports/build-fs.ts';
 import type { Bundler, VendorPartInput } from '../ports/bundler.ts';
 import type { StylePipeline } from '../ports/style-pipeline.ts';
-import { joinSheets } from './project-kit.ts';
+import { addedFonts, joinSheets } from './project-kit.ts';
 
 /** The vendor part a build uses; `js` only when it was built now and is still to be written. */
 export type VendorPart = { key: string; css: string; errors: BuildError[]; js?: string };
@@ -55,7 +55,7 @@ export async function vendorPart(
       workingDir,
     ),
   ]);
-  const css = joinSheets([sheets.css, part.css]);
+  const css = joinSheets([addedFonts(fs, kit), sheets.css, part.css]);
   return { key, css, errors: [...part.errors, ...sheets.errors], js: part.js };
 }
 

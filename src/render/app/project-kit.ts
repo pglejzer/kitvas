@@ -20,6 +20,7 @@ import {
 } from '../../shared/index.ts';
 import { CANDIDATE_LIMITS } from '../domain/candidates.ts';
 import type { MountBinding, MountProvider } from '../domain/provider-source.ts';
+import { inlineUrls } from '../domain/style-blocks.ts';
 import type { BuildFs } from '../ports/build-fs.ts';
 import type { UtilityCss, UtilityOutput } from '../ports/utility-css.ts';
 
@@ -156,6 +157,17 @@ const SCRIPTS = {
   npm: /\.(js|mjs)$/,
   written: /\.(tsx|ts)$/,
 };
+
+/** The `@font-face` rules of the typefaces the project's themes use, in the additions folder. */
+const FONTS_FILE = 'fonts.css';
+
+/** That sheet with its font files in it; empty when the project adds no typeface. */
+export function addedFonts(fs: BuildFs, { additionsDir }: LoadedKit): string {
+  if (additionsDir === undefined) return '';
+  return inlineUrls(fs.readText(join(additionsDir, FONTS_FILE)) ?? '', additionsDir, (file) =>
+    fs.exists(file) ? fs.readBytes(file) : undefined,
+  );
+}
 
 /** Absolute files of the kit's components, its additions' included, that may hold class names. */
 export function componentSources(fs: BuildFs, loaded: LoadedKit): string[] {

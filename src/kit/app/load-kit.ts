@@ -47,6 +47,8 @@ export type LoadedKit = {
   themes: KitThemes;
   /** Per theme id, the tokens whose values differ from `tokens`; `[]` for the default theme. */
   themeTokens: Record<string, FlatToken[]>;
+  /** Ids of the themes the kit lacks and the project adds. */
+  projectThemes: string[];
   /** Dot paths of the tokens from the project's additions (`tokens.json`). */
   addedTokens: string[];
   /** Per theme the project designs, new values for the colours of the kit's styles; `{}` for none. */
@@ -253,6 +255,7 @@ function readParts(store: KitStore, id: string) {
     entry,
     themes: laid.themes,
     themeTokens: laid.themeTokens,
+    projectThemes: laid.themes.list.map(({ id }) => id).filter((id) => !ownThemes.has(id)),
     addedTokens: laid.addedTokens,
     swaps: colors.swaps,
   };
