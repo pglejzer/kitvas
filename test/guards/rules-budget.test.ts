@@ -39,7 +39,7 @@ const BUDGETS: Record<string, number> = {
   'reference/learn.md': 7547,
   'reference/scout.md': 2316,
   'reference/showpiece.md': 6600,
-  'reference/write-kit-base.md': 1581,
+  'reference/write-kit-base.md': 1873,
   'reference/write-kit-code-fixes.md': 1426,
   'reference/write-kit-code-packages.md': 1868,
   'reference/write-kit-code.md': 12462,

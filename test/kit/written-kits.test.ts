@@ -14,6 +14,7 @@ import {
 import { type Kit, type KitStore, loadKit, parseKit } from '../../src/kit/index.ts';
 import { projectKitsDir } from '../../src/shared/index.ts';
 import { tinyKitJson } from '../helpers/kit/kits.ts';
+import { t } from '../helpers/translate.ts';
 import {
   ACME_MAP,
   ACME_TOKENS,
@@ -110,6 +111,24 @@ test('importTargets and sourceIssues of a written kit use kit paths', () => {
       params: { component: 'runtime.styles.imports', from: '@acme/ui/styles.css' },
     },
   ]);
+});
+
+// The font check once sent the agent to `runtime.styles.imports` alone, where the sheet was refused.
+test('a written kit takes a font from a package it lists, and every message about it says so', () => {
+  const raw = webKitJson();
+  const runtime = raw.runtime as { packages: Json[]; styles: { imports: string[] } };
+  runtime.styles.imports = ['@fontsource/inter/400.css'];
+  const [refused] = sourceIssues(kitOf(raw));
+  assert.ok(refused);
+  const messages = [
+    t(refused.key, refused.params),
+    t('kitIssue.fontMissing', { family: 'Inter', token: 'font.family' }),
+    t('checkHint.uiFontMissing'),
+  ];
+  for (const message of messages) assert.match(message, /runtime\.packages/);
+
+  runtime.packages.push({ name: '@fontsource/inter', version: '5.3.0' });
+  assert.deepEqual(sourceIssues(kitOf(raw)), []);
 });
 
 test('npm and repo kits keep their rules: kit paths are not theirs', () => {
