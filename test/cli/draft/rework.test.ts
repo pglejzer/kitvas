@@ -124,6 +124,7 @@ const surveyedWith =
       ],
       counts: { spacing: [], radii: [], shadows: [], sizes: [] },
       modules: modulesOf(input.modules),
+      look: { colours: [], families: [], roles: [] },
       viewportMeta: true,
     };
   };

@@ -64,6 +64,11 @@ test('what writeBefore writes, readBefore reads back', () => {
     protected: { confirmed: true, items: [{ id: 'price-1', kind: 'price', find: '$1,299.00' }] },
     counts: { spacing: [{ value: '8px', count: 4 }], radii: [], shadows: [], sizes: [] },
     modules: [CARD_MODULE],
+    look: {
+      colours: [{ value: '#111111', count: 2, where: ['text'] }],
+      families: [{ value: 'system-ui', count: 2 }],
+      roles: [],
+    },
   };
   writeBefore(store, 'page', before);
   assert.deepEqual(readBefore(store, 'page'), before);
@@ -84,7 +89,15 @@ test('a draft with no before/ reads as null; missing parts read as empty or null
     protected: null,
     counts: null,
     modules: [],
+    look: null,
   });
+});
+
+test('a look.json of the wrong shape is DRAFT_INVALID', () => {
+  const store = drafts();
+  writeBefore(store, 'page', { source: SOURCE });
+  store.writeText('page', BEFORE_FILES.look, '{"colours":1}\n');
+  assert.throws(() => readBefore(store, 'page'), failsWith('DRAFT_INVALID', /look\.json/));
 });
 
 test('a broken file of before/ is DRAFT_INVALID, and so is a folder without source.json', () => {

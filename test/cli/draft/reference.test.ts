@@ -42,6 +42,7 @@ function harness(survey: (input: Survey) => SurveyReport | undefined = () => und
         pictures: [],
         counts: { spacing: [], radii: [], shadows: [], sizes: [] },
         modules: [],
+        look: { colours: [], families: [], roles: [] },
         viewportMeta: true,
       };
       if (report.state === 'surveyed') {

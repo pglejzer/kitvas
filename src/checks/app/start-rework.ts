@@ -257,6 +257,7 @@ async function capture(
     );
     const problems = problemsOf(originalProblems(surveyed));
     const modules = surveyed.flatMap(({ report }) => report.modules);
+    const desktop = surveyed.find(({ width }) => width === DESKTOP.width)?.report;
     writeBefore(deps.drafts, slug, {
       source: {
         schemaVersion: 1,
@@ -269,8 +270,9 @@ async function capture(
       },
       inventory: { items, pictures },
       problems,
-      counts: surveyed.find(({ width }) => width === DESKTOP.width)?.report.counts ?? null,
+      counts: desktop?.counts ?? null,
       modules,
+      look: desktop?.look ?? null,
     });
     return {
       measured: true,

@@ -206,7 +206,7 @@ The files of a draft and their shapes are in [files.md](files.md).
 
 | Command | What it does |
 | --- | --- |
-| `rework new <slug>` | A page address is measured, giving an inventory and problems. Images and a Figma frame are only kept: read them, write `before/inventory.json`, then run `rework propose`. |
+| `rework new <slug>` | A page address is measured, giving an inventory, problems, and the page's own colours and typeface (`before/look.json`). Images and a Figma frame are only kept: read them, write `before/inventory.json`, then run `rework propose`. |
 | `rework propose <slug>` | Lists the items the reworked page must keep, each with an id, a kind and what to find, from `before/inventory.json`. |
 | `rework pattern <slug> <module> --name <name>` | Saves a module found on the original (`module-1` and on, from `rework new`) as a pattern of the project's kit. The name is lower-case words joined by `-`; a name that exists is an error. |
 

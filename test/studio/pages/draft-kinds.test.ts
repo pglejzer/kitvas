@@ -196,12 +196,12 @@ test('the original picture is the shot nearest to the width, or the first image'
   };
   const inventory = { items: [] };
   const url = originalView(
-    { source, inventory, problems: null, protected: null, counts: null, modules: [] },
+    { source, inventory, problems: null, protected: null, counts: null, modules: [], look: null },
     768,
   );
   assert.deepEqual(url, { problems: null, image: 'before/shots/390.png' });
   const wide = originalView(
-    { source, inventory, problems: null, protected: null, counts: null, modules: [] },
+    { source, inventory, problems: null, protected: null, counts: null, modules: [], look: null },
     900,
   );
   assert.deepEqual(wide, { problems: null, image: 'before/shots/1280.png' });
@@ -213,6 +213,7 @@ test('the original picture is the shot nearest to the width, or the first image'
       protected: null,
       counts: null,
       modules: [],
+      look: null,
     },
     390,
   );
@@ -225,6 +226,7 @@ test('the original picture is the shot nearest to the width, or the first image'
       protected: null,
       counts: null,
       modules: [],
+      look: null,
     },
     390,
   );

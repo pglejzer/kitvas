@@ -19,6 +19,7 @@ import {
 } from '../domain/rework/before.ts';
 import { type PageModule, PageModulesSchema } from '../domain/rework/modules.ts';
 import { VISIT_RULES, type VisitInput, type VisitRule } from '../domain/rules/index.ts';
+import { type PageLook, PageLookSchema } from '../domain/scan/scan-facts.ts';
 import { type StyleCounts, StyleCountsSchema } from '../domain/scan/style-counts.ts';
 
 /** The files of `before/` that hold data, by the part of `Before` they hold. */
@@ -29,6 +30,7 @@ export const BEFORE_FILES = {
   protected: `${BEFORE_DIR}/protected.json`,
   counts: `${BEFORE_DIR}/counts.json`,
   modules: `${BEFORE_DIR}/modules.json`,
+  look: `${BEFORE_DIR}/look.json`,
 } as const;
 
 /** Any of the parts; only the given ones are written. */
@@ -40,6 +42,7 @@ export type BeforePart = {
   protected?: Protected | null;
   counts?: StyleCounts | null;
   modules?: PageModule[];
+  look?: PageLook | null;
 };
 
 type SchemaIssue = { path: readonly PropertyKey[]; message: string };
@@ -86,6 +89,7 @@ export function readBefore(store: DraftStore, slug: string): Before | null {
     protected: readPart(store, slug, BEFORE_FILES.protected, ProtectedSchema),
     counts: readPart(store, slug, BEFORE_FILES.counts, StyleCountsSchema),
     modules: readPart(store, slug, BEFORE_FILES.modules, PageModulesSchema)?.modules ?? [],
+    look: readPart(store, slug, BEFORE_FILES.look, PageLookSchema),
   };
 }
 
@@ -107,6 +111,7 @@ export function writeBefore(store: DraftStore, slug: string, part: BeforePart): 
   add(BEFORE_FILES.protected, ProtectedSchema, part.protected);
   add(BEFORE_FILES.counts, StyleCountsSchema, part.counts);
   add(BEFORE_FILES.modules, PageModulesSchema, part.modules && { modules: part.modules });
+  add(BEFORE_FILES.look, PageLookSchema, part.look);
   for (const [file, text] of texts) store.writeText(slug, file, text);
 }
 

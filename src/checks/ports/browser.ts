@@ -7,7 +7,7 @@ import type { LayerFacts, PlacedRead } from '../domain/page/layers.ts';
 import type { PageReport } from '../domain/page/page.ts';
 import type { InventoryItem, PagePicture } from '../domain/rework/inventory.ts';
 import type { PageModule } from '../domain/rework/modules.ts';
-import type { ScanFacts } from '../domain/scan/scan-facts.ts';
+import type { PageLook, ScanFacts } from '../domain/scan/scan-facts.ts';
 import type { StyleCounts } from '../domain/scan/style-counts.ts';
 import type { Inspect, InspectReport } from './inspect.ts';
 
@@ -100,6 +100,8 @@ export type SurveyReport =
       counts: StyleCounts;
       /** The cards, list rows and panels of the page; [] when not asked. */
       modules: PageModule[];
+      /** The page's own colours and typeface. */
+      look: PageLook;
       viewportMeta: boolean;
     }
   /** The page, or a redirect of it, was refused by the policy. */

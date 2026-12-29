@@ -138,4 +138,8 @@ export const ScanFactsSchema = z.strictObject({
 });
 
 export type ScanFacts = Zod.infer<typeof ScanFactsSchema>;
+
+/** The part of a scan a rework keeps of the page's own look. */
+export const PageLookSchema = ScanFactsSchema.pick({ colours: true, families: true, roles: true });
+export type PageLook = Zod.infer<typeof PageLookSchema>;
 export type Candidate = ScanFacts['candidates'][number];

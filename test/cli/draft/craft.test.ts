@@ -118,6 +118,7 @@ function harness(
         pictures: [],
         counts: { spacing: [], radii: [], shadows: [], sizes: [] },
         modules: [],
+        look: { colours: [], families: [], roles: [] },
         viewportMeta: true,
       };
       if (report.state === 'surveyed') {
