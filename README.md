@@ -41,7 +41,7 @@ You pick a direction from quick sketches, and the finished screen is opened in a
    /kitvas:compose a pricing page with three plans and a FAQ
    ```
 
-3. Answer up to three questions, then pick one of two or three quick sketches made of real components. Name a page you like and kitvas learns from how it is built.
+3. Answer up to three questions, then pick one of ten quick sketches made of real components. Name a page you like and kitvas learns from how it is built.
 
 4. Open the link Claude gives you. The finished screen is in the studio, built and checked, and you can click it, compare versions and edit it.
 

@@ -70,7 +70,7 @@ Compose builds a screen as a draft, checks it, fixes it, and gives you a link to
 
 ### The brief questions
 
-Compose asks at most three questions, in one message: the goal, the audience, and the content and states. Each has a safe default.
+Compose first says what it thinks fits your screen, in two or three lines, and asks whether you have other ideas. In the same message it asks at most three questions: the goal, the audience, and the content and states. Each has a safe default.
 
 - Compose then waits. A question you leave unanswered takes its default.
 - Say "do not ask" and every default is taken at once.
@@ -83,15 +83,17 @@ The brief is written to `v1/md/brief.md` of the new draft. The draft's name is l
 
 In the same message compose offers options: another layout, and another kind of card. No answer means none. When the kit has a light and a dark theme, the draft always gets the option `theme` with both, without a question.
 
-Each extra value costs one more check pass, at two widths, so more options mean a slower check. A version may hold at most 8 options with at most 6 values each, and at most 12 shared values (a free choice of 2 to 24 values, or a short text of at most 80 characters). See [files.md](files.md) for their shape and [studio.md](studio.md) for how you switch them.
+Each extra value costs one more check pass, at two widths, so more options mean a slower check. A version may hold at most 8 options with at most 10 values each, and at most 12 shared values (a free choice of 2 to 24 values, or a short text of at most 80 characters). See [files.md](files.md) for their shape and [studio.md](studio.md) for how you switch them.
 
 When a screen could take several directions, compose asks: separate drafts, or one draft whose option `direction` switches between them. No answer means the option.
 
-### A page you like, and quick sketches
+### A page you like, and ten sketches
 
-In the same message compose asks for a page you like for how it is built, a link or a picture. It uses the page for its structure and the sizes of its parts against each other, never for its words or pictures. Pictures you keep in `.kitvas/references/<screen kind>/` (for example `.kitvas/references/landing/`) are used the same way for every screen of that kind, and the critic compares the page with them.
+One of your ideas may be a page you like for how it is built, a link or a picture. Compose uses it for its structure and the sizes of its parts against each other, never for its words or pictures. Pictures you keep in `.kitvas/references/<screen kind>/` (for example `.kitvas/references/landing/`) are used the same way for every screen of that kind, and the critic compares the page with them.
 
-For a new screen compose then draws two or three directions as a quick sketch and opens it in the studio at laptop width, one direction at a time, switched by the row of options above the page: only the first screen of each direction, with your words and the kit's components. Nothing is checked in a sketch. Compose says which direction it would take and why, and waits. You pick one, a mix, or none (then it draws other directions). The picked one becomes the page's idea in the brief, and compose builds the whole page in a new version; the sketch stays as version 1. The sketch is skipped when you said not to ask, when you described the composition yourself, for forms, sign-in, sign-up, checkout and settings, and for a next version.
+For a new screen compose then draws ten different sketches of its first screen, with your words and the kit's components. To keep them different it learns the build of each from another page made by people for the same kind of product, never its words or pictures; it finds those pages itself and photographs them on your computer, which takes some minutes. The studio shows all ten side by side. Press one to see it large, and press "Choose this sketch" on the one that fits best, or write its letter in the chat. Two letters make a mix, and with none you get ten new ones.
+
+The sketches are drawn for a laptop and nothing in them is checked. Compose says which one it would take and why, and waits. The one you pick becomes the page's idea in the brief, and compose builds the whole page in a new version. When that page is ready, the sketches are deleted: they are in the trash, and the answer tells you the command that brings them back. To keep them, tick "Keep the other sketches" when you choose, or say so in the chat. There are no sketches when you said not to ask, when you described the composition yourself, for forms, sign-in, sign-up, checkout and settings, and for a next version.
 
 ### Layout and states
 
@@ -201,6 +203,20 @@ Rework lists the things that must stay: the brand, the main call to action, ever
 
 As in compose, it asks whether several directions are separate drafts or an option `direction`.
 
+### How far it may go
+
+In the same message rework asks how far it may go. It says what each answer would do on your very page, and which one it would take and why.
+
+| Scope | Stays | Changes |
+| --- | --- | --- |
+| Refresh | the sections, their order and how they are built, the colours, the typeface, the content | sizes, spacing, contrast, states, the phone |
+| Rebuild (the default) | the logo, the colours, the typeface, the content | the layout, which you pick from ten sketches of your page |
+| New look | the logo, your brand's colour, the content | the rest, which you pick from ten sketches of your page in three or four looks |
+
+It also asks what bothers you about the page, in your own words, and the critic says at the end whether that is gone. Then it says what it thinks fits your page and asks whether you have other ideas. The ten sketches work as in [compose](#a-page-you-like-and-ten-sketches). A request that already says how far ("only tidy the spacing") is not asked again. Before a refresh you see up to seven points it will fix; when there is little to win, it says so and offers a rebuild. A refresh never moves a section without asking.
+
+When your kit does not have the page's own colours and typeface, a refresh and a rebuild add them as a theme of your project. For a page address they are measured; from a picture they are read by eye, and the report says so.
+
 ### What carries the original, by name
 
 The brief of a rework names, by name, what a person would remember of the original (its art, its mark, its product view). Each such thing gets a place in the new layout, like a protected item, and the critic says when nothing is remembered. The page keeps the original's theme: a dark page starts dark when the kit has a dark theme (a kit without it is a gap that rework asks about), and a light page starts light.
@@ -211,7 +227,7 @@ For a URL, rework also finds the page's own modules at 1280 px: cards, panels an
 
 ### The new layout
 
-- Every protected item is placed. No content is dropped: parts may be merged, split, reordered or shortened, the words stay.
+- Every protected item is placed. No content is dropped: outside a refresh parts may be merged, split, reordered or shortened, the words stay. The check counts the headings and links of the original that are in the version and names the missing ones.
 - The main action sits in the first screen.
 - A form gets an `error` state, a list gets `empty` and `loading`.
 - For a URL the problems found on the original are planned away from the start.
@@ -228,7 +244,7 @@ In the studio the original is shown as version 0 in Compare, next to the version
 
 It opens with the critic's verdict against the original, six lines, each better, same or worse: first screen, type hierarchy, spacing and density, module boundaries and grounds, pictures, brand. A worse goes back once to the makers of the sections it names, or to the layout when it is the order, and the critic judges again. What is still worse is told to you, and you decide on another round. With a decision "never" for the critic, the report says nobody compared the look.
 
-Then, for a URL: how many of the original's problems are gone and how many are left. For an image or a Figma frame it says nothing was measured on the original; no number is made up. It says every protected item is in the page only when that rule has no finding.
+Then, for a URL: how many of the original's problems are gone and how many are left. For an image or a Figma frame it says nothing was measured on the original; no number is made up. It gives what was kept ("14 of 14 links, 10 of 11 headings") with each missing one by name, and what the old page did better. It says every protected item is in the page only when that rule has no finding.
 
 ## /kitvas:craft
 
