@@ -110,6 +110,9 @@ export const SKIN_LIBRARY = `
 [data-searching] .lib-more > summary,
 [data-searching] .lib-group > h2 > .k-count { display: none; }
 [data-searching] .lib-group:not(:has([data-search]:not([hidden]))) { display: none; }
+/* The cards a filter leaves out: only the search shows them. */
+[data-search-only] { display: contents; }
+:not([data-searching]) > [data-search-only] { display: none; }
 @media (max-width: 40rem) {
   .lib-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--st-space-16) var(--st-space-12); }
   .lib-more > .lib-grid { margin-top: var(--st-space-16); }

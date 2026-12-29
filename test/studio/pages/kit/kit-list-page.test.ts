@@ -65,16 +65,20 @@ test('the page is the library: filters, the head with the two commands, groups o
   assert.ok(text.includes('placeholder="Search kits"'));
   assert.ok(text.includes('<code>/kitvas:learn</code>'));
   assert.ok(text.includes('kit use &lt;id&gt;</code>'));
-  assert.ok(text.indexOf('id="group-used"') < text.indexOf('id="group-unused"'));
   assert.ok(text.includes('src="/assets/kit.js"'));
 });
 
-test('a card shows its name, facts and words to be found by; the project kit has the chip', () => {
+test('the kit of the project is at the top, also when no draft was made with it', () => {
+  const text = list({ drafts: draftsWith(1, 0), projectKit: 'broken' });
+  assert.ok(/id="group-chosen">Used by this project</.test(text));
+  assert.ok(text.indexOf('href="/kit/broken"') < text.indexOf('id="group-used"'));
+});
+
+test('a card shows its name, facts and words to be found by', () => {
   const card = cardOf(list({ drafts: draftsWith(2, 0) }), 'tiny');
   assert.ok(card.includes('<h3><a href="/kit/tiny">Tiny</a></h3>'));
   assert.ok(card.includes('<span>2 components</span><span>2 drafts</span><span>1.0.0</span>'));
-  assert.ok(card.includes('Used by this project'));
-  assert.ok(!card.includes('kit-lib-dots'));
+  assert.ok(card.includes('<span class="kit-lib-dots" aria-hidden="true">'));
   assert.ok(/data-search="Tiny tiny [^"]+"/.test(card));
   const other = cardOf(list({ projectKit: 'kitvas-ui' }), 'tiny');
   assert.ok(other.includes('<span class="kit-lib-dots" aria-hidden="true">'));
@@ -124,12 +128,15 @@ test('a kit with problems has a tag, one that cannot be read its id and no versi
   assert.ok(!broken.includes('kit-lib-picture'));
 });
 
-test('the address narrows the cards', () => {
+test('the address narrows the cards, and the search still finds the ones it leaves out', () => {
   const drafts = draftsWith(1, 0);
-  const withDrafts = list({ query: 'show=drafts', drafts });
-  assert.ok(cardOf(withDrafts, 'tiny') !== '');
-  assert.equal(cardOf(withDrafts, 'broken'), '');
-  const problems = list({ query: 'show=problems', drafts });
+  const parts = (query: string) => list({ query, drafts }).split('<div data-search-only>');
+  const [shown = '', others = ''] = parts('show=drafts');
+  assert.ok(cardOf(shown, 'tiny') !== '');
+  assert.equal(cardOf(shown, 'broken'), '');
+  assert.ok(cardOf(others, 'broken') !== '');
+  const [problems = '', fine = ''] = parts('show=problems');
   assert.ok(cardOf(problems, 'broken') !== '');
   assert.equal(cardOf(problems, 'tiny'), '');
+  assert.ok(cardOf(fine, 'tiny') !== '');
 });

@@ -1,5 +1,6 @@
 // What `/kit` shows for its address: the kits of the view (`?show=`) and the source (`?from=`), in
-// the order of their cards, and the filter links with their counts.
+// the order of their cards, the kits these leave out, which only the search shows, and the filter
+// links with their counts.
 
 import type { KitSource } from '../../kit/index.ts';
 
@@ -78,18 +79,17 @@ export function kitLibrary<Kit extends LibraryKit>(
     current: key === from,
   })).filter((link) => link.count > 0 || link.current);
 
-  const sorted = inView
-    .filter((kit) => from === null || kit.origin === from)
-    .sort(
-      (a, b) =>
-        Number(b.id === projectKit) - Number(a.id === projectKit) ||
-        b.drafts - a.drafts ||
-        a.name.localeCompare(b.name),
-    );
+  const sorted = [...kits].sort((a, b) => b.drafts - a.drafts || a.name.localeCompare(b.name));
+  const isShown = (kit: Kit): boolean =>
+    IN_VIEW[show](kit) && (from === null || kit.origin === from);
+  const shown = sorted.filter(isShown);
+  const rest = shown.filter((kit) => kit.id !== projectKit);
   return {
     views,
     origins,
-    used: sorted.filter((kit) => kit.drafts > 0),
-    unused: sorted.filter((kit) => kit.drafts === 0),
+    chosen: shown.filter((kit) => kit.id === projectKit),
+    used: rest.filter((kit) => kit.drafts > 0),
+    unused: rest.filter((kit) => kit.drafts === 0),
+    others: sorted.filter((kit) => !isShown(kit)),
   };
 }

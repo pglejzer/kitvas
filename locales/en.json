@@ -2304,6 +2304,7 @@
   "studio.kit.from.builtin": "Built in",
   "studio.kit.from.every": "Show every source",
   "studio.kit.group.unused": "Without drafts",
+  "studio.kit.group.others": "Other kits",
   "studio.kit.card.drafts.one": "1 draft",
   "studio.kit.card.drafts.many": "{count} drafts",
   "studio.kit.learn": "Learn a kit",
