@@ -2205,6 +2205,8 @@
   "guideline.uxProtected.rule": "A rework keeps every protected item, in every version.",
   "guideline.uxProtected.why": "The person confirmed these texts, prices, fields and brand marks as the part of the page that must not change. A version that drops one changes the product, not only its look.",
   "check.report.rework": "The original's problems: {fixed} gone, {left} left.",
+  "check.report.kept": "Kept from the original: {links} of {allLinks} links, {headings} of {allHeadings} headings.",
+  "check.report.keptMissing": "Missing: {names}",
   "check.report.waived": "Accepted on purpose ({count}):",
   "check.report.waivedReason": "Reason: {reason}",
   "command.rework.summary": "A better version of a page: rework new <slug> --url <address> [--allow-private] | --image <file>… | --figma-image <file> --note <file> [--kit <id>] [--title <text>] | propose <slug> | images <slug> [--allow-private] | pattern <slug> <module> --name <name>",

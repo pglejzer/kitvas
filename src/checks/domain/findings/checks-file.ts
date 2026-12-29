@@ -59,4 +59,11 @@ export const ChecksFileSchema: Zod.ZodType<ChecksFile> = z.object({
   waived: z.array(WaivedSchema).optional(),
   deep: z.boolean().optional(),
   rework: z.object({ fixed: count, left: count }).optional(),
+  kept: z
+    .object({
+      headings: z.object({ kept: count, of: count }),
+      links: z.object({ kept: count, of: count }),
+      missing: z.array(z.object({ kind: z.enum(['heading', 'link']), text: z.string() })),
+    })
+    .optional(),
 });

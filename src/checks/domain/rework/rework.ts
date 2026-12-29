@@ -1,13 +1,13 @@
 // The rework rules: protected items kept in every version, the original's problems gone (C5).
 // Pure: they read the facts of baseline visits and the findings of the original.
 
-import type { RawFinding } from '../findings/finding.ts';
+import type { Kept, RawFinding } from '../findings/finding.ts';
 import { guidelineFor } from '../guidelines/index.ts';
 import type { FactNode } from '../page/facts.ts';
 import { ancestorsOf } from '../rules/geometry.ts';
 import { ruleFinding, type VisitInput } from '../rules/types.ts';
 import type { Problems, ProtectedItem } from './before.ts';
-import { normalise, priceValue } from './inventory.ts';
+import { type InventoryItem, normalise, priceValue } from './inventory.ts';
 
 export const PROTECTED_RULE = 'ux/protected';
 export const BEFORE_PROBLEMS_RULE = 'ux/before-problems';
@@ -169,6 +169,31 @@ export function protectedFindings(items: ProtectedItem[], visits: VisitInput[]):
     }
   }
   return [...merged.values()];
+}
+
+/**
+ * How many of the original's headings and links the visits still show, each text once per kind;
+ * null when a walk was cut short or there is nothing to count.
+ */
+export function reworkKept(items: InventoryItem[], visits: VisitInput[]): Kept | null {
+  if (visits.some((visit) => visit.facts.truncated)) return null;
+  const present = visits.map(onPage);
+  const kept: Kept = { headings: { kept: 0, of: 0 }, links: { kept: 0, of: 0 }, missing: [] };
+  const seen = new Set<string>();
+  for (const { kind, text, held } of items) {
+    if (kind !== 'heading' && kind !== 'link') continue;
+    const find = normalise(text);
+    // Held at no width: the check cannot find it on the original either.
+    if (find === '' || held?.length === 0 || seen.has(`${kind} ${find}`)) continue;
+    seen.add(`${kind} ${find}`);
+    const count = kind === 'heading' ? kept.headings : kept.links;
+    count.of += 1;
+    // A link is matched as an action, so a word in a sentence does not stand for it.
+    const item = { kind: kind === 'link' ? ('action' as const) : kind, find: text };
+    if (present.some((shows) => shows(item))) count.kept += 1;
+    else kept.missing.push({ kind, text: text.trim() });
+  }
+  return seen.size === 0 ? null : kept;
 }
 
 /** Whether a rule counts in the score: a rule about composition is taste, not broken output. */

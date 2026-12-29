@@ -1,10 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Problems, ProtectedItem, RawFinding, VisitInput } from '../../../src/checks/index.ts';
+import type {
+  InventoryItem,
+  Problems,
+  ProtectedItem,
+  RawFinding,
+  VisitInput,
+} from '../../../src/checks/index.ts';
 import {
   beforeProblemFindings,
   countedProblems,
   protectedFindings,
+  reworkKept,
   reworkScore,
 } from '../../../src/checks/index.ts';
 import { node, page, text, visit } from '../rules/facts.ts';
@@ -130,6 +137,80 @@ const link = (name: string, part: Partial<ReturnType<typeof node>> = {}) =>
     },
     ...part,
   });
+
+const listed = (
+  kind: 'heading' | 'link' | 'price',
+  value: string,
+  part: Partial<InventoryItem> = {},
+): InventoryItem => ({ kind, text: value, width: 390, read: 'measured', ...part });
+
+const headingNode = (sample: string) => node({ tag: 'h1', heading: 1, text: text(sample) });
+
+test('the headings and links of the original still on the page are counted, the rest named', () => {
+  const v = at(390, [headingNode('Pricing'), link('Docs'), link('About')]);
+  assert.deepEqual(
+    reworkKept(
+      [
+        listed('heading', 'Pricing'),
+        listed('link', 'Docs'),
+        listed('link', ' Careers '),
+        listed('link', 'About'),
+      ],
+      [v],
+    ),
+    {
+      headings: { kept: 1, of: 1 },
+      links: { kept: 2, of: 3 },
+      missing: [{ kind: 'link', text: 'Careers' }],
+    },
+  );
+});
+
+test('a word in a sentence does not stand for a link that is gone', () => {
+  const v = at(390, [textNode('Read the docs first')]);
+  assert.deepEqual(reworkKept([listed('link', 'Docs')], [v]), {
+    headings: { kept: 0, of: 0 },
+    links: { kept: 0, of: 1 },
+    missing: [{ kind: 'link', text: 'Docs' }],
+  });
+});
+
+test('a link listed at two widths and written twice is counted once', () => {
+  const items = [
+    listed('link', 'Docs'),
+    listed('link', 'Docs', { width: 1280 }),
+    listed('link', 'DOCS'),
+  ];
+  assert.deepEqual(reworkKept(items, [at(390, [link('Docs')])]), {
+    headings: { kept: 0, of: 0 },
+    links: { kept: 1, of: 1 },
+    missing: [],
+  });
+});
+
+test('a link any one visit shows is kept', () => {
+  const visits = [at(390, [link('Docs')]), at(1280, [])];
+  assert.deepEqual(reworkKept([listed('link', 'Docs', { width: 1280 })], visits)?.links, {
+    kept: 1,
+    of: 1,
+  });
+});
+
+test('a walk that was cut short counts nothing', () => {
+  const whole = at(390, [link('Docs')]);
+  const cut = at(1280, []);
+  const visits = [whole, { ...cut, facts: { ...cut.facts, truncated: true } }];
+  assert.equal(reworkKept([listed('link', 'Docs')], visits), null);
+});
+
+test('an item the original itself does not show is not counted; nothing to count is null', () => {
+  const v = at(390, []);
+  assert.deepEqual(
+    reworkKept([listed('link', 'Hidden', { held: [] }), listed('link', 'Docs')], [v])?.links,
+    { kept: 0, of: 1 },
+  );
+  assert.equal(reworkKept([listed('price', '$49'), listed('heading', '')], [v]), null);
+});
 
 test('a brand drawn as an svg is found by the name of the link around it', () => {
   // The first node is hidden, so the link is not at the index its place in the visible list gives.
