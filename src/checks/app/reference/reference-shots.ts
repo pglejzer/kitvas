@@ -4,7 +4,7 @@
 import { join } from 'node:path';
 import { type DraftStore, loadDraft } from '../../../drafts/index.ts';
 import { WEB_URL } from '../../../kit/index.ts';
-import { KitvasError, type Translate } from '../../../shared/index.ts';
+import { KitvasError, pool, type Translate } from '../../../shared/index.ts';
 import { REFERENCE_DIR } from '../../domain/rework/before.ts';
 import { type ShooterDeps, shotError, withShooter } from './shooter.ts';
 
@@ -20,6 +20,9 @@ export type ReferenceResult = { slug: string; pages: ReferencePage[] };
 
 /** The width a reference page is shot at. */
 const REFERENCE_WIDTH = 1280;
+
+/** How many pages are open at once: most of the time goes to waiting for them to load. */
+const PAGES_AT_ONCE = 4;
 
 /** The most characters of a file name before its extension. */
 const MAX_NAME = 80;
@@ -48,23 +51,14 @@ export async function shootReferences(
   }
   loadDraft(deps.drafts, slug);
   const folder = join(deps.drafts.dir(slug), REFERENCE_DIR, 'shots');
-  const pages = await withShooter(deps, input.allowPrivate, async (shoot) => {
-    const done: ReferencePage[] = [];
-    for (const url of urls) {
+  const pages = await withShooter(deps, input.allowPrivate, (shoot) =>
+    pool(urls, PAGES_AT_ONCE, async (url): Promise<ReferencePage> => {
       const path = join(folder, `${shotName(url)}.png`);
       const outcome = await shoot(url, REFERENCE_WIDTH, path);
-      if (outcome.state === 'shot') {
-        done.push({ url, state: 'shot', path });
-        continue;
-      }
+      if (outcome.state === 'shot') return { url, state: 'shot', path };
       const error = shotError(url, outcome);
-      done.push({
-        url,
-        state: outcome.state,
-        message: deps.t(`error.${error.code}`, error.params),
-      });
-    }
-    return done;
-  });
+      return { url, state: outcome.state, message: deps.t(`error.${error.code}`, error.params) };
+    }),
+  );
   return { slug, pages };
 }

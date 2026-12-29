@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import { test } from 'node:test';
+import { setImmediate } from 'node:timers/promises';
 import { shootReferences } from '../../../src/checks/app/reference/reference-shots.ts';
 import type { Browser, BrowserSession, Survey, SurveyReport } from '../../../src/checks/index.ts';
 import { createDraftCommand, runCli } from '../../../src/cli/index.ts';
@@ -30,11 +31,17 @@ function harness(survey: (input: Survey) => SurveyReport | undefined = () => und
   writeFileSync(join(io.cwd, '.kitvas', 'decisions.md'), '---\nkit: tiny\n---\n');
   const surveys: Survey[] = [];
   let opened = 0;
+  let running = 0;
+  let most = 0;
   const session: BrowserSession = {
     name: 'fake',
     visit: () => Promise.reject(new Error('unused')),
-    survey: (input) => {
+    survey: async (input) => {
       surveys.push(input);
+      running += 1;
+      most = Math.max(most, running);
+      await setImmediate();
+      running -= 1;
       const report = survey(input) ?? {
         state: 'surveyed' as const,
         facts: page([]),
@@ -49,7 +56,7 @@ function harness(survey: (input: Survey) => SurveyReport | undefined = () => und
         mkdirSync(dirname(input.shot), { recursive: true });
         writeFileSync(input.shot, PNG);
       }
-      return Promise.resolve(report);
+      return report;
     },
     close: () => Promise.resolve(),
   };
@@ -79,7 +86,7 @@ function harness(survey: (input: Survey) => SurveyReport | undefined = () => und
   const error = (): { code: string; message: string } =>
     (JSON.parse(err.at(-1) ?? '') as { error: { code: string; message: string } }).error;
   const shotsDir = (slug: string) => join(io.cwd, '.kitvas', 'drafts', slug, 'reference', 'shots');
-  return { out, io, run, data, error, surveys, shotsDir, opened: () => opened };
+  return { out, io, run, data, error, surveys, shotsDir, opened: () => opened, most: () => most };
 }
 
 async function withDraft(h: ReturnType<typeof harness>) {
@@ -87,6 +94,25 @@ async function withDraft(h: ReturnType<typeof harness>) {
 }
 
 const files = (dir: string) => (existsSync(dir) ? readdirSync(dir).sort() : []);
+
+test('draft reference shoots four pages at once and answers in the order of the addresses', async () => {
+  const h = harness();
+  await withDraft(h);
+  const urls = ['a', 'b', 'c', 'd', 'e', 'f'].map((name) => `https://${name}.example.com/`);
+  const code = await h.run(
+    'draft',
+    'reference',
+    'shop',
+    ...urls.flatMap((url) => ['--url', url]),
+    '--json',
+  );
+  assert.equal(code, 0);
+  assert.equal(h.most(), 4);
+  assert.deepEqual(
+    h.data<{ pages: Page[] }>().pages.map((entry) => entry.url),
+    urls,
+  );
+});
 
 test('draft reference shoots two pages into two files', async () => {
   const h = harness();
