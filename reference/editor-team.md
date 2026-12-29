@@ -21,7 +21,7 @@ One message about the page is answered by several agents: a lead shares the work
 
 ## The lead at the end
 
-- The sources in your message are as the hands left them. Look at the page as one: the same size for the same kind of heading, one loud section, grounds that alternate, words that agree, a sensible order.
+- The sources in your message are as the hands left them. Look at the page as one: the same size for the same kind of heading, one loud section and grounds that alternate where the page is read, words that agree, a sensible order.
 - Fix what does not fit with `change`, and move sections with `order`. Change nothing that fits.
 - When a part failed, do it yourself, or say that it is not done.
 - Your final text is for the person and about the whole page.

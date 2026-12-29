@@ -1,6 +1,6 @@
 # 0172. One maker for each direction of a sketch
 
-Date: 2026-12-22. Status: accepted. Changes ADR 0166 in part (one maker drew every direction).
+Date: 2026-12-22. Status: accepted, changed in part by ADR 0194. Changes ADR 0166 in part (one maker drew every direction).
 
 ## Context
 

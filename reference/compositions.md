@@ -10,15 +10,17 @@ Five lines under `## Idea` of the brief, each with the brief's own nouns:
 - `Form:` how the main content is shown, and why this subject asks for it. A row of figures or a table is an answer only with its reason.
 - `Remembered:` what a person could describe tomorrow without the logo.
 - `Pictures:` what is shown or drawn, and where it comes from: the product's own screen, a chart or drawing of the brief's numbers, a map, a face, an object. `none` only when the first screen of the reference has none.
-- `Reference:` the page it learns from, by address, and what its picture shows: what has the most room and about how much, how many grounds, largest to running text, how much a row holds, what marks a state.
+- `Reference:` the page it learns from, by address (for a screen people work in, an app's own screen: R-APP-4 of `app-screens.md`), and what its picture shows: what has the most room and about how much, how many grounds, largest to running text, how much a row holds, what marks a state.
 
-It names structure, content, form and which parts stand on a ground of their own, never a colour, a font or an effect: the look is the kit's.
+It names structure, content, form and which parts stand on a ground of their own, never a colour, a font or an effect: the look is the kit's, or that of the sketch the person picked (`skills/compose/looks.md`).
+
+The build is the reference's, section by section. In the layout each `Build:` opens with the part of its picture it follows, such as `example-com.part02:`, then says its columns, what has the most room and about how much, and whether it is loud or quiet. Where the page has no answer write `own:` and why.
 
 ## Finding it
 
 1. Read the content before any form: what the person does here, in which order, with which words ([Scheffe](https://the-brandidentity.com/insight/listen-to-the-content-how-to-master-editorial-design-with-designer-art-director-chloe-scheffe)). Order it by importance and build from that ([Schennink](https://www.smashingmagazine.com/2015/02/design-last/)). A Lead that needs a cause or a number the brief lacks: ask for it, or take another Lead.
-2. Write several ideas in words, tied to the goal, before any layout; keep two or three ([Hay](https://alistapart.com/article/artdirweb)). Drop each that would suit another product as it is.
-3. Take the nearest answers below and change them to the subject.
+2. Write several ideas in words, tied to the goal, before any layout; keep the few that differ most ([Hay](https://alistapart.com/article/artdirweb)). Drop each that would suit another product as it is.
+3. Without a page to learn from take the nearest answers below. Change the page's build only where the subject asks for it.
 
 A strict system still leaves open the kind of layout, the contrast of type, which pictures and how dense ([Zalando](https://brand.zalando.com/identity/identity-system)). Decide these; leave the rest to the kit.
 
@@ -88,4 +90,4 @@ Oura's feed and Flighty's lines are phone screens. Also finding new things apart
 - Largest title to body text: 2 times on [Apple's phones](https://developer.apple.com/design/human-interface-guidelines/typography), 2.3 in [Atlassian](https://atlassian.design/foundations/typography); the display size of [Fluent](https://fluent2.microsoft.design/typography) is 4.9 times.
 - Running text: 45 to 90 characters a line ([Butterick](https://practicaltypography.com/summary-of-key-rules.html)), about 75 at most ([GOV.UK](https://design-system.service.gov.uk/styles/layout/)).
 - The top fifth of a page gets over 42 percent of the viewing time ([NN/g](https://www.nngroup.com/articles/scrolling-and-attention/)): the Lead stands there.
-- On 24 pages people named, at 1280 x 800, the largest text is about 2.8 times the running text in the middle case, and on 15 a picture or drawn stage takes 80 percent of the window or more (kitvas, 2026-12-21).
+- Pages that are read, 24 that people named, at 1280 x 800: the largest text is about 2.8 times the running text in the middle case, and on 15 a picture or drawn stage takes 80 percent of the window or more (kitvas, 2026-12-21). Screens of apps are in `app-screens.md`.

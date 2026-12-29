@@ -51,7 +51,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0042](0042-studio-idle-stop.md) | The studio stops when nobody uses it | 2026-11-23 | accepted, changed in part by ADR 0176 |
 | [0043](0043-guidelines-with-ids-and-sources.md) | Guidelines with ids and sources | 2026-11-23 | accepted |
 | [0044](0044-page-facts-and-extra-passes.md) | Page facts and extra passes | 2026-11-23 | accepted, changed in part by ADR 0073 |
-| [0045](0045-rework-and-craft-draft-kinds.md) | Rework and craft draft kinds | 2026-11-23 | accepted, changed in part by ADR 0163 |
+| [0045](0045-rework-and-craft-draft-kinds.md) | Rework and craft draft kinds | 2026-11-23 | accepted, changed in part by ADR 0193 |
 | [0046](0046-project-additions-layer.md) | Project additions layer | 2026-11-23 | accepted, changed in part by ADR 0164 |
 | [0047](0047-facts-on-live-pages.md) | Facts on live pages | 2026-11-23 | accepted |
 | [0048](0048-edit-operations.md) | Edit operations | 2026-11-23 | accepted |
@@ -170,13 +170,13 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0163](0163-a-rework-sees-its-original-and-is-judged-against-it.md) | A rework sees its original, keeps its pictures with a yes, and is judged against it | 2026-12-21 | accepted |
 | [0164](0164-a-project-may-propose-a-theme-its-design-system-lacks.md) | A project may propose a theme its design system lacks, as a list of colour swaps | 2026-12-21 | accepted |
 | [0165](0165-learning-a-react-system-runs-the-compiler-first.md) | Learning a React design system runs the component compiler first, and an agent fills only what it leaves | 2026-12-21 | accepted |
-| [0166](0166-a-screen-starts-from-an-idea-and-a-quick-sketch.md) | A screen starts from an Idea and a quick sketch of directions, before the layout | 2026-12-21 | accepted, changed in part by ADR 0172 |
+| [0166](0166-a-screen-starts-from-an-idea-and-a-quick-sketch.md) | A screen starts from an Idea and a quick sketch of directions, before the layout | 2026-12-21 | accepted, changed in part by ADR 0194 |
 | [0167](0167-the-kits-light-page-has-a-ground-of-its-own.md) | The built-in kit's light page has a ground of its own, with lined panels | 2026-12-21 | accepted |
 | [0168](0168-the-kit-carries-the-moves-of-a-bold-page.md) | The built-in kit carries the moves of a bold page, and a draft holds both themes | 2026-12-21 | accepted |
 | [0169](0169-a-wide-screen-in-every-check-and-two-page-widths.md) | A wide screen in every check, and two page widths | 2026-12-21 | accepted |
 | [0170](0170-the-letters-of-a-word-mark-may-be-set-in-a-typeface.md) | The letters of a word mark may be set in a typeface | 2026-12-22 | accepted |
 | [0171](0171-filters-of-drafts-and-kits-on-the-side.md) | The filters of drafts and kits stand on the side | 2026-12-22 | accepted |
-| [0172](0172-one-maker-for-each-direction-of-a-sketch.md) | One maker for each direction of a sketch | 2026-12-22 | accepted |
+| [0172](0172-one-maker-for-each-direction-of-a-sketch.md) | One maker for each direction of a sketch | 2026-12-22 | accepted, changed in part by ADR 0194 |
 | [0173](0173-a-talk-with-the-ai-in-the-editor.md) | A talk with the AI in the editor, through the session the person has open | 2026-12-22 | accepted (owner decision) |
 | [0174](0174-a-flow-has-a-table-of-addresses.md) | A flow has a table of addresses | 2026-12-22 | accepted (owner decision) |
 | [0175](0175-a-draft-is-not-trusted.md) | A draft is not trusted | 2026-12-23 | accepted (owner decision) |
@@ -196,3 +196,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0189](0189-a-pages-next-router-is-kitvass.md) | A page's Next.js router is kitvas's own | 2026-12-28 | accepted |
 | [0190](0190-a-page-stands-in-the-root-of-each-router.md) | A page stands in the root of each router its code imports | 2026-12-28 | accepted |
 | [0191](0191-the-trial-tells-which-of-an-apps-providers-a-kit-needs.md) | The trial tells which of an app's providers a kit needs | 2026-12-28 | accepted |
+| [0192](0192-the-person-picks-a-page-before-any-sketch.md) | The person picks a page made by people before any sketch | 2026-12-29 | accepted, changed in part by ADR 0194 |
+| [0193](0193-a-rework-asks-how-far-it-may-go.md) | A rework asks how far it may go | 2026-12-29 | accepted, changed in part by ADR 0194 |
+| [0194](0194-the-person-picks-one-of-ten-sketches.md) | The person picks one of ten sketches of their own page | 2026-12-29 | accepted, changed in part by ADR 0195 |
+| [0195](0195-the-sketches-go-when-the-page-is-ready.md) | The sketches go when the page is ready | 2026-12-29 | accepted |
