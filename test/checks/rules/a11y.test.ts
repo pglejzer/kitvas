@@ -10,6 +10,7 @@ import {
   VISIT_RULES,
   type VisitInput,
 } from '../../../src/checks/index.ts';
+import { t } from '../../helpers/translate.ts';
 import { node, page, text, visit } from './facts.ts';
 
 function run(id: string, input: VisitInput): RawFinding[] {
@@ -160,6 +161,19 @@ test('text-spacing reports each clipped node once, and nothing for a clean or mi
   const clean = page([node()], { spacing: { clipped: [], overlapping: [] } });
   assert.deepEqual(run('a11y/text-spacing', visit(clean)), []);
   assert.deepEqual(run('a11y/text-spacing', visit(page([node()]))), []);
+});
+
+test('text-spacing names two texts that overlap, with a hint that has its text', () => {
+  const facts = page(
+    [node({ ks: 'a', text: text('Termin') }), node({ ks: 'b', text: text('Kwota') })],
+    {
+      spacing: { clipped: [], overlapping: [[0, 1]] },
+    },
+  );
+  const [finding] = run('a11y/text-spacing', visit(facts));
+  assert.ok(finding);
+  assert.match(t(finding.message.key, finding.message.params), /"Termin" and "Kwota" overlap/);
+  assert.match(t(finding.hint.key, finding.hint.params), /grow with their text/);
 });
 
 test('focus-visible reports a stop that shows no change', () => {
