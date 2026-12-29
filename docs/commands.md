@@ -158,6 +158,7 @@ A kit whose examples do not build is `KIT_INVALID`, and no browser is `BROWSER_M
 | `draft version <slug>` | Starts the next version: copies `md/`, `src/`, `why/` and `board/` of the latest, never `build/`, and marks it as being written by a skill. |
 | `draft reference <slug> --url <address> [--url …] [--allow-private]` | Shoots each page at 1280 px into `reference/shots/<name>.png`, the name made from the address, so a second run adds to the folder. A tall page leaves its parts beside the shot. A page that fails or is refused is told (`SCAN_FAILED`, `SCAN_BLOCKED` text) and the others are still shot. `USAGE` (2) without `--url` or for an address that is not http or https, `BROWSER_MISSING` without a browser. |
 | `draft delete <slug>` | Moves the draft to `.kitvas/trash/<slug>~<stamp>/` and says where, and how to bring it back. It never destroys anything. Through the running studio when there is one, so open pages hear it. `DRAFT_LOCKED` (61) when another program holds the files; on Windows kitvas retries for about a second first. |
+| `draft drop-sketches <slug>` | Moves the sketches of a draft to the trash once the page made from the pick is built. They become a deleted draft of their own, `<slug>-sketches`, and the answer says how to bring it back; the draft keeps its other versions and their numbers. `SKETCHES_IN_USE` (93) while the latest version is the sketches or is not built, `SKETCHES_NOT_FOUND` (94) when it has none. The compose and rework skills run it. |
 | `draft restore <slug>` | Brings the newest deleted copy back. `DRAFT_EXISTS` when a live draft has the slug, `DRAFT_NOT_DELETED` (62) when there is no deleted copy. |
 | `draft purge <slug>` | Removes every deleted copy of a slug for good and says what went. A live draft is never touched. |
 
@@ -515,3 +516,5 @@ Success exits 0. An error exits with the number of its code. The studio's API us
 | `STUDIO_NOT_STOPPED` | 90 | The studio is busy and still runs. | Try again in a moment, or end the process named in the message. |
 | `VERSION_TAKEN` | 91 | Another command, or the studio, started the same version of the draft at the same moment. | Look at that version, or try again in a minute. |
 | `FILE_UNREADABLE` | 92 | A file kitvas was about to write (notes, locks, accepted findings, links, flows, requests) does not read, so it was left as it is. | Repair the file named in the message: a git conflict, or a newer kitvas wrote it. |
+| `SKETCHES_IN_USE` | 93 | The page made from the chosen sketch is not built yet, so the sketches stay. | Build that page, then run the command again. |
+| `SKETCHES_NOT_FOUND` | 94 | The draft has no sketches to delete. | Nothing to do. |

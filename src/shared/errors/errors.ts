@@ -112,6 +112,9 @@ export const ERROR_TABLE = {
   VERSION_TAKEN: { exit: 91, http: 409 },
   // A small file of the person's work does not read, so a write would lose what is in it.
   FILE_UNREADABLE: { exit: 92, http: 422 },
+  // The quick sketches of a draft leave it only once the page after them is built.
+  SKETCHES_IN_USE: { exit: 93, http: 409 },
+  SKETCHES_NOT_FOUND: { exit: 94, http: 404 },
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_TABLE;

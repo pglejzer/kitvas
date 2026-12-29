@@ -1,5 +1,5 @@
 // `kitvas draft …`: create a draft, list drafts, show one, start its next version, delete one into
-// the trash and bring it back or remove it for good (ADR 0064).
+// the trash and bring it back or remove it for good (ADR 0064), or only its quick sketches.
 
 import type { ReferenceInput, ReferenceResult } from '../../../checks/index.ts';
 import {
@@ -9,6 +9,7 @@ import {
   type Draft,
   type DraftListItem,
   type DraftStore,
+  dropSketches,
   latestVersion,
   listDeleted,
   listDrafts,
@@ -37,6 +38,7 @@ export type DraftView =
   | { view: 'show'; draft: Draft }
   | { view: 'version'; slug: string; version: number }
   | { view: 'delete'; deleted: DeletedDraft; path: string; restore: string }
+  | { view: 'drop-sketches'; slug: string; deleted: DeletedDraft; path: string; restore: string }
   | { view: 'restore'; restored: DeletedDraft }
   | { view: 'deleted'; drafts: DeletedDraft[] }
   | { view: 'purge'; purged: DeletedDraft[] }
@@ -97,6 +99,11 @@ function renderView(data: DraftView, t: Translate): string {
         t('drafts.delete.done', { slug: data.deleted.slug, path: data.path }),
         t('drafts.delete.undo', { command: data.restore }),
       ].join('\n');
+    case 'drop-sketches':
+      return [
+        t('drafts.dropSketches.done', { slug: data.slug, path: data.path }),
+        t('drafts.delete.undo', { command: data.restore }),
+      ].join('\n');
     case 'restore':
       return t('drafts.restore.done', { slug: data.restored.slug });
     case 'deleted':
@@ -155,6 +162,20 @@ export function createDraftCommand(deps: DraftDeps): Command {
           const deleted = await deleteIn(deps.studio, ctx.cwd, drafts, slugAt(ctx, 1));
           return {
             view: 'delete',
+            deleted,
+            path: drafts.trash.dir(deleted.entry),
+            restore: restoreCommand(deleted.slug),
+          };
+        }
+        case 'drop-sketches': {
+          const slug = slugAt(ctx, 1);
+          const title = ctx.t('drafts.dropSketches.title', {
+            title: loadDraft(drafts, slug).title,
+          });
+          const deleted = dropSketches(drafts, slug, title, new Date());
+          return {
+            view: 'drop-sketches',
+            slug,
             deleted,
             path: drafts.trash.dir(deleted.entry),
             restore: restoreCommand(deleted.slug),

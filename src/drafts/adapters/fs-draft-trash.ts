@@ -18,7 +18,7 @@ import {
   renameWithRetry,
   sleepSync,
 } from '../../shared/index.ts';
-import { isSlug } from '../domain/names.ts';
+import { isSlug, versionFolder } from '../domain/names.ts';
 import { parseTrashEntry, TRASH_FILE } from '../domain/trash.ts';
 import type { DraftTrash } from '../ports/draft-store.ts';
 
@@ -101,6 +101,28 @@ export function createFsDraftTrash(
       if (existsSync(to)) throw new KitvasError('DRAFT_EXISTS', { slug: entry });
       mkdirSync(trashRoot, { recursive: true });
       untilFree(slug, () => trashIo.move(from, to));
+    },
+    putVersions(slug, versions, entry) {
+      const dir = folderOf(entry);
+      const moved: { from: string; to: string }[] = [];
+      try {
+        // The newest first: an entry cut short still has the version it opens at.
+        for (const number of [...versions].sort((a, b) => b - a)) {
+          const from = join(root, slug, versionFolder(number));
+          const to = join(dir, versionFolder(number));
+          untilFree(slug, () => trashIo.move(from, to));
+          moved.push({ from, to });
+        }
+      } catch (error) {
+        for (const { from, to } of moved) {
+          try {
+            trashIo.move(to, from);
+          } catch {
+            // It stays whole in the trash; the failure that stopped the move is the one thrown.
+          }
+        }
+        throw error;
+      }
     },
     take(entry, slug) {
       const from = entryFor(entry, slug);
