@@ -281,6 +281,7 @@ export const report = (over: Partial<InspectReport> = {}): InspectReport => ({
   root: [],
   paints: [],
   lacking: { classes: [], fonts: [] },
+  schemes: [],
   ...over,
 });
 

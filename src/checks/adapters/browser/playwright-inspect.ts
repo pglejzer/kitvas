@@ -23,7 +23,7 @@ import type { KeptPages } from './kept-pages.ts';
 import { watchBase } from './playwright-base.ts';
 import { readLackingClasses, readNamedClasses } from './playwright-lacking.ts';
 import { readPainted, readPaints } from './playwright-painted.ts';
-import { readRootProperties, readVars } from './playwright-vars.ts';
+import { readRootProperties, readSchemes, readUnresolved, readVars } from './playwright-vars.ts';
 import { prepare } from './prepare.ts';
 import { settle } from './settle.ts';
 
@@ -115,54 +115,6 @@ function readDrawn(): string[] {
     if (mark !== null && element.getClientRects().length > 0) drawn.add(mark);
   }
   return [...drawn];
-}
-
-/**
- * Runs in the page: how many distinct custom properties the style rules whose selector matches the
- * first element carrying an element id read with `var()` and no fallback, that compute to nothing
- * on it. Grouping and nested rules are walked into; pseudo-elements are stripped from a selector
- * before it is matched, and a selector the browser refuses is skipped.
- */
-function readUnresolved(): number {
-  const first = document.querySelector('[data-ks]');
-  if (first === null) return 0;
-  const names = new Set<string>();
-  const read = (rules: CSSRuleList): void => {
-    for (let index = 0; index < rules.length; index += 1) {
-      const rule = rules[index];
-      if (rule === undefined) continue;
-      if ('selectorText' in rule && 'style' in rule) {
-        const { selectorText, style } = rule as CSSStyleRule;
-        const element = selectorText.replace(
-          /::[\w-]+(\([^)]*\))?|:(before|after|first-line|first-letter)\b/g,
-          () => '',
-        );
-        let matches = false;
-        try {
-          matches = first.matches(element);
-        } catch {
-          // A selector the browser refuses matches nothing.
-        }
-        if (matches) {
-          for (const found of style.cssText.matchAll(/var\(\s*(--[^\s,)]+)\s*\)/g)) {
-            if (found[1] !== undefined) names.add(found[1]);
-          }
-        }
-      }
-      const inner = (rule as { cssRules?: CSSRuleList }).cssRules;
-      if (inner !== undefined) read(inner);
-    }
-  };
-  for (let index = 0; index < document.styleSheets.length; index += 1) {
-    try {
-      const sheet = document.styleSheets[index];
-      if (sheet !== undefined) read(sheet.cssRules);
-    } catch {
-      // A sheet of another origin cannot be read.
-    }
-  }
-  const style = getComputedStyle(first);
-  return [...names].filter((name) => style.getPropertyValue(name).trim() === '').length;
 }
 
 /**
@@ -301,6 +253,7 @@ type ReadAll = Pick<
   | 'lightness'
   | 'root'
   | 'paints'
+  | 'schemes'
 > & {
   react: ReactRead;
   lackingClasses: string[];
@@ -375,6 +328,7 @@ export async function inspectPage(
     root: [],
     paints: [],
     lacking: { classes: [], fonts: [] },
+    schemes: [],
   };
   return kept.use(
     // Warm pages and fresh pages of one build never mix.
@@ -455,6 +409,7 @@ export async function inspectPage(
           root: ${input.root ? `(${readRootProperties})()` : '[]'},
           paints: ${input.root ? `(${readPaints})()` : '[]'},
           lackingClasses: ${input.root ? `(${readLackingClasses})((${readNamedClasses})())` : '[]'},
+          schemes: ${input.root ? `(${readSchemes})()` : '[]'},
         })`);
         report.example = read.example;
         report.tags = read.tags;
@@ -475,6 +430,7 @@ export async function inspectPage(
         report.lightness = read.lightness;
         report.root = read.root;
         report.paints = read.paints;
+        report.schemes = read.schemes;
         report.lacking.classes = read.lackingClasses;
         if (input.root) report.lacking.fonts = await readLackingFonts(page);
         report.classes = read.classes;

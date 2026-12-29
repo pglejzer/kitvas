@@ -136,6 +136,7 @@ export async function drawExamples(
             root: [],
             paints: [],
             lacking: { classes: [], fonts: [] },
+            schemes: [],
           };
         }
         const act = acts?.get(key);
@@ -198,6 +199,7 @@ export async function drawExamples(
           root: report.root,
           paints: report.paints,
           lacking: report.lacking,
+          schemes: report.schemes,
         };
       });
     },

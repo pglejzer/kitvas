@@ -77,6 +77,7 @@
   "kits.compile.trialLeft": "The project's root file also puts {names} around the application. No example needed it, so the kit leaves it out.",
   "kits.compile.trialDrawn": "{drawn} component(s) have an example that draws, tried in {rounds} round(s) after the first.",
   "kits.compile.trialTokens": "{count} design token(s) read from the package's theme.",
+  "kits.compile.trialSchemes": "The styles of the pages also hold another colour scheme that the kit does not have: {names}.",
   "kits.compile.trialOpen": "No example of these drew, so each keeps the one read from the types: {names}.",
   "kits.brief.ok": "Wrote {count} brief(s) for kit \"{id}\":",
   "kits.brief.line": "{path}: {names} ({members} member(s))",

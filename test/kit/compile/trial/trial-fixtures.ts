@@ -206,6 +206,7 @@ export function drawing(
             root: [],
             paints: [],
             lacking: { classes: [], fonts: [] },
+            schemes: [],
             ...given,
           };
         });

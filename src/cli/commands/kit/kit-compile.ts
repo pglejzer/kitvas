@@ -105,6 +105,9 @@ function trialLines({ trial }: DescribedView, t: Translate): string[] {
       : [t('kits.compile.trialLeft', { names: trial.left.join(', ') })]),
     t('kits.compile.trialDrawn', { drawn: trial.drawn, rounds: trial.rounds }),
     ...(trial.tokens === 0 ? [] : [t('kits.compile.trialTokens', { count: trial.tokens })]),
+    ...(trial.schemes.length === 0
+      ? []
+      : [t('kits.compile.trialSchemes', { names: trial.schemes.join(', ') })]),
     ...(trial.open.length === 0
       ? []
       : [t('kits.compile.trialOpen', { names: trial.open.join(', ') })]),

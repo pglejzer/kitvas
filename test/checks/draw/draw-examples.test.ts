@@ -162,6 +162,7 @@ test('each page is read as a drawing: errors, failed requests, shown, tags by na
       root: [],
       paints: [],
       lacking: { classes: [], fonts: [] },
+      schemes: [],
     },
     {
       key: 'Icon.1',
@@ -192,6 +193,7 @@ test('each page is read as a drawing: errors, failed requests, shown, tags by na
       root: [],
       paints: [],
       lacking: { classes: [], fonts: [] },
+      schemes: [],
     },
   ]);
   assert.deepEqual([browser.opened, browser.closed], [1, 1]);
@@ -357,14 +359,15 @@ test('a draw of every example reads what the root of each fresh page holds, what
   const root = [{ name: '--acme-ink', value: '#111111' }];
   const paints = ['rgb(17, 17, 17)'];
   const lacking = { classes: ['glyph-check'], fonts: [{ family: 'Acme Sans', weights: [400] }] };
-  const browser = fakeBrowser({ '?example=Button.1': { root, paints, lacking } });
+  const schemes = ['.dark'];
+  const browser = fakeBrowser({ '?example=Button.1': { root, paints, lacking, schemes } });
   const project = tempDir('kitvas-draw-');
   const drawn = await drawOnce(twoExamples(), browser, project, undefined);
   assert.deepEqual(
-    drawn?.map((one) => [one.root, one.paints, one.lacking]),
+    drawn?.map((one) => [one.root, one.paints, one.lacking, one.schemes]),
     [
-      [root, paints, lacking],
-      [[], [], { classes: [], fonts: [] }],
+      [root, paints, lacking, schemes],
+      [[], [], { classes: [], fonts: [] }, []],
     ],
   );
   await drawOnce(twoExamples(), browser, project, ['Icon.1']);
@@ -433,6 +436,7 @@ test('a clean page is clean; only the keys asked for are opened', async () => {
       root: [],
       paints: [],
       lacking: { classes: [], fonts: [] },
+      schemes: [],
     },
   ]);
   // Shown on the page kept loaded, so drawn again on a fresh one.
@@ -585,6 +589,7 @@ test('an example the catalog left out because it does not parse is not shown, it
       root: [],
       paints: [],
       lacking: { classes: [], fonts: [] },
+      schemes: [],
     },
   ]);
   assert.deepEqual(browser.asked, []);
