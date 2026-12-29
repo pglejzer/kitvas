@@ -24,11 +24,14 @@ const OptionSchema = z
     default: z.string().regex(OPTION_VALUE),
     values: z
       .array(z.strictObject({ id: z.string().regex(OPTION_VALUE), label: z.string().min(1) }))
-      .min(MIN_VALUES)
+      .min(1)
       .refine(idsAreUnique),
   })
-  // The theme option lists the kit's themes, so it has no upper bound here.
-  .refine((option) => option.id === THEME_OPTION || option.values.length <= MAX_VALUES);
+  // The theme option lists the kit's themes the page wears: one of them, or every one.
+  .refine(
+    ({ id, values }) =>
+      id === THEME_OPTION || (values.length >= MIN_VALUES && values.length <= MAX_VALUES),
+  );
 
 export const OptionsSchema = z.strictObject({
   schemaVersion: z.literal(1),

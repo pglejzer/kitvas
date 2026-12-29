@@ -39,7 +39,7 @@ test('the limits of the schema are the shared ones', () => {
     file([option({ id: '' })]),
     file([option({ label: '' })]),
     file([option({ values: [value('3')] })]),
-    file([option({ values: Array.from({ length: 7 }, (_, index) => value(`v${index}`)) })]),
+    file([option({ values: Array.from({ length: 11 }, (_, index) => value(`v${index}`)) })]),
     file([option({ values: [value('Dark'), value('2')], default: '2' })]),
     file([option({ values: [value('3'), value('3')] })]),
     file([option(), option()]),
@@ -82,9 +82,16 @@ test('the theme option may list nine themes of the kit', () => {
   assert.equal(parseOptions(raw)[0]?.values.length, 9);
 });
 
-test('another option with seven values is refused', () => {
-  const seven = Array.from({ length: 7 }, (_, index) => value(`v${index}`));
-  const raw = file([option({ default: 'v0', values: seven })]);
+test('the theme option may hold the one theme of the page', () => {
+  const raw = file([themeOption([value('t0')])]);
+  assert.deepEqual(keys(raw, ['t0']), []);
+  assert.equal(parseOptions(raw).length, 1);
+  assert.deepEqual(keys(file([themeOption([])]), ['t0']), ['draftIssue.optionsInvalid']);
+});
+
+test('another option with eleven values is refused', () => {
+  const eleven = Array.from({ length: 11 }, (_, index) => value(`v${index}`));
+  const raw = file([option({ default: 'v0', values: eleven })]);
   assert.deepEqual(keys(raw), ['draftIssue.optionsInvalid']);
   assert.deepEqual(parseOptions(raw), []);
 });

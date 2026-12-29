@@ -247,3 +247,14 @@ test('a theme with colour swaps carries the proposal note, a theme of tokens onl
   );
   assert.ok(proposalNote.includes('the design system needs these changes'));
 });
+
+test('an option with one value is no choice: it is not counted, and alone it draws no pill', () => {
+  const theme: DraftOption = {
+    id: 'theme',
+    label: 'Theme',
+    default: 'own',
+    values: [{ id: 'own', label: 'Own' }],
+  };
+  assert.equal(docked(CHOICE, [...OPTIONS, theme]), docked());
+  assert.equal(docked(CHOICE, [theme]), docked(CHOICE, []));
+});

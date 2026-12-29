@@ -80,7 +80,9 @@ function block(input: OptionsInput, option: DraftOption): Html {
  * on the latest version) Make default, which need the script: it shows them off the defaults.
  */
 export function optionsPill(input: OptionsInput): Html {
-  const { t, options, differ } = input;
+  const { t, differ } = input;
+  // One value is no choice: the theme a page wears alone.
+  const options = input.options.filter((option) => option.values.length > 1);
   if (options.length === 0) return html``;
   const word = t('studio.edit.options.pill');
   const label = t('studio.edit.options.pillLabel', { count: options.length });

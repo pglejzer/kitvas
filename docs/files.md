@@ -190,9 +190,9 @@ At least one state. A state id starts with a lower-case letter, then letters, di
 | Options | At most 8, ids unique |
 | Option id | Starts with a lower-case letter, at most 31 characters |
 | Value id | Letters, digits and hyphens, at most 31 characters |
-| Values | 2 to 6 per option; the default is one of them |
+| Values | 2 to 10 per option; the default is one of them |
 
-The option `theme` has no upper bound on values; its values must be the kit's theme ids. The page's root carries `data-opt-<id>="<value>"`, and an address picks a value with `?opt-<id>=<value>`.
+The option `theme` holds one value or as many as the kit has themes, and its values must be the kit's theme ids. The studio draws no switch for an option with one value. The page's root carries `data-opt-<id>="<value>"`, and an address picks a value with `?opt-<id>=<value>`.
 
 #### shared.json
 
