@@ -218,7 +218,7 @@ async function main(args: string[]): Promise<number> {
     const origin = new URL(opener.url()).origin;
     const cookie = await first.storageState();
     await first.close();
-    const pages = ['/', '/kit', `/kit/${kit}`, '/guide', '/shortcuts', '/doctor'];
+    const pages = ['/', '/sketches', '/kit', `/kit/${kit}`, '/guide', '/shortcuts', '/doctor'];
     for (const viewport of WIDTHS) {
       const context = await browser.newContext({ viewport, storageState: cookie });
       const page = await context.newPage();

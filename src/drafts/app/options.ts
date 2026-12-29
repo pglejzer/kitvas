@@ -2,6 +2,7 @@
 // which value of each option is the default.
 
 import {
+  DIRECTION_OPTION,
   type DraftOption,
   type Issue,
   KitvasError,
@@ -21,6 +22,25 @@ const optionsPath = (base: string): string => `${base}/src/json/options.json`;
  */
 export function readOptions(store: DraftStore, slug: string, base: string): DraftOption[] {
   return parseOptions(readRaw(store, slug, optionsPath(base)));
+}
+
+/** The file only a version of quick sketches has, by its path inside the draft. */
+export const sketchesFile = (number: number): string =>
+  `${versionFolder(number)}/src/tsx/sections/Sketches.tsx`;
+
+/**
+ * The option `direction` of a version that is a quick sketch: one with `sections/Sketches.tsx`.
+ * `undefined` otherwise; a finished page's option of that name is no sketch.
+ */
+export function sketchesOption(
+  store: DraftStore,
+  slug: string,
+  number: number,
+): DraftOption | undefined {
+  if (!store.exists(slug, sketchesFile(number))) return undefined;
+  return readOptions(store, slug, versionFolder(number)).find(
+    (option) => option.id === DIRECTION_OPTION,
+  );
 }
 
 /** The problems of the version's options file; `themes` are the ids of the kit's themes. */

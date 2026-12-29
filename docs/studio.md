@@ -11,7 +11,7 @@ The studio is kitvas's local web app: your drafts, their checks, your kits and a
 | Command | What it does |
 | --- | --- |
 | `kitvas studio` | Starts the project's studio if none runs and prints its address. |
-| `kitvas studio <slug>` | Opens that draft (`/drafts/<slug>`) and hands it over: its version is done, so the editor may start. A slug that is not valid is a usage error. |
+| `kitvas studio <slug>` | Opens that draft (`/drafts/<slug>`, or its [sketches](#sketches) while the latest version is a quick sketch) and hands it over: its version is done, so the editor may start. A slug that is not valid is a usage error. |
 | `kitvas studio --kit <id>` | Opens that kit's page (`/kit/<id>`). |
 | `kitvas studio --open` | Also opens the link in your default browser. |
 | `kitvas studio status` | Prints the address, the version and the process id, or "No studio runs for this project." |
@@ -362,6 +362,19 @@ The Screens pane is the second icon of the left rail. It shows:
 - under a screen's "Edit" button, its addresses (with a state where the screen has several), "Add address", "Make it the start" and "Leads to", the screens it links to;
 - "Addresses with no screen", the addresses that links use but no screen has, each with a pick of a screen;
 - "Add a screen", a screen and its address.
+
+## Sketches
+
+The Sketches link of the top bar opens `/sketches`: every draft that waits for you to pick a sketch, the last changed first, with a picture of one sketch, how many there are, and Delete in its menu. Such a draft is not under Drafts. When the page made from your pick is built, the draft moves there. Sketches you bring back from Deleted are a draft of their own, "`<title>`: sketches", and show here again.
+
+The sketches page (`/sketches/<slug>`) shows the quick sketches of a draft's first screen: the values of its option `direction`, in a version that has `src/tsx/sections/Sketches.tsx`. A craft draft has none.
+
+Such a version has no Preview or Edit: there is only a choice to make. Its draft page (`/drafts/<slug>`) leads to the sketches page, and the sketches page of any other version leads to the draft page. So an open sketches page goes on to the finished draft once the next version is built.
+
+- All of them stand side by side as small live pictures of a laptop screen (1280 x 800). A sketch's name, or its picture, opens it large (`?show=<value id>`).
+- The large view has "All sketches", the name and the step, and the previous and next sketch. A sketch is at least 1280 px wide there, so a narrower window scrolls it sideways.
+- "Choose this sketch" first asks "Choose "`<sketch>`"?" and says that all the sketches are deleted when the page made from this one is ready, and that you can bring them back from [Deleted](#deleted-drafts). "Keep the other sketches" leaves them where they are. Then it sends your choice to the AI tool as a note in its inbox. You can change your mind and choose another. If nothing happens in the chat, write the choice there.
+- `?version=<N>` shows the sketches of that version; without it the page is about the latest one. An older version has "Open the draft", which leads to the latest.
 
 ## Phone, tablet and desktop
 

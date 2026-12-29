@@ -88,6 +88,39 @@ test('a card is a link, a picture, the version and a tag only when something is 
   assert.ok(!/ style="/.test(text), 'no style attribute');
 });
 
+test('a draft whose latest version is sketches is not here, until a page follows them', () => {
+  const { store } = shopDraft();
+  createDraft(store, { slug: 'idea', title: 'Idea', kit: TINY, now: NOW });
+  const sketches = 'v1/src/tsx/sections/Sketches.tsx';
+  store.writeText('idea', sketches, '');
+  store.writeText(
+    'idea',
+    'v1/src/json/options.json',
+    JSON.stringify({
+      schemaVersion: 1,
+      options: [
+        {
+          id: 'direction',
+          label: 'Direction',
+          default: 'a',
+          values: [
+            { id: 'a', label: 'A' },
+            { id: 'b', label: 'B' },
+          ],
+        },
+      ],
+    }),
+  );
+  let text = home(store);
+  assert.ok(!text.includes('href="/drafts/idea"'));
+  assert.ok(text.includes(side('/', 'All drafts', 1, ' aria-current="true"')));
+  addVersion(store, 'idea', NOW);
+  store.replaceAll('idea', [{ relPath: 'v2/src/tsx/sections/Sketches.tsx', text: null }]);
+  text = home(store);
+  assert.ok(text.includes('href="/drafts/idea"'));
+  assert.ok(text.includes(side('/', 'All drafts', 2, ' aria-current="true"')));
+});
+
 test('the library has one h1, "Drafts", and no block', () => {
   const { store } = shopDraft();
   const text = home(store);

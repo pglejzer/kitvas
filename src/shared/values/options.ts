@@ -5,6 +5,8 @@
 
 /** The option whose values are the kit's themes. */
 export const THEME_OPTION = 'theme';
+/** The option whose values are the quick sketches of a draft's first screen. */
+export const DIRECTION_OPTION = 'direction';
 
 /** An option's id: it becomes a part of an attribute name (`data-opt-<id>`). */
 export const OPTION_ID = /^[a-z][a-z0-9-]{0,30}$/;

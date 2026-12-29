@@ -64,18 +64,27 @@ function kitLink(t: Translate, item: Card, view: DraftsView): Html | '' {
 }
 
 /** When the draft changed, in words, with the exact time in the element. */
-function changedMark(t: Translate, changed: Date | null, now: Date): Html | '' {
+export function changedMark(t: Translate, changed: Date | null, now: Date): Html | '' {
   if (changed === null) return '';
   const ago = agoOf(changed, now);
   const iso = changed.toISOString();
   return html`<time datetime="${iso}" title="${utcText(iso)}">${t(ago.key, ago.params)}</time>`;
 }
 
-function menu(t: Translate, item: Card): Html {
+/** The copy entry of a draft's card: the command that opens it in the editor. */
+function copyItem(t: Translate, slug: string): Html {
+  return html`<div class="k-cmd card-copy"><code>/kitvas:edit ${slug}</code><button type="button" class="k-menu-item" data-copy data-text-copied="${t('studio.page.copied')}">${icon('copy')}<span>${t('studio.library.card.copy')}</span></button><span class="k-sr" role="status" data-copy-status></span></div>`;
+}
+
+/** A card's menu: Delete, after the entries the card has of its own. */
+export function cardMenu(
+  t: Translate,
+  item: Pick<Card, 'slug' | 'title'>,
+  before: Html | '' = '',
+): Html {
   const actions = t('studio.library.card.actions', { title: item.title });
-  const copy = html`<div class="k-cmd card-copy"><code>/kitvas:edit ${item.slug}</code><button type="button" class="k-menu-item" data-copy data-text-copied="${t('studio.page.copied')}">${icon('copy')}<span>${t('studio.library.card.copy')}</span></button><span class="k-sr" role="status" data-copy-status></span></div>`;
   const remove = html`<button type="button" class="k-menu-item trash-danger" data-trash-delete data-slug="${item.slug}" data-title="${item.title}">${icon('trash')}<span>${t('studio.library.card.delete')}</span></button>`;
-  return html`<details class="bar-menu card-menu"><summary class="k-icon-btn" aria-label="${actions}">${icon('more')}</summary><div class="k-pop k-menu bar-list bar-list-end">${copy}${remove}</div></details>`;
+  return html`<details class="bar-menu card-menu"><summary class="k-icon-btn" aria-label="${actions}">${icon('more')}</summary><div class="k-pop k-menu bar-list bar-list-end">${before}${remove}</div></details>`;
 }
 
 export function card(t: Translate, item: Card, now: Date, view: DraftsView): Html {
@@ -93,5 +102,5 @@ export function card(t: Translate, item: Card, now: Date, view: DraftsView): Htm
     item.version > 0
       ? html`<span class="card-version">${t('studio.library.card.version', { version: item.version })}</span>`
       : '';
-  return html`<li class="gallery-card" data-search="${item.words}">${thumbBox(t, item, wrong)}<h3 title="${item.title}">${name}</h3><p class="gallery-meta k-meta">${kitLink(t, item, view)}${kind}${version}${changedMark(t, item.changed, now)}</p>${menu(t, item)}</li>`;
+  return html`<li class="gallery-card" data-search="${item.words}">${thumbBox(t, item, wrong)}<h3 title="${item.title}">${name}</h3><p class="gallery-meta k-meta">${kitLink(t, item, view)}${kind}${version}${changedMark(t, item.changed, now)}</p>${cardMenu(t, item, copyItem(t, item.slug))}</li>`;
 }

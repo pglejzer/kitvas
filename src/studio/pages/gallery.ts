@@ -16,6 +16,7 @@ import {
   latestVersion,
   listDeleted,
   readDrafts,
+  sketchesOption,
 } from '../../drafts/index.ts';
 import type { KitStore } from '../../kit/index.ts';
 import type { FlowsFile, Translate } from '../../shared/index.ts';
@@ -77,7 +78,11 @@ export function changedOf(store: DraftStore, slug: string, draft: Draft): Date |
 }
 
 function cardsOf(deps: GalleryDeps, host: string, names: (id: string) => KitName): Card[] {
-  const cards = readDrafts(deps.drafts).map(({ slug, draft }): Card => {
+  // A draft that is still sketches stands on `/sketches`, not here.
+  const listed = readDrafts(deps.drafts).filter(
+    ({ slug, draft }) => draft === null || !sketchesOption(deps.drafts, slug, latestVersion(draft)),
+  );
+  const cards = listed.map(({ slug, draft }): Card => {
     if (draft === null) {
       return {
         slug,

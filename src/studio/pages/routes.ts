@@ -2,12 +2,13 @@
 // Doctor pages.
 
 import type { CheckResult } from '../../doctor/index.ts';
-import { type DraftStore, listDeleted } from '../../drafts/index.ts';
+import { type DraftStore, listDeleted, loadDraft, sketchesOption } from '../../drafts/index.ts';
 import type { KitStore } from '../../kit/index.ts';
 import { type FlowsFile, httpStatusOf, KitvasError, type Translate } from '../../shared/index.ts';
 import { KitParams, NoParams, SlugParams } from '../api/schemas.ts';
 import { type PageRoute, pageRoute } from '../http/router.ts';
 import type { PalettePreviews } from '../previews/answer.ts';
+import { pickVersion, versionParam } from '../views/draft-query.ts';
 import { noFlows } from '../views/flows.ts';
 import type { OutdatedEntry } from '../views/kit-status.ts';
 import { draftPage } from './draft/draft-page.ts';
@@ -20,6 +21,8 @@ import { kitListPage } from './kit/kit-list-page.ts';
 import { kitPage } from './kit/kit-page.ts';
 import { kitUnreadablePage } from './kit/kit-unreadable.ts';
 import { playPage } from './play/play-page.ts';
+import { sketchesListPage } from './sketches/sketches-list.ts';
+import { sketchesPage } from './sketches/sketches-page.ts';
 import type { Skin } from './skin.ts';
 import { deletedPage } from './trash/trash-list.ts';
 
@@ -73,6 +76,13 @@ export function pageRoutes(given: PageDeps): PageRoute[] {
           const body = deletedPage({ t, nonce, skin, slug: gone.slug, title: gone.title });
           return { status: 410, body };
         }
+        // A quick sketch is only picked from, never previewed or edited: its page is the sketches.
+        const version = pickVersion(query, loadDraft(deps.drafts, params.slug));
+        if (sketchesOption(deps.drafts, params.slug, version)) {
+          const named = versionParam(query, version);
+          const location = `/sketches/${params.slug}${named && `?${named}`}`;
+          return { status: 303, body: '', headers: { location } };
+        }
         const page = draftPage(deps, params.slug, { query, host, nonce });
         deps.opened?.(params.slug);
         return page;
@@ -84,6 +94,22 @@ export function pageRoutes(given: PageDeps): PageRoute[] {
       params: SlugParams,
       handle: ({ params, query, host, nonce }) => {
         const page = playPage(deps, params.slug, { query, host, nonce });
+        deps.opened?.(params.slug);
+        return page;
+      },
+    }),
+    pageRoute({
+      id: 'sketches-list',
+      path: '/sketches',
+      params: NoParams,
+      handle: ({ query, host, nonce }) => sketchesListPage(deps, { query, host, nonce }),
+    }),
+    pageRoute({
+      id: 'sketches',
+      path: '/sketches/{slug}',
+      params: SlugParams,
+      handle: ({ params, query, host, nonce }) => {
+        const page = sketchesPage(deps, params.slug, { query, host, nonce });
         deps.opened?.(params.slug);
         return page;
       },

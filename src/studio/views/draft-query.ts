@@ -36,6 +36,11 @@ export function pickVersion(query: URLSearchParams, draft: Draft): number {
   return draft.versions.some((entry) => entry.number === asked) ? asked : latestVersion(draft);
 }
 
+/** `version=<N>` when the address named `version` itself, else nothing: a redirect keeps only that. */
+export function versionParam(query: URLSearchParams, version: number): string {
+  return Number(query.get('version')) === version ? `version=${version}` : '';
+}
+
 /** `?state=`: one of this version's states, else its default. */
 export function pickState(query: URLSearchParams, states: States): string {
   const asked = query.get('state');
