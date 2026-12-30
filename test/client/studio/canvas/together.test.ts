@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import type { CardSource } from '../../../../client/studio/canvas/card-list.ts';
-import { mountTogether, togetherOn } from '../../../../client/studio/canvas/together.ts';
+import { mountTogether, togetherOn, toTop } from '../../../../client/studio/canvas/together.ts';
 import type { Frame } from '../../../../client/studio/frames.ts';
 
 /** A frame that keeps what the page posts to it; `kind` is its `data-frame`. */
@@ -115,4 +115,14 @@ test('the button turns it off, the browser keeps that, and one card has no butto
   const alone = page([lead.frame]);
   mountTogether(alone.main, alone.cards);
   assert.equal(alone.button.hidden, true);
+});
+
+test('"Top of the page" takes every page to its start, and the canvas to the top of the cards', () => {
+  const [one, two] = [frameOf('abcdefghijklmnop'), frameOf('ponmlkjihgfedcba')];
+  const canvas = { scrollTop: 640 };
+  toTop([one.frame, two.frame], canvas, 24);
+  const start = { kitvas: 1, type: 'scroll-to', ratio: 0 };
+  assert.deepEqual(one.posted, [{ ...start, channel: 'abcdefghijklmnop' }]);
+  assert.deepEqual(two.posted, [{ ...start, channel: 'ponmlkjihgfedcba' }]);
+  assert.equal(canvas.scrollTop, 24);
 });

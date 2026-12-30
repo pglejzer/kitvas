@@ -36,6 +36,7 @@ function bar(fields: Partial<BarInput> = {}): string {
     choice,
     link: choiceLink(draft, choice),
     latest: 2,
+    sketches: [],
     block: null,
     status: { kind: 'checked', fix: 2, review: 1 },
     ...fields,

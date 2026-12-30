@@ -30,6 +30,16 @@ export function togetherOn(storage: Pick<Storage, 'getItem'>): boolean {
 export const widthCards = (cards: CardSource): Frame[] =>
   cards.frames().filter((frame) => frame.element.dataset.frame !== 'thing');
 
+/** "Top of the page": the page in each frame goes to its start, the canvas to `top` (the cards). */
+export function toTop(
+  frames: readonly Frame[],
+  scroll: Pick<HTMLElement, 'scrollTop'>,
+  top: number,
+): void {
+  for (const frame of frames) sendScrollTo(frame, 0);
+  scroll.scrollTop = top;
+}
+
 export type Together = {
   /** A frame's page scrolled: while on, the other width cards follow it. */
   scrolled(frame: Frame, scroll: { ratio: number; anchor?: SectionAnchor }): void;

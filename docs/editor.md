@@ -274,6 +274,7 @@ The Layers pane lists the page as a tree. Sections are at level 1, tagged "secti
 ## Zoom, pan and widths
 
 - The zoom pill at the bottom right has minus, plus, a typed percent field and a menu. The buttons step through 10, 25, 50, 75, 100, 125, 150, 200, 300 and 400 %; zoom runs from 10 % to 400 %. In the field, `Enter` commits, `Esc` undoes, and Up and Down step. `Ctrl` and the wheel (also over the prototype) and a pinch zoom too.
+- "Top of the page", at the start of the zoom pill, takes a long page back to its start, in every card at once.
 - The zoom menu holds Fit (`Shift+1`), Selection (`Shift+2`), 50 %, 100 % (`Ctrl+0`), 200 %, "Save view" and your saved views.
 - "Save view" keeps the place and the zoom under a name ("View 1", "View 2"). A saved view can be renamed (up to 40 characters; `Enter` or leaving keeps the new name, `Esc` the old one) or deleted. You can keep 20 views per draft, in this browser; "No saved views" shows when there are none.
 - A Back button in the pill returns to the view before the last jump (Fit, zoom to the selection, Every width, a press on the minimap, a saved view). It remembers 50 jumps.

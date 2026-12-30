@@ -1,8 +1,8 @@
 // The zoom pill at the canvas's bottom right (`div[data-dock="zoom"]`; plan 15, task B; plan 18,
 // task A): −, a typed percent, +, and a menu with Fit, Selection, 50 %, 100 % and 200 % that opens
-// upwards. Plan 31: Back at the pill's start after a jump, and the saved views in the menu (Save
-// view, then each by name: a jump there, rename, delete), kept per draft (`views.ts`). It only
-// asks; `canvas.ts` zooms and moves.
+// upwards. Before −, Top of the page (`toTop`). Plan 31: Back at the pill's start after a jump,
+// and the saved views in the menu (Save view, then each by name: a jump there, rename, delete), kept
+// per draft (`views.ts`). It only asks; `canvas.ts` zooms and moves.
 
 import { text } from '../edit/texts.ts';
 import { icon, iconButton } from '../ui/icon.ts';
@@ -22,6 +22,8 @@ export type StripActions = {
   step(direction: 1 | -1): void;
   set(zoom: number): void;
   fit(): void;
+  /** The page in every card back to its start. */
+  top(): void;
   selection(): void;
   /** Whether "Selection" has something to zoom to. */
   hasSelection(): boolean;
@@ -74,6 +76,8 @@ export function mountStrip(host: HTMLElement | null, actions: StripActions, slug
   const back = iconButton('arrow-left', text('canvas.views.back'));
   back.hidden = true;
   back.addEventListener('click', () => actions.back());
+  const top = iconButton('arrow-up', text('canvas.top'));
+  top.addEventListener('click', () => actions.top());
   const out = iconButton('minus', text('zoom.out'));
   out.addEventListener('click', () => actions.step(-1));
   const more = iconButton('plus', text('zoom.in'));
@@ -236,7 +240,7 @@ export function mountStrip(host: HTMLElement | null, actions: StripActions, slug
     }
   });
 
-  host.replaceChildren(back, out, level, more, menu);
+  host.replaceChildren(back, top, out, level, more, menu);
 
   return {
     show(zoom, fitted) {

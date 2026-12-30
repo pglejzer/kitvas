@@ -204,7 +204,7 @@ A version that is not built shows "Version N is not built yet." and the command 
 
 ### Widths
 
-The width pill (top right of the canvas) has the presets 390 (Phone), 768 (Tablet), 1280 (Desktop) and 1920 (Wide). A press changes the width in place, without reloading, and swaps the findings and marks to that width. The checks run at these four widths, and only there do their marks show.
+The width pill (top right of the canvas) has the presets 390 (Phone), 768 (Tablet), 1280 (Desktop) and 1920 (Wide). A press changes the width in place, without reloading, and swaps the findings and marks to that width. The checks' marks show only at these four widths.
 
 The pill's **More** menu holds:
 

@@ -57,12 +57,8 @@ function sketches(store: DraftStore, slug = 'shop', query = ''): string {
   return page;
 }
 
-/** Where a page route leads, or `null` for a page it shows. */
-async function redirect(
-  store: DraftStore,
-  id: 'draft' | 'sketches',
-  query: string,
-): Promise<string | null> {
+/** What a page route answers for `shop`. */
+async function reply(store: DraftStore, id: 'draft' | 'sketches', query: string) {
   const routes = pageRoutes({
     ...DEPS,
     drafts: store,
@@ -72,9 +68,18 @@ async function redirect(
   });
   const route = routes.find((candidate) => candidate.id === id);
   assert.ok(route);
-  const reply = await route.handle({ params: { slug: 'shop' }, headers: {}, ...asked(query) });
-  if (typeof reply === 'string' || reply.status !== 303) return null;
-  return reply.headers?.location ?? null;
+  return route.handle({ params: { slug: 'shop' }, headers: {}, ...asked(query) });
+}
+
+/** Where a page route leads, or `null` for a page it shows. */
+async function redirect(
+  store: DraftStore,
+  id: 'draft' | 'sketches',
+  query: string,
+): Promise<string | null> {
+  const page = await reply(store, id, query);
+  if (typeof page === 'string' || page.status !== 303) return null;
+  return page.headers?.location ?? null;
 }
 
 const framesOf = (page: string): string[] =>
@@ -199,6 +204,20 @@ test('the draft page and the sketches page lead to each other, never both ways a
       assert.equal(await redirect(store, back, kept), null, `${query} to ${target}`);
     }
   }
+});
+
+test('the version menu says which version is sketches, since it leads to them', async () => {
+  const page = await reply(picked(), 'draft', '');
+  assert.ok(typeof page === 'string');
+  const menu = /data-shell="version">.*?<\/details>/.exec(page)?.[0] ?? '';
+  const tags = [...menu.matchAll(/<span>(Version \d)<\/span><span class="k-meta">([^<]+)</g)];
+  assert.deepEqual(
+    tags.map(([, name, tag]) => [name, tag]),
+    [
+      ['Version 2', t('studio.edit.shell.latest')],
+      ['Version 1', t('studio.edit.shell.sketches')],
+    ],
+  );
 });
 
 test('a redirect keeps only a version the address named', async () => {

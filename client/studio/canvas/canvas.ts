@@ -6,9 +6,8 @@
 // iframe reloads it. The sizer has the scaled world's size: the scroller (`[data-canvas="scroll"]`)
 // is the only thing that scrolls. The rules are in `zoom.ts`; this file applies them.
 //
-// Plans 30 and 31: while a board shows (in Edit, and to a guest) the scrolled area holds the cards,
-// every thing and the view, with room past them (`../board/arrange/area.ts`), measured when a
-// gesture ends; Preview and Fit keep to the cards.
+// Plans 30 and 31: while a board shows (in Edit, and to a guest) the area holds the cards, every
+// thing and the view, with room past them (`../board/arrange/area.ts`), measured as a gesture ends.
 
 import type { CanvasFrameMessage, FrameBox, LocatedBox } from '../../channel/canvas-protocol.ts';
 import { boardArea } from '../board/arrange/area.ts';
@@ -21,7 +20,7 @@ import { mountMinimap } from './minimap.ts';
 import { mountPan } from './pan.ts';
 import { createSectionAsk } from './sections.ts';
 import { mountStrip } from './strip.ts';
-import { mountTogether } from './together.ts';
+import { mountTogether, toTop } from './together.ts';
 import { createJumps, type View } from './views.ts';
 import {
   anchorScroll,
@@ -208,6 +207,7 @@ export function mountCanvas(
       step: (direction) => setZoom(stepZoom(zoom, direction)),
       set: (next) => setZoom(next),
       fit,
+      top: () => toTop(all(), scroll, place.top - pad().top),
       selection: toSelection,
       hasSelection: () => readSelection() !== undefined,
       back: jumps.back,
