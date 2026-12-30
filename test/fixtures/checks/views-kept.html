@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Links whose press the window does not hear as answered</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 Arial, Helvetica, sans-serif; color: #1a1a1a; }
+      nav a { display: block; margin: 4px 0; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div data-ks="sections/Docs:div">
+        <nav aria-label="Articles" data-ks="sections/Docs:div/nav">
+          <a id="plans" href="docs/plans" data-ks="sections/Docs:div/nav/plans">Plans</a>
+          <a id="support" href="docs/support" data-ks="sections/Docs:div/nav/support">Support</a>
+          <a id="contact" href="docs/contact" data-ks="sections/Docs:div/nav/contact">Contact</a>
+          <a id="status" href="#title" data-ks="sections/Docs:div/nav/status">Status</a>
+        </nav>
+        <h1 id="title" data-ks="sections/Docs:div/title">Quick start</h1>
+      </div>
+    </div>
+    <script>
+      const link = (id) => document.getElementById(id);
+      const onWindow = (event) => {
+        if (event.target !== link('contact')) return;
+        event.preventDefault();
+        show('Contact us');
+      };
+      // Listens on the window anew after each article, so it comes after every listener there.
+      const show = (title) => {
+        document.getElementById('title').textContent = title;
+        window.removeEventListener('click', onWindow);
+        window.addEventListener('click', onWindow);
+      };
+      show('Quick start');
+      // Handles the press and keeps it to itself.
+      link('plans').addEventListener('click', (event) => {
+        event.stopPropagation();
+        event.preventDefault();
+        show('Plans and prices');
+      });
+      // Handles the press before the link hears it, and hides that from the link's own handlers.
+      document.addEventListener('click', (event) => {
+        if (event.target !== link('support')) return;
+        event.preventDefault();
+        Object.defineProperty(event, 'defaultPrevented', { value: false });
+        setTimeout(() => show('Help and support'));
+      }, true);
+      // Keeps the press to itself and leaves the rest to the browser.
+      link('status').addEventListener('click', (event) => event.stopPropagation());
+    </script>
+  </body>
+</html>

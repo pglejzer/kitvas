@@ -16,23 +16,12 @@ import { describeControl } from './playwright-states.ts';
 
 type Page = import('playwright-core').Page;
 
-type ViewsStore = {
-  links: Element[];
-  /** The clicks the listener took, and whether the page prevented the navigation of the last. */
-  clicks: number;
-  prevented: boolean;
-  stop: (event: Event) => void;
-};
-type ViewsWindow = FactsWindow & { __KITVAS_VIEWS__?: ViewsStore | undefined };
+type ViewsWindow = FactsWindow & { __KITVAS_VIEWS__?: Element[] | undefined };
 
 /** The views opened, and how many links were not tried once the cap was reached. */
 export type ViewsRead = { views: PageReport['views']; left: number };
 
-/**
- * Runs in the page: the visible links of the walk in document order, kept for the next calls. A
- * listener last in line on the window takes each click after the page's own handlers, notes
- * whether one of them prevented the navigation, and prevents it.
- */
+/** Runs in the page: the visible links of the walk in document order, kept for the next calls. */
 function listLinks(): number {
   const scope = window as unknown as ViewsWindow;
   const tools = scope.__KITVAS_TOOLS__;
@@ -40,45 +29,40 @@ function listLinks(): number {
   const links = Array.from(document.querySelectorAll('a[href]')).filter(
     (link) => tools.index(link) !== -1 && !tools.hidden(link),
   );
-  const store: ViewsStore = {
-    links,
-    clicks: 0,
-    prevented: false,
-    stop: (event) => {
-      store.clicks += 1;
-      store.prevented = event.defaultPrevented;
-      event.preventDefault();
-    },
-  };
-  window.addEventListener('click', store.stop);
-  scope.__KITVAS_VIEWS__ = store;
+  scope.__KITVAS_VIEWS__ = links;
   return links.length;
 }
 
 /**
- * Runs in the page: clicks the link at this place; true when the page handled the click itself. A
- * click a handler kept from the window is no view.
+ * Runs in the page: clicks the link at this place; true when the page handled the click itself. The
+ * dispatch says whether the click was prevented, also one a handler kept from the window. A
+ * listener last in line there prevents what the page left to the browser, which is no view.
  */
 function clickLink(at: number): boolean {
-  const store = (window as unknown as ViewsWindow).__KITVAS_VIEWS__;
-  const link = store?.links[at];
-  if (store === undefined || !(link instanceof HTMLElement) || !link.isConnected) return false;
-  const before = store.clicks;
-  link.click();
-  return store.clicks > before && store.prevented;
+  const link = (window as unknown as ViewsWindow).__KITVAS_VIEWS__?.[at];
+  if (!link?.isConnected) return false;
+  let left = false;
+  const stop = (event: Event): void => {
+    // Not `defaultPrevented`: the page may hide it from the handlers that come after its own.
+    left = event.returnValue;
+    event.preventDefault();
+  };
+  window.addEventListener('click', stop);
+  const goesOn = link.dispatchEvent(
+    new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: window }),
+  );
+  window.removeEventListener('click', stop);
+  return !goesOn && !left;
 }
 
 /** Runs in the page: the link at this place. */
 function linkAt(at: number): Element | undefined {
-  return (window as unknown as ViewsWindow).__KITVAS_VIEWS__?.links[at];
+  return (window as unknown as ViewsWindow).__KITVAS_VIEWS__?.[at];
 }
 
-/** Runs in the page: the listener and the links dropped. */
+/** Runs in the page: the links dropped. */
 function endViews(): void {
-  const scope = window as unknown as ViewsWindow;
-  const store = scope.__KITVAS_VIEWS__;
-  if (store !== undefined) window.removeEventListener('click', store.stop);
-  scope.__KITVAS_VIEWS__ = undefined;
+  (window as unknown as ViewsWindow).__KITVAS_VIEWS__ = undefined;
 }
 
 /** The link's name as a person reads it; '' when it is gone. */

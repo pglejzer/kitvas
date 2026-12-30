@@ -6,24 +6,36 @@
 
 import { isPageAddress } from '../../channel/protocol.ts';
 
-/** What the guard reads of the element a press landed on. */
+/** What the guard reads of an element a press went through. */
 export type Pressed = {
-  closest(selector: string): { getAttribute(name: string): string | null } | null;
+  matches(selector: string): boolean;
+  getAttribute(name: string): string | null;
 };
 
+/**
+ * The elements a press went through, the innermost first. Outside an open shadow root its host
+ * stands for all in it as `event.target`, so a link in there is only found on this path.
+ */
+export const pressedOf = (event: Event): Element[] =>
+  event.composedPath().filter((one) => one instanceof Element);
+
+/** The nearest link's `href` as written; `null` for a press on no link. */
+const hrefOf = (pressed: readonly Pressed[]): string | null =>
+  pressed.find((one) => one.matches('a[href], area[href]'))?.getAttribute('href') ?? null;
+
 /** The nearest link's `href` as written, when it is an address of the prototype; else `null`. */
-export function pageAddress(pressed: Pressed): string | null {
-  const href = pressed.closest('a[href], area[href]')?.getAttribute('href');
-  return typeof href === 'string' && isPageAddress(href) ? href : null;
+export function pageAddress(pressed: readonly Pressed[]): string | null {
+  const href = hrefOf(pressed);
+  return href !== null && isPageAddress(href) ? href : null;
 }
 
 /**
  * Whether the press is on a link that would load another document than `page`: any address but
  * `page`'s own, whatever its end after `#`. An address that cannot be read loads nothing.
  */
-export function leadsOut(pressed: Pressed, page: string): boolean {
-  const href = pressed.closest('a[href], area[href]')?.getAttribute('href');
-  if (href === null || href === undefined) return false;
+export function leadsOut(pressed: readonly Pressed[], page: string): boolean {
+  const href = hrefOf(pressed);
+  if (href === null) return false;
   try {
     const to = new URL(href, page);
     const from = new URL(page);
@@ -43,9 +55,7 @@ export function keepPage(): void {
   document.addEventListener(
     'click',
     (event) => {
-      if (event.target instanceof Element && leadsOut(event.target, location.href)) {
-        event.preventDefault();
-      }
+      if (leadsOut(pressedOf(event), location.href)) event.preventDefault();
     },
     true,
   );

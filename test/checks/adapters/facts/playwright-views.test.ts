@@ -63,6 +63,21 @@ test('a link the page leaves to the browser is stopped: no view, the page is nev
   );
 });
 
+test('a link the page handles opens a view when the press is stopped on its way or its answer hidden', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const seen = await withFixture('views-kept.html', follow, LAPTOP);
+  if (seen === undefined) return t.skip(NO_BROWSER);
+  const { views } = seen.opened;
+  assert.deepEqual(
+    views.map((view) => view.name),
+    ['Plans', 'Support', 'Contact'],
+  );
+  assert.ok(shows(views[0]?.facts, 'Plans and prices'));
+  assert.ok(shows(views[1]?.facts, 'Help and support'));
+  assert.ok(shows(views[2]?.facts, 'Contact us'));
+});
+
 test('the cap holds: of 200 links the page handles, twelve open views and the rest are counted', {
   timeout: TEST_MS,
 }, async (t) => {
