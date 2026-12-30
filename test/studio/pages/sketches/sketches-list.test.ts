@@ -41,7 +41,7 @@ function sketch(store: DraftStore, slug: string, title: string, now = NOW, built
   });
 }
 
-const DEPS = { t, skin: '/* skin */', frame: { port: 5001, key: 'k3y' }, version: '1.9.0' };
+const DEPS = { t, skin: '/* skin */', frame: { port: 5001, key: 'k3y' }, version: '1.10.0' };
 const REQUEST = { query: new URLSearchParams(), host: '127.0.0.1:5000', nonce: 'N0nce' };
 
 const list = (store: DraftStore): string => sketchesListPage({ ...DEPS, drafts: store }, REQUEST);

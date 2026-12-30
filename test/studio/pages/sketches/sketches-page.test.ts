@@ -63,7 +63,7 @@ async function reply(store: DraftStore, id: 'draft' | 'sketches', query: string)
     ...DEPS,
     drafts: store,
     kits: createFolderKitStore(FIXTURE_KITS),
-    version: '1.9.0',
+    version: '1.10.0',
     projectKit: () => 'kitvas-ui',
   });
   const route = routes.find((candidate) => candidate.id === id);
