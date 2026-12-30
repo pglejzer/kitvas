@@ -34,7 +34,7 @@
   --_night-accent-soft: var(--kit-inverse-accent-soft);
   --_night-hair: var(--kit-inverse-line);
 
-  &:where([data-opt-theme^="dark"] *) {
+  &:where([data-opt-theme*="dark"] *) {
     --_day: var(--kit-color-pressed);
     --_dusk: var(--kit-color-raised);
     --_night: var(--kit-color-canvas);

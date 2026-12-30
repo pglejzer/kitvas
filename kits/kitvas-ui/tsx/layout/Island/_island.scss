@@ -17,7 +17,7 @@
   box-shadow: var(--_shadow-island);
   color: var(--kit-color-ink);
 
-  &:where(:not([data-opt-theme^="dark"] *)) {
+  &:where(:not([data-opt-theme*="dark"] *)) {
     border-color: var(--kit-color-line);
     box-shadow: none;
   }

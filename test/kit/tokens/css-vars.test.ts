@@ -176,6 +176,39 @@ test("the pair of a project's look shows while the system's own switch is on, to
   assert.ok(tokenSheet(kit({ class: 'dark dim' })).endsWith(`${rule('.dark.dim')}${own}`));
 });
 
+test("a look's pair with no switch of the app stands under its own id alone, and the look keeps its values", () => {
+  const ink = (value: number) =>
+    flattenTokens({
+      color: {
+        ink: {
+          $type: 'color',
+          $value: { colorSpace: 'srgb', components: [value, value, value] },
+        },
+      },
+    }).tokens;
+  const sheet = tokenSheet({
+    tokens: tokens.slice(0, 1),
+    cssVarMap: {},
+    themeTokens: { paper: ink(0), 'paper-dark': ink(1) },
+    themes: { list: [{ id: 'paper-dark', attributes: {}, look: 'paper' }] },
+  });
+  assert.equal(
+    sheet,
+    [
+      ':root {',
+      '  --kit-color-ink: #1d2025;',
+      '}',
+      '[data-opt-theme="paper"] {',
+      '  --kit-color-ink: #000000;',
+      '}',
+      '[data-opt-theme="paper-dark"] {',
+      '  --kit-color-ink: #ffffff;',
+      '}',
+      '',
+    ].join('\n'),
+  );
+});
+
 test("a theme's colour swaps stand in its rule, after its tokens; without swaps the sheet is the same", () => {
   const dark = flattenTokens({
     color: { ink: { $type: 'color', $value: { colorSpace: 'srgb', components: [1, 1, 1] } } },

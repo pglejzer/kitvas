@@ -37,9 +37,9 @@ Gather the ten pages of `directions.md` (1), which this file needs for every kin
 
 ## 2. Make the themes
 
-For each look write `.kitvas/additions/<kit-id>/tokens.<look>.json`, in the shapes `kit-lacks.md` names:
+For each look write `.kitvas/additions/<kit-id>/tokens.<look>.json`, in the shapes `kit-lacks.md` names; a dark look has `dark` in its id, as in `tokens.dark-<look>.json`, since a kit may go by it:
 
-1. Go through every token of `KITVAS kit show <kit-id> --json` once and give it the look's value for its role: grounds, panels, text, quiet text, lines, each step of the neutral scale (from the look's ground to its ink, as many steps as the kit has; in a dark look the token the kit calls white takes the ground and black the ink), the main colour with its hover, soft and on-colour, the state colours on the new ground, families, sizes, weights, line heights, radii, shadows. One neutral left at its old value shows as a stain.
+1. Go through every token of `KITVAS kit show <kit-id> --json` once and give it the look's value for its role: grounds, panels, text, quiet text, lines, each step of the neutral scale (from the look's ground to its ink, as many steps as the kit has; in a dark look the token the kit calls white takes the ground and black the ink), the main colour with its hover, soft and on-colour, the state colours on the new ground, families, sizes, weights, line heights, radii, shadows.
 2. The brand's colour takes the accent's role. The look's own accent takes it only when the brand has none or the person said so.
 3. What the kit has no token for (a display size, a loud ground, a gradient's stops) goes into `tokens.json`, named by its role, and gets a value in every look.
 4. The typeface: in a new temporary folder run `npm pack <package>`, and copy from it the files of the variable font for `latin` and `latin-ext` and `LICENSE` to `.kitvas/additions/<kit-id>/fonts/`. Write `fonts.css` beside that folder: one `@font-face` for each file, with the family name the tokens use, `font-weight` as its range, `src: url(./fonts/<file>)` and the `unicode-range` of the package's own sheet.
@@ -51,7 +51,7 @@ For each look write `.kitvas/additions/<kit-id>/tokens.<look>.json`, in the shap
 Go on with `directions.md` from "2. Ten ideas" to its end, for every kind of screen and for a rework too, with these changes:
 
 - Each sketch wears one look, and at most three wear the same one. A part's root carries `data-opt-theme="<look>"` and paints its own ground and ink from the tokens, so ten looks can stand in one version.
-- Two sketches in one look differ in build as any two do. One layout in three colour sets is no choice.
+- Two sketches in one look differ in build as any two do.
 - A maker's prompt also has, for each of its sketches, the paths of the look file and the `tokens.<look>.json`, the path of the page's picture and the path of `${CLAUDE_PLUGIN_ROOT}/reference/compose-look.md`.
 
 ## 4. After the pick

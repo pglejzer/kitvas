@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { PRODUCT_ICONS } from '../../scripts/kitvas-ui-icons.ts';
-import { DARK_THEMES, kitvasUiFiles, LIGHT_CANVAS } from '../../scripts/kitvas-ui-tokens.ts';
+import { kitvasUiFiles, LIGHT_CANVAS } from '../../scripts/kitvas-ui-tokens.ts';
 import { PLUGIN_ROOT } from '../../src/shared/env/paths.ts';
 import { isRecord } from '../../src/shared/index.ts';
 import { ICONS } from '../../src/studio/pages/icons/paths.ts';
@@ -29,6 +29,11 @@ const STUDIO_THEMES = [
   'light-rose',
   'dark-rose',
 ];
+
+/** The themes with a token file and `dark` in the id. */
+const DARK_THEMES = files.flatMap(
+  (file) => /tokens\.([a-z-]*dark[a-z-]*)\.json$/.exec(file.path)?.[1] ?? [],
+);
 
 function fileText(path: string): string {
   const found = files.find((file) => file.path === path);
@@ -124,12 +129,10 @@ test("the kit has ten themes and each accent's themes carry the studio's accent"
   }
 });
 
-test('the dark locals are set under every dark theme', () => {
+test("the dark locals are set under any theme with dark in its id, a project's too", () => {
   const scss = fileText(`${KIT}/scss/core/_studio.scss`);
-  assert.deepEqual(DARK_THEMES, ['dark', 'dark-teal', 'dark-coral', 'dark-rose', 'dark-festive']);
-  for (const id of DARK_THEMES) {
-    assert.ok(scss.includes(`[data-opt-theme="${id}"]`), `no rule for ${id}`);
-  }
+  assert.ok(scss.includes('\n[data-opt-theme*="dark"] {\n'));
+  assert.doesNotMatch(scss, /data-opt-theme="/);
   for (const name of ['pop', 'low', 'island', 'pressed', 'frame']) {
     assert.ok(scss.includes(`--_shadow-${name}:`), `--_shadow-${name} is not set`);
   }
@@ -139,7 +142,7 @@ test('the dark locals are set under every dark theme', () => {
 
 test("the kit's icons are the studio's, then its product icons, each drawn once", () => {
   const text = fileText(`${KIT}/tsx/display/Icon/icon-paths.ts`);
-  const names = [...text.matchAll(/^ {2}'([^']+)': \[$/gm)].map((match) => match[1]);
+  const names = [...text.matchAll(/^ {2}'([^']+)': \[/gm)].map((match) => match[1]);
   assert.deepEqual(names, [...Object.keys(ICONS), ...Object.keys(PRODUCT_ICONS)]);
   assert.equal(new Set(names).size, names.length);
 });

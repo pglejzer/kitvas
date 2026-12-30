@@ -5,7 +5,7 @@
   @include mixins.light-rest;
 }
 
-[data-opt-theme^="dark"] {
+[data-opt-theme*="dark"] {
   @include mixins.dark-rest;
 }
 

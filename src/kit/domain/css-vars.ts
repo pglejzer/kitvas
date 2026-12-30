@@ -174,7 +174,8 @@ export function tokenSheet(kit: SheetTokens): string {
     const pair = kit.themes?.list.find((theme) => theme.id === id);
     const at = [
       optionSelector(THEME_OPTION, id),
-      ...(pair?.look === undefined
+      // With no switch of the app's own, the pair's values would land on the look itself.
+      ...(pair?.look === undefined || switchedOn(pair.attributes) === ''
         ? []
         : [`${optionSelector(THEME_OPTION, pair.look)}${switchedOn(pair.attributes)}`]),
     ];
