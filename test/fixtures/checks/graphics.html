@@ -9,6 +9,10 @@
       main { padding: 16px; background: #fff; }
       .panel { padding: 8px; margin: 8px 0; }
       .dark { background: #1d2025; }
+      .over { position: relative; display: flex; align-items: center; gap: 8px; }
+      .over svg { display: block; }
+      .on { position: absolute; left: 16px; top: 24px; margin: 0; }
+      .unseen { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
       .mark {
         width: 120px;
         height: 32px;
@@ -55,6 +59,25 @@
               <path d="M4 12h16M12 4v16" />
             </svg>
           </button>
+        </div>
+        <div class="panel over" data-ks="sections/Top:main/i-panel">
+          <svg id="backdrop" aria-hidden="true" width="200" height="64" viewBox="0 0 200 64" fill="none" stroke="#eee" stroke-width="6" data-ks="sections/Top:main/i">
+            <path d="M8 32h184M100 8v48M20 12l160 40" />
+          </svg>
+          <p class="on" data-ks="sections/Top:main/i-panel/p">Words that stand on it</p>
+        </div>
+        <div class="panel over" data-ks="sections/Top:main/j-panel">
+          <svg id="named-under-text" role="img" aria-label="Lines" width="200" height="64" viewBox="0 0 200 64" fill="none" stroke="#eee" stroke-width="6" data-ks="sections/Top:main/j">
+            <path d="M8 32h184M100 8v48M20 12l160 40" />
+          </svg>
+          <p class="on" data-ks="sections/Top:main/j-panel/p">Words that stand on it</p>
+        </div>
+        <div class="panel over" data-ks="sections/Top:main/k-panel">
+          <svg id="beside" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#eee" stroke-width="2" data-ks="sections/Top:main/k">
+            <path d="M4 12h16M12 4v16" />
+          </svg>
+          <span data-ks="sections/Top:main/k-panel/span">A label beside it</span>
+          <span class="unseen" data-ks="sections/Top:main/k-panel/unseen">Read aloud only</span>
         </div>
       </main>
     </div>

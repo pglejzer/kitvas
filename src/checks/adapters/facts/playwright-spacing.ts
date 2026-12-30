@@ -54,9 +54,14 @@ export function readSpacing({ blocks, hidden, slack }: SpacingInput): SpacingRea
     );
     const rects: DOMRect[] = [];
     while (walker.nextNode()) {
-      if (!(walker.currentNode instanceof Text)) continue;
-      range.selectNodeContents(walker.currentNode);
-      rects.push(...Array.from(range.getClientRects()));
+      const text = walker.currentNode;
+      if (!(text instanceof Text)) continue;
+      // Run by run: only what is drawn counts, and white space can hang past a wrapped line's end.
+      for (const match of text.data.matchAll(/\S+/g)) {
+        range.setStart(text, match.index);
+        range.setEnd(text, match.index + match[0].length);
+        rects.push(...Array.from(range.getClientRects()));
+      }
     }
     return rects.filter((rect) => rect.width > 0 && rect.height > 0);
   };
@@ -127,7 +132,8 @@ export function readSpacing({ blocks, hidden, slack }: SpacingInput): SpacingRea
     // On an axis the block cuts, its text never shows past its box.
     const acrossOpen = !cuts(style.overflowX);
     const downOpen = !cuts(style.overflowY);
-    const rects = textRects(element);
+    // An SVG text's box is its glyphs; a Range also counts spacing `textLength` never draws.
+    const rects = element instanceof SVGTextElement ? [box] : textRects(element);
     const spills = rects.some(
       (rect) =>
         (acrossOpen && (rect.right > box.right + slack || rect.left < box.left - slack)) ||

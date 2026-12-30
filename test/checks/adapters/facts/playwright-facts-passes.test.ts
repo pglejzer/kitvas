@@ -198,11 +198,16 @@ test('spacing names the text that is cut, not its box or hidden text; overlaps a
   if (report === undefined) return t.skip(NO_BROWSER);
   const facts = factsOf(report);
   assert.deepEqual(facts.spacing, {
-    clipped: [find(facts, 'cut-text').index],
+    clipped: [find(facts, 'cut-text').index, find(facts, 'squeezed-word').index],
     overlapping: [[find(facts, 'note').index, find(facts, 'caption').index]],
   });
-  // The older chat message, moved out of view inside its scroller, is scrolled to, not cut: the
-  // list of cut text above holds the paragraph alone.
+  // An SVG word drawn to a set length stays whole: the list above holds only its twin in the box
+  // that cuts it.
+  assert.ok(find(facts, 'word').index >= 0);
+  // Spaces that hang past the end of a wrapped line draw nothing, so the block is not in it either.
+  assert.ok(find(facts, 'hanging').index >= 0);
+  // The older chat message, moved out of view inside its scroller, is scrolled to, not cut: it is
+  // not in the list of cut text above.
   assert.ok(find(facts, 'older').index >= 0);
   // Before the override the box showed all of the paragraph; the hidden text was hidden already.
   const box = find(facts, 'cut-box').node.scroll;
