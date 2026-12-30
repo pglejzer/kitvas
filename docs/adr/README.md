@@ -159,7 +159,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0152](0152-a-new-project-keeps-a-new-repositorys-starter-files.md) | A new project keeps a new repository's starter files | 2026-12-09 | accepted (owner decision) |
 | [0153](0153-fit-fills-the-width.md) | Fit fills the width | 2026-12-10 | accepted (owner decision) |
 | [0154](0154-the-check-visits-pairs-of-option-values.md) | The check visits pairs of option values | 2026-12-10 | accepted |
-| [0155](0155-a-logo-has-the-look-the-person-chooses.md) | A logo has the look the person chooses, and starts from rough shapes | 2026-12-17 | accepted, changed in part by ADR 0170 |
+| [0155](0155-a-logo-has-the-look-the-person-chooses.md) | A logo has the look the person chooses, and starts from rough shapes | 2026-12-17 | accepted, changed in part by ADR 0200 |
 | [0156](0156-a-showpiece-is-a-mode-a-file-turns-on.md) | A showpiece is a mode a file turns on | 2026-12-17 | accepted |
 | [0157](0157-a-react-kits-examples-are-tried-in-a-browser-by-kit-compile.md) | A React kit's examples are tried in a browser by `kit compile` | 2026-12-19 | accepted, changed in part by ADR 0191 |
 | [0158](0158-a-browser-kitvas-launches-gets-its-pages-from-a-local-server.md) | A browser kitvas launches gets its pages from a local server | 2026-12-20 | accepted, changed in part by ADR 0160 |
@@ -204,3 +204,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0197](0197-every-check-looks-at-the-widths-in-between.md) | Every check looks at the widths in between | 2026-12-29 | accepted |
 | [0198](0198-the-widths-at-which-a-page-changes-are-measured.md) | The widths at which a page changes are measured | 2026-12-29 | accepted |
 | [0199](0199-pages-of-one-site-are-one-draft.md) | The pages of one site are one draft | 2026-12-29 | accepted |
+| [0200](0200-a-logo-is-one-fact-and-one-decision.md) | A logo is one fact and one decision, drawn by the agent that sees it | 2026-12-30 | accepted |

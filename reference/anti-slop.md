@@ -45,10 +45,10 @@ What the brief's Idea, the original of a rework or the person's reference names 
 - R-SLOP-26: Never use a toast for something that shows its result in place. Show the result where it happens; keep a failure visible until read.
 - R-SLOP-27: Write one short sentence, or a label. Never join clauses with long lead-ins or use the three-part rhythm ("fast, simple, powerful"). Say a fact once. No chain of facts joined by middle dots, no arrow after a button's label, no dot before a label that has no state.
 
-## Icons and logos (the sketcher)
+## Icons and logos
 
-- R-SLOP-28: Never draw an icon or a logo as a gradient blob, a sparkle, a magic wand or a generic "AI" glyph. Draw it on the kit's grid, stroke, caps and radius, from a real metaphor for the subject.
-- R-SLOP-29: Make the three sketches differ in idea (a shape, a metaphor, a structure), never in colour or stroke width alone. All three use the kit's own colours and stroke.
+- R-SLOP-28: Never draw an icon or a logo as a gradient blob, a sparkle, a magic wand or a generic "AI" glyph. Draw an icon on the kit's grid, stroke, caps and radius, from a real metaphor for the subject, and a logo from a fact about its owner.
+- R-SLOP-29: Make the three sketches differ in idea (a shape, a metaphor, a structure), never in colour or stroke width alone.
 - R-SLOP-30: Never mix stroke and filled styles, or two stroke widths, in one set. Keep to the kit's.
 
 ## Claude's own mark

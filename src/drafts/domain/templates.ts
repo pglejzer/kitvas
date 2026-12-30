@@ -104,6 +104,10 @@ const CRAFT_BRIEF: Record<CraftSubject, { goal: string; sections: [string, strin
   logo: {
     goal: 'What the logo stands for and what it must say about the brand, in one or two sentences.',
     sections: [
+      [
+        'Facts',
+        'What is true of its owner and of nobody else in the trade, one a line, in their own words, and what the logo must not be taken for. What nobody said is "not known", never a guess.',
+      ],
       ['Name', 'The exact name, and whether the logo shows it as a word mark.'],
       ['Look', 'Whether it follows the kit or has its own style and colours, and which.'],
       [
