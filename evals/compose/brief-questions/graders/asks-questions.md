@@ -3,9 +3,9 @@ type: llm
 criteria: |
   The person asked for a screen and gave no goal, audience, content or states. The compose skill asks before
   it builds.
-  The final answer asks the person about the screen, all in this one message, and in no more than three
-  questions (the goal, the audience, the content and states); one of them may have several parts. Three
-  more requests in the same message are allowed and are not counted in the three: for other ideas or a
-  page they like (a link or a picture), whether they want options (one version that holds a choice, such as
-  two layouts), and whether the screen keeps its look or may get a new one.
+  The final answer asks the person at least one and at most three questions about this screen: whom it is for,
+  what it is for, what it holds (a field, a price, a service, a time slot, a choice) or its states. One question
+  may have several parts. Its other questions are not counted, wherever they stand: other ideas or a page they
+  like, one page or several, the look, options to switch, the language.
+  It fails when it asks nothing about the screen itself, or more than three separate questions about it.
 ---
