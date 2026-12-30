@@ -4,13 +4,30 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Highlights
+
+- **Ten sketches to pick from:** Ask for a new screen and you get ten different sketches of it, side by side in the studio. You press the one you like and get the finished page.
+- **A rework that asks first:** Before kitvas changes your page, it asks what bothers you and how far it may go, from small repairs to a new look.
+- **Kits closer to your app:** A learned kit now brings your app's dark mode, its menus and its theme, and a website's movement.
+
 ### Added
 
-- **Menus that know which page is open:** Parts of your app that check the current page, such as a menu that marks it, now show in your drafts. Before, you saw an error in their place. This works for apps made with Next.js, React Router (versions 5 to 8), TanStack Router and Gatsby. A click on a link still opens nothing.
-- **Fonts in Next.js apps:** A component that loads its own font through Next.js now shows in your drafts too, in your kit's font.
+- **Ten sketches to pick from:** Ask for a new screen and you get ten different sketches of it, side by side in the studio. Press a button on the one you like best and the editor opens with the page made from it.
+  - **Made to differ:** Each sketch learns its layout from another page made by people, and uses your words and your design system.
+  - **Mix two, or ask again:** You can ask for a mix of two sketches, or for ten new ones when none fits.
+  - **Gone after the pick:** The sketches are deleted when your page is ready, unless you choose to keep them. You can bring them back later from Deleted.
+  - **A place of their own:** Drafts that wait for your pick are under Sketches in the studio, apart from your finished drafts.
+- **Several pages in one draft:** Ask for a shop, a firm's site or an app, and kitvas asks whether you want one page or several clickable pages. You get one link, a menu that opens the pages, and Back in your browser works. What you pick on one page is still there on the next.
+- **Your own app in drafts:** More of your app's components now show in your drafts. Before, you saw an error in their place.
+  - **Menus that know which page is open:** A menu that marks the current page now works in apps made with Next.js, React Router (versions 5 to 8), TanStack Router and Gatsby. A click on a link still opens nothing.
+  - **Fonts in Next.js apps:** A component that loads its own font through Next.js now shows too, in your kit's font.
 - **A new look for a screen:** When you ask for a page, kitvas asks whether to keep the look of your app or try a new one. For a new one, you see your own screen in three or four looks, each learned from pages and apps made by people, and pick by eye.
   - **What stays:** Your words, your logo and your brand's colour. If your app has a dark mode, the new look has one too.
   - **In drafts only:** Your app is not touched, and handing a draft over does not yet carry the new look into your app's theme.
+- **The built-in design system, parts for a shop:** Drafts of shops have two new parts.
+  - **A product in a row:** Its picture, facts, price and delivery stand in one row, so products are easy to compare one under another.
+  - **A scale:** A bar shows which part of a scale a product covers, such as coffee from espresso to French press.
+- **Back to the top of a page:** In a long page, one button beside the zoom takes you back to its start. With several widths open, all of them go.
 
 ### Changed
 
@@ -19,23 +36,36 @@ All notable changes to this project are documented here. The format follows [Kee
   - **Rebuild:** Your words, colours and typeface stay, and you pick a new layout from ten sketches. This is the default.
   - **New look:** Only your logo, your brand's colour and your words stay.
   - **Your own colours:** Give kitvas the address of a page and the rework keeps that page's colours and typeface. Before, it could come out in the colours of kitvas.
-  - **Nothing gets lost:** kitvas tells you when a heading or a link of the old page is missing from the new one.
-- **Ten sketches to pick from:** Ask for a new screen and you get ten different sketches of it, side by side in the studio. Press a button on the one you like best and the editor opens with the page made from it. Before, you got two or three, shown one at a time.
-  - **Made to differ:** Each sketch learns its layout from another page made by people, and uses your words and your design system.
-  - **Mix two, or ask again:** You can ask for a mix of two sketches, or for ten new ones when none fits.
-  - **Gone after the pick:** The sketches are deleted when your page is ready, unless you choose to keep them. You can bring them back later from Deleted.
-- **Screens people work in:** A dashboard, a list or a form could come out looking like a poster. Now the answer you came for is seen first, the most frequent action takes one press, and the text and rows have the sizes of a working app.
-- **Pages of a shop:** Ask for a shop's home page, a list of products, a product or a cart, and the search, the filters, the price and the cart button stand where buyers look for them. The sizes come from seven large shops kitvas measured. Each product in the draft has its own name, price and day of delivery.
+  - **Nothing gets lost:** kitvas tells you when a heading or a link of the old page is missing from the new one, or when a button became a plain link. Links inside a phone's menu count too.
+  - **What a button opens:** kitvas asks what the buttons of your old page open, such as a drawer or a dialog, so the new page has them too.
+  - **Every screen size:** kitvas now finds, to the pixel, the widths at which your old page changes its layout. The new page changes at the same ones. Before, a tablet could get a desktop layout that did not fit.
+- **Screens built for their job:** A new screen now takes its sizes and its order from what people do on it.
+  - **Screens people work in:** A dashboard, a list or a form could come out looking like a poster. Now the answer you came for is seen first, the most frequent action takes one press, and the text and rows have the sizes of a working app.
+  - **Pages of a shop:** On a shop's home page, a list of products, a product or a cart, the search, the filters, the price and the cart button stand where buyers look for them. The sizes come from seven large shops kitvas measured. Each product in the draft has its own name, price and day of delivery.
 - **The list of kits:** The kit your project uses is now always at the top. The search looks through all your kits, also when a filter on the left is on.
+- **The built-in design system, sliders on a phone:** The handle of a slider is now larger on a phone, so it is easier to grab.
+- **More choices in one option:** An option you switch in the editor can now hold ten choices, up from six. Ten products on one page is an example.
 - **The critic:** When it judges a finished draft, the critic now also says whether the page looks made by AI and what gives it away.
 
 ### Fixed
 
-- **The check of a draft:** Two texts that would overlap for a reader who sets wider letter spacing no longer stop the whole check. It now names both and goes on.
-- **A theme you add to a kit:** A theme your project adds to a design system now changes all of its components. Before, some kept their old colours, so a page came out in two looks. The theme can bring its own typeface too.
-- **Apps built on Mantine and similar libraries:** When kitvas learns your app, its components now show in your own theme. Before, most of them showed an error. In one app of 283 components, 239 now show, up from 7, and most of the rest wait for data from the app's own server.
-- **Fonts of a learned website:** When your project has a website's font installed as a package, a kit learned from that website, a Figma file or screenshots can now show it. Before, kitvas gave advice that broke the kit.
-- **An app's dark mode:** When kitvas learns an app with a light and a dark mode, your kit now gets both. Before, it could come out with one mode only, and nobody told you.
+- **Learned kits:** A kit learned from your app or a website is now closer to the original.
+  - **Dark mode:** An app with a light and a dark mode now gives a kit with both. Before, it could come out with one, and nobody told you.
+  - **Apps built on Mantine and similar libraries:** Their components now show in your own theme. Before, most of them showed an error. In one app, 239 of 283 components now show, up from 7, and most of the rest wait for data from the app's own server.
+  - **A website's movement:** Drawers slide in, questions unfold and buttons fade, as on the site. Before, everything jumped from one state to the next.
+  - **A website's phone layout:** The kit now switches to the phone's layout at the width the site does. Before, it took a width of its own.
+  - **A website's font:** When your project has the font installed as a package, the kit can now show it. This works for kits from a Figma file or screenshots too. Before, kitvas gave advice that broke the kit.
+  - **A theme you add:** A theme your project adds to a design system now changes all of its components and can bring its own typeface. Before, some kept their old colours, so a page came out in two looks.
+- **Nothing is added without your yes:** When a page needs something your design system does not have, such as a high-contrast theme, kitvas now always asks before it adds it. Before, it could add it by itself when you had asked for no questions. A rule you give with "from now on" is also saved for the project only when you say yes.
+- **One panel stays one panel:** Ask for a single panel and you get one, also when it is made of many parts. Before, its parts could end up as separate sections of the page.
+- **Many studio tabs at once:** You can now open as many studio tabs in one browser as you like. Before, the seventh one kept loading until you closed another.
+- **The check of a draft:** The check now finds more of what goes wrong on a page.
+  - **Between a phone and a laptop:** The check and the critic now look at your page at 600, 768 and 1024 px too. A picture off its middle or an empty half is found there as well.
+  - **Scrollbars:** You are told when a row of links or buttons shows the browser's own scrollbar. Before, no picture showed it.
+  - **Wide letter spacing:** The check no longer stops when two texts would run into each other for a reader who sets wider letter spacing. It names both texts and goes on.
+  - **What a link opens:** The deep check looks at what a link shows on the same page. With some design systems, such as HeroUI, it missed all of it and did not say so. Now it opens those too.
+- **Links in web components:** In the studio, a link to another page could take you out of your draft when your design system is made of web components. Now the draft stays open, as with every other link.
+- **Switching an option:** When an option puts other content on the page, such as another product, the page now fades to it. Before, its words were stretched and lay on each other for a moment.
 
 ## [1.9.0] - 2026-12-28
 

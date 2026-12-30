@@ -30,7 +30,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0021](0021-browser-checks.md) | Browser checks | 2026-11-22 | accepted |
 | [0022](0022-studio-server.md) | Studio server | 2026-11-22 | accepted, changed in part by ADR 0113 |
 | [0023](0023-studio-process.md) | Studio process | 2026-11-22 | accepted, changed in part by ADR 0188 |
-| [0024](0024-studio-events-and-jobs.md) | Studio events and jobs | 2026-11-22 | accepted |
+| [0024](0024-studio-events-and-jobs.md) | Studio events and jobs | 2026-11-22 | accepted, changed in part by ADR 0196 |
 | [0025](0025-shared-browser.md) | One shared browser for check jobs | 2026-11-22 | accepted |
 | [0026](0026-studio-inbox.md) | The studio inbox | 2026-11-22 | accepted |
 | [0027](0027-page-access.md) | Pages open only from a one-time link | 2026-11-22 | accepted, changed in part by ADR 0146 |
@@ -51,7 +51,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0042](0042-studio-idle-stop.md) | The studio stops when nobody uses it | 2026-11-23 | accepted, changed in part by ADR 0176 |
 | [0043](0043-guidelines-with-ids-and-sources.md) | Guidelines with ids and sources | 2026-11-23 | accepted |
 | [0044](0044-page-facts-and-extra-passes.md) | Page facts and extra passes | 2026-11-23 | accepted, changed in part by ADR 0073 |
-| [0045](0045-rework-and-craft-draft-kinds.md) | Rework and craft draft kinds | 2026-11-23 | accepted, changed in part by ADR 0193 |
+| [0045](0045-rework-and-craft-draft-kinds.md) | Rework and craft draft kinds | 2026-11-23 | accepted, changed in part by ADR 0198 |
 | [0046](0046-project-additions-layer.md) | Project additions layer | 2026-11-23 | accepted, changed in part by ADR 0164 |
 | [0047](0047-facts-on-live-pages.md) | Facts on live pages | 2026-11-23 | accepted |
 | [0048](0048-edit-operations.md) | Edit operations | 2026-11-23 | accepted |
@@ -79,8 +79,8 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0070](0070-shorthand-write.md) | A shorthand is read as a source and written in place | 2026-11-25 | accepted |
 | [0071](0071-hook-data-folder.md) | The session hook reads its data folder from its environment | 2026-11-25 | accepted |
 | [0072](0072-one-list-item-style.md) | One list item's style | 2026-11-25 | accepted, changed in part by ADR 0145 |
-| [0073](0073-wide-screens-in-deep-checks.md) | Wide screens in the deep checks | 2026-11-25 | accepted, changed in part by ADR 0169 |
-| [0074](0074-tablet-width-in-every-check.md) | The tablet width in every check | 2026-11-25 | accepted |
+| [0073](0073-wide-screens-in-deep-checks.md) | Wide screens in the deep checks | 2026-11-25 | accepted, changed in part by ADR 0197 |
+| [0074](0074-tablet-width-in-every-check.md) | The tablet width in every check | 2026-11-25 | accepted, changed in part by ADR 0197 |
 | [0075](0075-insert-pane-previews.md) | Previews in the Insert pane are screenshots made once per kit change | 2026-11-25 | accepted |
 | [0076](0076-project-decisions-file.md) | A decisions file with front matter replaces the project's config.json | 2026-11-25 | accepted, changed in part by ADR 0078 |
 | [0077](0077-tools-on-the-canvas.md) | Tools on the canvas: lens pins in the frame, page tools over the stage, one control for Claude | 2026-11-25 | accepted |
@@ -155,7 +155,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0148](0148-state-contrast-follows-the-control-s-own-component.md) | State contrast follows the control's own component | 2026-12-08 | accepted |
 | [0149](0149-a-board-thing-stands-on-the-ground-it-stood-on.md) | A board thing stands on the ground it stood on | 2026-12-08 | accepted (owner decision) |
 | [0150](0150-an-element-is-carried-with-what-its-parent-gave-it.md) | An element is carried with what its parent gave it | 2026-12-09 | accepted (owner decision) |
-| [0151](0151-links-between-drafts-are-data-beside-the-drafts.md) | Links between drafts are data beside the drafts | 2026-12-09 | accepted, changed in part by ADR 0174 |
+| [0151](0151-links-between-drafts-are-data-beside-the-drafts.md) | Links between drafts are data beside the drafts | 2026-12-09 | accepted, changed in part by ADR 0199 |
 | [0152](0152-a-new-project-keeps-a-new-repositorys-starter-files.md) | A new project keeps a new repository's starter files | 2026-12-09 | accepted (owner decision) |
 | [0153](0153-fit-fills-the-width.md) | Fit fills the width | 2026-12-10 | accepted (owner decision) |
 | [0154](0154-the-check-visits-pairs-of-option-values.md) | The check visits pairs of option values | 2026-12-10 | accepted |
@@ -178,7 +178,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0171](0171-filters-of-drafts-and-kits-on-the-side.md) | The filters of drafts and kits stand on the side | 2026-12-22 | accepted |
 | [0172](0172-one-maker-for-each-direction-of-a-sketch.md) | One maker for each direction of a sketch | 2026-12-22 | accepted, changed in part by ADR 0194 |
 | [0173](0173-a-talk-with-the-ai-in-the-editor.md) | A talk with the AI in the editor, through the session the person has open | 2026-12-22 | accepted (owner decision) |
-| [0174](0174-a-flow-has-a-table-of-addresses.md) | A flow has a table of addresses | 2026-12-22 | accepted (owner decision) |
+| [0174](0174-a-flow-has-a-table-of-addresses.md) | A flow has a table of addresses | 2026-12-22 | accepted, changed in part by ADR 0199 |
 | [0175](0175-a-draft-is-not-trusted.md) | A draft is not trusted | 2026-12-23 | accepted (owner decision) |
 | [0176](0176-guests-come-in-by-a-door-of-their-own.md) | Guests come in by a door of their own | 2026-12-23 | accepted (owner decision) |
 | [0177](0177-a-comment-is-a-number-on-the-page.md) | A comment is a number on the page | 2026-12-23 | accepted (owner decision) |
@@ -200,3 +200,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0193](0193-a-rework-asks-how-far-it-may-go.md) | A rework asks how far it may go | 2026-12-29 | accepted, changed in part by ADR 0194 |
 | [0194](0194-the-person-picks-one-of-ten-sketches.md) | The person picks one of ten sketches of their own page | 2026-12-29 | accepted, changed in part by ADR 0195 |
 | [0195](0195-the-sketches-go-when-the-page-is-ready.md) | The sketches go when the page is ready | 2026-12-29 | accepted |
+| [0196](0196-the-studio-s-tabs-share-one-events-stream.md) | The studio's tabs share one events stream | 2026-12-29 | accepted |
+| [0197](0197-every-check-looks-at-the-widths-in-between.md) | Every check looks at the widths in between | 2026-12-29 | accepted |
+| [0198](0198-the-widths-at-which-a-page-changes-are-measured.md) | The widths at which a page changes are measured | 2026-12-29 | accepted |
+| [0199](0199-pages-of-one-site-are-one-draft.md) | The pages of one site are one draft | 2026-12-29 | accepted |
