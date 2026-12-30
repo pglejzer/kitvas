@@ -11,12 +11,14 @@ import { type InventoryItem, normalise, priceValue } from './inventory.ts';
 
 export const PROTECTED_RULE = 'ux/protected';
 export const BEFORE_PROBLEMS_RULE = 'ux/before-problems';
+export const ACTION_NOW_LINK_RULE = 'ux/action-now-link';
 export const NO_VIEWPORT_RULE = 'ui/no-viewport';
 
 /** The ids of the rework rules, for the book guard. `ui/no-viewport` is reported only at capture. */
 export const REWORK_RULE_IDS: readonly string[] = [
   PROTECTED_RULE,
   BEFORE_PROBLEMS_RULE,
+  ACTION_NOW_LINK_RULE,
   NO_VIEWPORT_RULE,
 ];
 
@@ -34,8 +36,9 @@ function numbersIn(text: string): number[] {
 
 /**
  * `all`: every node, as `FactNode.parent` indexes them; `nodes`: those not hidden, and those inside
- * a details, which a person opens. `revealed`: what the page shows once an opener is used (a link in
- * a closed menu), as a person finds it there.
+ * a details, which a person opens. `revealed`: the lines the page shows once an opener is used (a
+ * link in a closed menu), as a person finds them there; only those that name a control are among
+ * `actionNames`.
  */
 type Haystack = {
   all: FactNode[];
@@ -51,10 +54,10 @@ function haystack(visit: VisitInput): Haystack {
     ancestorsOf(visit.facts, index).some((at) => all[at]?.tag === 'details');
   const nodes = all.filter((node, index) => !node.hidden || folded(index));
   const texts = nodes.flatMap((node) => (node.text ? [normalise(node.text.whole)] : []));
-  const revealed = visit.facts.revealed.map(normalise);
+  const revealed = visit.facts.revealed.lines.map(normalise);
   const actionNames = [
     ...nodes.flatMap((node) => (node.action ? [normalise(node.action.name)] : [])),
-    ...revealed,
+    ...visit.facts.revealed.actions.map(normalise),
   ];
   return { all, nodes, texts, actionNames, revealed };
 }
@@ -171,6 +174,51 @@ export function protectedFindings(items: ProtectedItem[], visits: VisitInput[]):
   return [...merged.values()];
 }
 
+/** An address that takes a person off the page. */
+const LEADS_AWAY = /^(?!$|#|javascript:)/i;
+
+/**
+ * `ux/action-now-link`: a control that acts on the original and on a baseline visit is only a link
+ * that leads away. A link of that name on the original, or a menu opener here, says nothing.
+ */
+export function actionNowLinkFindings(items: InventoryItem[], visits: VisitInput[]): RawFinding[] {
+  const named = (kind: InventoryItem['kind']): string[] =>
+    items.flatMap((item) => (item.kind === kind ? [normalise(item.text)] : []));
+  const acted = new Set(named('action'));
+  for (const name of ['', ...named('link')]) acted.delete(name);
+  return visits.flatMap((visit) => {
+    if (visit.stateKind !== 'baseline') return [];
+    const shown = visit.facts.nodes.flatMap((node, index) =>
+      node.action && !node.hidden ? [{ index, ...node.action }] : [],
+    );
+    const buttons = new Set(
+      shown.flatMap((one) => (one.kind === 'button' ? [normalise(one.name)] : [])),
+    );
+    return shown.flatMap((one) => {
+      const name = normalise(one.name);
+      if (one.kind !== 'link' || one.menu || !acted.has(name) || buttons.has(name)) return [];
+      if (one.href === null || !LEADS_AWAY.test(one.href)) return [];
+      return [
+        ruleFinding(visit, {
+          rule: ACTION_NOW_LINK_RULE,
+          severity: 'review',
+          node: one.index,
+          message: { key: 'checkRule.uxActionNowLink', params: { name: one.name } },
+          hint: { key: 'checkHint.uxActionNowLink', params: {} },
+          // The address is the draft's, whatever component draws the link.
+          kit: 'keep',
+        }),
+      ];
+    });
+  });
+}
+
+/** How an item of the inventory is looked for on a page, by `onPage`. */
+export function lookedFor({ kind, text }: InventoryItem): Pick<ProtectedItem, 'kind' | 'find'> {
+  // A link is matched as an action, so a word in a sentence does not stand for it.
+  return { kind: kind === 'link' ? 'action' : kind, find: text.trim() };
+}
+
 /**
  * How many of the original's headings and links the visits still show, each text once per kind;
  * null when a walk was cut short or there is nothing to count.
@@ -180,7 +228,8 @@ export function reworkKept(items: InventoryItem[], visits: VisitInput[]): Kept |
   const present = visits.map(onPage);
   const kept: Kept = { headings: { kept: 0, of: 0 }, links: { kept: 0, of: 0 }, missing: [] };
   const seen = new Set<string>();
-  for (const { kind, text, held } of items) {
+  for (const item of items) {
+    const { kind, text, held } = item;
     if (kind !== 'heading' && kind !== 'link') continue;
     const find = normalise(text);
     // Held at no width: the check cannot find it on the original either.
@@ -188,9 +237,8 @@ export function reworkKept(items: InventoryItem[], visits: VisitInput[]): Kept |
     seen.add(`${kind} ${find}`);
     const count = kind === 'heading' ? kept.headings : kept.links;
     count.of += 1;
-    // A link is matched as an action, so a word in a sentence does not stand for it.
-    const item = { kind: kind === 'link' ? ('action' as const) : kind, find: text };
-    if (present.some((shows) => shows(item))) count.kept += 1;
+    const wanted = lookedFor(item);
+    if (present.some((shows) => shows(wanted))) count.kept += 1;
     else kept.missing.push({ kind, text: text.trim() });
   }
   return seen.size === 0 ? null : kept;

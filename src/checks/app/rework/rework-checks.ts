@@ -4,6 +4,7 @@ import type { Kept, RawFinding } from '../../domain/findings/finding.ts';
 import { VIEWPORTS } from '../../domain/page/page.ts';
 import type { Before } from '../../domain/rework/before.ts';
 import {
+  actionNowLinkFindings,
   beforeProblemFindings,
   protectedFindings,
   reworkKept,
@@ -23,9 +24,9 @@ const isMainWidth = (width: number): boolean =>
 
 /**
  * The rework rules (ADR 0045) over the baseline state's visits at the phone and laptop widths: the
- * protected items once the person confirmed them, and the original's problems against this
- * version's, counted with no cap. Nothing when no page was measured, since nothing could be held
- * against the original then.
+ * protected items once the person confirmed them, the original's controls that became links, and the
+ * original's problems against this version's, counted with no cap. Nothing when no page was measured,
+ * since nothing could be held against the original then.
  */
 export function reworkChecks(before: Before, measured: VisitInput[]): ReworkResult {
   const visits = measured.filter(
@@ -33,7 +34,7 @@ export function reworkChecks(before: Before, measured: VisitInput[]): ReworkResu
   );
   if (visits.length === 0) return { findings: [], score: null, kept: null };
   const kept = reworkKept(before.inventory.items, visits);
-  const findings: RawFinding[] = [];
+  const findings = actionNowLinkFindings(before.inventory.items, visits);
   if (before.protected?.confirmed === true) {
     findings.push(...protectedFindings(before.protected.items, visits));
   }

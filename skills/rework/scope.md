@@ -11,11 +11,11 @@ The message of `keep.md` then asks four things, in this order: is anything on th
 1. **How far may it go?** Offer all three. Each has two parts: what stays and what changes, then a line that starts with "On your page:" and says what this one would do to two or three parts of this very page, by their names ("the delivery table closes up, 'Add to basket' gets a contrast you can read"). A line that would fit another page is not written yet.
    - **Refresh:** the sections, their order and their build stay, and so do the colours and the typeface. Sizes, spacing, contrast, states and the phone get better.
    - **Rebuild,** the default: the logo, the colours, the typeface and the content stay. The layout is new: the person picks it from ten sketches of this page.
-   - **New look:** the logo, the brand's colour and the content stay. The rest is new: the person picks it from ten sketches of this page in three or four looks. No look is there yet, so its line names the two or three parts whose look would change most, by name and never "everything", and what the person would still know as theirs.
+   - **New look:** the logo, the brand's colour and the content stay. The rest is new: the person picks it from ten sketches of this page. No look is there yet, so its line names the two or three parts whose look would change most, by name and never "everything", and what the person would still know as theirs.
 
-   Say which one you would take here and why: the lightest one that settles what is wrong.
+   Under the three write "I would take" one of them, and why: the lightest one that settles what is wrong.
 2. **What bothers you about this page, in your own words?**
-3. **Do you have other ideas?** Say first what you think fits this page, in two or three lines and by its own parts: what should lead, how it is shown. A page they like, as a link or a picture, is an idea too. Then say what comes next: for a rebuild or a new look ten different sketches of the first screen, of which they pick the one that fits best.
+3. **Do you have other ideas?** Say first what you think fits this page, in two or three lines and by its own parts: what should lead, how it is shown. A page they like, as a link or a picture, is an idea too. The message ends with what comes next: for a rebuild or a new look ten different sketches of the first screen, of which they pick one.
 
 A request that says how far ("only tidy the spacing", "make it look like another product") has answered the first: name the scope you take and ask only the others. "Better" or "nicer" is no answer. No reply to the first means rebuild.
 
@@ -47,6 +47,7 @@ Follow `${CLAUDE_PLUGIN_ROOT}/skills/compose/looks.md` from its "1. The looks".
 A refresh and a rebuild wear the page's own colours and typeface. When the active kit has them (it was learned from this product), nothing is needed. Otherwise make a theme `own` by "2. Make the themes" of `looks.md`, with these changes:
 
 - Its source is `before/look.json` (the colours with where they stand and how often, the families, the type of each tag) and the shots, not a look file. For a picture or a Figma frame read the colours by eye, and say so in the report.
+- `motion` of `before/look.json` says how the page moves: the version keeps that through the kit's components, and what the kit lacks goes in the report.
 - A token the page says nothing about takes the nearest value the page has, never one of the kit's.
 - The typeface comes from npm by its name. A name a build tool made (`fontText`, `__Inter_a1b2c3`) is no name: say which typeface the shots show and ask in the message. When npm has no such package take the nearest in build and tell the person both names. A system typeface needs no file.
 - A brand is chosen: a logo, a colour or a typeface of its own. A main colour from a framework's stock (the indigo, violet or blue of Tailwind or Bootstrap) or a typeface that is only the default is no brand: name it in the message and ask whether it stays. No answer keeps it.

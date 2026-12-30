@@ -17,9 +17,47 @@ test('a line the page drew from the start is never revealed, whatever closes ove
 }, async (t) => {
   const revealed = await withFixture('reveal-lingering.html', (page) => revealPass(page));
   if (revealed === undefined) return t.skip(NO_BROWSER);
-  assert.ok(revealed.includes('Popup text'), revealed.join(' | '));
-  assert.ok(revealed.includes('Second line'), revealed.join(' | '));
-  assert.ok(!revealed.includes('Drawn from the start'), revealed.join(' | '));
+  const { lines } = revealed;
+  assert.ok(lines.includes('Popup text'), lines.join(' | '));
+  assert.ok(lines.includes('Second line'), lines.join(' | '));
+  assert.ok(!lines.includes('Drawn from the start'), lines.join(' | '));
+});
+
+test('an opener made anew after the walk is pressed, and links are read by name', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const revealed = await withFixture('reveal-swap.html', async (page) => {
+    await page.evaluate(() => window.scrollTo(0, 600));
+    await page.waitForSelector('#bar[data-made="again"]');
+    return revealPass(page);
+  });
+  if (revealed === undefined) return t.skip(NO_BROWSER);
+  const names = ['Shop', 'Your account', 'Summer sale', 'Basket', 'Free delivery Details'];
+  for (const line of names) {
+    assert.ok(revealed.actions.includes(line), `${line}: ${revealed.actions.join(' | ')}`);
+  }
+});
+
+// KB-391: something opens inside a block, so the block's whole text is a line that was not there.
+test('the sentence of a block in which something opened is no name of a control', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const revealed = await withFixture('reveal.html', async (page) => {
+    await page.evaluate(() => {
+      document.body.innerHTML =
+        '<section><p>Books about the world</p>' +
+        '<button type="button" aria-expanded="false">Buy in the app</button></section>';
+      const button = document.querySelector('button');
+      button?.addEventListener('click', () => {
+        button.insertAdjacentHTML('afterend', '<p>Use the code APP1</p>');
+      });
+    });
+    return revealPass(page);
+  });
+  if (revealed === undefined) return t.skip(NO_BROWSER);
+  const sentence = 'Books about the world Buy in the app Use the code APP1';
+  assert.ok(revealed.lines.includes(sentence), revealed.lines.join(' | '));
+  assert.ok(!revealed.actions.includes(sentence), revealed.actions.join(' | '));
 });
 
 // Failed with "element.children is not iterable" on the input, and found neither paragraph with
@@ -32,7 +70,7 @@ test('the lines of a form with a field named children are all read', {
     const lines: string[][] = [];
     for (const field of fields) {
       await page.setContent(`<form><p>Adults</p>${field}<p>Rooms</p></form>`);
-      lines.push(await page.evaluate(shownLines));
+      lines.push((await page.evaluate(shownLines)).lines);
     }
     return lines;
   });
@@ -59,14 +97,14 @@ test('the reveal pass reads what a menu, a disclosure and a details show, and cl
   if (read === undefined) return t.skip(NO_BROWSER);
   // Each link on its own, also where two side by side make one line, and a sentence with its bold word.
   for (const line of ['Features', 'GitHub', 'Pricing', 'Yes, it is free.']) {
-    assert.ok(read.revealed.includes(line), line);
+    assert.ok(read.revealed.lines.includes(line), line);
   }
   // What was shown before is not revealed, and a control that opens nothing is never pressed.
-  assert.ok(!read.revealed.includes('Always here'));
+  assert.ok(!read.revealed.lines.includes('Always here'));
   // Text the page never draws is not read through a container that holds it.
   assert.ok(
-    read.revealed.every((line) => !line.includes('Never shown')),
-    read.revealed.join(' | '),
+    read.revealed.lines.every((line) => !line.includes('Never shown')),
+    read.revealed.lines.join(' | '),
   );
   assert.deepEqual(read.after, {
     menu: 'false',

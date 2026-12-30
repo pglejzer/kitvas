@@ -5,11 +5,14 @@ import type {
   Problems,
   ProtectedItem,
   RawFinding,
+  Surveyed,
   VisitInput,
 } from '../../../src/checks/index.ts';
 import {
+  actionNowLinkFindings,
   beforeProblemFindings,
   countedProblems,
+  heldItems,
   protectedFindings,
   reworkKept,
   reworkScore,
@@ -175,6 +178,16 @@ test('a word in a sentence does not stand for a link that is gone', () => {
   });
 });
 
+// KB-391: a button opened text beside a sentence, and the whole block read as one new line.
+test('a revealed line that names no control does not stand for a link that is gone', () => {
+  const revealed = { lines: ['Books about the world Buy in the app Use the code'], actions: [] };
+  const v = visit(page([], { viewport: [390, 800], revealed }));
+  assert.deepEqual(reworkKept([listed('link', 'Books about the world')], [v])?.links, {
+    kept: 0,
+    of: 1,
+  });
+});
+
 test('a link listed at two widths and written twice is counted once', () => {
   const items = [
     listed('link', 'Docs'),
@@ -210,6 +223,35 @@ test('an item the original itself does not show is not counted; nothing to count
     { kept: 0, of: 1 },
   );
   assert.equal(reworkKept([listed('price', '$49'), listed('heading', '')], [v]), null);
+});
+
+/** A survey of these nodes and inventory at 390, as the capture reads it. */
+const surveyed = (nodes: ReturnType<typeof node>[], inventory: InventoryItem[]): Surveyed => ({
+  width: 390,
+  report: {
+    state: 'surveyed',
+    facts: page(nodes),
+    inventory,
+    pictures: [],
+    counts: { spacing: [], radii: [], shadows: [], sizes: [] },
+    modules: [],
+    look: { colours: [], families: [], roles: [], motion: [] },
+    viewportMeta: true,
+  },
+});
+
+// KB-392: the link was out of sight and its word stood in a sentence.
+test('a word in a sentence does not make the original hold a link out of sight', () => {
+  const nodes = [
+    link('Animalium', { hidden: true }),
+    textNode('After Animalium and Botanicum comes a third book'),
+    link('Botanicum'),
+  ];
+  const items = [listed('link', 'Animalium'), listed('link', 'Botanicum')];
+  assert.deepEqual(
+    heldItems([surveyed(nodes, items)]).map((one) => one.held),
+    [[], [390]],
+  );
 });
 
 test('a brand drawn as an svg is found by the name of the link around it', () => {
@@ -368,9 +410,9 @@ test('a rule about composition counts neither as fixed nor as left, nor as a pro
 
 // KB-318: the owner's home page rework (2026-12-09) kept its header links in the kit's Menu at 390.
 test('an item the page shows once an opener is used, such as a link in a closed menu, is not missing', () => {
-  const closed = visit(
-    page([textNode('kitvas')], { viewport: [390, 800], revealed: ['Features', 'Runs locally'] }),
-  );
+  const names = ['Features', 'Runs locally'];
+  const revealed = { lines: names, actions: names };
+  const closed = visit(page([textNode('kitvas')], { viewport: [390, 800], revealed }));
   assert.deepEqual(
     protectedFindings(
       [item('nav-2', 'link', 'Features'), item('nav-3', 'action', 'Runs locally')],
@@ -399,8 +441,53 @@ test('twin: a hidden item outside any details is missing', () => {
 });
 
 test('twin: an item neither on the page nor behind an opener is missing', () => {
-  const closed = visit(
-    page([textNode('kitvas')], { viewport: [390, 800], revealed: ['Features'] }),
-  );
+  const revealed = { lines: ['Features'], actions: ['Features'] };
+  const closed = visit(page([textNode('kitvas')], { viewport: [390, 800], revealed }));
   assert.equal(protectedFindings([item('nav-5', 'link', 'GitHub')], [closed]).length, 1);
+});
+
+const had = (kind: InventoryItem['kind'], name: string): InventoryItem => ({
+  kind,
+  text: name,
+  width: 390,
+  read: 'measured',
+});
+const control = (name: string, part: { button?: boolean; href?: string; menu?: boolean } = {}) =>
+  node({
+    tag: part.button ? 'button' : 'a',
+    action: {
+      kind: part.button ? 'button' : 'link',
+      name,
+      text: name,
+      href: part.button ? null : (part.href ?? '/sizes'),
+      submit: false,
+      disabled: false,
+      menu: part.menu ?? false,
+      lines: 1,
+    },
+  });
+
+test('a control that acted on the original and now only leads away is a finding', () => {
+  const found = actionNowLinkFindings(
+    [had('action', 'Size guide')],
+    [at(390, [control('size  GUIDE')])],
+  );
+  assert.equal(found.length, 1);
+  assert.equal(found[0]?.rule, 'ux/action-now-link');
+  assert.equal(found[0]?.severity, 'review');
+  assert.deepEqual(found[0]?.message.params, { name: 'size  GUIDE' });
+  assert.deepEqual(found[0]?.widths, [390]);
+});
+
+test('twins: a button too, a menu opener, a link on both, a # link and a hidden link are quiet', () => {
+  const acted = [had('action', 'Size guide')];
+  const quiet = (items: InventoryItem[], nodes: ReturnType<typeof node>[]) =>
+    assert.deepEqual(actionNowLinkFindings(items, [at(390, nodes)]), []);
+  quiet(acted, [control('Size guide'), control('Size guide', { button: true })]);
+  quiet(acted, [control('Size guide', { menu: true })]);
+  quiet([...acted, had('link', 'Size guide')], [control('Size guide')]);
+  for (const href of ['', '#', '#sizes', 'javascript:void(0)']) {
+    quiet(acted, [control('Size guide', { href })]);
+  }
+  quiet(acted, [{ ...control('Size guide'), hidden: true }]);
 });

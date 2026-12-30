@@ -50,6 +50,11 @@ export function readControls(): ControlFacts[] {
         if (!(child instanceof Element)) continue;
         const tag = child.tagName.toLowerCase();
         if (SKIP.has(tag)) continue;
+        // Its display is inline, yet it ends a line.
+        if (tag === 'br') {
+          parts.push(' ');
+          continue;
+        }
         const style = getComputedStyle(child);
         if (style.display === 'none') continue;
         if (mode === 'name' && child.getAttribute('aria-hidden') === 'true') continue;

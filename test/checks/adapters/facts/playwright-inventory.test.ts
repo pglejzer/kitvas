@@ -113,6 +113,33 @@ test('a link or action is filled only with a fill of its own and words it draws'
   ]);
 });
 
+test('words on two lines or in two blocks are read with a space between them', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const items = await read((page) =>
+    page.setContent(
+      `<!doctype html><body>
+        <div><a href="/p">Our projects<br>cofinanced</a></div>
+        <h2>Calm<br>pages</h2>
+        <button type="button" style="background: none"><span style="display: block">Free delivery</span><span style="display: block">Details</span></button>
+        <p>Our team works<br>every day</p>
+        <p>Read <b>our<br>short</b> guide</p>
+        <div><span id="name">Close<br>panel</span></div>
+        <button type="button" aria-labelledby="name" style="background: none">x</button>
+      </body>`,
+    ),
+  );
+  if (items === undefined) return t.skip(NO_BROWSER);
+  assert.deepEqual(items, [
+    item('link', 'Our projects cofinanced', { href: '/p' }),
+    item('heading', 'Calm pages', { level: 2 }),
+    item('action', 'Free delivery Details'),
+    item('text', 'Our team works every day'),
+    item('text', 'Read our short guide'),
+    item('action', 'Close panel'),
+  ]);
+});
+
 test('the same text twice is one item, and a list is cut at 400 items', {
   timeout: TEST_MS,
 }, async (t) => {

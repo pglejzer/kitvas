@@ -85,7 +85,16 @@ export function readInventory(options: { width: number }): InventoryItem[] {
     }
     return !/inset\(\s*(?:50|100)%/.test(style.clipPath);
   };
-  const textOf = (el: Element): string => squash(el.textContent);
+  // textContent glues the words of two lines or two blocks.
+  const spaced = (node: Node): string => {
+    if (node.nodeType === Node.TEXT_NODE) return node.nodeValue ?? '';
+    if (!(node instanceof Element)) return '';
+    const inner = Array.from(node.childNodes, spaced).join('');
+    const display = getComputedStyle(node).display;
+    const joins = display.startsWith('inline') || display === 'contents';
+    return node.tagName === 'BR' || !joins ? ` ${inner} ` : inner;
+  };
+  const textOf = (el: Element): string => squash(Array.from(el.childNodes, spaced).join(''));
   /** A fill of its own (a colour that is not transparent, or a gradient) under words it draws itself. */
   const filledWithWords = (el: Element): boolean => {
     const style = getComputedStyle(el);
@@ -99,7 +108,10 @@ export function readInventory(options: { width: number }): InventoryItem[] {
     squash(
       (el.getAttribute('aria-labelledby') ?? '')
         .split(/\s+/)
-        .map((id) => (id === '' ? '' : (document.getElementById(id)?.textContent ?? '')))
+        .map((id) => {
+          const target = id === '' ? null : document.getElementById(id);
+          return target === null ? '' : textOf(target);
+        })
         .join(' '),
     );
   const ariaName = (el: Element): string => squash(el.getAttribute('aria-label')) || byIds(el);

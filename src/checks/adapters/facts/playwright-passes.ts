@@ -177,7 +177,7 @@ export async function runPasses(
     facts.spacing = await attempt(() => spacingPass(page, facts), null);
   }
   if (visit.passes.includes('reveal')) {
-    facts.revealed = await attempt(() => revealPass(page), []);
+    facts.revealed = await attempt(() => revealPass(page), { lines: [], actions: [] });
   }
   if (visit.passes.includes('graphics')) {
     facts.graphics = await attempt(() => graphicsPass(page), []);

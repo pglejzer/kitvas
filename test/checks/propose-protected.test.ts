@@ -93,7 +93,32 @@ test('a filled link of the header is listed once, as cta', () => {
 });
 
 test('an empty inventory proposes nothing', () => {
-  assert.deepEqual(proposeProtected({ items: [] }), { items: [], unfound: [] });
+  assert.deepEqual(proposeProtected({ items: [] }), { items: [], unfound: [], acts: [] });
+});
+
+test('acts names each action and each link with no address of its own, once, in page order', () => {
+  const phone = at(390, [
+    { kind: 'action', text: ' Size guide ' },
+    { kind: 'link', text: 'Delivery' },
+    { kind: 'link', text: 'Returns', href: '' },
+    { kind: 'link', text: 'Reviews', href: '#' },
+    { kind: 'link', text: 'Share', href: 'javascript:void(0)' },
+    { kind: 'link', text: 'Details', href: '#details' },
+    { kind: 'link', text: 'Docs', href: '/docs' },
+    { kind: 'action', text: '  ' },
+  ]);
+  const laptop = at(1280, [
+    { kind: 'link', text: 'size guide', href: '#' },
+    { kind: 'action', text: 'Compare' },
+  ]);
+  assert.deepEqual(proposeProtected({ items: [...phone, ...laptop] }).acts, [
+    'Size guide',
+    'Delivery',
+    'Returns',
+    'Reviews',
+    'Share',
+    'Compare',
+  ]);
 });
 
 const held = (items: InventoryItem[], widths: number[]): InventoryItem[] =>
@@ -115,6 +140,7 @@ test('an item the check finds at one width is asked for there; one found at both
       { id: 'field-2', kind: 'field', find: 'Search among millions of products', widths: [1280] },
     ],
     unfound: [],
+    acts: [],
   });
 });
 

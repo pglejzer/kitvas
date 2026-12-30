@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A bottom bar made anew once the page has scrolled</title>
+    <style>
+      body { margin: 0; height: 3000px; font: 16px/1.5 Arial, Helvetica, sans-serif; color: #1a1a1a; }
+      #bar { position: fixed; bottom: 0; left: 0; right: 0; padding: 8px; background: #fff; }
+      dialog a { display: block; margin: 8px; }
+    </style>
+  </head>
+  <body>
+    <div id="bar"><button type="button" aria-haspopup="dialog">Menu</button></div>
+    <dialog id="menu">
+      <a href="#shop">Shop</a>
+      <a href="#account" aria-label="Your account"><svg width="24" height="24"><title>Person</title><circle cx="12" cy="12" r="8" /></svg></a>
+      <a href="#sale"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Summer sale" width="40" height="40" /></a>
+      <a href="#basket">Basket <span hidden>0 products</span></a>
+      <a href="#delivery">Free delivery<br />Details</a>
+    </dialog>
+    <script>
+      const bar = document.getElementById('bar');
+      const open = () => document.getElementById('menu').showModal();
+      bar.querySelector('button').addEventListener('click', open);
+      addEventListener('scroll', () => {
+        if (bar.dataset.made === 'again' || scrollY === 0) return;
+        const button = bar.querySelector('button').cloneNode(true);
+        button.addEventListener('click', open);
+        bar.replaceChildren(button);
+        bar.dataset.made = 'again';
+      });
+    </script>
+  </body>
+</html>

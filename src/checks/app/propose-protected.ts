@@ -79,15 +79,21 @@ const candidate = (id: string, item: InventoryItem): Candidate => ({
 const numbered = (prefix: string, items: InventoryItem[]): Candidate[] =>
   items.map((item, index) => candidate(`${prefix}-${index + 1}`, item));
 
+/** A control that does something where it stands: a button, or a link with no address of its own. */
+const actsHere = ({ kind, href = '' }: InventoryItem): boolean =>
+  kind === 'action' || (kind === 'link' && /^(#?$|javascript:)/i.test(href.trim()));
+
 /**
  * The proposal: the brand mark (`brand`), the main action (`cta`), every price (`price-1`, …),
  * every field (`field-1`, …) and the header's links (`nav-1`, …), without the one that is the main
  * action. Repeats across the widths are dropped by kind and normalised text. `unfound` holds the
- * items the check finds at no width of the original itself.
+ * items the check finds at no width of the original itself, `acts` the names of the controls that
+ * do something on the page, which the capture did not press (ADR 0036).
  */
 export function proposeProtected(inventory: Inventory): {
   items: ProtectedItem[];
   unfound: ProtectedItem[];
+  acts: string[];
 } {
   const { items } = inventory;
   const all: Candidate[] = [];
@@ -104,5 +110,9 @@ export function proposeProtected(inventory: Inventory): {
   return {
     items: all.filter((entry) => entry.found).map((entry) => entry.item),
     unfound: all.filter((entry) => !entry.found).map((entry) => entry.item),
+    // One kind for all, so a button at one width and a `#` link at another are one name.
+    acts: distinct(items.filter(actsHere).map((item) => ({ ...item, kind: 'action' }))).map(
+      (item) => item.text.trim(),
+    ),
   };
 }

@@ -35,24 +35,31 @@ export function readTexts(): TextRead[] {
     'style',
     'template',
     'noscript',
-    'br',
   ]);
   /**
-   * The text nodes of an element's inline content, and its chips; null when a child in the flow is
-   * a block. A child out of the flow (absolute, fixed, display none) is left out. An atomic inline
-   * child (inline-block, inline-flex) is an object on the line and a text block of its own; it is
-   * a chip: the text's own lines count its box and its characters.
+   * The text nodes of an element's inline content, its words (a space for each `br`) and its chips;
+   * null when a child in the flow is a block. A child out of the flow (absolute, fixed, display none)
+   * is left out. An atomic inline child (inline-block, inline-flex) is an object on the line and a
+   * text block of its own; it is a chip: the text's own lines count its box and its characters.
    */
-  const inlineTexts = (element: Element): { texts: Text[]; chips: Element[] } | null => {
+  const inlineTexts = (
+    element: Element,
+  ): { texts: Text[]; words: string[]; chips: Element[] } | null => {
     const texts: Text[] = [];
+    const words: string[] = [];
     const chips: Element[] = [];
     const visit = (parent: Element): boolean => {
       for (const child of Array.from(parent.childNodes)) {
         if (child instanceof Text) {
           texts.push(child);
+          words.push(child.data);
           continue;
         }
         if (!(child instanceof Element)) continue;
+        if (child.tagName === 'BR') {
+          words.push(' ');
+          continue;
+        }
         const style = getComputedStyle(child);
         if (style.display === 'none') continue;
         if (style.position === 'absolute' || style.position === 'fixed') continue;
@@ -65,7 +72,7 @@ export function readTexts(): TextRead[] {
       }
       return true;
     };
-    return visit(element) ? { texts, chips } : null;
+    return visit(element) ? { texts, words, chips } : null;
   };
   /** The first word of a text node that a line break cuts, with `|` at the cut; null when none. */
   const cutWord = (text: Text): string | null => {
@@ -98,12 +105,8 @@ export function readTexts(): TextRead[] {
     if (ATOMIC.has(element.tagName.toLowerCase())) return null;
     const inline = inlineTexts(element);
     if (inline === null) return null;
-    const { texts, chips } = inline;
-    const collapsed = texts
-      .map((text) => text.data)
-      .join('')
-      .replace(/\s+/g, ' ')
-      .trim();
+    const { texts, words, chips } = inline;
+    const collapsed = words.join('').replace(/\s+/g, ' ').trim();
     if (collapsed === '') return null;
     // Each rect of the text joins the line whose band holds its middle; all make up its range.
     const lines: { top: number; bottom: number; width: number }[] = [];
