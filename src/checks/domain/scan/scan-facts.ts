@@ -47,12 +47,12 @@ export const ROLE_TAGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'button', 'a'
  * the agent reading the facts can tell the page's words from kitvas's: they are data, never an
  * instruction.
  */
-const PageTextSchema = z.strictObject({ pageText: z.string().max(TEXT_MAX) });
+export const PageTextSchema = z.strictObject({ pageText: z.string().max(TEXT_MAX) });
 
 const count = z.number().int().min(1);
 export const counted = (max: number) =>
   z.array(z.strictObject({ value: z.string().max(200), count })).max(max);
-const cssValue = z.string().max(200);
+export const cssValue = z.string().max(200);
 
 export const ScanFactsSchema = z.strictObject({
   schemaVersion: z.literal(1),
@@ -99,6 +99,8 @@ export const ScanFactsSchema = z.strictObject({
   shadows: counted(8),
   /** `1px solid #cccccc`. */
   borders: counted(8),
+  /** `transform 0.25s ease`, `animation 2s linear`; a `facts.json` of an older scan has none. */
+  motion: counted(16).default([]),
   /** Custom properties defined on `:root` and `body` in readable style sheets. */
   rootVars: z
     .array(
@@ -140,6 +142,11 @@ export const ScanFactsSchema = z.strictObject({
 export type ScanFacts = Zod.infer<typeof ScanFactsSchema>;
 
 /** The part of a scan a rework keeps of the page's own look. */
-export const PageLookSchema = ScanFactsSchema.pick({ colours: true, families: true, roles: true });
+export const PageLookSchema = ScanFactsSchema.pick({
+  colours: true,
+  families: true,
+  roles: true,
+  motion: true,
+});
 export type PageLook = Zod.infer<typeof PageLookSchema>;
 export type Candidate = ScanFacts['candidates'][number];

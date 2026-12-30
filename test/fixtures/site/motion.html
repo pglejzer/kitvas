@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Acme motion</title>
+    <style>
+      .go {
+        background: #0f7a52;
+        color: #ffffff;
+        border: 0;
+        padding: 10px 16px;
+        transition: background-color 0.3s ease;
+      }
+      .panel {
+        display: none;
+        transition: transform 0.3s ease;
+      }
+      .tabs {
+        transition-property: opacity, padding-bottom;
+        transition-duration: 0.15s;
+        transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      .more::after {
+        content: '';
+        display: block;
+        width: 0;
+        height: 2px;
+        transition: width 0.3s ease;
+      }
+      .spin {
+        animation: turn 2s linear infinite;
+      }
+      @keyframes turn {
+        to {
+          transform: rotate(1turn);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <button class="go" type="button">Open menu</button>
+      <nav class="panel">Menu</nav>
+      <aside class="panel">Filters</aside>
+      <div class="tabs">Tabs</div>
+      <a class="more" href="#more">Read on</a>
+      <span class="spin">*</span>
+    </main>
+  </body>
+</html>

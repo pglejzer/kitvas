@@ -4,7 +4,7 @@ Steps 4 to 7b of `SKILL.md` in this folder, for a source that is Figma, a websit
 
 ## 4. Website source
 
-Run `KITVAS kit scan <id> --json` (add `--url <address>` for more pages; at most 5). It opens each page at 1280 and 390 px and writes `source/web/<n>-<width>/` with `facts.json` and crops.
+Run `KITVAS kit scan <id> --json` (add `--url <address>` for more pages; at most 5). It opens each page at 1280 and 390 px and writes `source/web/<n>-<width>/` with `facts.json` and crops. It also walks the first page through the widths and writes `source/web/widths.json` (where its layout changes, and what) with pictures in `source/web/widths/`.
 
 - `SCAN_BLOCKED`: the address is private or local. Do not retry with `--allow-private` unless the user says the page is their own local server.
 - `SCAN_FAILED`: show the message; offer screenshots instead.

@@ -107,6 +107,7 @@ const frameA: FrameStyles = {
   radii: [{ value: '6px', count: 2 }],
   shadows: [],
   borders: [{ value: '1px solid #cecece', count: 2 }],
+  motion: [{ value: 'transform 0.3s ease', count: 2 }],
   rootVars: [
     { name: '--ink', value: '#0b0c0c' },
     { name: '--brand', value: '#0f7a52' },
@@ -131,6 +132,10 @@ const frameB: FrameStyles = {
   radii: [],
   shadows: [{ value: 'rgba(0, 0, 0, 0.15) 0px 2px 6px 0px', count: 1 }],
   borders: [],
+  motion: [
+    { value: 'width 0.3s ease', count: 1 },
+    { value: 'transform 0.3s ease', count: 1 },
+  ],
   rootVars: [{ name: '--ink', value: '#000000' }],
   breakpoints: [600, 320],
 };
@@ -161,6 +166,10 @@ test('frames are merged: counts added, most used first, ties by value, the page 
     radii: [{ value: '6px', count: 2 }],
     shadows: [{ value: 'rgba(0, 0, 0, 0.15) 0px 2px 6px 0px', count: 1 }],
     borders: [{ value: '1px solid #cecece', count: 2 }],
+    motion: [
+      { value: 'transform 0.3s ease', count: 3 },
+      { value: 'width 0.3s ease', count: 1 },
+    ],
     rootVars: [
       { name: '--brand', value: { pageText: '#0f7a52' } },
       { name: '--ink', value: { pageText: '#0b0c0c' } },
@@ -185,6 +194,7 @@ test('merged facts keep to the sizes the schema takes', () => {
     radii: many('r', 10),
     shadows: [...many('s', 10), { value: 'x'.repeat(201), count: 50 }],
     borders: many('b', 10),
+    motion: many('m', 20),
     rootVars: Array.from({ length: 420 }, (_, index) => ({
       name: `--v${String(index).padStart(3, '0')}`,
       value: 'v'.repeat(90),
@@ -200,8 +210,9 @@ test('merged facts keep to the sizes the schema takes', () => {
       merged.radii,
       merged.shadows,
       merged.borders,
+      merged.motion,
     ].map((list) => list.length),
-    [24, 8, 16, 8, 8, 8],
+    [24, 8, 16, 8, 8, 8, 16],
   );
   assert.equal(merged.rootVars.length, 400);
   assert.equal(merged.rootVars[0]?.value.pageText.length, 80);
