@@ -4,7 +4,7 @@ Read by compose (steps 2 and 10). `KITVAS` is as in the skill that sent you here
 
 ## When
 
-The description names several screens in order, or says "a flow".
+The person wants each screen as a draft of its own, or joins drafts that exist. Several pages of one site, shop or app are one draft: `pages.md`.
 
 ## The screens
 

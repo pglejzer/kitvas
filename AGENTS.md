@@ -50,6 +50,7 @@ The detail of a folder is in the AGENTS.md of that folder.
 - Rework and craft (`/kitvas:rework`, `/kitvas:craft`, `agents/sketcher.md`, `reference/craft.md`, `reference/craft-marks.md`): draft kinds, `before/`, how far a rework goes (`skills/rework/scope.md`), additions layer, `kit detect`, rough shapes of a logo, its name set in a typeface. ADRs 0045 to 0047, 0155, 0170, 0193.
 - Drafts (versions, layout, section context), shared values and options of a version, deleting a draft: `src/drafts/`.
 - Links between drafts, flows with their addresses (`routes`) and the player (`kitvas link`, `kitvas flow`, `/play/<slug>`, `skills/compose/flow.md`): `src/drafts/app/links/`, `src/shared/settings/flows-file.ts`, `src/studio/pages/play/`. ADRs 0151, 0174.
+- Several pages in one draft (one link, a menu, the option and the shared value `page`): `skills/compose/pages.md`. ADR 0199.
 - The talk with the AI in the editor: the hooks module `hooks/` (its files in `hooks/tunnel/`), the agent's rules `reference/editor-agent.md` and, for several agents, `reference/editor-team.md`, the studio's side `src/studio/requests/` with `changes/`. ADR 0173.
 - Showpiece (a page whose stage moves by itself; `v<N>/src/json/scenes.json` is its one switch): the way in `skills/compose/showpiece.md`, the makers' rules in `reference/showpiece.md`, the file in `src/drafts/domain/scenes.ts`, its play in the check in `src/checks/app/scenes/`. ADR 0156.
 - Building a draft (bundle, styles, element ids): `src/render/`. Code bundled into prototypes lives in the top-level `client/` folder.

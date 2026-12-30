@@ -5,7 +5,7 @@ A skill is what you type in Claude Code, for example `/kitvas:compose a pricing 
 | Skill | What it is for |
 | --- | --- |
 | [`/kitvas`](#kitvas) | Set up the workspace, see the status, run the doctor, delete and restore drafts. |
-| [`/kitvas:compose`](#kitvascompose) | Build a new screen, or a flow of screens, from a description. |
+| [`/kitvas:compose`](#kitvascompose) | Build a new screen, several pages in one draft, or a flow of screens, from a description. |
 | [`/kitvas:rework`](#kitvasrework) | Redo an existing page, screenshot or Figma frame, keeping what must stay. |
 | [`/kitvas:craft`](#kitvascraft) | Sketch one component, icon or logo: three ideas, you pick one. |
 | [`/kitvas:learn`](#kitvaslearn) | Teach kitvas a design system or an app's look (a kit). |
@@ -120,7 +120,7 @@ Compose sends one research helper, on Sonnet, before the brief. It asks one to f
 
 Compose builds the sections in parallel, builds the draft, and runs the checks (see [checks](checks.md)). It runs the deep check only when you ask, or when a version is handed over as final.
 
-Then it looks at the pictures of the page (the largest state first, at 390, 1280 and 1920 px, tall pages in parts). It writes down what is largest on the first screen, what a person could describe tomorrow without the logo, and which neighbouring sections are built alike, and holds the answers against the brief's idea. When they do not agree, it changes the layout and builds those sections again, once. It also answers the manual guideline entries from what it sees.
+Then it looks at the pictures of the page (the largest state first, at 390, 600, 768, 1024, 1280 and 1920 px, tall pages in parts). It writes down what is largest on the first screen, what a person could describe tomorrow without the logo, and which neighbouring sections are built alike, and holds the answers against the brief's idea. When they do not agree, it changes the layout and builds those sections again, once. It also answers the manual guideline entries from what it sees.
 
 ### Fix rounds
 
@@ -140,9 +140,15 @@ Notes from the studio and requests from the editor come in too. A request nobody
 
 The report holds the link, the check results in plain words, what remains and one next step. It never says a check passed that did not run on this version. Then compose asks about [the critic](#the-critic).
 
+## Several pages in one draft
+
+When you ask for a shop, a firm's site or an app and do not say, compose asks whether you want one page or several clickable pages, and names the pages it would make. The default is several.
+
+You get one draft and one link. A menu opens the pages, and Back and Forward of the browser work. What you pick on one page is still there on the next. A draft has at most ten pages. Each page is a value of the option `page`, so the check shoots every one and the studio's menu opens any.
+
 ## A flow of screens
 
-When you ask for several screens in order, or say "flow", compose works as a flow.
+A flow is for screens you want as drafts of their own, or for joining drafts that already exist. The pages of one site, shop or app are [one draft](#several-pages-in-one-draft).
 
 1. It lists the screens in order, one line each, asks once to confirm or change, and waits.
 2. It builds each screen as its own draft, with the same steps. A control that leads to another screen gets "Leads to <screen>, <state>" in the brief.
@@ -154,7 +160,7 @@ The critic is asked once for the whole flow, never for each screen.
 
 ## The critic
 
-The critic judges a finished version as a first-time viewer would. It reads only the finished page (the pictures of every state at 390, 1280 and 1920 px, and the brief), against kitvas's design rules, and writes `md/critic.md` for the version. It does not change the page.
+The critic judges a finished version as a first-time viewer would. It reads only the finished page (the pictures of every state at 390, 600, 768, 1024, 1280 and 1920 px, and the brief), against kitvas's design rules, and writes `md/critic.md` for the version. It does not change the page.
 
 - At the end of a version compose asks in one line whether to run it. The default is Sonnet at `high` effort. You may pick Sonnet at `xhigh`, or Opus or Fable at `low`, `medium`, `high`, `xhigh` or `max`, which costs more.
 - It is never offered when there are no pictures (the checks found no browser). If you ask for it anyway, you get the reason.
@@ -187,7 +193,7 @@ Rework looks for a kit first without changing anything. The active kit is used. 
 
 | Source | What happens |
 | --- | --- |
-| URL | The page is opened at 390 and 1280 px and measured. A local or private address (`localhost`, `127.0.0.1`, `192.168.…`, `10.…`, `.local`) needs a yes in the conversation; an address written in the request is not that yes. If the page cannot be opened, rework offers to work from a screenshot. |
+| URL | The page is opened at 390 and 1280 px and measured, then walked from 360 to 1920 px to find the exact widths at which its layout changes and what is shown, hidden or moved there; a refresh and a rebuild switch at the same widths. A local or private address (`localhost`, `127.0.0.1`, `192.168.…`, `10.…`, `.local`) needs a yes in the conversation; an address written in the request is not that yes. If the page cannot be opened, rework offers to work from a screenshot. |
 | Image | One or more PNG, JPEG or WebP files, at most 10 MB each and 200 images. Claude reads them; nothing is measured. Use this for a page behind a login. |
 | Figma link | Needs your own Figma MCP. It checks your access first, which costs nothing, and a frame costs about 2 read calls. It stops when fewer than 2 are left and never retries after a rate limit. kitvas holds no Figma key. Without the MCP, rework tells you how to add it and offers screenshots. |
 
@@ -330,7 +336,7 @@ For a package or a folder of React components there is no scope: kitvas reads ev
 | `code:<folder>` | Components, templates or styles in any technology or none, read and written again in React. |
 | `code:npm:<package>` | An installed component package of another technology. kitvas compiles it with no agent. A package in a technology kitvas does not compile is refused before any file is written, and the message says what works. |
 | `figma:<url>` | A Figma design link, with your own Figma MCP. Learning takes about 6 of the read calls your plan allows (a Starter plan or a View seat has 20 a month). It stops and asks when fewer than 6 are left, and never retries after a rate limit. A Community file must be opened in Figma first, then the copy's link is given. |
-| `web:<url>` | A website, up to 5 pages, opened at 1280 and 390 px. A private address needs your word that it is your own local server. A page behind a login cannot be scanned; use screenshots. |
+| `web:<url>` | A website, up to 5 pages, opened at 1280 and 390 px. The first page is also walked from 360 to 1920 px, so the kit changes its layout at the widths the site does. A private address needs your word that it is your own local server. A page behind a login cannot be scanned; use screenshots. |
 | `images:<folder>` | Screenshots: PNG, JPEG or WebP, at most 10 MB each and 200. Files that are skipped are listed with the reason. |
 
 For `code:`, before it starts learn tells you in your language that a copy may not match the original in every detail. To have each copy checked and fixed, give the address of the running app (a local one counts), a page that shows the components, screenshots, or a Figma link. Without them the work goes on and the report says so. It is never refused for lack of them.

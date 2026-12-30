@@ -4,7 +4,7 @@ Read by compose (step 2) and by a rework whose scope is a rebuild or a new look.
 
 ## When
 
-A new screen, after the reply to the message of step 2. Not when the person said not to ask or described the composition themselves, not for the kinds `form`, `sign-in`, `sign-up`, `checkout` and `settings`, and not for a next version. A showpiece has its own three ideas; a new look (`looks.md`) and a rework get the sketches for every kind. Of a flow only the first screen gets them; the later ones keep its pick. Without the sketches take one page as in 1 yourself, write one Idea, tell the person both in one line and go on at step 3.
+A new screen, after the reply to the message of step 2. Not when the person said not to ask or described the composition themselves, not for the kinds `form`, `sign-in`, `sign-up`, `checkout` and `settings`, and not for a next version. A showpiece has its own three ideas; a new look (`looks.md`) and a rework get the sketches for every kind. Of a flow or of several pages only the first gets them; the later ones keep its pick. Without the sketches take one page as in 1 yourself, write one Idea, tell the person both in one line and go on at step 3.
 
 ## 1. A page for each sketch
 
