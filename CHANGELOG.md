@@ -14,32 +14,36 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
-- **Ten sketches to pick from:** Ask for a new screen and you get ten different sketches of it, side by side in the studio, where you used to get two or three. Press "Choose this sketch" on the one you like best and kitvas makes the whole page from it. Forms, sign-in, checkout and settings still go straight to the page.
+- **Ten sketches to pick from:** kitvas draws ten sketches of a new screen, and "Choose this sketch" makes the whole page from the one you pick. Forms, sign-in, checkout and settings still go straight to the page.
   - **Made to differ:** Each sketch learns its layout from another page made by people, and uses your words and your design system.
   - **Mix two, or ask again:** You can ask for a mix of two sketches, or for ten new ones when none fits.
   - **Gone after the pick:** The sketches are deleted when your page is ready, unless you choose to keep them. You can bring them back later from Deleted.
   - **A place of their own:** Drafts that wait for your pick are under Sketches in the studio, apart from your finished drafts.
-- **Several pages in one draft:** Ask for a shop, a firm's site or an app, and kitvas asks whether you want one page or several clickable pages. You get one link, a menu that opens the pages, and Back in your browser works. What you pick on one page is still there on the next.
-- **Your own app in drafts:** More of your app's components show in your drafts, where you used to see an error.
-  - **Menus that mark the current page:** They work in apps made with Next.js, React Router (versions 5 to 8), TanStack Router and Gatsby. A draft stands on your app's home address, and a click on a link still opens nothing.
-  - **Fonts in Next.js apps:** A component that loads its own font through Next.js shows too, in your kit's font.
-- **A new look for a screen:** When you ask for a page, kitvas asks whether to keep the look of your app or try a new one. For a new one, you see your own screen in three or four looks, each learned from pages and apps made by people, and pick by eye.
+- **A new look for a screen:** You can see your own screen in three or four new looks and pick one by eye. When you ask for a page, kitvas asks whether to keep the look of your app or try a new one. Each new look is learned from pages and apps made by people.
   - **What stays:** Your words, your logo and your brand's colour. If your app has a dark mode, the new look has one too.
   - **In drafts only:** Your app is not touched, and handing a draft over does not yet carry the new look into your app's theme.
-- **The built-in design system, parts for a shop:** Drafts of shops have two new parts.
-  - **A product in a row:** Its picture, facts, price and delivery stand in one row, so products are easy to compare one under another.
-  - **A scale:** A bar shows which part of a scale a product covers, such as coffee from espresso to French press.
-- **The built-in design system, parts for any page:** Menus, photos, prices and lists can do more, and a new window asks about cookies.
-  - **Menus:** "Bikes" in a menu can hold the kinds of bikes under it. The menu button can show on a tablet too, and what a screen reader says about it can be in the language of your page.
-  - **Photos:** Press a photo to see it large, with the previous and next one a press away. You choose which part stays in view or keep the whole photo, and a product photographed on white can lie on a coloured background without a white box. A picture of a person or a bike with a see-through background can stand right on the page, in light and in dark.
+- **Your own app in drafts:** More of your app's components show in your drafts.
+  - **Menus that mark the current page:** They work in apps made with Next.js, React Router (versions 5 to 8), TanStack Router and Gatsby. A draft counts as your app's home page, and a click on a link still opens nothing.
+  - **Fonts in Next.js apps:** A component that loads its own font through Next.js shows too, in your kit's font.
+- **Several pages in one draft:** Ask for a shop, a firm's site or an app, and kitvas asks whether you want one page or several clickable pages. You get one link and a menu that opens the pages, and Back in your browser works. What you pick on one page is still there on the next.
+- **The built-in design system:** Your drafts can show photos large, ask about cookies and use two new parts for shops.
+  - **Large photos:** Press a photo to see it large, with the previous and next one a press away.
+  - **Photos that fit their place:** You choose which part stays in view, or keep the whole photo. A product photographed on white can lie on a coloured background without a white box.
+  - **Cut-out pictures:** A picture of a person or a bike with a see-through background can stand right on the page, in light and in dark.
+  - **Asking about cookies:** A small window asks about cookies, and saying no is as easy as saying yes. A visitor can also choose which kinds to allow, on the whole screen on a phone.
+  - **What your site still does:** The draft only shows the cookie window. Your real site still has to remember the answer and block the cookies.
+  - **Menus:** An item in a menu can hold more under it, such as the kinds of bikes under "Bikes". The menu button can show on a tablet too.
+  - **Words for a screen reader:** What a screen reader says about the menu button, or after someone copies a piece of code with its button, can be in the language of your page.
   - **Prices:** A price can be large enough to be the first thing you see. On a phone it gets smaller.
-  - **Price lists on a phone:** A table with several prices, such as for one day and for a week, can stack each row into its own block, so you do not scroll it sideways. A screen reader can read each price together with the name it belongs to.
+  - **Price lists on a phone:** A table with several prices, such as for one day and for a week, can stack each row into its own block, with no sideways scrolling. A screen reader can read each price together with the name it belongs to.
   - **Every screen size:** Headings can have their own size on a wide screen. Tiles can stand up to four in a row on a tablet and three on a phone.
+  - **A product in a row:** A shop can show a product's picture, facts, price and delivery in one row, so products are easy to compare.
+  - **A scale:** A bar shows which part of a scale a product covers, such as coffee from espresso to French press.
   - **Opinions in a row:** Longer texts, such as what customers say, can stand side by side in wider cards. You can also go through the row with the keyboard.
-  - **Icons:** There are new ones for a phone call, a parcel, a bike, a bike helmet, a wrench, a skier, coins, a lifebuoy, Facebook and Instagram. A button with only an icon can take the accent colour, for example to call the shop from a phone's top bar.
-  - **Asking about cookies:** A small window asks about cookies, and saying no is as easy as saying yes. A visitor can also choose which kinds to allow. Those choices take the whole screen on a phone, and nothing jumps when a kind is opened. The draft only shows the window, so the real site still has to remember the answer and block the cookies.
+  - **Icons:** There are new ones for a phone call, a parcel, a bike, a bike helmet, a wrench, a skier, coins, a lifebuoy, Facebook and Instagram.
+  - **Icon buttons:** A button with only an icon can take the accent colour, for example to call the shop from a phone's top bar.
+- **The check looks at more widths:** The check of a draft now opens your page at 600 and 1024 px too, beside 768 px. Claude and the critic look at the pictures from these widths to spot, for example, an empty half of the page. You are also told when a row of links or buttons shows the browser's own scrollbar.
 - **Back to the top of a page:** In a long page, "Top of the page" beside the zoom takes you back to its start. With several widths open, all of them go.
-- **The check looks at more widths:** The check of a draft now opens your page at 600 and 1024 px too, beside 768 px. Claude and the critic look at the pictures from these widths, for example for an empty half of the page. You are also told when a row of links or buttons shows the browser's own scrollbar.
 
 ### Changed
 
@@ -50,19 +54,20 @@ All notable changes to this project are documented here. The format follows [Kee
   - **Your own colours:** Give kitvas the address of a page, and a refresh or a rebuild keeps that page's colours and typeface. Before, it could come out in the colours of kitvas.
   - **What went missing:** kitvas tells you when a heading or a link of the old page is missing from the new one, or when a button became a plain link. Links inside a phone's menu count too.
   - **What a button opens:** kitvas asks what the buttons of your old page open, such as a drawer or a dialog, so the new page has them too.
-  - **Every screen size:** From a page's address, kitvas finds, to the pixel, the widths at which your old page changes its layout. After a refresh or a rebuild, the new page changes at the same ones. Before, a tablet could get a desktop layout that did not fit.
-- **Logos with an idea of their own:** For a logo, kitvas now first asks what is true of you and of nobody else in your trade. It never makes such a fact up.
-  - **One clear idea each:** Every sketch shows one fact in one way that the whole drawing follows. It can be a word, a letter, a form that shows no thing, or a thing.
-  - **Looked at while it is drawn:** Claude draws a logo itself, looks at it and draws it again. A new drawing stays only when it is better than the one before.
-  - **What you see in it:** Before you pick, kitvas asks what each sketch looks like to you, so a logo that reads as another trade is found early.
+  - **Every screen size:** After a refresh or a rebuild from a page's address, the new page changes its layout at the same widths as your old one. Before, a tablet could get a desktop layout that did not fit.
 - **Screens built for their job:** A new screen takes its sizes and its order from what people do on it.
-  - **Screens people work in:** A dashboard, a list or a form could come out looking like a poster. Now you see the answer you came for first, the most frequent action takes one press, and the text and rows are as large as in a working app.
-  - **Pages of a shop:** On a shop's home page, a list of products, a product or a cart, the search, the filters, the price and the cart button stand where buyers look for them. The sizes come from seven large shops kitvas measured. Each product in the draft has its own name, price and day of delivery.
-- **The list of kits:** The kit your project uses now stands at the top. The search looks through all your kits, even with a filter on the left switched on.
-- **The built-in design system, sliders on a phone:** The handle of a slider is now larger on a phone, so it is easier to grab.
-- **The built-in design system, questions and answers:** The question is bold, so it stands out from the answer, and the answer opens and closes smoothly.
-- **More choices in one option:** An option you switch in the editor can hold ten choices, up from six, such as ten products to switch between.
+  - **Screens people work in:** On a dashboard, a list or a form, you now see the answer you came for first, and the most frequent action takes one press. Text and rows are as large as in a working app. Before, such a screen could look like a poster.
+  - **Pages of a shop:** On a shop's home page, product list, product page and cart, the search, the filters, the price and the cart button stand where buyers look for them. The sizes come from seven large shops kitvas measured. Each product in the draft has its own name, price and day of delivery.
+- **Logos with an idea of their own:** For a logo, kitvas now first asks what is true of you and of nobody else in your trade. It never makes such a fact up.
+  - **One clear idea each:** Every sketch shows one fact in one way that the whole drawing follows. It can be a word, a letter, an abstract form or an object.
+  - **Looked at while it is drawn:** Claude draws a logo itself, looks at it and draws it again. A new drawing stays only when it is better than the one before.
+  - **What you see in it:** Before you pick, kitvas asks what each sketch looks like to you, so you find out early when a logo reads as another trade.
+- **The built-in design system:** Sliders and questions with answers are easier to use and read.
+  - **Sliders on a phone:** The handle of a slider is now larger, so it is easier to grab.
+  - **Questions and answers:** The question is now bold, so it stands out, and the answer opens and closes smoothly.
 - **The critic:** When it judges a finished draft, the critic now also says whether the page looks made by AI and what gives it away.
+- **The list of kits:** The kit your project uses now stands at the top. The search looks through all your kits, even with a filter on the left switched on.
+- **More choices in one option:** An option you switch in the editor can hold ten choices, up from six, such as ten products to switch between.
 
 ### Fixed
 
@@ -70,23 +75,25 @@ All notable changes to this project are documented here. The format follows [Kee
   - **Dark mode:** An app with a light and a dark mode now gives a kit with both. Before, it could come out with one, and nobody told you.
   - **Apps built on Mantine and similar libraries:** Their components show in your own theme, where most of them used to show an error. In one app, 239 of 283 components show, up from 7, and most of the rest wait for data from the app's own server.
   - **A website's movement:** Drawers slide in, questions unfold and buttons fade, as on the site. Before, everything jumped from one state to the next.
-  - **A website's phone layout:** The kit switches to the phone's layout at the width the site does, no longer at one of its own.
+  - **A website's phone layout:** The kit switches to the phone's layout at the same width as the site. Before, it used a width of its own.
   - **A website's font:** When your project has the font installed as a package, the kit can show it. This works for kits from a Figma file or screenshots too. Before, kitvas gave advice that broke the kit.
-  - **A theme you add:** A theme your project adds to a design system now changes all of its components and can bring its own typeface. Before, some kept their old colours, so a page came out in two looks. A dark theme you add to the built-in design system gets dark buttons and fields too, where they used to stay white.
+  - **A theme you add:** A theme your project adds to a design system now changes all of its components and can bring its own typeface. Before, some kept their old colours, so a page came out in two looks.
+- **The built-in design system:** Dark themes, dark bars and tables are now easier to read and use.
+  - **A dark theme you add:** Its buttons and fields are now dark too. Before, they stayed white.
+  - **Dark bars:** On a light page, a list or a side menu opened in a dark bar is now readable. Before, it showed light text on white.
+  - **Tables:** A table's head now has the same background as the page around it, and only rows you can select or open light up. Before, a white page showed a grey band there, and rows lit up although a press did nothing.
+  - **Lines in dark cards:** In a dark theme, a dividing line inside a card is now clearer.
 - **Nothing is added without your yes:** When a page needs something your design system does not have, such as a high-contrast theme, kitvas now always asks before it adds it. Before, it could add it by itself when you had asked for no questions. A rule you give with "from now on" is also saved for the project only when you say yes.
 - **Asking for a website:** A request such as "design a website for my bakery" now starts kitvas. Before, Claude could make the page without it, and your design system was not used.
 - **One panel stays one panel:** Ask for a single panel and you get one, even when it is made of many parts. Before, its parts could end up as separate sections of the page.
-- **Many studio tabs at once:** You can open as many studio tabs in one browser as you like. Before, the seventh one kept loading until you closed another.
-- **The check of a draft:** Three things it got wrong are repaired.
+- **The check of a draft:** The check now copes with wide letter spacing, sees what links show and measures wide logos correctly.
   - **Wide letter spacing:** The check no longer stops when two texts would run into each other for a reader who sets wider letter spacing. It names both texts and goes on.
-  - **What a link opens:** The deep check looks at what a link shows on the same page. With some design systems, such as HeroUI, it used to miss all of it without saying so.
-  - **A logo with its name:** A wide logo is measured at its real height. Before, it was squeezed first, so good lines were reported as too thin.
-- **New sketches of a logo after a pick:** When the sketch you picked does not hold up, you can ask for three new ones in the same draft. Before, the draft kept showing only the one you had picked.
-- **Links in web components:** In the studio, a link to another page could take you out of your draft when your design system is made of web components. Now the draft stays open, as with every other link.
+  - **What a link opens:** The deep check now sees what a link shows on the same page with design systems such as HeroUI too. Before, it could miss all of it without saying so.
+  - **A logo with its name:** A wide logo is now measured at its real height. Before, it was squeezed first, so good lines were reported as too thin.
 - **Switching an option:** When an option puts other content on the page, such as another product, the page fades to it. Before, its words were stretched and lay on each other for a moment.
-- **The built-in design system, dark bars:** On a light page, a list or a side menu opened in a dark bar showed light text on white, so you could not read it. It is readable now.
-- **The built-in design system, tables:** On a white page a table's head had a grey band, and rows lit up under the pointer although a press did nothing. Now the head has the same background as the page around it, and only rows you can select or open light up.
-- **The built-in design system, lines in dark cards:** In a dark theme, a dividing line inside a card could hardly be seen. It is clearer now.
+- **New sketches of a logo after a pick:** When the sketch you picked does not hold up, you can ask for three new ones in the same draft. Before, the draft kept showing only the one you had picked.
+- **Links in web components:** A link to another page now keeps your draft open in the studio when your design system is made of web components. Before, it could take you out of the draft.
+- **Many studio tabs at once:** You can open as many studio tabs in one browser as you like. Before, the seventh one kept loading until you closed another.
 
 ## [1.9.0] - 2026-12-28
 
