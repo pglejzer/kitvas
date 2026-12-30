@@ -37,13 +37,26 @@ export function standing<T>(globals: Readonly<Record<string, unknown>>, run: () 
   }
 }
 
+/** A direct node of an element: a text (3), or an element (1) with nodes of its own. */
+export type Child = {
+  nodeType: number;
+  nodeValue?: string;
+  childNodes?: Child[];
+  getAttribute?: (name: string) => string | null;
+};
+
 /** A marked element of the page: its id, and the box the test gave it. */
 export class Marked {
+  nodeType = 1;
+  /** Its picture, unless a test gives it one. */
+  src: string | null = null;
   id: string;
   box: Box;
   log: Step[];
   /** How many times its box was read. */
   reads = 0;
+  /** Its direct nodes: none, unless a test gives it some. */
+  childNodes: Child[] = [];
 
   constructor(id: string, box: Box, log: Step[]) {
     this.id = id;
@@ -52,6 +65,7 @@ export class Marked {
   }
 
   getAttribute(name: string): string | null {
+    if (name === 'src') return this.src;
     return name === 'data-ks' ? this.id : null;
   }
 

@@ -1,9 +1,10 @@
 // A state switch with motion. Elements that kept their id glide from where they were seen to
-// where they are laid out now (FLIP), new ones fade in. With less motion asked for, too many
-// changes, or more marked elements than a switch measures (`MAX_MEASURED`), the prototype's root
-// only fades. The arithmetic is in `flip.ts`.
+// where they are laid out now (FLIP); new ones, and ones with other words or pictures, fade in.
+// With less motion asked for, too many changes, most of what is in sight new, or more marked
+// elements than a switch measures (`MAX_MEASURED`), the prototype's root only fades. The
+// arithmetic is in `flip.ts`.
 
-import { boxOf } from '../../page/rect.ts';
+import { boxOf, touches } from '../../page/rect.ts';
 import {
   type Box,
   EASING,
@@ -63,6 +64,26 @@ function keyed(): Keyed[] | undefined {
   return list;
 }
 
+/** `Node.ELEMENT_NODE` and `Node.TEXT_NODE`: the tests of this file have no `Node`. */
+const ELEMENT_NODE = 1;
+const TEXT_NODE = 3;
+
+/**
+ * The words and pictures an element shows as its own: down to the next marked element, since a
+ * component marks only its root.
+ */
+function contentOf(element: Element): string {
+  let content = element.getAttribute('src') ?? '';
+  for (const node of element.childNodes) {
+    if (node.nodeType === TEXT_NODE) content += node.nodeValue;
+    else if (node.nodeType === ELEMENT_NODE) {
+      const inner = node as Element;
+      if (inner.getAttribute('data-ks') === null) content += contentOf(inner);
+    }
+  }
+  return content;
+}
+
 const around = (element: Element): Element | null =>
   element.parentElement?.closest('[data-ks]') ?? null;
 
@@ -105,12 +126,15 @@ const lessMotion = (): boolean =>
 const transformable = (element: Element): boolean =>
   element instanceof HTMLElement || (element instanceof SVGSVGElement && !element.ownerSVGElement);
 
+type Seen = { box: Box; content: string };
+
 /** The entries `planMotion` needs, read from the page (`list`) after the new state rendered. */
-function entriesAfter(list: Keyed[], before: Map<string, Box>) {
+function entriesAfter(list: Keyed[], before: Map<string, Seen>) {
   const elements = list.map((item) => item.element);
   const styles = elements.map((element) => getComputedStyle(element));
   const pinned = pinnedBy(elements, styles);
   const index = new Map(elements.map((element, at) => [element, at]));
+  const contents = elements.map(contentOf);
   const entries: Entry[] = list.map(({ element, key }, at) => {
     const style = styles[at];
     const parent = around(element);
@@ -121,14 +145,27 @@ function entriesAfter(list: Keyed[], before: Map<string, Box>) {
       transformed: style ? isTransformed(style) : true,
       pinned: pinned.has(element),
     });
+    const seen = before.get(key);
     return {
       parent: parent ? (index.get(parent) ?? -1) : -1,
-      first: before.get(key),
+      // Other content is a new element: stretched from the old box, its words would be squeezed.
+      first: seen && seen.content === contents[at] ? seen.box : undefined,
       last: boxOf(element),
       kind,
     };
   });
-  return { elements, styles, entries };
+  return { elements, styles, entries, contents };
+}
+
+/**
+ * Whether most elements in the window that have content are new. Faded one by one while the boxes
+ * around them still glide, their lines would lie on each other, so the page fades as one. Only
+ * what is in sight counts: closed menus and a footer below would outweigh it.
+ */
+function mostlyNew(entries: Entry[], contents: string[]): boolean {
+  const view = { left: 0, top: 0, width: innerWidth, height: innerHeight };
+  const inSight = entries.filter((entry, at) => contents[at] && touches(view, entry.last));
+  return inSight.filter((entry) => !entry.first).length * 2 > inSight.length;
 }
 
 export function createMotion(): Motion {
@@ -164,15 +201,17 @@ export function createMotion(): Motion {
         return fadeRoot();
       }
       // Seen boxes, taken while an earlier motion still runs, so a new one starts from there.
-      const before = new Map(seen.map(({ element, key }) => [key, boxOf(element)]));
+      const before = new Map(
+        seen.map(({ element, key }) => [key, { box: boxOf(element), content: contentOf(element) }]),
+      );
       stop();
       render();
       // The new state may hold more elements than a switch measures.
       const shown = keyed();
       if (!shown) return fadeRoot();
-      const { elements, styles, entries } = entriesAfter(shown, before);
+      const { elements, styles, entries, contents } = entriesAfter(shown, before);
       const plan = planMotion(entries);
-      if (plan.crowded) return fadeRoot();
+      if (plan.crowded || mostlyNew(entries, contents)) return fadeRoot();
       const timing = { duration: MOTION_MS, easing: EASING };
       const played: Promise<void>[] = [];
       for (const { index, step } of plan.moves) {
