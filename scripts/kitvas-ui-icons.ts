@@ -105,4 +105,9 @@ export const PRODUCT_ICONS = {
   facebook: '<path d="M11 2.5H9.7a2.5 2.5 0 00-2.5 2.5v8.5M5 7.6h5.2"/>',
   instagram:
     '<rect x="2.5" y="2.5" width="11" height="11" rx="3"/><circle cx="8" cy="8" r="2.5"/><path d="M11.1 4.9h.01"/>',
+  helmet:
+    '<path d="M2 9.6c.2-3.7 3-6.2 6.6-6.2 2.8 0 4.9 1.5 5.4 4.2L11.6 9z"/><path d="M5 7.2h2.2M8.6 6.4H11M4.8 9.6l2 3.6 2.8-3.8"/>',
+  coins: '<circle cx="6" cy="6" r="3.8"/><path d="M11 6.5a3.8 3.8 0 11-4.5 4.5M6 4.6v2.8"/>',
+  lifebuoy:
+    '<circle cx="8" cy="8" r="5.8"/><circle cx="8" cy="8" r="2.4"/><path d="M3.9 3.9l2.4 2.4M9.7 9.7l2.4 2.4M12.1 3.9L9.7 6.3M6.3 9.7l-2.4 2.4"/>',
 } as const satisfies Record<string, string>;

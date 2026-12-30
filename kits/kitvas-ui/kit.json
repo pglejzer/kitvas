@@ -323,7 +323,10 @@
             "wrench",
             "ski",
             "facebook",
-            "instagram"
+            "instagram",
+            "helmet",
+            "coins",
+            "lifebuoy"
           ],
           "required": true
         },
@@ -742,6 +745,12 @@
           "name": "copyLabel",
           "type": "string",
           "description": "Adds a button with this accessible name that copies the code and shows a check for about 2 seconds. Without it there is no button."
+        },
+        {
+          "name": "copiedLabel",
+          "type": "string",
+          "default": "Copied",
+          "description": "What a screen reader hears after the press."
         }
       ],
       "examples": [
@@ -2875,7 +2884,10 @@
             "wrench",
             "ski",
             "facebook",
-            "instagram"
+            "instagram",
+            "helmet",
+            "coins",
+            "lifebuoy"
           ],
           "description": "An icon before the text, such as search."
         },
@@ -3278,7 +3290,10 @@
             "wrench",
             "ski",
             "facebook",
-            "instagram"
+            "instagram",
+            "helmet",
+            "coins",
+            "lifebuoy"
           ]
         },
         {
@@ -3857,7 +3872,10 @@
             "wrench",
             "ski",
             "facebook",
-            "instagram"
+            "instagram",
+            "helmet",
+            "coins",
+            "lifebuoy"
           ]
         },
         {
@@ -4937,7 +4955,10 @@
             "wrench",
             "ski",
             "facebook",
-            "instagram"
+            "instagram",
+            "helmet",
+            "coins",
+            "lifebuoy"
           ]
         },
         {
@@ -5228,7 +5249,10 @@
             "wrench",
             "ski",
             "facebook",
-            "instagram"
+            "instagram",
+            "helmet",
+            "coins",
+            "lifebuoy"
           ],
           "required": true
         },
@@ -6372,7 +6396,10 @@
             "wrench",
             "ski",
             "facebook",
-            "instagram"
+            "instagram",
+            "helmet",
+            "coins",
+            "lifebuoy"
           ],
           "description": "An icon before the text."
         },
@@ -9265,7 +9292,10 @@
       "wrench",
       "ski",
       "facebook",
-      "instagram"
+      "instagram",
+      "helmet",
+      "coins",
+      "lifebuoy"
     ]
   },
   "gaps": []

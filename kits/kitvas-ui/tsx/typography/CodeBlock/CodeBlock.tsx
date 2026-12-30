@@ -7,11 +7,19 @@ export type CodeBlockProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & 
   code: string;
   /** Adds a button with this accessible name that copies the code. Without it there is no button. */
   copyLabel?: string;
+  /** What a screen reader hears after the press. */
+  copiedLabel?: string;
 };
 
 const SHOWN_MS = 2000;
 
-export function CodeBlock({ code, copyLabel, className, ...rest }: CodeBlockProps) {
+export function CodeBlock({
+  code,
+  copyLabel,
+  copiedLabel = 'Copied',
+  className,
+  ...rest
+}: CodeBlockProps) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -35,7 +43,7 @@ export function CodeBlock({ code, copyLabel, className, ...rest }: CodeBlockProp
             onClick={copy}
           />
           <span role="status" className="kit-visually-hidden">
-            {copied ? 'Copied' : ''}
+            {copied ? copiedLabel : ''}
           </span>
         </>
       ) : null}
