@@ -30,7 +30,7 @@ export type SvgRead = {
   painted: string[];
   /** The opaque colour behind it, `#rrggbbff`. */
   ground: string;
-  /** Its rendered size in CSS px, the larger side. */
+  /** Its rendered height in CSS px: the size of a logo or an icon. */
   size: number;
 };
 
@@ -329,7 +329,7 @@ export function readSvgs(input: ReadInput): SvgRead[] {
           return colour === null ? [] : [colour];
         }),
         ground: groundOf(svg),
-        size: Math.max(rect.width, rect.height),
+        size: rect.height,
       });
       found.push(svg);
     }

@@ -126,9 +126,30 @@
           </div>
         </section>
       </main>
+
+      <!-- #wide: logos five times as wide as high. At 32 px high a stroke of 4 is 2 px, and the
+           stroke of 1 of C is half a pixel. -->
+      <main class="craft-board" data-board="wide" data-craft-subject="logo">
+        <section class="craft-sketch" data-craft-sketch="A">
+          <div class="craft-ground craft-ground--light">
+            <svg viewBox="0 0 320 64" width="160" height="32" fill="none" stroke="currentColor" stroke-width="4" aria-hidden="true"><path d="M8 32h304M32 8v48" /></svg>
+          </div>
+        </section>
+        <section class="craft-sketch" data-craft-sketch="B">
+          <div class="craft-ground craft-ground--light">
+            <svg viewBox="0 0 320 64" width="160" height="32" fill="none" stroke="currentColor" stroke-width="4" aria-hidden="true"><path d="M8 32h304M32 8v48" /></svg>
+          </div>
+        </section>
+        <!-- Third, so its clone stands in a second row on a phone. -->
+        <section class="craft-sketch" data-craft-sketch="C">
+          <div class="craft-ground craft-ground--light">
+            <svg viewBox="0 0 320 64" width="160" height="32" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path d="M8 32h304M32 8v48" /></svg>
+          </div>
+        </section>
+      </main>
     </div>
     <script>
-      // The hash keeps one board: #icon, #hairline or #logo. Any other keeps none.
+      // The hash keeps one board: #icon, #hairline, #logo or #wide. Any other keeps none.
       const keep = location.hash.slice(1);
       for (const board of document.querySelectorAll('[data-board]')) {
         if (board.getAttribute('data-board') !== keep) board.remove();
