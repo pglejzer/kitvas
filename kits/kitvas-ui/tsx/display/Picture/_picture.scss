@@ -1,3 +1,5 @@
+@use "../../../scss/core/mixins";
+
 // A picture in a box of fixed proportions (`--_ratio`), and the place for it when there is none.
 // The box is a container, so a narrow one drops the words under its icon.
 .kit-picture {
@@ -38,10 +40,60 @@
     inline-size: 100%;
     block-size: 100%;
     object-fit: cover;
+    object-position: var(--_focus);
+    transform: scale(var(--_zoom));
+    transform-origin: var(--_focus);
   }
 
   &--contain &__image {
     object-fit: contain;
+  }
+
+  // The picture in the flow gives the box its height.
+  &--own:has(.kit-picture__image) {
+    display: block;
+    aspect-ratio: auto;
+
+    .kit-picture__image {
+      position: static;
+      display: block;
+      block-size: auto;
+    }
+  }
+
+  // As high as its place; the floor is for a place with no height of its own, as when stacked.
+  &--fill {
+    aspect-ratio: auto;
+    block-size: 100%;
+    min-block-size: calc(var(--kit-space-48) * 5);
+  }
+
+  // The button lies over the whole picture and tints it under the pointer. Its ring is drawn
+  // inside, so a picture at the window's edge or against its neighbours keeps it.
+  &__press {
+    position: absolute;
+    inset: 0;
+    padding: 0;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    cursor: zoom-in;
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: background-color var(--kit-motion-fast) var(--_ease-out);
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        background: color-mix(in srgb, var(--kit-color-ink) 8%, transparent);
+      }
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+
+      outline-offset: -2px;
+    }
   }
 
   // The light ground of the theme in every theme, with the picture multiplied over it: a photo made
@@ -51,13 +103,23 @@
     isolation: isolate;
     background: var(--kit-inverse-ink);
 
-    &:where([data-opt-theme^="dark"] *) {
+    &:where([data-opt-theme*="dark"] *) {
       background: var(--kit-inverse-canvas);
     }
 
     .kit-picture__image {
       mix-blend-mode: multiply;
     }
+  }
+
+  // The box itself is multiplied: it is a container, so its picture cannot blend past it.
+  &--blend:has(.kit-picture__image) {
+    background: transparent;
+    mix-blend-mode: multiply;
+  }
+
+  &--cutout:has(.kit-picture__image) {
+    background: transparent;
   }
 
   &--print &__image {

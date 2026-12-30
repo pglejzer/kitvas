@@ -12,7 +12,8 @@ export type CompareProps = Omit<ComponentPropsWithRef<'div'>, 'children' | 'onCh
   label: string;
   before: Side;
   after: Side;
-  ratio?: PictureProps['ratio'];
+  // Both sides share one box, so it has fixed proportions.
+  ratio?: Exclude<PictureProps['ratio'], 'own' | 'fill'>;
   /** Where the line stands, 0 to 100, from the left; with it the line is controlled. */
   at?: number;
   defaultAt?: number;

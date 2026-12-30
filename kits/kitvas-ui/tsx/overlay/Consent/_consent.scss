@@ -1,0 +1,212 @@
+@use "../../../scss/core/mixins";
+
+// The window over the page's lower left: `pop`, over a sticky bar and under a Dialog, for which it
+// makes room. When it is higher than the page, its text scrolls and its title and buttons stay.
+.kit-consent {
+  @include mixins.pop;
+
+  position: fixed;
+  bottom: var(--kit-space-16);
+  left: var(--kit-space-16);
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  gap: var(--kit-space-12);
+  box-sizing: border-box;
+  width: min(var(--kit-size-measure), calc(100vw - 2 * var(--kit-space-16)));
+  max-height: calc(100dvh - 2 * var(--kit-space-16));
+  padding: var(--kit-space-16);
+  font-family: var(--kit-font-body);
+  animation: kit-rise-far var(--kit-motion-slow) var(--_ease-out);
+
+  // It sinks away as the settings rise, and comes back when they close.
+  &[hidden] {
+    display: none;
+    opacity: 0;
+    transform: translateY(var(--kit-space-32));
+    transition:
+      opacity var(--kit-motion-slow) var(--_ease-out),
+      transform var(--kit-motion-slow) var(--_ease-out),
+      display var(--kit-motion-slow) allow-discrete;
+  }
+
+  // One height whatever is opened in it, with the scrollbar's room kept: nothing in it jumps. High
+  // enough for the closed groups and the words of the last one.
+  &__settings {
+    height: calc(var(--kit-size-measure) * 1.5);
+    scrollbar-gutter: stable;
+    transition-duration: var(--kit-motion-slow);
+
+    // What a key moves to stops clear of the title and the buttons.
+    scroll-padding-block: var(--kit-space-64) calc(var(--kit-size-control-lg) + var(--kit-space-32));
+
+    // On a phone it is the whole screen: the groups take all the room between the title and the buttons.
+    @media (max-width: 480px) {
+      width: 100vw;
+      max-width: none;
+      height: 100dvh;
+      max-height: none;
+      border-radius: 0;
+      scroll-padding-block-end: calc(var(--kit-size-control-lg) * 2 + var(--kit-space-40));
+    }
+
+    &[open],
+    .kit-dialog__body {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .kit-dialog__header,
+    .kit-dialog__body > * {
+      flex: none;
+    }
+
+    .kit-dialog__body {
+      flex: 1 0 auto;
+    }
+  }
+
+  &:focus-visible {
+    @include mixins.focus-ring;
+  }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--kit-space-12);
+  }
+
+  &__title {
+    min-width: 0;
+    margin: 0;
+    font-size: var(--kit-font-size-xl);
+    font-weight: var(--kit-font-weight-bold);
+    line-height: var(--kit-line-height-tight);
+  }
+
+  &__text {
+    min-height: 0;
+    overflow: auto;
+    font-size: var(--kit-font-size-md);
+    line-height: var(--kit-line-height-normal);
+  }
+
+  // Each label stays on one line, and the buttons of a row that do not fit stack.
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kit-space-8);
+
+    > .kit-button {
+      flex: 1 1 auto;
+      white-space: nowrap;
+    }
+  }
+
+  &__actions > &__accept {
+    flex-basis: 100%;
+  }
+
+  // The Dialog scrolls as a whole: its title and the buttons stay, over its paddings.
+  &__settings .kit-dialog__header,
+  &__actions--stuck {
+    position: sticky;
+    z-index: 1;
+    background: var(--kit-color-pop);
+  }
+
+  &__settings .kit-dialog__header {
+    top: calc(-1 * var(--kit-space-16));
+    margin-block: calc(-1 * var(--kit-space-16)) 0;
+    padding-block: var(--kit-space-12);
+  }
+
+  &__actions--stuck {
+    bottom: calc(-1 * var(--kit-space-16));
+    margin-block: auto calc(-1 * var(--kit-space-16));
+    padding: var(--kit-space-12) 0 var(--kit-space-16);
+    border-top: 1px solid var(--kit-color-line);
+
+    // Narrow enough on a phone for two rows, so that the groups keep their room.
+    @media (max-width: 480px) {
+      > .kit-button {
+        padding-inline: var(--kit-space-4);
+      }
+    }
+  }
+
+  &__intro {
+    margin-bottom: var(--kit-space-8);
+  }
+
+  // The row's own width is the whole dialog; what stands at its end lies over the free end of its name.
+  &__group {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    border-top: 1px solid var(--kit-color-line);
+  }
+
+  &__row {
+    grid-area: 1 / 1 / 2 / 3;
+    min-width: 0;
+
+    .kit-disclosure__summary {
+      box-sizing: border-box;
+      min-height: var(--kit-size-control-lg);
+      padding-block: 0;
+      padding-inline-end: var(--kit-space-128);
+    }
+
+    .kit-disclosure__answer {
+      color: var(--kit-color-ink-mid);
+      font-size: var(--kit-font-size-md);
+    }
+  }
+
+  &__about {
+    margin: 0 0 var(--kit-space-8);
+  }
+
+  &__cookies {
+    margin: 0;
+    border: 1px solid var(--kit-color-line);
+    border-radius: var(--kit-radius-md);
+  }
+
+  // The name and the time on one line while both fit, what the cookie is for under them.
+  &__cookie {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--kit-space-2) var(--kit-space-16);
+    padding: var(--kit-space-8) var(--kit-space-12);
+
+    & + & {
+      border-top: 1px solid var(--kit-color-line);
+    }
+
+    > dd {
+      margin: 0;
+    }
+
+    > dd:last-child {
+      flex-basis: 100%;
+    }
+  }
+
+  &__name {
+    color: var(--kit-color-ink);
+    font-weight: var(--kit-font-weight-medium);
+    overflow-wrap: anywhere;
+  }
+
+  &__use {
+    display: flex;
+    grid-area: 1 / 2;
+    align-items: center;
+    height: var(--kit-size-control-lg);
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-md);
+  }
+}
