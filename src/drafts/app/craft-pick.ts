@@ -31,17 +31,23 @@ export function requireCraft(draft: Draft): NonNullable<Draft['craft']> {
 }
 
 /**
- * Sets `picked` and starts the next version, which keeps that sketch only. A name that is not A, B or C,
- * or a sketch the latest version no longer holds, is `SKETCH_UNKNOWN`.
+ * Sets `picked` and starts the next version, which keeps that sketch only. `none` clears the pick and
+ * starts the next version with three new sketches; with nothing picked it is `SKETCH_NOT_PICKED`.
+ * Another name that is not A, B or C, or a sketch the latest version no longer holds, is
+ * `SKETCH_UNKNOWN`.
  */
 export function pickSketch(
   store: DraftStore,
   slug: string,
   sketch: string,
   now: Date = new Date(),
-): { slug: string; picked: Sketch; version: number } {
+): { slug: string; picked: Sketch | null; version: number } {
   const draft = loadDraft(store, slug);
   const craft = requireCraft(draft);
+  if (sketch === 'none') {
+    if (craft.picked === null) throw new KitvasError('SKETCH_NOT_PICKED', { slug });
+    return { slug, picked: null, version: addVersion(store, slug, now, true).version };
+  }
   if (!isSketch(sketch)) throw unknownSketch(slug, sketch);
   if (store.readText(slug, sketchFile(latestVersion(draft), sketch)) === undefined) {
     throw unknownSketch(slug, sketch);
