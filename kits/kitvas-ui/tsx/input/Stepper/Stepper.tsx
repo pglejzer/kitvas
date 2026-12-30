@@ -7,6 +7,10 @@ export type StepperProps = Omit<
   'type' | 'size' | 'value' | 'defaultValue' | 'onChange' | 'min' | 'max' | 'step'
 > & {
   label: string;
+  /** Hides the label to the eye; assistive technology still reads it. */
+  hideLabel?: boolean;
+  /** The control height: 28, 36 or 44 px; `touch` is 36 px, and 44 px up to 768 px wide. */
+  size?: 'sm' | 'md' | 'lg' | 'touch';
   value?: number | undefined;
   defaultValue?: number | undefined;
   min?: number | undefined;
@@ -21,6 +25,8 @@ const decimalsOf = (step: number): number => (String(step).split('.')[1] ?? '').
 /** A number with a button at each end: one box, one border. */
 export function Stepper({
   label,
+  hideLabel = false,
+  size = 'sm',
   value,
   defaultValue,
   min,
@@ -54,10 +60,13 @@ export function Stepper({
 
   return (
     <div className={cx('kit-field', 'kit-stepper', className)}>
-      <label className="kit-field__label" htmlFor={inputId}>
+      <label
+        className={cx('kit-field__label', hideLabel && 'kit-visually-hidden')}
+        htmlFor={inputId}
+      >
         {label}
       </label>
-      <div className="kit-stepper__box">
+      <div className={cx('kit-stepper__box', size !== 'sm' && `kit-stepper__box--${size}`)}>
         <button
           type="button"
           className="kit-stepper__button"

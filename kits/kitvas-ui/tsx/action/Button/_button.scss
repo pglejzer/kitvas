@@ -145,4 +145,12 @@
   &[aria-expanded="true"] {
     --_edge: var(--_hover);
   }
+
+  // A chosen outline button carries the mark of a chosen IconButton, also under the pointer.
+  &--outline#{&}[aria-pressed="true"] {
+    --_edge: var(--kit-color-accent);
+
+    background: var(--kit-color-accent-soft);
+    color: var(--kit-color-ink);
+  }
 }

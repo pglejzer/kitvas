@@ -270,6 +270,7 @@
             "credit-card",
             "wallet",
             "truck",
+            "package",
             "gift",
             "mail",
             "message",
@@ -1938,6 +1939,19 @@
           "required": true
         },
         {
+          "name": "hideLabel",
+          "type": "boolean",
+          "default": false,
+          "description": "Hides the label to the eye."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg", "touch"],
+          "default": "sm",
+          "description": "The control height: 28, 36 or 44 px; `touch` is 36 px, and 44 px up to 768 px wide."
+        },
+        {
           "name": "value",
           "type": "number"
         },
@@ -1982,6 +1996,11 @@
         {
           "title": "Quantity",
           "code": "<Stepper label=\"Quantity\" defaultValue={1} min={1} max={10} />",
+          "imports": ["Stepper"]
+        },
+        {
+          "title": "In a cart",
+          "code": "<Stepper label=\"Quantity of the kettle\" hideLabel size=\"touch\" defaultValue={1} min={1} max={10} />",
           "imports": ["Stepper"]
         },
         {
@@ -2755,6 +2774,7 @@
             "credit-card",
             "wallet",
             "truck",
+            "package",
             "gift",
             "mail",
             "message",
@@ -3127,6 +3147,7 @@
             "credit-card",
             "wallet",
             "truck",
+            "package",
             "gift",
             "mail",
             "message",
@@ -3616,6 +3637,7 @@
             "credit-card",
             "wallet",
             "truck",
+            "package",
             "gift",
             "mail",
             "message",
@@ -4570,6 +4592,7 @@
             "credit-card",
             "wallet",
             "truck",
+            "package",
             "gift",
             "mail",
             "message",
@@ -4854,6 +4877,7 @@
             "credit-card",
             "wallet",
             "truck",
+            "package",
             "gift",
             "mail",
             "message",
@@ -5347,6 +5371,13 @@
           "description": "A delivery promise such as Free delivery, in green with the truck icon."
         },
         {
+          "name": "deliveryTone",
+          "type": "enum",
+          "values": ["good", "neutral"],
+          "default": "good",
+          "description": "neutral, in ink, for a later day or goods that are sold out."
+        },
+        {
           "name": "note",
           "type": "string",
           "description": "A short promise, in green with the tag icon."
@@ -5376,6 +5407,177 @@
       ],
       "a11y": [
         "The title is the card's one link. Give alt only when the picture says more than the title."
+      ]
+    },
+    {
+      "name": "ProductRow",
+      "category": "display",
+      "description": "One product in a row of its own: picture, badges, title as the one link that covers the row, stars, facts, and price with delivery and buttons in the last column. Take it for goods people choose by comparing facts, one under another; for goods chosen by their picture, in a grid, take ProductCard.",
+      "import": {
+        "from": "@kit",
+        "name": "ProductRow"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "description": "The product's name."
+        },
+        {
+          "name": "href",
+          "type": "string",
+          "required": true,
+          "description": "The product's page; the whole row opens it."
+        },
+        {
+          "name": "price",
+          "type": "string",
+          "required": true,
+          "description": "The figure with its currency."
+        },
+        {
+          "name": "src",
+          "type": "string",
+          "description": "The picture, shown whole in a square; without it an empty place."
+        },
+        {
+          "name": "alt",
+          "type": "string",
+          "description": "What the picture adds to the title; without it the picture is left to the eye."
+        },
+        {
+          "name": "badges",
+          "type": "array",
+          "description": "Objects with a label and an optional tone of Badge, drawn solid, in one line above the title; without them there is no line."
+        },
+        {
+          "name": "rating",
+          "type": "number",
+          "description": "Stars out of 5, halves and tenths included."
+        },
+        {
+          "name": "ratingLabel",
+          "type": "string",
+          "default": "Rating",
+          "description": "The name of the stars."
+        },
+        {
+          "name": "ratingCount",
+          "type": "number",
+          "description": "How many rated it, shown in brackets beside the stars."
+        },
+        {
+          "name": "was",
+          "type": "array",
+          "description": "Earlier prices, objects with an amount, what is saved on it (optional, in red) and an optional note; each amount is struck through."
+        },
+        {
+          "name": "delivery",
+          "type": "string",
+          "description": "A delivery line with the truck icon, such as Free delivery."
+        },
+        {
+          "name": "deliveryTone",
+          "type": "enum",
+          "values": ["good", "neutral"],
+          "default": "good",
+          "description": "neutral, in ink, for a later day or goods that are sold out."
+        },
+        {
+          "name": "facts",
+          "type": "array",
+          "description": "Three to six objects with a term and a value, the same terms in every row, so rows can be compared. A narrow row shows the first four, so the ones that decide come first."
+        },
+        {
+          "name": "soldOut",
+          "type": "boolean",
+          "default": false,
+          "description": "The picture at half strength; say it in a badge or the delivery line too."
+        },
+        {
+          "name": "action",
+          "type": "node",
+          "description": "The buttons at the foot of the last column; each grows to share its width and is pressed by itself."
+        },
+        {
+          "name": "children",
+          "type": "node",
+          "description": "What stands under the facts, such as a ScaleRange."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A product in a row",
+          "code": "<ProductRow title=\"Stoneware jug\" href=\"#jug\" price=\"24 EUR\" delivery=\"Arrives in 2 days\" />",
+          "imports": ["ProductRow"]
+        },
+        {
+          "title": "Goods chosen by facts",
+          "code": "<ProductRow title=\"Hand mill No. 2\" href=\"#mill\" price=\"89 EUR\" was={[{ amount: '99 EUR', note: 'last week' }]} rating={4.6} ratingCount={132} facts={[{ term: 'Burrs', value: 'Steel' }, { term: 'Capacity', value: '30 g' }, { term: 'Weight', value: '620 g' }]} action={<Button>Add to cart</Button>}><ScaleRange label=\"Grind\" steps={['Espresso', 'Moka', 'Filter', 'French press']} from={0} to={2} /></ProductRow>",
+          "imports": ["ProductRow", "ScaleRange", "Button"]
+        }
+      ],
+      "a11y": [
+        "The title is the row's one link. Give alt only when the picture says more than the title."
+      ]
+    },
+    {
+      "name": "ScaleRange",
+      "category": "display",
+      "description": "The part of a named scale that a thing covers, as a bar on a track with the names under it: a grinder from Espresso to French press, a course from beginner to advanced. For how full or how far along something is, take Meter.",
+      "import": {
+        "from": "@kit",
+        "name": "ScaleRange"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "What the scale is; the accessible name starts with it."
+        },
+        {
+          "name": "steps",
+          "type": "array",
+          "required": true,
+          "description": "The names of the scale in order."
+        },
+        {
+          "name": "from",
+          "type": "number",
+          "required": true,
+          "description": "The place in steps, from 0, where the reach starts."
+        },
+        {
+          "name": "to",
+          "type": "number",
+          "required": true,
+          "description": "The place in steps where it ends, itself included."
+        },
+        {
+          "name": "hideSteps",
+          "type": "boolean",
+          "default": false,
+          "description": "Only the track is drawn."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A grinder's reach",
+          "code": "<ScaleRange label=\"Grind\" steps={['Espresso', 'Moka', 'Filter', 'French press']} from={0} to={2} />",
+          "imports": ["ScaleRange"]
+        },
+        {
+          "title": "The track alone",
+          "code": "<ScaleRange label=\"Level\" steps={['Beginner', 'Intermediate', 'Advanced']} from={1} to={1} hideSteps />",
+          "imports": ["ScaleRange"]
+        }
+      ],
+      "a11y": [
+        "It is one image named by label and the reach, such as Grind: Espresso to Filter. In a box under 26rem one line says the reach in place of the names."
       ]
     },
     {
@@ -5795,6 +5997,7 @@
             "credit-card",
             "wallet",
             "truck",
+            "package",
             "gift",
             "mail",
             "message",
@@ -8635,6 +8838,7 @@
       "credit-card",
       "wallet",
       "truck",
+      "package",
       "gift",
       "mail",
       "message",

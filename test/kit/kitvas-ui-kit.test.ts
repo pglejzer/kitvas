@@ -73,6 +73,8 @@ const COMPONENTS = [
   'Gallery',
   'Carousel',
   'ProductCard',
+  'ProductRow',
+  'ScaleRange',
   'PromoTile',
   'Disclosure',
   'CodeBlock',
@@ -139,9 +141,9 @@ const THEMES = [
   'dark-festive',
 ];
 
-test('the kitvas UI kit is valid and has its 108 components', () => {
+test('the kitvas UI kit is valid and has its 110 components', () => {
   assert.deepEqual(ui.issues, []);
-  assert.equal(COMPONENTS.length, 108);
+  assert.equal(COMPONENTS.length, 110);
   assert.deepEqual(
     ui.kit.components.map((component) => component.name).sort(),
     [...COMPONENTS].sort(),
@@ -741,10 +743,7 @@ test('in a dark theme and a dark Inverse a Card in a Card has an edge of ink, th
   assert.ok(nested, 'a rule gives a Card in a Card an edge');
   assert.match(nested[1] ?? '', /\[data-opt-theme\^="dark"\] \*/);
   assert.match(nested[1] ?? '', /\.kit-inverse \*/);
-  assert.match(
-    nested[2] ?? '',
-    /--_edge:\s*color-mix\(in srgb, var\(--kit-color-ink\) 16%, transparent\)/,
-  );
+  assert.match(nested[2] ?? '', /--_edge:\s*var\(--kit-color-line\)/);
   // The outer card keeps none: the base is transparent, and the rule needs a card around.
   assert.match(sheet, /\.kit-card \{[^}]*--_edge: transparent/);
   // It comes before the shadow cards, which keep their shadow as the edge, and has no weight.

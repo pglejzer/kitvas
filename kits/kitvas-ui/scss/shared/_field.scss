@@ -68,9 +68,14 @@
       resize: vertical;
     }
 
-    // The search icon sits inside the box, on the left.
+    // The search icon sits inside the box, on the left. The cross that empties the field is grey,
+    // not the browser's blue.
     &#{&}--search {
       padding-left: calc(var(--kit-space-8) + var(--kit-size-icon) + var(--kit-space-6));
+
+      &::-webkit-search-cancel-button {
+        filter: grayscale(1);
+      }
     }
 
     // The date picker's own icon follows the theme's ground.

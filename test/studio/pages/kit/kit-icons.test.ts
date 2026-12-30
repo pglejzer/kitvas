@@ -123,11 +123,11 @@ test('the kit page draws the icons of the sheet and names the rest', () => {
   });
   assert.deepEqual(asked, ['kitvas-ui']);
   assert.ok(
-    text.includes('<h2 id="kit-icons">Icons</h2><span class="k-meta" data-view-count>127</span>'),
+    text.includes('<h2 id="kit-icons">Icons</h2><span class="k-meta" data-view-count>128</span>'),
   );
   assert.ok(
     text.includes(
-      '<a class="lib-link" href="?view=kit-icons" data-view-link="kit-icons"><span class="k-clip">Icons</span><span class="k-meta">127</span></a>',
+      '<a class="lib-link" href="?view=kit-icons" data-view-link="kit-icons"><span class="k-clip">Icons</span><span class="k-meta">128</span></a>',
     ),
   );
   assert.ok(

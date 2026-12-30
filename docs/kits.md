@@ -8,7 +8,7 @@ This page covers the built-in kit, learning a kit from each kind of source, chec
 
 `kitvas-ui` is the only built-in kit. It carries the studio's own look, is MIT-licensed, and uses the typeface Figtree (SIL OFL). It is the kit of a project that sets none, and the one used when no learned kit exists. `kitvas kit use <id>` changes it.
 
-- Components: 108, in the groups action, typography, layout, input, navigation, overlay, feedback and display.
+- Components: 110, in the groups action, typography, layout, input, navigation, overlay, feedback and display.
   - action: Button, IconButton, Link.
   - typography: Text, Heading, Kbd, CodeBlock.
   - layout: Stack, Grid, Card, Island, Group, Row, Separator, Bar, Inverse, Band, Container, PageHeader, AppShell, TimeGrid, Splitter, Kanban.
@@ -16,7 +16,7 @@ This page covers the built-in kit, learning a kit from each kind of source, chec
   - navigation: Tabs, Nav, NavDrawer, Menu, Breadcrumbs, Pagination, Steps, ContextMenu.
   - overlay: Dialog, Popover, Tooltip, Toast, Drawer, Toaster, CommandPalette, HoverCard, Tour, Confirm.
   - feedback: Alert, Skeleton, Progress, EmptyState, Spinner, Ring.
-  - display: Icon, Badge, Price, ProductCard, PromoTile, List, Gallery, Carousel, Disclosure, Reveal, RevealText, Marquee, Chip, Pill, Count, Dot, Swatch, Avatar, Picture, Table, Timeline, Message, Meter, Stat, Figures, LineChart, BarChart, SplitBar, DescriptionList, Tree, AvatarGroup, Compare, CountUp, Quote, DonutChart, Heatmap.
+  - display: Icon, Badge, Price, ProductCard, ProductRow, ScaleRange, PromoTile, List, Gallery, Carousel, Disclosure, Reveal, RevealText, Marquee, Chip, Pill, Count, Dot, Swatch, Avatar, Picture, Table, Timeline, Message, Meter, Stat, Figures, LineChart, BarChart, SplitBar, DescriptionList, Tree, AvatarGroup, Compare, CountUp, Quote, DonutChart, Heatmap.
 - Sizes and states: controls come in `sm` (28 px, the default), `md` (36 px) and `lg` (44 px). Every control has rest, hover, focus, pressed and disabled looks; a field also has an invalid look.
 - Display pages: for landing pages and hero sections the tokens go further, with text of 64, 80, 96 and 128 px (`--kit-font-size-6xl` to `-9xl`), weight 700 (`--kit-font-weight-heavy`), line height 1.05 (`--kit-line-height-display`), radii of 24 and 40 px, spaces of 128 and 160 px (`--kit-space-128`, `--kit-space-160`) and a 56 px control height (`--kit-size-control-xl`). A page lifts a part with the two public shadows, `--kit-shadow-pop` and `--kit-shadow-frame`.
 - Motion: durations of 720 and 1400 ms (`--kit-motion-reveal`, `--kit-motion-drift`) beside the 140, 240 and 560 ms ones, three easings (`--kit-ease-out`, `--kit-ease-emphasis`, `--kit-ease-in-out`), the keyframes `kit-fade-in`, `kit-rise-far`, `kit-scale-in`, `kit-marquee`, `kit-spin` and `kit-draw` (no timing in them), and `Marquee`, a looping strip with a pause button. A person who asks for reduced motion gets none of it.
@@ -180,7 +180,7 @@ Needs your own Figma MCP. A Starter plan, or a View or Collab seat, has 20 read 
 
 ### A website
 
-`kitvas kit scan <id> --url <address>` reads up to 5 pages, each at 1280 and 390 px, and keeps their facts and crops. Limits per scan: 45 seconds a page, a page height of 8 000 px, 12 candidates of each kind, 300 crops and 20 MB.
+`kitvas kit scan <id> --url <address>` reads up to 5 pages, each at 1280 and 390 px, and keeps their facts and crops. It then walks the first page from 360 to 1920 px and keeps the exact widths at which its layout changes, at most 6, with what changes there and a picture on each side (`source/web/widths.json` and `source/web/widths/`). Limits per scan: 45 seconds a page, a page height of 8 000 px, 12 candidates of each kind, 300 crops and 20 MB.
 
 - A private address is refused, unless the page is your own local server and you say so (`--allow-private`).
 - A page behind a login cannot be scanned. Use your own browser MCP, or give screenshots.

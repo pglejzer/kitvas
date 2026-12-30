@@ -320,6 +320,10 @@ export const ICON_SHAPES = {
     { tag: 'circle', cx: 4.5, cy: 12, r: 1.4 },
     { tag: 'circle', cx: 11.7, cy: 12, r: 1.4 },
   ],
+  'package': [
+    { tag: 'path', d: 'M8 2l5.5 3v6L8 14l-5.5-3V5z' },
+    { tag: 'path', d: 'M2.5 5L8 8l5.5-3M8 8v6' },
+  ],
   'gift': [
     { tag: 'rect', x: 2.5, y: 6, width: 11, height: 7.5, rx: 1 },
     { tag: 'path', d: 'M8 6v7.5M8 6C7 3.2 4.4 2.6 4.4 4.4 4.4 5.6 6.4 6 8 6zM8 6c1-2.8 3.6-3.4 3.6-1.6C11.6 5.6 9.6 6 8 6z' },

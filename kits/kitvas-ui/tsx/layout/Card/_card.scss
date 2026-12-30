@@ -28,11 +28,16 @@
     background: var(--kit-color-panel);
   }
 
-  // In a dark theme, and inside a dark Inverse, a card in a card shows by a thin edge of ink (`line`
-  // is too faint on `raised` there; an Inverse sets ink again, so the edge follows). It comes
-  // before `--low` and `--island`, which keep their shadow as the edge.
+  // In a dark theme, and inside a dark Inverse, `line` is too faint on `raised`: the lines a card
+  // holds are a thin mix of ink (an Inverse sets ink and `line` again).
+  &:where([data-opt-theme^="dark"] *, .kit-inverse *) {
+    --kit-color-line: color-mix(in srgb, var(--kit-color-ink) 16%, transparent);
+  }
+
+  // There a card in a card shows by an edge of that line. It comes before `--low` and `--island`,
+  // which keep their shadow as the edge.
   &:where(.kit-card *):where([data-opt-theme^="dark"] *, .kit-inverse *) {
-    --_edge: color-mix(in srgb, var(--kit-color-ink) 16%, transparent);
+    --_edge: var(--kit-color-line);
   }
 
   &--md {

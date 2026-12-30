@@ -6,6 +6,13 @@
 // The thumb is the accent with a ring of `onAccent`. The margin keeps the row as tall as a target.
 
 .kit-slider {
+  --_thumb: 16px;
+
+  // As large as the least target up to 768 px wide.
+  @media (max-width: 768px) {
+    --_thumb: var(--kit-size-target);
+  }
+
   display: flex;
   flex-direction: column;
   gap: var(--kit-space-2);
@@ -66,7 +73,7 @@
       @include thumb;
 
       appearance: none;
-      margin-top: -5px;
+      margin-top: calc((6px - var(--_thumb)) / 2);
     }
 
     &::-moz-range-thumb {

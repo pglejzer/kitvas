@@ -155,6 +155,7 @@
   // An app's top bar: the links in one row, the chosen one with the accent's bar under it.
   &--row &__list {
     grid-auto-flow: column;
+    justify-content: start;
     gap: var(--kit-space-4);
   }
 

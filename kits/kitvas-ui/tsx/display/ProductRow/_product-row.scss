@@ -1,0 +1,160 @@
+// One product in a row: a Card whose title is its one link and covers it. A narrow row has the name,
+// the price and the delivery beside the picture, the first four facts under it and then the action;
+// from 40rem they are three columns, and the action stands at the foot of the last one, so the
+// buttons of all rows stand on one line down the page.
+.kit-product-row {
+  container-type: inline-size;
+  font-family: var(--kit-font-body);
+
+  &__body {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr auto auto;
+    grid-template-areas:
+      "picture head"
+      "picture price"
+      "picture delivery"
+      "more more"
+      "action action";
+    gap: var(--kit-space-8) var(--kit-space-12);
+  }
+
+  &__picture {
+    grid-area: picture;
+    align-self: start;
+
+    &--sold-out {
+      opacity: 0.5;
+    }
+  }
+
+  &__head,
+  &__more,
+  &__end {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--kit-space-8);
+  }
+
+  &__head {
+    grid-area: head;
+  }
+
+  &__more {
+    grid-area: more;
+    align-items: stretch;
+    gap: var(--kit-space-12);
+    margin-top: var(--kit-space-4);
+  }
+
+  // In a narrow row the price, the delivery and the action take places of their own in the grid.
+  &__end {
+    grid-area: end;
+    display: contents;
+    align-items: stretch;
+  }
+
+  &__end .kit-price {
+    grid-area: price;
+  }
+
+  &__badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kit-space-4);
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--kit-font-size-xl);
+    font-weight: var(--kit-font-weight-medium);
+  }
+
+  &__link {
+    text-decoration: none;
+  }
+
+  &__facts.kit-facts {
+    gap: var(--kit-space-8) var(--kit-space-24);
+  }
+
+  // The icon stands at the first line, also when the line breaks.
+  &__delivery {
+    grid-area: delivery;
+    align-self: start;
+    display: flex;
+    align-items: flex-start;
+    gap: var(--kit-space-8);
+    margin: 0;
+    color: var(--kit-color-good);
+    font-size: var(--kit-font-size-sm);
+
+    svg {
+      flex: none;
+      margin-top: calc((1lh - 16px) / 2);
+    }
+
+    &--neutral {
+      color: var(--kit-color-ink);
+    }
+  }
+
+  &__action {
+    grid-area: action;
+    display: flex;
+    gap: var(--kit-space-8);
+    margin-top: var(--kit-space-4);
+
+    .kit-button {
+      flex: 1;
+    }
+  }
+
+  // Four facts stand in one line of a narrow row.
+  @container not (min-width: 40rem) {
+    &__facts .kit-facts__item:nth-child(n + 5) {
+      display: none;
+    }
+  }
+
+  @container (min-width: 40rem) {
+    &__body {
+      grid-template-columns: 160px minmax(0, 1fr) 176px;
+      grid-template-rows: auto 1fr;
+      grid-template-areas:
+        "picture head end"
+        "picture more end";
+      gap: var(--kit-space-12) var(--kit-space-16);
+    }
+
+    &__more {
+      margin-top: 0;
+    }
+
+    &__end {
+      display: flex;
+      text-align: end;
+    }
+
+    &__delivery {
+      align-self: auto;
+    }
+
+    &__action {
+      margin-top: auto;
+    }
+
+    &__end .kit-price,
+    &__delivery {
+      justify-content: flex-end;
+    }
+  }
+
+  @container (min-width: 48rem) {
+    &__body {
+      grid-template-columns: 200px minmax(0, 1fr) 200px;
+      column-gap: var(--kit-space-24);
+    }
+  }
+}

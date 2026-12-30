@@ -1,0 +1,57 @@
+@use "../../../scss/core/mixins";
+
+// A track of as many columns as the scale has steps, one bar over the covered ones, and the names
+// in the same columns. In a narrow box one line says the reach instead of the names.
+.kit-scale-range {
+  display: grid;
+  gap: var(--kit-space-4);
+  container-type: inline-size;
+  color: var(--kit-color-ink);
+  font-family: var(--kit-font-body);
+  font-size: var(--kit-font-size-sm);
+
+  &__track,
+  &__steps {
+    display: grid;
+    grid-template-columns: repeat(var(--_steps), minmax(0, 1fr));
+  }
+
+  &__track {
+    box-sizing: border-box;
+    height: var(--kit-space-12);
+    border: 1px solid #{mixins.rim()};
+    border-radius: var(--kit-radius-full);
+    background: #{mixins.rest(mixins.quiet())};
+  }
+
+  &__bar {
+    grid-column: var(--_reach);
+    border-radius: var(--kit-radius-full);
+    background: var(--kit-color-ink);
+  }
+
+  &__step {
+    color: var(--kit-color-ink-mid);
+    text-align: center;
+    overflow-wrap: normal;
+
+    &--covered {
+      color: var(--kit-color-ink);
+      font-weight: var(--kit-font-weight-medium);
+    }
+  }
+
+  &__reach {
+    display: none;
+  }
+
+  @container (max-width: 26rem) {
+    &__steps {
+      display: none;
+    }
+
+    &__reach {
+      display: block;
+    }
+  }
+}

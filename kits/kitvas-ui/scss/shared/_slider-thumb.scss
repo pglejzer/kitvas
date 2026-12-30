@@ -1,7 +1,7 @@
 @mixin thumb {
   box-sizing: border-box;
-  width: 16px;
-  height: 16px;
+  width: var(--_thumb);
+  height: var(--_thumb);
   border: 2px solid var(--kit-color-on-accent);
   border-radius: var(--kit-radius-full);
   background: var(--kit-color-accent);

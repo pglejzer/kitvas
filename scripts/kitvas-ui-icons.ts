@@ -28,6 +28,7 @@ export const PRODUCT_ICONS = {
     '<path d="M12 3.5H3.5a1 1 0 000 2h9a1 1 0 011 1v6a1 1 0 01-1 1h-9a1 1 0 01-1-1v-8"/><path d="M10.8 9.5h.3"/>',
   truck:
     '<path d="M1.5 3.5h8v7h-8zM9.5 6h2.7l2.3 2.4v2.1h-5"/><circle cx="4.5" cy="12" r="1.4"/><circle cx="11.7" cy="12" r="1.4"/>',
+  package: '<path d="M8 2l5.5 3v6L8 14l-5.5-3V5z"/><path d="M2.5 5L8 8l5.5-3M8 8v6"/>',
   gift: '<rect x="2.5" y="6" width="11" height="7.5" rx="1"/><path d="M8 6v7.5M8 6C7 3.2 4.4 2.6 4.4 4.4 4.4 5.6 6.4 6 8 6zM8 6c1-2.8 3.6-3.4 3.6-1.6C11.6 5.6 9.6 6 8 6z"/>',
   // People talking.
   mail: '<rect x="1.5" y="3.5" width="13" height="9" rx="1.5"/><path d="M2 4.5l6 4.5 6-4.5"/>',
