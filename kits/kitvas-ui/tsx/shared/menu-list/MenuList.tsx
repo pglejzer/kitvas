@@ -12,7 +12,7 @@ export type MenuItem =
       disabled?: boolean;
       /** Makes the item a link to another page. */
       href?: string;
-      /** The page the person is on: `aria-current="page"` and the current mark. */
+      /** The page the person is on: `aria-current` (`page` on a link) and the current mark. */
       current?: boolean;
     }
   | { separator: true };
@@ -102,6 +102,7 @@ export function MenuList({ id, label, items, list, onLeave, onChoose }: MenuList
             role="menuitem"
             tabIndex={-1}
             disabled={item.disabled}
+            aria-current={item.current ? 'true' : undefined}
             className={cx('kit-menu__item', item.danger && 'kit-menu__item--danger')}
             onClick={() => onChoose(item.id)}
           >

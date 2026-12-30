@@ -68,6 +68,33 @@
     }
   }
 
+  // The places under a place, in a list.
+  &__sub {
+    margin-block-start: var(--kit-space-2);
+    padding-inline-start: var(--kit-space-16);
+  }
+
+  // In a row, a place with places under it: its link and the chevron that opens them. The chevron
+  // stands by its word, the icon's own room being the gap, and the button's room is after it, so it
+  // does not read as the next place's.
+  &__parent {
+    display: flex;
+
+    > a {
+      padding-inline-end: 0;
+    }
+
+    // A place without a link holds its word and the chevron in one button.
+    > button:not(.kit-nav__more) > .kit-icon:last-child {
+      margin-inline-start: calc(-1 * var(--kit-space-8));
+    }
+  }
+
+  &__more {
+    justify-content: flex-start;
+    padding: 0 var(--kit-space-8) 0 0;
+  }
+
   &--rail &__item {
     justify-content: center;
     padding: 0;
