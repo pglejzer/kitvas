@@ -23,7 +23,7 @@ type BrowserContext = import('playwright-core').BrowserContext;
 const blocked = (url: string): SurveyReport => ({ state: 'blocked', url });
 
 /** Runs in the page: whether a viewport meta with a `width=` is there. */
-function hasViewportMeta(): boolean {
+export function hasViewportMeta(): boolean {
   const meta = document.querySelector('meta[name="viewport"]');
   return (meta?.getAttribute('content') ?? '').includes('width=');
 }

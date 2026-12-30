@@ -60,6 +60,7 @@ export * from './domain/rework/modules.ts';
 export * from './domain/rework/rework.ts';
 export * from './domain/rules/index.ts';
 export * from './domain/scan/addresses.ts';
+export * from './domain/scan/layout-widths.ts';
 export * from './domain/scan/scale.ts';
 export * from './domain/scan/scan-facts.ts';
 export * from './domain/scan/style-counts.ts';

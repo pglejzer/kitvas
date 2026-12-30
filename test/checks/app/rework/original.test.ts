@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { originalOf } from '../../../../src/checks/app/rework/original.ts';
 import type { DraftStore } from '../../../../src/drafts/index.ts';
 import { shopDraft } from '../../../helpers/draft/drafts.ts';
+import { BAR_WIDTH } from '../../../helpers/draft/widths.ts';
 
 const source = (fields: Record<string, unknown>) =>
   JSON.stringify({
@@ -48,6 +49,26 @@ test('the parts are found by number until one is missing, top first, width by wi
     join(parts, '390.part01.png'),
     join(parts, '390.part02.png'),
     join(parts, '1280.part01.png'),
+  ]);
+});
+
+test('each width at which the original changes comes with its pictures, a tall one in parts', () => {
+  const { store } = shopDraft();
+  store.writeText('shop', 'before/source.json', source({}));
+  assert.equal('widths' in (originalOf(store, 'shop') ?? {}), false);
+  store.writeText('shop', 'before/widths.json', JSON.stringify({ widths: [BAR_WIDTH] }));
+  store.writeText('shop', 'before/shots/parts/969.part01.png', 'x');
+  store.writeText('shop', 'before/shots/parts/969.part02.png', 'x');
+  const shots = join(dirOf(store), 'before', 'shots');
+  assert.deepEqual(originalOf(store, 'shop')?.widths, [
+    {
+      ...BAR_WIDTH,
+      shots: [
+        join(shots, 'parts', '969.part01.png'),
+        join(shots, 'parts', '969.part02.png'),
+        join(shots, '970.png'),
+      ],
+    },
   ]);
 });
 

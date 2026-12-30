@@ -1,6 +1,6 @@
 # 0045. Rework and craft draft kinds
 
-Date: 2026-11-23. Status: accepted, changed in part by ADR 0193. ADR 0163 changed it in part before. Adds to `0020-checks-and-findings.md` and `0043-guidelines-with-ids-and-sources.md`. Spec: `docs/specs/2026-11-23-kitvas-stage-3b-rework-craft-design.md`, sections 5 and 6.
+Date: 2026-11-23. Status: accepted, changed in part by ADR 0198. ADRs 0163 and 0193 changed it in part before. Adds to `0020-checks-and-findings.md` and `0043-guidelines-with-ids-and-sources.md`. Spec: `docs/specs/2026-11-23-kitvas-stage-3b-rework-craft-design.md`, sections 5 and 6.
 
 ## Context
 

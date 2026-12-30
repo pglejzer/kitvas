@@ -45,6 +45,7 @@ const lookAt = (width: number) => ({
   colours: [{ value: '#111111', count: width === 1280 ? 9 : 3, where: ['text' as const] }],
   families: [{ value: width === 1280 ? 'Inter' : 'Roboto', count: 1 }],
   roles: [],
+  motion: [],
 });
 
 /** A survey that writes its shot as the adapter does and measures these nodes. */
@@ -375,6 +376,7 @@ test('images are copied as 1.png, 2.jpg; the original is not measured and no bro
     counts: null,
     modules: [],
     look: null,
+    widths: null,
   });
   assert.equal(existsSync(join(dir, 'look.json')), false);
   assert.equal(existsSync(join(dir, 'note.md')), false);

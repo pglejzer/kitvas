@@ -81,7 +81,7 @@ A bad value is `DECISION_INVALID` (65). `replace` with no match, or with several
 | `build [id]` | Builds the kit's examples into `.kitvas/cache/catalog/<id>` for the kit page. Prints how many were shown and skipped and the page's path; build errors are listed as `file:line:col`. |
 | `previews [id]` | Shoots one image per component's first example and the icon sheet into the catalog folder's `previews/`, for the editor's Insert pane. `PREVIEWS_FAILED` (64) when the examples do not build. |
 | `new <id> --from <source>` | Starts a project kit in `.kitvas/kits/<id>/`. |
-| `scan <id> --url <address>` | Reads pages of a running site in the browser for a kit from a website. |
+| `scan <id> --url <address>` | Reads pages of a running site in the browser for a kit from a website, and finds the widths at which the first page changes its layout (`source/web/widths.json`). |
 | `crop <id>` | Cuts the reference images for a kit from images. |
 | `images <id> --from <folder>` | Copies screenshots into a written kit's `source/images/` and lists skipped files with the reason. |
 | `compile <id>` | Writes a package kit again from its installed package, with no agent. Prints counts, removed files, how many examples the package drew itself, and components not compiled or left out, with reasons. For an `npm` or `repo` kit it rewrites kit.json from the types of the package or folder instead, and prints what it read, removed, could not resolve and left out; with `--names` only those components and their families are tried and written. |
@@ -207,8 +207,8 @@ The files of a draft and their shapes are in [files.md](files.md).
 
 | Command | What it does |
 | --- | --- |
-| `rework new <slug>` | A page address is measured, giving an inventory, problems, and the page's own colours and typeface (`before/look.json`). Images and a Figma frame are only kept: read them, write `before/inventory.json`, then run `rework propose`. |
-| `rework propose <slug>` | Lists the items the reworked page must keep, each with an id, a kind and what to find, from `before/inventory.json`. |
+| `rework new <slug>` | A page address is measured, giving an inventory, problems, the page's own colours and typeface (`before/look.json`), and the widths at which its layout changes (`before/widths.json`; `--json` gives them as `before.widths`, left out when they could not be measured). Images and a Figma frame are only kept: read them, write `before/inventory.json`, then run `rework propose`. |
+| `rework propose <slug>` | Lists the items the reworked page must keep, each with an id, a kind and what to find, from `before/inventory.json`, and names the controls that do something on the page itself, which kitvas did not press (`acts`). |
 | `rework pattern <slug> <module> --name <name>` | Saves a module found on the original (`module-1` and on, from `rework new`) as a pattern of the project's kit. The name is lower-case words joined by `-`; a name that exists is an error. |
 
 | Flag | Used by | Value | Default | What it does |
@@ -292,7 +292,7 @@ With `--json` each finding carries an `options` list, for example `[{"id":"colum
 
 | Flag | Value | Default | What it does |
 | --- | --- | --- | --- |
-| `--deep` | none | off, or on when decisions say `check: deep` | The slower checks: stress passes and the extra widths 1024, 1440 and 2560. `--deep` always wins over the setting. |
+| `--deep` | none | off, or on when decisions say `check: deep` | The slower checks: stress passes and the extra widths 1440 and 2560. `--deep` always wins over the setting. |
 
 ## handoff
 

@@ -7,6 +7,7 @@ import type { LayerFacts, PlacedRead } from '../domain/page/layers.ts';
 import type { PageReport } from '../domain/page/page.ts';
 import type { InventoryItem, PagePicture } from '../domain/rework/inventory.ts';
 import type { PageModule } from '../domain/rework/modules.ts';
+import type { LayoutWidth } from '../domain/scan/layout-widths.ts';
 import type { PageLook, ScanFacts } from '../domain/scan/scan-facts.ts';
 import type { StyleCounts } from '../domain/scan/style-counts.ts';
 import type { Inspect, InspectReport } from './inspect.ts';
@@ -105,6 +106,23 @@ export type SurveyReport =
       viewportMeta: boolean;
     }
   /** The page, or a redirect of it, was refused by the policy. */
+  | { state: 'blocked'; url: string }
+  | { state: 'failed'; error: string };
+
+/** One live page walked through the widths, for `rework new --url` and `kit scan` (ADR 0198). */
+export type WidthWalk = {
+  url: string;
+  /**
+   * Absolute folder of the pictures just under and at each width found, `<width - 1>.png` and
+   * `<width>.png`; one that is there already stays.
+   */
+  shots: string;
+  policy: ScanPolicy;
+};
+
+export type WidthsReport =
+  /** Ascending; [] for a page whose layout changes at no width. */
+  | { state: 'walked'; widths: LayoutWidth[] }
   | { state: 'blocked'; url: string }
   | { state: 'failed'; error: string };
 
@@ -434,6 +452,8 @@ export interface BrowserSession {
   shoot?(input: ShotBatch): Promise<ShotReport[]>;
   /** A live page for rework and craft: shot, page facts and inventory. */
   survey?(input: Survey): Promise<SurveyReport>;
+  /** The widths at which a live page changes its layout, and what changes there. */
+  widths?(input: WidthWalk): Promise<WidthsReport>;
   /** The bytes of a live page's pictures, read from the page's own answers. */
   fetchPictures?(input: PictureFetch): Promise<PictureFetchReport>;
   /** The person's page shot and scaled beside a reference, for the hand-off's comparison. */

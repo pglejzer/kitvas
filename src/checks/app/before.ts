@@ -19,6 +19,7 @@ import {
 } from '../domain/rework/before.ts';
 import { type PageModule, PageModulesSchema } from '../domain/rework/modules.ts';
 import { VISIT_RULES, type VisitInput, type VisitRule } from '../domain/rules/index.ts';
+import { type LayoutWidth, LayoutWidthsSchema } from '../domain/scan/layout-widths.ts';
 import { type PageLook, PageLookSchema } from '../domain/scan/scan-facts.ts';
 import { type StyleCounts, StyleCountsSchema } from '../domain/scan/style-counts.ts';
 
@@ -31,6 +32,7 @@ export const BEFORE_FILES = {
   counts: `${BEFORE_DIR}/counts.json`,
   modules: `${BEFORE_DIR}/modules.json`,
   look: `${BEFORE_DIR}/look.json`,
+  widths: `${BEFORE_DIR}/widths.json`,
 } as const;
 
 /** Any of the parts; only the given ones are written. */
@@ -43,6 +45,7 @@ export type BeforePart = {
   counts?: StyleCounts | null;
   modules?: PageModule[];
   look?: PageLook | null;
+  widths?: LayoutWidth[] | null;
 };
 
 type SchemaIssue = { path: readonly PropertyKey[]; message: string };
@@ -74,7 +77,7 @@ function readPart<T>(
 /**
  * The draft's `before/`, or null when the draft has none. `source.json` must be there once the
  * folder is; a missing inventory reads as empty (the skill writes it for images), and so does a
- * missing modules list, a missing problems or protected list as null.
+ * missing modules list, a missing problems, protected or widths list as null.
  */
 export function readBefore(store: DraftStore, slug: string): Before | null {
   if (!store.exists(slug, BEFORE_DIR)) return null;
@@ -90,6 +93,7 @@ export function readBefore(store: DraftStore, slug: string): Before | null {
     counts: readPart(store, slug, BEFORE_FILES.counts, StyleCountsSchema),
     modules: readPart(store, slug, BEFORE_FILES.modules, PageModulesSchema)?.modules ?? [],
     look: readPart(store, slug, BEFORE_FILES.look, PageLookSchema),
+    widths: readPart(store, slug, BEFORE_FILES.widths, LayoutWidthsSchema)?.widths ?? null,
   };
 }
 
@@ -112,6 +116,7 @@ export function writeBefore(store: DraftStore, slug: string, part: BeforePart): 
   add(BEFORE_FILES.counts, StyleCountsSchema, part.counts);
   add(BEFORE_FILES.modules, PageModulesSchema, part.modules && { modules: part.modules });
   add(BEFORE_FILES.look, PageLookSchema, part.look);
+  add(BEFORE_FILES.widths, LayoutWidthsSchema, part.widths && { widths: part.widths });
   for (const [file, text] of texts) store.writeText(slug, file, text);
 }
 

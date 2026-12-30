@@ -1,10 +1,12 @@
 // Use case: `kitvas kit scan`. Opens the pages of a `web` kit in the browser, one folder of facts and
-// crops per page and width under `source/web/`, for the tailor agent to write components from.
+// crops per page and width under `source/web/`, and the widths at which the first page changes its
+// layout, for the tailor agent to write components from.
 
 import { join } from 'node:path';
 import { type KitStore, type KitWriter, parseKitSource, WEB_URL } from '../../kit/index.ts';
 import { KitvasError, z } from '../../shared/index.ts';
 import { scanPolicy } from '../domain/scan/addresses.ts';
+import { LayoutWidthsSchema } from '../domain/scan/layout-widths.ts';
 import { CROPS_MAX, SCAN_WIDTHS, ScanFactsSchema, URLS_MAX } from '../domain/scan/scan-facts.ts';
 import type { Browser } from '../ports/browser.ts';
 
@@ -26,6 +28,9 @@ export type ScanResult = {
     candidates: number;
   }[];
 };
+
+/** Where the first page changes its layout; its pictures go to `source/web/widths/`. */
+const WIDTHS_FILE = 'source/web/widths.json';
 
 const JsonObject = z.record(z.string(), z.unknown());
 
@@ -109,6 +114,19 @@ export async function scanKit(
         crops += facts.candidates.length;
         deps.kitWriter.writeText(id, `${folder}/facts.json`, `${JSON.stringify(facts, null, 2)}\n`);
         pages.push({ url, width, folder, candidates: facts.candidates.length });
+      }
+    }
+    const [first] = urls;
+    if (session.widths && first !== undefined && (!chosen || chosen.has(first))) {
+      deps.kitWriter.remove(id, WIDTHS_FILE);
+      deps.kitWriter.remove(id, 'source/web/widths');
+      const shots = join(files.dir, 'source', 'web', 'widths');
+      const walked = await session.widths({ url: first, shots, policy });
+      const list = walked.state === 'walked' ? { widths: walked.widths } : undefined;
+      const checked = LayoutWidthsSchema.safeParse(list);
+      // A walk that fails takes nothing from the scan: the tailor then finds no widths.
+      if (checked.success) {
+        deps.kitWriter.writeText(id, WIDTHS_FILE, `${JSON.stringify(checked.data, null, 2)}\n`);
       }
     }
   } finally {

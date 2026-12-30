@@ -27,6 +27,7 @@ import { runScript } from '../reference/playwright-run.ts';
 import { fetchPictures } from '../scan/playwright-fetch-pictures.ts';
 import { scanPage } from '../scan/playwright-scan.ts';
 import { surveyPage } from '../scan/playwright-survey.ts';
+import { walkWidths } from '../scan/playwright-widths.ts';
 import { playScenes } from '../scenes/playwright-scenes.ts';
 import { cardPicture, sectionPictures, writePictures } from './card-picture.ts';
 import { consoleLine } from './console-line.ts';
@@ -303,6 +304,7 @@ function createSession(
     inspect: (input) => inspectPage(browser, kept, input, axeSource),
     scan: (input) => scanPage(browser, input),
     survey: (input) => surveyPage(browser, input),
+    widths: (input) => walkWidths(browser, input),
     fetchPictures: (input) => fetchPictures(browser, input),
     crop: (inputs) => cropImages(browser, inputs),
     capture: (input) => captureExample(browser, input),

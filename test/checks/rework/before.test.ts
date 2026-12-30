@@ -15,6 +15,7 @@ import { createDraft } from '../../../src/drafts/index.ts';
 import { KitvasError } from '../../../src/shared/index.ts';
 import { NOW, TINY, tempDrafts } from '../../helpers/draft/drafts.ts';
 import { CARD_MODULE } from '../../helpers/draft/module.ts';
+import { BAR_WIDTH } from '../../helpers/draft/widths.ts';
 import { node, page, text, visit } from '../rules/facts.ts';
 
 const SOURCE: SourceRecord = {
@@ -68,7 +69,9 @@ test('what writeBefore writes, readBefore reads back', () => {
       colours: [{ value: '#111111', count: 2, where: ['text'] }],
       families: [{ value: 'system-ui', count: 2 }],
       roles: [],
+      motion: [{ value: 'transform 0.3s ease', count: 2 }],
     },
+    widths: [BAR_WIDTH],
   };
   writeBefore(store, 'page', before);
   assert.deepEqual(readBefore(store, 'page'), before);
@@ -90,6 +93,7 @@ test('a draft with no before/ reads as null; missing parts read as empty or null
     counts: null,
     modules: [],
     look: null,
+    widths: null,
   });
 });
 
