@@ -55,7 +55,7 @@ Each module under `src/` has `domain/` (pure rules), `app/` (use cases), `adapte
 ### The studio
 
 - **Location**: `src/studio/`, `client/studio/`
-- **Purpose**: the servers on 127.0.0.1, the API, security checks, and the pages: start, draft, editor, play (a flow, one screen at a time), kit, guide, doctor.
+- **Purpose**: the servers on 127.0.0.1, the API, security checks, and the pages: start, draft, sketches, editor, play (a flow, one screen at a time), kit, guide, doctor.
 
 ### Hand-off and doctor
 

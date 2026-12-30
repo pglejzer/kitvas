@@ -70,7 +70,7 @@ Compose builds a screen as a draft, checks it, fixes it, and gives you a link to
 
 ### The brief questions
 
-Compose first says what it thinks fits your screen, in two or three lines, and asks whether you have other ideas. In the same message it asks at most three questions: the goal, the audience, and the content and states. Each has a safe default.
+Compose first says what it thinks fits your screen, in two or three lines, and asks whether you have other ideas. In the same message it asks at most three questions: the goal, the audience, and the content and states. Each has a safe default. It also asks whether to keep your app's look or try a new one; the default is to keep it.
 
 - Compose then waits. A question you leave unanswered takes its default.
 - Say "do not ask" and every default is taken at once.
@@ -93,7 +93,7 @@ One of your ideas may be a page you like for how it is built, a link or a pictur
 
 For a new screen compose then draws ten different sketches of its first screen, with your words and the kit's components. To keep them different it learns the build of each from another page made by people for the same kind of product, never its words or pictures; it finds those pages itself and photographs them on your computer, which takes some minutes. The studio shows all ten side by side. Press one to see it large, and press "Choose this sketch" on the one that fits best, or write its letter in the chat. Two letters make a mix, and with none you get ten new ones.
 
-The sketches are drawn for a laptop and nothing in them is checked. Compose says which one it would take and why, and waits. The one you pick becomes the page's idea in the brief, and compose builds the whole page in a new version. When that page is ready, the sketches are deleted: they are in the trash, and the answer tells you the command that brings them back. To keep them, tick "Keep the other sketches" when you choose, or say so in the chat. There are no sketches when you said not to ask, when you described the composition yourself, for forms, sign-in, sign-up, checkout and settings, and for a next version.
+The sketches are drawn for a laptop and nothing in them is checked. Compose says which one it would take and why, and waits. The one you pick becomes the page's idea in the brief, and compose builds the whole page in a new version. When that page is ready, the sketches are deleted: they are in the trash, and the answer tells you the command that brings them back. To keep them, tick "Keep the other sketches" when you choose, or say so in the chat. There are no sketches when you said not to ask, when you described the composition yourself, for forms, sign-in, sign-up, checkout and settings, and for a next version. A new look gets them for every kind of screen.
 
 ### Layout and states
 
@@ -105,7 +105,7 @@ A draft always has the state "With data". Other states are named so that checks 
 
 - A component the project's kit does not export: compose lists the ones it could use and asks once. On yes it follows [more components](#more-components-for-a-kit). On no, or when it is not exported, it uses the nearest component and says so.
 - Too few spacing steps, sizes of type, radii or shadows: kitvas measures the values the kit's own examples use (`kitvas kit scale`), compose shows you the ones it would add, and on your yes writes them into the additions. A kit styled with Tailwind classes is left alone. The learn skill asks the same at its end.
-- A theme or a token the kit lacks: compose asks once, all gaps in one question. For each you choose to add it to the kit as the project's addition, to use the nearest one, or to leave it out. Additions go to `.kitvas/additions/<kit>/`. When the kit's components take their colours from the design system's own theme and that system has no such scheme, a theme has a fourth answer: design it as a proposal. Compose reads the kit's colours with `kitvas kit colors`, picks a value for each from the system's palette, shows you the list, and on your yes writes the theme into the additions. A system that has such a scheme is used as it is.
+- A theme or a token the kit lacks: compose asks once, all gaps in one question. For each you choose to add it to the kit as the project's addition, to use the nearest one, or to leave it out. Additions go to `.kitvas/additions/<kit>/`. When the kit's components take their colours from the design system's own theme and that system has no such scheme, a theme has a fourth answer: design it as a proposal. Compose reads the kit's colours with `kitvas kit colors`, picks a value for each from the system's palette, shows you the list, and on your yes writes the theme into the additions. A system that has such a scheme is used as it is. With "do not ask", compose still asks about a theme or a token you named. For one you did not name it takes the nearest and offers the addition in the report.
 
 ### Web research
 
@@ -205,7 +205,7 @@ For a URL, rework counts the pictures the page stands on (photos, product images
 
 ### The list of what must stay
 
-Rework lists the things that must stay: the brand, the main call to action, every price, every form field, the links of the header. It shows the list in plain words, asks once "anything missing or not needed?" and waits. Your answer is written to `before/protected.json`. It is changed later only when you ask in words, never to make a check pass. An item the original shows at one width only (a search field with another label on a phone) is asked for at that width only. What kitvas cannot find on the original itself is listed apart, to keep by eye.
+Rework lists the things that must stay: the brand, the main call to action, every price, every form field, the links of the header. It shows the list in plain words, asks once "anything missing or not needed?" and waits. Your answer is written to `before/protected.json`. It is changed later only when you ask in words, never to make a check pass. An item the original shows at one width only (a search field with another label on a phone) is asked for at that width only. What kitvas cannot find on the original itself is listed apart, to keep by eye. It also asks what the buttons of your page open, such as a drawer or a dialog, when the pictures do not show it, so the new page has them too.
 
 As in compose, it asks whether several directions are separate drafts or an option `direction`.
 
@@ -262,7 +262,7 @@ Craft makes one component, icon or logo as three sketches, A, B and C.
 
 ### What it asks
 
-Craft works out what you want: a component, an icon or a logo. It asks only when it is unclear, in one question with its best guess. For a logo or icon, a look word that reads two ways (a material, a craft or a mood) is unclear, and it asks about that. For a logo it also asks whether it follows your kit or has a style and colours of its own, unless you said so. Everything else it decides and says. The icon of an app, for a browser tab or a phone, counts as a logo without the name. The name (PascalCase) and a one-line description are proposed, not asked.
+Craft works out what you want: a component, an icon or a logo. It asks only when it is unclear, in one question with its best guess. For a logo or icon, a look word that reads two ways (a material, a craft or a mood) is unclear, and it asks about that. For a logo it also asks what it is and for whom, what is true of you and of nobody else in your trade, what the logo must not be taken for, which known logos have the character you like, and whether it follows your kit or has a style and colours of its own. It leaves out what you already said, and never makes a fact up. Everything else it decides and says. The icon of an app, for a browser tab or a phone, counts as a logo without the name. The name (PascalCase) and a one-line description are proposed, not asked.
 
 If your design system is not learned yet, the offer to learn it is the whole reply until you answer.
 
@@ -280,7 +280,9 @@ For a logo or icon whose subject is unknown, one research helper on Sonnet looks
 
 ### Rough shapes first
 
-For a logo or an icon, the helper first writes a list of ideas in words and then draws the best of them as rough black shapes: 12 for a logo, 6 for an icon. `craft rough <slug>` puts them on one picture at 128, 32 and 16 px. Claude looks at all of them, keeps the three strongest and tells you which, with the path of the picture, so you can name another. Without a browser nobody sees the rough shapes drawn, and craft says so.
+For a logo or an icon, twelve ideas are written in words first, and the best six are drawn as rough black shapes. `craft rough <slug>` puts them on one picture at 128, 32 and 16 px. Claude looks at all of them, keeps the three strongest and tells you which, with the path of the picture, so you can name another. Without a browser nobody sees the rough shapes drawn, and craft says so.
+
+A logo can be a word, a letter, a form that shows no thing, or a thing. Each idea is one fact about you and one decision the whole drawing follows, such as one part repeated by one rule with one break in it. Claude draws a logo itself, looks at it and draws it again; a new drawing stays only when it is better than the old one. A helper on Sonnet draws the shapes of an icon.
 
 ### The name of a logo
 
@@ -288,7 +290,7 @@ For a logo with its name, craft asks once whether the letters are drawn new, whi
 
 ### The three sketches
 
-One helper on Sonnet draws A, B and C, each with one clear idea, so they stay distinct. A logo or icon that is a stock pictogram or a common trope, or differs from its nearest mark only in a detail, goes back once.
+One helper on Sonnet draws A, B and C of a component or an icon, each with one clear idea, so they stay distinct. An icon that differs from its nearest mark only in a detail goes back once. Claude draws those of a logo.
 
 The board page shows the three side by side:
 
@@ -298,14 +300,14 @@ The board page shows the three side by side:
 
 The checks for a craft draft are the ones that fit: icon grid, stroke, colour and small size; logo mono, small size and contrast. Component states and deep checks do not run. See [checks](checks.md).
 
-The report names the idea of each sketch, which have check problems, and for a logo or icon the nearest mark for each.
+The report names the idea of each sketch, which have check problems, and for a logo or icon the nearest mark for each. For a logo it also names the fact and the decision, and asks what each one looks like to you before it asks you to pick. The checks do not judge whether a logo is good.
 
 ### Pick, refine, add, export
 
 | Step | What happens |
 | --- | --- |
-| Pick | Tell craft which one: `craft pick <slug> A` (or B, C). The next version holds only that sketch. |
-| Refine | Give feedback; each new version is a round. To ask for new variants before a pick, craft writes what A, B and C drew and your words under "Earlier rounds". A round you call generic gets new ideas. The deep check runs before a version is final. Fix rounds are two, then it asks. |
+| Pick | Tell craft which one: `craft pick <slug> A` (or B, C). The next version holds only that sketch. To start over, `craft pick <slug> none`. |
+| Refine | Give feedback; each new version is a round. To ask for new variants before a pick, craft writes what A, B and C drew and your words under "Earlier rounds". A round you call generic, or too much like the last one, gets new ideas. The deep check runs before a version is final. Fix rounds are two, then it asks. |
 | Add to the kit | `craft add <slug>` puts the result into `.kitvas/additions/<kit>/`, never into your source or a package. For a logo it asks first whether to add it and to which kit (`--kit <id>`). An icon goes under icons, a logo under `display`; a component under `--category` (default `display`). If the name exists, it asks whether to replace it or use another name. Then the kit is verified. |
 | Export | Offered, and run only on yes: `craft export <slug> --to <folder>` writes the component as a TSX file and a short README. An icon also comes as an SVG file with fixed colours, a logo as two: in colour and in one colour. The SVG files need a browser. No styles file. For your own project it offers `/kitvas:handoff code`. |
 
@@ -323,7 +325,7 @@ Learn never installs a package. When one is missing it gives you the install com
 
 ### What it asks
 
-With no source named, at most two questions in one message: the source and the kit id. For code of more than 30 components, in any technology, it asks the scope too: the core, about 30 components (the default), or everything.
+With no source named, at most two questions in one message: the source and the kit id. For code of more than 30 components, in any technology (a folder of `.vue` files aside), it asks the scope too: the core, about 30 components (the default), or everything. It says how many agents each takes: about 5 for the core, and for everything one for the base and one for each 8 components (6 for 40 components).
 
 For a package or a folder of React components there is no scope: kitvas reads every component with no agent, and a large system takes up to five minutes. Components you name come first in the report. If the kit id exists, learn asks for another id, or offers to add components to that kit.
 

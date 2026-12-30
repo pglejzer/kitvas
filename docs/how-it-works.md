@@ -112,7 +112,7 @@ Claude Code runs the skills and the commands. The plugin's agents only write fil
 | `kitvas:patcher`  | Fixes for check findings in a draft's files                 |
 | `kitvas:learner`  | The base of a kit from an npm package or a folder of components (tokens, themes, icons, fonts), and the descriptions kitvas's compile leaves open |
 | `kitvas:tailor`   | A kit from a Figma file, a website scan, screenshots or a project's code in any technology |
-| `kitvas:sketcher` | Three sketches of a component, icon or logo for craft       |
+| `kitvas:sketcher` | Three sketches of a component or icon for craft             |
 | `kitvas:scout`    | A research note from the public web                         |
 | `kitvas:critic`   | Notes on a finished version, from its screenshots and brief, by kitvas's design rules; for a rework, a verdict against the original |
 | `kitvas:fitter`   | A finished draft in your project's own technology, and a report |

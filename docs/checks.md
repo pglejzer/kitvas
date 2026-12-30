@@ -182,6 +182,7 @@ All `review` unless noted.
 | `ui/broken-word` | review | No line ends in the middle of a word. |
 | `ui/squeezed-column` | review | Table columns take the width their content needs. |
 | `ui/covered-popup` | fix | A menu, list or panel a control opens is drawn on top of the page. |
+| `ui/overlap-after-use` | review | Text that moves when a control is used does not land on other text. |
 | `ui/long-text` (deep) | review | Short texts (under 40 characters, made three times longer) still fit. |
 | `ui/long-number` (deep) | review | Prices, totals and counts still fit when the number gets long. |
 | `ui/transition-all` | review | A transition names its properties, never `all`. |

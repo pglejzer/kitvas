@@ -180,7 +180,7 @@ The files of a draft and their shapes are in [files.md](files.md).
 | `craft new <slug>` | Starts a craft draft with the sketches A, B and C. |
 | `craft rough <slug>` | Draws the rough shapes of the latest version (`v<N>/rough/1.svg`, `2.svg`, …) on one picture, each at 128, 32 and 16 px. Needs a browser. |
 | `craft letters <slug>` | Sets the name of a logo in a font and writes its letters as outlines, `v<N>/letters/<font>-<weight>.json`, with a picture of the word beside it (`.svg`). Answers the font, its weight and its licence, with a warning when kitvas cannot tell the licence. |
-| `craft pick <slug> <A\|B\|C>` | Picks a sketch. The next version holds it alone. Another letter is `SKETCH_UNKNOWN` (44). |
+| `craft pick <slug> <A\|B\|C\|none>` | Picks a sketch. The next version holds it alone. Another letter is `SKETCH_UNKNOWN` (44). `none` clears the pick and starts a version with three new sketches; before a pick it is `SKETCH_NOT_PICKED` (46). |
 | `craft add <slug>` | Adds the picked final to `.kitvas/additions/<kit>/`. `SKETCH_NOT_PICKED` (46) before a pick. |
 | `craft export <slug> --to <folder>` | Writes the picked final and a README into a folder, relative to where you run it; for an icon also `<Name>.svg`, for a logo `<Name>.svg` and `<Name>-mono.svg`, when there is a browser to draw them. `EXPORT_EXISTS` (45) when a file is already there. |
 
@@ -209,6 +209,7 @@ The files of a draft and their shapes are in [files.md](files.md).
 | --- | --- |
 | `rework new <slug>` | A page address is measured, giving an inventory, problems, the page's own colours and typeface (`before/look.json`), and the widths at which its layout changes (`before/widths.json`; `--json` gives them as `before.widths`, left out when they could not be measured). Images and a Figma frame are only kept: read them, write `before/inventory.json`, then run `rework propose`. |
 | `rework propose <slug>` | Lists the items the reworked page must keep, each with an id, a kind and what to find, from `before/inventory.json`, and names the controls that do something on the page itself, which kitvas did not press (`acts`). |
+| `rework images <slug>` | Saves the pictures of the original's page address into the version, and names the ones it left out with the reason. |
 | `rework pattern <slug> <module> --name <name>` | Saves a module found on the original (`module-1` and on, from `rework new`) as a pattern of the project's kit. The name is lower-case words joined by `-`; a name that exists is an error. |
 
 | Flag | Used by | Value | Default | What it does |

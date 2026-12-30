@@ -190,7 +190,7 @@ Everything you see is in the address, so a link shows what you see.
 
 ### The bar
 
-- The logo mark and "Drafts / `<title>`" link home. The version menu lists every version, newest first, "latest" on the newest and a tick on the one you see. A warning on it means the studio refuses a build of an editable version.
+- The logo mark and "Drafts / `<title>`" link home. The version menu lists every version, newest first, "latest" on the newest and a tick on the one you see. A version of quick sketches says "sketches" and leads to them. A warning on it means the studio refuses a build of an editable version.
 - **Preview / Edit.** Edit is off, with the reason in its tooltip: "Stop comparing to edit.", "Only the latest version can be edited." or "This version is not built yet, so it cannot be edited."
 - **Findings.** A dot and the status of the state and width you see: "N to fix", "N to review", "All good", "Partly checked", "Not checked", "Not built", "To fix elsewhere" or "To review elsewhere". "Partly checked" means that some checks did not run, for example because no browser was found; the Checks tab names them. Pressing it opens the Checks tab.
 - **Notes.** The count of open notes, hidden while there is none (a phone always shows it).
@@ -233,7 +233,7 @@ A version may have options, such as a light and a dark theme or two or three col
 
 ### Zoom and Fit
 
-The zoom pill (bottom right) has a minus, a percent field, a plus and a menu that opens upward.
+The zoom pill (bottom right) has "Top of the page", which takes a long page back to its start, then a minus, a percent field, a plus and a menu that opens upward.
 
 - **Range and steps.** 10 % to 400 %. Minus and plus step through 10, 25, 50, 75, 100, 125, 150, 200, 300 and 400 %.
 - **Typed value.** `150`, `150%`, `150 %`, `62.5` (a comma works as the point). A number out of range is cut; anything else restores the value. Enter applies, Escape reverts, the arrow keys step.
