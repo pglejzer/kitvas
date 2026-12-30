@@ -2,8 +2,8 @@
 // `rework` (`root: 'page'` walks the body instead of the draft's #root). The walk
 // (`playwright-facts-walk.ts`) keeps its element list on the page as `window.__KITVAS_NODES__`, so
 // axe and the passes after it name the same nodes by the same indexes. Text blocks
-// (`playwright-facts-text.ts`) and controls (`playwright-facts-controls.ts`) are read over that
-// list, then the fixed and sticky bars one viewport down, the absolute elements that escape their
+// (`playwright-facts-text.ts`), controls (`playwright-facts-controls.ts`) and shown scrollbars are
+// read over that list, then the fixed and sticky bars one viewport down, the absolute elements that escape their
 // scroll box (`playwright-facts-escapes.ts`), and the fonts its text asks for and cannot draw
 // (`playwright-facts-fonts.ts`).
 
@@ -66,6 +66,21 @@ export async function readFixed(): Promise<FixedBar[]> {
   return bars;
 }
 
+/**
+ * Runs in the page: how far each node that shows its own sideways scrollbar scrolls. Read from the
+ * style, as a headless browser draws no scrollbar.
+ */
+export function readScrollbars(): [node: number, over: number][] {
+  const nodes = (window as unknown as FactsWindow).__KITVAS_NODES__ ?? [];
+  return nodes.flatMap((element, node): [number, number][] => {
+    const style = getComputedStyle(element);
+    if (style.overflowX !== 'auto' && style.overflowX !== 'scroll') return [];
+    if (style.getPropertyValue('scrollbar-width') === 'none') return [];
+    if (getComputedStyle(element, '::-webkit-scrollbar').display === 'none') return [];
+    return [[node, element.scrollWidth - element.clientWidth]];
+  });
+}
+
 /** The facts of the page as it is now; the passes (`playwright-passes.ts`) fill in the rest. */
 export async function measureFacts(page: Page, options?: FactsOptions): Promise<PageFacts> {
   const root: FactsRoot = options?.root ?? 'draft';
@@ -81,6 +96,10 @@ export async function measureFacts(page: Page, options?: FactsOptions): Promise<
     node.action = control.action;
     node.image = control.image;
     node.svgName = control.svgName;
+  }
+  for (const [index, over] of await page.evaluate(readScrollbars)) {
+    const node = walked.nodes[index];
+    if (node !== undefined) node.scrollbarOver = over;
   }
   // The bars, the escapes and the fonts are facts a page can do without; they never cost the rest.
   const fixed = await page.evaluate(readFixed).catch((): FixedBar[] => []);
@@ -99,7 +118,7 @@ export async function measureFacts(page: Page, options?: FactsOptions): Promise<
     refused: [],
     missingFonts,
     followed: [],
-    revealed: [],
+    revealed: { lines: [], actions: [] },
     graphics: [],
   };
 }

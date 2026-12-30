@@ -1,6 +1,6 @@
 # 0073. Wide screens in the deep checks
 
-Date: 2026-11-25. Status: accepted, changed in part by ADR 0169. ADR 0074 changed it in part before. Changes in part ADR 0044 (the deep widths).
+Date: 2026-11-25. Status: accepted, changed in part by ADR 0197. ADR 0169 and ADR 0074 changed it in part before. Changes in part ADR 0044 (the deep widths).
 
 ## Context
 

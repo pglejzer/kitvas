@@ -60,7 +60,7 @@ for (const [what, script] of MOVES) {
     assert.deepEqual(result.unmeasured, []);
     assert.deepEqual(
       result.visits.map((visit) => visit.seen.width),
-      [390, 1280, 768, 1920],
+      [390, 1280, 600, 768, 1024, 1920],
     );
   });
 }

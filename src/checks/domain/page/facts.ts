@@ -161,6 +161,8 @@ export type FactNode = {
   text: TextFacts | null;
   /** Only when overflow-x or overflow-y is hidden or clip: scrollWidth, clientWidth, scrollHeight, clientHeight. */
   scroll: [number, number, number, number] | null;
+  /** Only when overflow-x is auto or scroll and the scrollbar is not hidden by CSS: scrollWidth less clientWidth. A headless browser draws no scrollbar, so no box or shot shows it. */
+  scrollbarOver: number | null;
   field: FieldFacts | null;
   action: ActionFacts | null;
   image: ImageFacts | null;
@@ -291,9 +293,10 @@ export type PageFacts = {
   followed: string[];
   /**
    * Lines of text the page drew only once one of its openers was pressed (a menu button, a
-   * disclosure), as a person finds them there; empty when the pass did not run or failed.
+   * disclosure), as a person finds them there, and `actions`, the ones among them that name a link,
+   * a button or a menu's item; empty when the pass did not run or failed.
    */
-  revealed: string[];
+  revealed: { lines: string[]; actions: string[] };
   /**
    * Graphics with no text of their own (an inline svg, `role="img"`, a vector image, a vector
    * background), each from three shots of its box: the pixels it draws and the share of them that
@@ -345,13 +348,19 @@ export const FORM_FIELD_CAP = 30;
 export const VIEW_CAP = 12;
 export const REFLOW_VIEWPORT = { width: 320, height: 568 } as const;
 export const LANDSCAPE_VIEWPORT = { width: 844, height: 390 } as const;
-/** The tablet width every check visits besides the phone and the laptop (ADR 0074): measured only. */
-export const TABLET_VIEWPORT = { width: 768, height: 1024 } as const;
+/**
+ * The widths between the phone and the laptop every screen check visits (ADR 0197): a picture is
+ * written, and only the width rules run.
+ */
+export const BETWEEN_VIEWPORTS = [
+  { width: 600, height: 960 },
+  { width: 768, height: 1024 },
+  { width: 1024, height: 768 },
+] as const;
 /** The wide screen every screen check visits: a picture is written, and only the width rules run. */
 export const WIDE_VIEWPORT = { width: 1920, height: 1080 } as const;
 /** The widths only `--deep` visits, measured only (ADR 0073). */
 export const DEEP_VIEWPORTS = [
-  { width: 1024, height: 768 },
   { width: 1440, height: 900 },
   { width: 2560, height: 1440 },
 ] as const;

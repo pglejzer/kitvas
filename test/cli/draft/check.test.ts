@@ -227,8 +227,8 @@ test('with a browser, its findings and screenshots are listed', async () => {
       '          Images must have alternative text',
       '          Add alt text.',
       // The fake measured no facts, which the report says.
-      'Not measured: filled-390, filled-1280, filled-768, filled-1920. The ui and ux rules saw nothing there.',
-      `Screenshots: 3 in ${join(h.draftDir, 'v1', 'build', 'shots')}`,
+      'Not measured: filled-390, filled-1280, filled-600, filled-768, filled-1024, filled-1920. The ui and ux rules saw nothing there.',
+      `Screenshots: 6 in ${join(h.draftDir, 'v1', 'build', 'shots')}`,
       `Results: ${join(json, 'checks.json')}`,
     ].join('\n'),
   );
@@ -266,16 +266,17 @@ test('--deep visits the deep widths too, writes deep: true and says so', async (
     [
       [390, true, join(h.draftDir, 'v1', 'build', 'shots', 'filled-390.png')],
       [1280, true, join(h.draftDir, 'v1', 'build', 'shots', 'filled-1280.png')],
-      [768, false, null],
+      [600, false, join(h.draftDir, 'v1', 'build', 'shots', 'filled-600.png')],
+      [768, false, join(h.draftDir, 'v1', 'build', 'shots', 'filled-768.png')],
+      [1024, false, join(h.draftDir, 'v1', 'build', 'shots', 'filled-1024.png')],
       [1920, false, join(h.draftDir, 'v1', 'build', 'shots', 'filled-1920.png')],
-      [1024, false, null],
       [1440, false, null],
       [2560, false, null],
     ],
   );
   assert.deepEqual((h.out.at(-1) ?? '').split('\n').slice(-3), [
-    'Deep check: the stress passes ran, and the widths 1024, 1440, 2560 were checked too.',
-    `Screenshots: 3 in ${join(h.draftDir, 'v1', 'build', 'shots')}`,
+    'Deep check: the stress passes ran, and the widths 1440, 2560 were checked too.',
+    `Screenshots: 6 in ${join(h.draftDir, 'v1', 'build', 'shots')}`,
     `Results: ${join(h.draftDir, 'v1', 'build', 'json', 'checks.json')}`,
   ]);
   assert.equal(savedDeep(h.draftDir), true);

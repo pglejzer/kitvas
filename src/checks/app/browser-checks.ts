@@ -7,7 +7,7 @@ import type { IdEntry } from '../domain/code/ids.ts';
 import type { SourceFile } from '../domain/code/source-rules.ts';
 import type { RawFinding, Shot } from '../domain/findings/finding.ts';
 import { MAX_FINDINGS_PER_RULE } from '../domain/guidelines/index.ts';
-import { DEEP_VIEWPORTS, TABLET_VIEWPORT, WIDE_VIEWPORT } from '../domain/page/facts.ts';
+import { BETWEEN_VIEWPORTS, DEEP_VIEWPORTS, WIDE_VIEWPORT } from '../domain/page/facts.ts';
 import {
   a11yFindings,
   CARD_PICTURE,
@@ -105,9 +105,10 @@ const USES: readonly Pass[] = ['press', 'forms', 'views'];
 
 /**
  * A phone and a laptop with their passes (both `states`, `reveal` and `graphics`, only the laptop
- * the uses: `press` and `forms`, and `views` with `deep`), a tablet measured only (ADR 0074), a wide
- * screen with a shot and no passes, and with `deep` the deep widths, measured only. A craft board
- * gets the phone and the laptop with the `craft` pass alone, `deep` or not: it is a board of sketches, not a screen to stress.
+ * the uses: `press` and `forms`, and `views` with `deep`), the widths in between (ADR 0197) and a
+ * wide screen with a shot and no passes, and with `deep` the deep widths, measured only. A craft
+ * board gets the phone and the laptop with the `craft` pass alone, `deep` or not: it is a board of
+ * sketches, not a screen to stress.
  */
 export function visitPlan(deep: boolean, kind: BrowserInput['kind'] = 'screen'): VisitPlan[] {
   const extra: Pass[] = deep ? ['deep'] : [];
@@ -140,8 +141,7 @@ export function visitPlan(deep: boolean, kind: BrowserInput['kind'] = 'screen'):
       ],
       shot: true,
     },
-    { ...TABLET_VIEWPORT, passes: [], shot: false },
-    { ...WIDE_VIEWPORT, passes: [], shot: true },
+    ...[...BETWEEN_VIEWPORTS, WIDE_VIEWPORT].map((size) => ({ ...size, passes: [], shot: true })),
   ];
   if (!deep) return plan;
   return [...plan, ...DEEP_VIEWPORTS.map((size) => ({ ...size, passes: [], shot: false }))];

@@ -55,6 +55,7 @@ export function node(part: NodePart = {}): FactNode {
     hidden: false,
     text: null,
     scroll: null,
+    scrollbarOver: null,
     field: null,
     action: null,
     image: null,
@@ -106,7 +107,7 @@ export function page(nodes: FactNode[], part: Partial<PageFacts> = {}): PageFact
     refused: [],
     missingFonts: [],
     followed: [],
-    revealed: [],
+    revealed: { lines: [], actions: [] },
     graphics: [],
     ...part,
   };
