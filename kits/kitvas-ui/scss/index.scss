@@ -111,6 +111,8 @@
 @use "../tsx/overlay/HoverCard/hover-card";
 @use "../tsx/overlay/Tour/tour";
 @use "../tsx/overlay/Confirm/confirm";
+@use "../tsx/overlay/Consent/consent";
+@use "../tsx/overlay/Lightbox/lightbox";
 @use "shared/guide-motion";
 @use "../tsx/feedback/Spinner/spinner";
 @use "../tsx/feedback/Ring/ring";

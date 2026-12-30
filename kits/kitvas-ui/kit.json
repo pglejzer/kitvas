@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "kitvas-ui",
   "name": "kitvas UI",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "source": {
     "type": "builtin"
   },
@@ -317,7 +317,13 @@
             "snowflake",
             "coffee",
             "hot-tub",
-            "paw"
+            "paw",
+            "call",
+            "bike",
+            "wrench",
+            "ski",
+            "facebook",
+            "instagram"
           ],
           "required": true
         },
@@ -337,7 +343,7 @@
         {
           "name": "variant",
           "type": "enum",
-          "values": ["plain", "soft", "outline"],
+          "values": ["plain", "soft", "outline", "solid"],
           "default": "plain"
         },
         {
@@ -386,6 +392,11 @@
           "imports": ["IconButton"]
         },
         {
+          "title": "The main action, where only an icon fits",
+          "code": "<IconButton icon=\"call\" label=\"Call us\" size=\"touch\" variant=\"solid\" href=\"#call\" />",
+          "imports": ["IconButton"]
+        },
+        {
           "title": "Notifications with a count",
           "code": "<IconButton icon=\"bell\" label=\"Notifications, 3 new\" count={3} size=\"touch\" />",
           "imports": ["IconButton"]
@@ -414,13 +425,19 @@
         {
           "name": "href",
           "type": "string",
-          "required": true
+          "description": "Without it, and with onClick, the link is a button with a link's look, for a view of the same page."
         },
         {
           "name": "external",
           "type": "boolean",
           "default": false,
           "description": "Opens in a new tab, adds an icon and a hidden note."
+        },
+        {
+          "name": "externalNote",
+          "type": "string",
+          "default": "(opens in a new tab)",
+          "description": "The hidden note of an external link, for a page in another language."
         },
         {
           "name": "trailing",
@@ -453,6 +470,11 @@
         {
           "title": "Another site",
           "code": "<Link href=\"https://example.com\" external>Documentation</Link>",
+          "imports": ["Link"]
+        },
+        {
+          "title": "Another site, on a page in French",
+          "code": "<Link href=\"https://example.com\" external externalNote=\"(ouvre un nouvel onglet)\">Documentation</Link>",
           "imports": ["Link"]
         },
         {
@@ -619,6 +641,27 @@
           "description": "The font size up to 768 px wide, a step of the same scale as size."
         },
         {
+          "name": "wideSize",
+          "type": "enum",
+          "values": [
+            "xs",
+            "sm",
+            "label",
+            "md",
+            "lg",
+            "xl",
+            "2xl",
+            "3xl",
+            "4xl",
+            "5xl",
+            "6xl",
+            "7xl",
+            "8xl",
+            "9xl"
+          ],
+          "description": "The font size from 1280 px wide, a step of the same scale as size. It works beside size and phoneSize."
+        },
+        {
           "name": "weight",
           "type": "enum",
           "values": ["regular", "medium", "bold"],
@@ -644,7 +687,7 @@
         },
         {
           "title": "A large title that shrinks on a phone",
-          "code": "<Heading level={1} size=\"5xl\" phoneSize=\"3xl\">Find your next stay</Heading>",
+          "code": "<Heading level={1} size=\"5xl\" phoneSize=\"3xl\" wideSize=\"7xl\">Find your next stay</Heading>",
           "imports": ["Heading"]
         }
       ],
@@ -849,7 +892,12 @@
           "name": "phoneColumns",
           "type": "number",
           "default": 1,
-          "description": "How many columns stay up to 768 px wide: 1 or 2."
+          "description": "How many columns stay up to 768 px wide when collapse is on: 1, 2 or 3."
+        },
+        {
+          "name": "tabletColumns",
+          "type": "number",
+          "description": "How many columns stand from 769 to 1024 px wide: 1, 2, 3 or 4. No effect when columns is an array of parts."
         },
         {
           "name": "lines",
@@ -876,7 +924,7 @@
         },
         {
           "title": "Two small tiles side by side on a phone",
-          "code": "<Grid columns={4} phoneColumns={2}><Card>Wi-Fi</Card><Card>Pool</Card><Card>Parking</Card><Card>Kitchen</Card></Grid>",
+          "code": "<Grid columns={4} tabletColumns={4} phoneColumns={2}><Card>Wi-Fi</Card><Card>Pool</Card><Card>Parking</Card><Card>Kitchen</Card></Grid>",
           "imports": ["Grid", "Card"]
         }
       ]
@@ -2821,7 +2869,13 @@
             "snowflake",
             "coffee",
             "hot-tub",
-            "paw"
+            "paw",
+            "call",
+            "bike",
+            "wrench",
+            "ski",
+            "facebook",
+            "instagram"
           ],
           "description": "An icon before the text, such as search."
         },
@@ -2963,7 +3017,7 @@
           "name": "items",
           "type": "object",
           "required": true,
-          "description": "Array of { id: string, label: string, icon?: icon name, href?: string, count?: number }. An item with href is a link."
+          "description": "Array of { id: string, label: string, icon?: icon name, href?: string, count?: number, items?: the same, without items of their own }. An item with href is a link; items are the places under it, drawn by row and list."
         },
         {
           "name": "value",
@@ -2980,7 +3034,7 @@
           "type": "enum",
           "values": ["rail", "list", "bar", "row"],
           "default": "list",
-          "description": "`rail` shows icons only, `list` icon and label, `bar` is a phone's bottom bar of up to five items: the icon above the label, the count at the icon's corner, shown up to 768 px only. `row` is the links of an app's top bar in one row; the current one is marked with a bar of the accent under it, and it is hidden up to 768 px on a page that has a NavDrawer."
+          "description": "`rail` shows icons only, `list` icon and label, `bar` is a phone's bottom bar of up to five items: the icon above the label, the count at the icon's corner, shown up to 768 px only. `row` is the links of an app's top bar in one row; the current one is marked with a bar of the accent under it, and it is hidden up to 768 px on a page that has a NavDrawer. Places under a place: row opens them from a chevron button in a floating list and marks the one above the chosen place, list shows them indented under it, rail and bar leave them out."
         }
       ],
       "examples": [
@@ -2998,18 +3052,24 @@
           "title": "A phone's bottom bar",
           "code": "<Nav variant=\"bar\" label=\"Main\" value=\"inbox\" items={[{ id: \"inbox\", label: \"Inbox\", icon: \"mail\", count: 3 }, { id: \"visits\", label: \"Visits\", icon: \"calendar\" }, { id: \"me\", label: \"Profile\", icon: \"user\" }]} />",
           "imports": ["Nav"]
+        },
+        {
+          "title": "A site's top bar with places under a place",
+          "code": "<Nav variant=\"row\" label=\"Main\" value=\"tents\" items={[{ id: 'shop', label: 'Shop', href: '#shop', items: [{ id: 'tents', label: 'Tents', href: '#tents' }, { id: 'packs', label: 'Packs', href: '#packs' }] }, { id: 'repairs', label: 'Repairs', href: '#repairs' }]} />",
+          "imports": ["Nav"]
         }
       ],
       "a11y": [
         "Always pass label: it names the navigation for assistive technology.",
         "The chosen item has aria-current; in the rail the item's label is its accessible name and its tooltip.",
-        "The bar variant keeps the visible label under every icon."
+        "The bar variant keeps the visible label under every icon.",
+        "In a row, the button that opens the places under a place is named by that place's label; Escape closes the list and gives the focus back to it."
       ]
     },
     {
       "name": "NavDrawer",
       "category": "navigation",
-      "description": "The phone's way to the places of an app: a menu button, shown up to 768 px, that opens a Drawer from the start edge holding a Nav. A press on a link or a button in it closes it. A page that has one hides its `Nav variant=\"row\"` up to 768 px, so it needs no CSS of its own for the fold.",
+      "description": "The phone's way to the places of an app: a menu button, shown up to 768 px (or 1024 px with upTo), that opens a Drawer from the start edge holding a Nav. A press on a link or a button in it closes it. A page that has one hides its `Nav variant=\"row\"` up to the same width, so it needs no CSS of its own for the fold.",
       "import": {
         "from": "@kit",
         "name": "NavDrawer"
@@ -3027,12 +3087,30 @@
           "type": "node",
           "required": true,
           "description": "What the drawer holds, usually a Nav. A press on a link or a button in it closes it."
+        },
+        {
+          "name": "closeLabel",
+          "type": "string",
+          "default": "Close",
+          "description": "The name of the drawer's close button."
+        },
+        {
+          "name": "upTo",
+          "type": "enum",
+          "values": ["phone", "tablet"],
+          "default": "phone",
+          "description": "Up to which width the button shows: 768 px ('phone') or 1024 px ('tablet'), for links that do not fit a tablet's top bar."
         }
       ],
       "examples": [
         {
           "title": "Places in a drawer",
           "code": "<NavDrawer><Nav label=\"Main\" value=\"incidents\" items={[{ id: 'incidents', label: 'Incidents', icon: 'note' }, { id: 'teams', label: 'Teams', icon: 'user' }]} /></NavDrawer>",
+          "imports": ["NavDrawer", "Nav"]
+        },
+        {
+          "title": "A menu that also serves a tablet",
+          "code": "<NavDrawer upTo=\"tablet\" closeLabel=\"Close the menu\"><Nav label=\"Main\" value=\"rooms\" items={[{ id: 'rooms', label: 'Rooms', href: '/rooms' }, { id: 'prices', label: 'Prices', href: '/prices' }]} /></NavDrawer>",
           "imports": ["NavDrawer", "Nav"]
         },
         {
@@ -3194,7 +3272,13 @@
             "snowflake",
             "coffee",
             "hot-tub",
-            "paw"
+            "paw",
+            "call",
+            "bike",
+            "wrench",
+            "ski",
+            "facebook",
+            "instagram"
           ]
         },
         {
@@ -3537,6 +3621,89 @@
       ]
     },
     {
+      "name": "Lightbox",
+      "category": "overlay",
+      "description": "One photo of a set, large, over the page: the whole photo, with a previous button, a count and a next button under it. The set goes round at its ends; one photo has no buttons. Open it from Picture's onPress.",
+      "import": {
+        "from": "@kit",
+        "name": "Lightbox"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "photos",
+          "type": "object",
+          "required": true,
+          "description": "Array of { src: string, label: string }; label is the alternative text."
+        },
+        {
+          "name": "index",
+          "type": "number",
+          "description": "The photo that is shown; undefined is closed."
+        },
+        {
+          "name": "onMove",
+          "type": "callback",
+          "required": true,
+          "description": "Called with the index to show next."
+        },
+        {
+          "name": "onClose",
+          "type": "callback",
+          "required": true,
+          "description": "Set index to undefined here."
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "closeLabel",
+          "type": "string",
+          "default": "Close"
+        },
+        {
+          "name": "previousLabel",
+          "type": "string",
+          "default": "Previous photo"
+        },
+        {
+          "name": "nextLabel",
+          "type": "string",
+          "default": "Next photo"
+        },
+        {
+          "name": "countLabel",
+          "type": "callback",
+          "description": "Gets the photo's number and the count and returns the line between the buttons; 3 of 9 by default."
+        }
+      ],
+      "state": [
+        {
+          "value": "index",
+          "onChange": "onMove"
+        }
+      ],
+      "examples": [
+        {
+          "title": "A photo of a set, open",
+          "code": "<Lightbox title=\"The workshop\" index={0} onMove={() => {}} onClose={() => {}} photos={[{ src: \"data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27800%27%20height%3D%27600%27%3E%3Cpath%20fill%3D%27%238fa3ad%27%20d%3D%27M0%200h800v600H0z%27%2F%3E%3C%2Fsvg%3E\", label: 'The bench' }, { src: \"data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27600%27%20height%3D%27800%27%3E%3Cpath%20fill%3D%27%2326343b%27%20d%3D%27M0%200h600v800H0z%27%2F%3E%3C%2Fsvg%3E\", label: 'The tool wall' }]} />",
+          "imports": ["Lightbox"]
+        },
+        {
+          "title": "One photo, with words in another language",
+          "code": "<Lightbox title=\"L'atelier\" closeLabel=\"Fermer\" index={0} onMove={() => {}} onClose={() => {}} photos={[{ src: \"data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27800%27%20height%3D%27600%27%3E%3Cpath%20fill%3D%27%238fa3ad%27%20d%3D%27M0%200h800v600H0z%27%2F%3E%3C%2Fsvg%3E\", label: 'Le banc' }]} />",
+          "imports": ["Lightbox"]
+        }
+      ],
+      "a11y": [
+        "A modal dialog: Esc and the close button call onClose, and the focus returns to what opened it.",
+        "The left and right arrow keys move; the count is read out politely.",
+        "label is each photo's alternative text."
+      ]
+    },
+    {
       "name": "Popover",
       "category": "overlay",
       "description": "A button that opens a small panel of content beside it.",
@@ -3684,7 +3851,13 @@
             "snowflake",
             "coffee",
             "hot-tub",
-            "paw"
+            "paw",
+            "call",
+            "bike",
+            "wrench",
+            "ski",
+            "facebook",
+            "instagram"
           ]
         },
         {
@@ -4347,6 +4520,125 @@
       ]
     },
     {
+      "name": "Consent",
+      "category": "overlay",
+      "description": "A cookie consent window at the lower left of the page, with Customize, Reject all and Accept all, and a dialog where each group of cookies is read and switched. The page behind it stays usable.",
+      "import": {
+        "from": "@kit",
+        "name": "Consent"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether the window is shown. When it turns true later, the window takes the focus."
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "description": "The window's title."
+        },
+        {
+          "name": "children",
+          "type": "node",
+          "required": true,
+          "description": "The window's text."
+        },
+        {
+          "name": "groups",
+          "type": "object",
+          "required": true,
+          "description": "Array of { id: string, name: string, text: string, use: 'always' | 'choice' | 'none', cookies?: { name: string, time: string, about: string }[] }. always cannot be switched off, choice has a switch, none has no cookies to allow and shows noneLabel on its row; time is how long the cookie is kept, in the page's words."
+        },
+        {
+          "name": "allowed",
+          "type": "object",
+          "required": true,
+          "description": "Array of the ids of the choice groups that are allowed now."
+        },
+        {
+          "name": "onAnswer",
+          "type": "callback",
+          "required": true,
+          "description": "Called with the ids of the choice groups the person allows: all of them for Accept all, none for Reject all and the window's X, the switches for Save my choices. Set open to false here."
+        },
+        {
+          "name": "settingsTitle",
+          "type": "string",
+          "default": "Cookie settings",
+          "description": "The title of the dialog with the groups."
+        },
+        {
+          "name": "settingsText",
+          "type": "node",
+          "description": "The text over the groups in that dialog."
+        },
+        {
+          "name": "acceptLabel",
+          "type": "string",
+          "default": "Accept all"
+        },
+        {
+          "name": "rejectLabel",
+          "type": "string",
+          "default": "Reject all"
+        },
+        {
+          "name": "customizeLabel",
+          "type": "string",
+          "default": "Customize"
+        },
+        {
+          "name": "saveLabel",
+          "type": "string",
+          "default": "Save my choices"
+        },
+        {
+          "name": "alwaysLabel",
+          "type": "string",
+          "default": "Always on"
+        },
+        {
+          "name": "noneLabel",
+          "type": "string",
+          "default": "No cookies",
+          "description": "Shown on the row of a group whose use is none, in a few words."
+        },
+        {
+          "name": "closeLabel",
+          "type": "string",
+          "default": "Close",
+          "description": "The accessible name of the close buttons."
+        }
+      ],
+      "state": [
+        {
+          "value": "open",
+          "onChange": "onAnswer"
+        }
+      ],
+      "examples": [
+        {
+          "title": "The window",
+          "code": "<Consent open title=\"Cookies on this site\" allowed={[]} groups={[{ id: 'stats', name: 'Analytics', text: 'They count visits.', use: 'choice' }]} onAnswer={() => {}}><Text>We use cookies to run the shop and, if you allow it, to count visits.</Text></Consent>",
+          "imports": ["Consent", "Text"]
+        },
+        {
+          "title": "Groups with their cookies",
+          "code": "<Consent open title=\"Cookies on this site\" allowed={['stats']} settingsText=\"Choose what we may store.\" groups={[{ id: 'need', name: 'Needed', text: 'The basket and sign-in do not work without them.', use: 'always', cookies: [{ name: 'basket', time: 'Kept for a day', about: 'Remembers what is in the basket.' }] }, { id: 'stats', name: 'Analytics', text: 'They count visits.', use: 'choice', cookies: [{ name: 'visit_id', time: 'Kept for a year', about: 'Knows a visitor again.' }] }, { id: 'ads', name: 'Advertising', text: 'For adverts on other sites.', use: 'none' }]} onAnswer={() => {}}><Text>Pick what we may store.</Text></Consent>",
+          "imports": ["Consent", "Text"]
+        }
+      ],
+      "a11y": [
+        "The window is a dialog that is not modal, named by its title; the page behind it works and the focus is not taken when the page loads.",
+        "Opened again later, it takes the focus and gives it back after the answer.",
+        "The groups are in the kit's Dialog; each switch is named by its group."
+      ]
+    },
+    {
       "name": "Alert",
       "category": "feedback",
       "description": "A short message about a state, with an icon. The review and fix tones draw the warning triangle.",
@@ -4639,7 +4931,13 @@
             "snowflake",
             "coffee",
             "hot-tub",
-            "paw"
+            "paw",
+            "call",
+            "bike",
+            "wrench",
+            "ski",
+            "facebook",
+            "instagram"
           ]
         },
         {
@@ -4924,7 +5222,13 @@
             "snowflake",
             "coffee",
             "hot-tub",
-            "paw"
+            "paw",
+            "call",
+            "bike",
+            "wrench",
+            "ski",
+            "facebook",
+            "instagram"
           ],
           "required": true
         },
@@ -5055,9 +5359,9 @@
         {
           "name": "size",
           "type": "enum",
-          "values": ["sm", "md", "lg", "xl"],
+          "values": ["sm", "md", "lg", "xl", "2xl", "3xl"],
           "default": "md",
-          "description": "The amount's size: 2xl in bold, 3xl, 4xl or 5xl."
+          "description": "The amount's size: 2xl in bold, 3xl, 4xl or 5xl; 2xl and 3xl are for a figure that leads a screen, 6xl and 8xl in medium, both 5xl under 768 px."
         },
         {
           "name": "was",
@@ -5097,9 +5401,9 @@
         {
           "name": "marker",
           "type": "enum",
-          "values": ["dot", "check", "number"],
+          "values": ["dot", "check", "number", "none"],
           "default": "dot",
-          "description": "A small dot, the check icon, or numbers in an ordered list."
+          "description": "A small dot, the check icon, numbers in an ordered list, or none: no mark and no room for one."
         },
         {
           "name": "chosen",
@@ -5126,6 +5430,11 @@
         {
           "title": "Steps",
           "code": "<List marker=\"number\" items={['Pick a room', 'Add your details', 'Pay']} />",
+          "imports": ["List"]
+        },
+        {
+          "title": "Opening hours, with no marks",
+          "code": "<List marker=\"none\" items={['Monday to Friday, 9 to 17', 'Saturday, 10 to 14', 'Sunday, closed']} />",
           "imports": ["List"]
         },
         {
@@ -5253,9 +5562,9 @@
         {
           "name": "itemWidth",
           "type": "enum",
-          "values": ["sm", "md", "lg"],
+          "values": ["sm", "md", "lg", "xl"],
           "default": "md",
-          "description": "About 144, 224 or 288 px."
+          "description": "About 144, 224, 288 or 360 px; xl is for items with a text to read."
         },
         {
           "name": "columns",
@@ -5287,13 +5596,19 @@
           "imports": ["Carousel", "Card"]
         },
         {
+          "title": "Reviews to read",
+          "code": "<Carousel label=\"What guests say\" itemWidth=\"xl\"><Card><Text>The room was quiet and the breakfast was worth getting up for.</Text></Card><Card><Text>Two minutes from the station, and the desk held our bags all day.</Text></Card></Carousel>",
+          "imports": ["Carousel", "Card", "Text"]
+        },
+        {
           "title": "Four to a row on a wide screen",
           "code": "<Carousel label=\"Bestsellers\" head={<Heading level={2}>Bestsellers</Heading>} columns={4}><ProductCard title=\"Linen apron\" href=\"#apron\" price=\"32 EUR\" /><ProductCard title=\"Oak tray\" href=\"#tray\" price=\"48 EUR\" /></Carousel>",
           "imports": ["Carousel", "ProductCard", "Heading"]
         }
       ],
       "a11y": [
-        "label names the region. An arrow shows only while there is more that way; below 768 px a finger scrolls and there are none, and only head stands over the row."
+        "label names the region. An arrow shows only while there is more that way; below 768 px a finger scrolls and there are none, and only head stands over the row.",
+        "While there is more either way the row takes the keyboard: Tab reaches it and the arrow keys scroll it."
       ]
     },
     {
@@ -5687,7 +6002,7 @@
     {
       "name": "Disclosure",
       "category": "display",
-      "description": "One question row: a summary with a plus icon at the end that turns when the row is open, and the answer under it. Rows stacked in one surface are split by a line between them.",
+      "description": "One question row: a summary with an icon that turns when the row is open, and the answer under it. Rows stacked in one surface are split by a line between them.",
       "import": {
         "from": "@kit",
         "name": "Disclosure"
@@ -5709,6 +6024,13 @@
           "name": "children",
           "type": "node",
           "description": "The answer."
+        },
+        {
+          "name": "mark",
+          "type": "enum",
+          "values": ["plus", "chevron"],
+          "default": "plus",
+          "description": "A plus at the end of the row, or a chevron before the question, for a row whose end holds a control of its own."
         }
       ],
       "examples": [
@@ -6044,7 +6366,13 @@
             "snowflake",
             "coffee",
             "hot-tub",
-            "paw"
+            "paw",
+            "call",
+            "bike",
+            "wrench",
+            "ski",
+            "facebook",
+            "instagram"
           ],
           "description": "An icon before the text."
         },
@@ -6287,9 +6615,20 @@
         {
           "name": "ratio",
           "type": "enum",
-          "values": ["16/9", "3/2", "4/3", "1/1", "3/4"],
+          "values": ["16/9", "2/1", "3/2", "4/3", "1/1", "3/4", "own", "fill"],
           "default": "3/2",
-          "description": "Width to height: 16/9 for a wide shot, 1/1 for a square, 3/4 for a portrait."
+          "description": "Width to height: 16/9 or 2/1 for a wide shot, 1/1 for a square, 3/4 for a portrait. own takes the picture's own proportions, so nothing is cropped. fill is as high as the place the box stands in, for a column beside a text."
+        },
+        {
+          "name": "loading",
+          "type": "enum",
+          "values": ["eager", "lazy"],
+          "description": "When the browser fetches the picture; lazy for one far down the page."
+        },
+        {
+          "name": "onPress",
+          "type": "callback",
+          "description": "The whole picture becomes one button named by label, such as to open it large in a Lightbox."
         },
         {
           "name": "print",
@@ -6300,9 +6639,9 @@
         {
           "name": "ground",
           "type": "enum",
-          "values": ["none", "white"],
+          "values": ["none", "white", "blend", "cutout"],
           "default": "none",
-          "description": "white is for a photo made on white, such as a product's: the box is light in every theme and the photo is multiplied over it, with no seam."
+          "description": "white is for a photo made on white, such as a product's: the box is light in every theme and the photo is multiplied over it, with no seam. blend is for such a photo of a thing that lies on a coloured ground: the box has no fill and is multiplied into what is behind it. cutout is for a picture whose own ground is see-through, such as a person or a product cut out of a photo: the box has no fill in any theme."
         },
         {
           "name": "radius",
@@ -6317,12 +6656,34 @@
           "values": ["cover", "contain"],
           "default": "cover",
           "description": "cover fills the box and crops; contain shows the whole picture."
+        },
+        {
+          "name": "focus",
+          "type": "string",
+          "default": "50% 50%",
+          "description": "The point of the photo that stays in view when it is cropped, as object-position takes it: 50% 20% or left top."
+        },
+        {
+          "name": "zoom",
+          "type": "number",
+          "default": 1,
+          "description": "How many times larger than the box the photo is drawn, around focus."
         }
       ],
       "examples": [
         {
           "title": "The place for a picture",
           "code": "<Picture label=\"The harbour sauna from the pier\" ratio=\"16/9\" />",
+          "imports": ["Picture"]
+        },
+        {
+          "title": "A tall column beside a text",
+          "code": "<Grid><Text>Our workshop opens at eight and takes bikes without a booking.</Text><Picture label=\"The workshop bench\" ratio=\"fill\" loading=\"lazy\" /></Grid>",
+          "imports": ["Grid", "Text", "Picture"]
+        },
+        {
+          "title": "A picture that opens when pressed",
+          "code": "<Picture label=\"The harbour sauna from the pier\" ratio=\"own\" onPress={() => {}} />",
           "imports": ["Picture"]
         },
         {
@@ -6337,7 +6698,8 @@
         }
       ],
       "a11y": [
-        "label is the alternative text; without a picture the box is an image named by it. Say what the picture shows, not that it is a picture."
+        "label is the alternative text; without a picture the box is an image named by it. Say what the picture shows, not that it is a picture.",
+        "With onPress the picture is one native button named by label, with a focus ring."
       ]
     },
     {
@@ -6366,7 +6728,7 @@
           "name": "columns",
           "type": "object",
           "required": true,
-          "description": "Array of { id: string, label: string, align?: 'start' | 'end', sortable?: boolean, hideLabel?: boolean, hideUpTo?: 'phone' | 'tablet' }. Use align 'end' for numbers. `hideLabel` keeps the header for assistive technology only (a column of actions); `hideUpTo` removes the column, head and cells, up to 768 px ('phone') or up to 1024 px ('tablet')."
+          "description": "Array of { id: string, label: string, align?: 'start' | 'end', sortable?: boolean, hideLabel?: boolean, hideUpTo?: 'phone' | 'tablet', rowHeader?: boolean }. Use align 'end' for numbers. `hideLabel` keeps the header for assistive technology only (a column of actions); `hideUpTo` removes the column, head and cells, up to 768 px ('phone') or up to 1024 px ('tablet'); `rowHeader` marks the column that names its rows, so a price is read with the name it belongs to."
         },
         {
           "name": "rows",
@@ -6398,6 +6760,12 @@
           "name": "empty",
           "type": "node",
           "description": "What stands in place of the rows when there are none, as wide as the visible box."
+        },
+        {
+          "name": "stacked",
+          "type": "boolean",
+          "default": false,
+          "description": "In a box up to 520 px wide each row is a block: the first column's cell is its title line, and the other columns stand under it side by side, each with its label over the value. It never scrolls sideways."
         }
       ],
       "examples": [
@@ -6417,6 +6785,11 @@
           "imports": ["Table", "Button"]
         },
         {
+          "title": "Rows that become blocks on a phone",
+          "code": "<Table stacked caption=\"Opening hours\" columns={[{ id: 'day', label: 'Day' }, { id: 'shop', label: 'Shop' }, { id: 'workshop', label: 'Workshop' }]} rows={[{ id: 'mon', day: 'Monday', shop: '10 to 18', workshop: '8 to 16' }, { id: 'sat', day: 'Saturday', shop: '10 to 14', workshop: 'Closed' }]} />",
+          "imports": ["Table"]
+        },
+        {
           "title": "No rows",
           "code": "<Table caption=\"Bookings\" columns={[{ id: 'guest', label: 'Guest' }, { id: 'dates', label: 'Dates' }]} rows={[]} empty=\"No bookings match these filters.\" />",
           "imports": ["Table"]
@@ -6426,7 +6799,8 @@
         "caption is required; it names the table and the scrolling region.",
         "A sortable header is a button and its cell carries aria-sort.",
         "Row checkboxes are named by rowLabel; the head checkbox is named by allLabel.",
-        "The open row carries aria-current=\"true\"."
+        "The open row carries aria-current=\"true\".",
+        "A stacked table keeps its table roles, the first cell of a row is its row header, and its box is no Tab stop. In any other table give `rowHeader` to the column that names the rows."
       ]
     },
     {
@@ -8885,7 +9259,13 @@
       "snowflake",
       "coffee",
       "hot-tub",
-      "paw"
+      "paw",
+      "call",
+      "bike",
+      "wrench",
+      "ski",
+      "facebook",
+      "instagram"
     ]
   },
   "gaps": []

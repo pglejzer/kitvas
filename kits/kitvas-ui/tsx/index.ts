@@ -154,9 +154,11 @@ export {
   type CommandPaletteProps,
 } from './overlay/CommandPalette/CommandPalette.tsx';
 export { Confirm, type ConfirmProps } from './overlay/Confirm/Confirm.tsx';
+export { Consent, type ConsentGroup, type ConsentProps } from './overlay/Consent/Consent.tsx';
 export { Dialog, type DialogProps } from './overlay/Dialog/Dialog.tsx';
 export { Drawer, type DrawerProps } from './overlay/Drawer/Drawer.tsx';
 export { HoverCard, type HoverCardProps } from './overlay/HoverCard/HoverCard.tsx';
+export { Lightbox, type LightboxProps } from './overlay/Lightbox/Lightbox.tsx';
 export { Popover, type PopoverProps } from './overlay/Popover/Popover.tsx';
 export { Toast, type ToastProps } from './overlay/Toast/Toast.tsx';
 export { Toaster, type ToasterMessage, type ToasterProps } from './overlay/Toaster/Toaster.tsx';

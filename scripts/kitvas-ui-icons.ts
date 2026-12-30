@@ -96,4 +96,13 @@ export const PRODUCT_ICONS = {
   'hot-tub':
     '<path d="M2 8h12l-1 4.2a1.5 1.5 0 01-1.5 1.3h-7A1.5 1.5 0 013 12.2z"/><circle cx="5" cy="5.5" r="1"/><circle cx="8.5" cy="3.8" r="1"/><circle cx="11" cy="5.8" r=".8"/>',
   paw: '<path d="M8 8.2c-2.2 0-3.8 1.9-3.8 3.4 0 1.2 1 1.9 2.2 1.9.6 0 1.1-.2 1.6-.2s1 .2 1.6.2c1.2 0 2.2-.7 2.2-1.9 0-1.5-1.6-3.4-3.8-3.4z"/><circle cx="3.8" cy="6.6" r="1"/><circle cx="6.2" cy="3.9" r="1"/><circle cx="9.8" cy="3.9" r="1"/><circle cx="12.2" cy="6.6" r="1"/>',
+  // A shop, its workshop and its hire, and where it is found.
+  call: '<path d="M3.4 2.6h2.2l1.2 3-1.5 1.2a8 8 0 003.9 3.9l1.2-1.5 3 1.2v2.2a1.1 1.1 0 01-1.2 1.1A10.3 10.3 0 012.3 3.8a1.1 1.1 0 011.1-1.2z"/>',
+  bike: '<circle cx="4.3" cy="10.6" r="2.7"/><circle cx="11.7" cy="10.6" r="2.7"/><path d="M4.3 10.6l2-4.1h4.1L7.8 10.6zM7.8 10.6L5.7 4.4M4.8 4.4h1.9M11.7 10.6L9.7 3.4h1.8"/>',
+  wrench:
+    '<path d="M13.3 4.7a3.5 3.5 0 01-4.7 4.4l-4.2 4.2a1.2 1.2 0 01-1.7-1.7l4.2-4.2a3.5 3.5 0 014.4-4.7L9.2 4.8l.3 1.7 1.7.3z"/>',
+  ski: '<circle cx="10.7" cy="3.8" r="1.3"/><path d="M4.4 5.6l4-.6 1.7 2.4h2.3M8.4 5L6.3 8l2.6 1.6-.9 2.3"/><path d="M2.5 10.2l9.3 3.2c.8.3 1.5.1 2-.5"/>',
+  facebook: '<path d="M11 2.5H9.7a2.5 2.5 0 00-2.5 2.5v8.5M5 7.6h5.2"/>',
+  instagram:
+    '<rect x="2.5" y="2.5" width="11" height="11" rx="3"/><circle cx="8" cy="8" r="2.5"/><path d="M11.1 4.9h.01"/>',
 } as const satisfies Record<string, string>;

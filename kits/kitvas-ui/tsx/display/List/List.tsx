@@ -4,8 +4,8 @@ import { Icon } from '../Icon/Icon.tsx';
 
 export type ListProps = Omit<HTMLAttributes<HTMLUListElement | HTMLOListElement>, 'children'> & {
   items: ReactNode[];
-  /** `number` draws an ordered list. */
-  marker?: 'dot' | 'check' | 'number';
+  /** `number` draws an ordered list; `none` draws no mark and leaves no room for one. */
+  marker?: 'dot' | 'check' | 'number' | 'none';
   /** The index of the chosen item; with `onChoose` each item is a button. */
   chosen?: number;
   /** Called with the index of the item that was pressed. */
@@ -18,12 +18,14 @@ export function List({ items, marker = 'dot', chosen, onChoose, className, ...re
   return (
     <Tag
       {...rest}
+      // Safari drops the list role of a list without its own markers.
+      role="list"
       className={cx('kit-list', pickable ? 'kit-list--pick' : `kit-list--${marker}`, className)}
     >
       {Children.map(items, (item, index) => {
         const body = (
           <>
-            {pickable ? null : marker === 'check' ? (
+            {pickable || marker === 'none' ? null : marker === 'check' ? (
               <Icon name="check" className="kit-list__mark" />
             ) : (
               <span className="kit-list__mark" aria-hidden="true" />

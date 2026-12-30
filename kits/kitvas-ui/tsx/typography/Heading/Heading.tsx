@@ -27,6 +27,8 @@ export type HeadingProps = HTMLAttributes<HTMLHeadingElement> & {
   size?: Step;
   /** The size up to 768px wide, a step of the same scale. */
   phoneSize?: Step;
+  /** The size from 1280px wide, a step of the same scale. */
+  wideSize?: Step;
   /** The font weight; bold is the default. */
   weight?: 'regular' | 'medium' | 'bold';
   /** A second, quiet sentence in the same heading, on the same line and size. */
@@ -37,6 +39,7 @@ export function Heading({
   level,
   size = SIZES[level],
   phoneSize,
+  wideSize,
   weight = 'bold',
   lead,
   children,
@@ -53,14 +56,14 @@ export function Heading({
         `kit-heading--${size}`,
         weight !== 'bold' && `kit-heading--${weight}`,
         phoneSize && 'kit-heading--phone',
+        wideSize && 'kit-heading--wide',
         lead && 'kit-heading--lead',
         className,
       )}
-      style={
-        phoneSize
-          ? withVars(style, { '--_phone-size': `var(--kit-font-size-${phoneSize})` })
-          : style
-      }
+      style={withVars(style, {
+        ...(phoneSize ? { '--_phone-size': `var(--kit-font-size-${phoneSize})` } : {}),
+        ...(wideSize ? { '--_wide-size': `var(--kit-font-size-${wideSize})` } : {}),
+      })}
     >
       {children}
       {lead ? (

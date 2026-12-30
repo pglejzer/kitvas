@@ -58,4 +58,25 @@
   &--xl {
     --_amount-size: var(--kit-font-size-5xl);
   }
+
+  // A figure that leads a screen.
+  &--2xl {
+    --_amount-size: var(--kit-font-size-6xl);
+  }
+
+  &--3xl {
+    --_amount-size: var(--kit-font-size-8xl);
+  }
+
+  &--2xl &__amount,
+  &--3xl &__amount {
+    font-weight: var(--kit-font-weight-medium);
+  }
+
+  @media (max-width: 767px) {
+    &--2xl,
+    &--3xl {
+      --_amount-size: var(--kit-font-size-5xl);
+    }
+  }
 }

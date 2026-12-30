@@ -17,7 +17,7 @@
     color: var(--kit-color-ink);
     font-family: var(--kit-font-body);
     font-size: var(--kit-font-size-lg);
-    font-weight: var(--kit-font-weight-medium);
+    font-weight: var(--kit-font-weight-bold);
     cursor: pointer;
     list-style: none;
     transition: color var(--kit-motion-fast) var(--_ease-out);
@@ -53,14 +53,44 @@
     line-height: var(--kit-line-height-normal);
   }
 
+  // The chevron before the question; the answer starts under the question, not under the chevron.
+  &--chevron &__summary {
+    justify-content: flex-start;
+    gap: var(--kit-space-8);
+  }
+
+  &--chevron &__answer {
+    padding-inline-start: calc(16px + var(--kit-space-8));
+  }
+
+  &--chevron[open] &__icon {
+    rotate: 90deg;
+  }
+
   @media (prefers-reduced-motion: no-preference) {
+    // The answer unrolls; a browser that cannot do it yet opens the row at once.
+    interpolate-size: allow-keywords;
+
+    &::details-content {
+      block-size: 0;
+      overflow: clip;
+      overflow-clip-margin: var(--kit-space-4);
+      transition:
+        block-size var(--kit-motion-slow) var(--_ease-out),
+        content-visibility var(--kit-motion-slow) allow-discrete;
+    }
+
+    &[open]::details-content {
+      block-size: auto;
+    }
+
     &__icon {
       transition:
         rotate var(--kit-motion-fast) var(--_ease-out),
         color var(--kit-motion-fast) var(--_ease-out);
     }
 
-    &[open] &__icon {
+    &:not(.kit-disclosure--chevron)[open] &__icon {
       rotate: 45deg;
     }
   }

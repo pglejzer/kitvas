@@ -24,12 +24,11 @@
     text-align: left;
   }
 
-  // The head stays at the top of a box that has a height, on the ground of the surface it is on.
+  // The head stays at the top of a box that has a height.
   &__head {
     position: sticky;
     top: 0;
     z-index: 1;
-    background: var(--_ground, var(--kit-color-canvas));
     padding: 0 var(--kit-space-12);
     border-bottom: 1px solid var(--kit-color-line);
     color: var(--kit-color-ink-mid);
@@ -38,6 +37,12 @@
     height: var(--kit-size-row);
     text-align: left;
     white-space: nowrap;
+  }
+
+  // Only where rows scroll under the head does it need a ground, that of the surface it is on: any
+  // other head shows what is behind the table.
+  &--sticks &__head {
+    background: var(--_ground, var(--kit-color-canvas));
   }
 
   &__cell {
@@ -53,7 +58,8 @@
     text-align: right;
   }
 
-  &__row:hover {
+  // Only a row that can be selected or opened answers the pointer.
+  :where(.kit-table--pick) &__row:hover {
     background: #{mixins.quiet()};
   }
 
@@ -111,6 +117,97 @@
   @media (max-width: 768px) {
     &__cell--hide-phone {
       display: none;
+    }
+  }
+
+  &__label {
+    display: none;
+  }
+
+  // `stacked`: never wider than its box, and in a narrow one each row is a block.
+  &--stacked {
+    container-type: inline-size;
+  }
+
+  &--stacked &__head {
+    white-space: normal;
+  }
+
+  th.kit-table__cell {
+    font-weight: inherit;
+  }
+
+  @container (max-width: 520px) {
+    &--stacked &__table,
+    &--stacked tbody {
+      display: block;
+    }
+
+    // Only a head that holds a control is drawn: the rest is for assistive technology.
+    &--stacked thead {
+      display: block;
+
+      tr {
+        display: flex;
+        flex-wrap: wrap;
+        column-gap: var(--kit-space-12);
+      }
+    }
+
+    &--stacked &__head {
+      position: static;
+
+      &:not(:has(button, input)) {
+        @include mixins.visually-hidden;
+      }
+    }
+
+    // The cells are flex items, so a column hidden at this width stays hidden.
+    &--stacked &__row {
+      display: flex;
+      flex-wrap: wrap;
+      column-gap: var(--kit-space-12);
+      padding: var(--kit-space-8) var(--kit-space-12);
+      border-bottom: 1px solid var(--kit-color-line);
+      border-inline-start: 3px solid transparent;
+    }
+
+    &--stacked &__row--current {
+      border-inline-start-color: var(--kit-color-accent);
+    }
+
+    &--stacked &__row--current &__cell:first-child::before {
+      content: none;
+    }
+
+    &--stacked &__row &__cell {
+      flex: 1 1 var(--kit-space-96);
+      height: auto;
+      min-width: 0;
+      padding: var(--kit-space-4) 0;
+      border: 0;
+      overflow-wrap: anywhere;
+      text-align: left;
+    }
+
+    &--stacked &__row th.kit-table__cell {
+      flex-basis: 100%;
+      font-weight: var(--kit-font-weight-medium);
+    }
+
+    &--stacked &__row &__select {
+      flex: none;
+      width: var(--kit-size-target);
+    }
+
+    &--stacked &__row &__select + th.kit-table__cell {
+      flex-basis: calc(100% - var(--kit-size-target) - var(--kit-space-12));
+    }
+
+    &--stacked &__label {
+      display: block;
+      color: var(--kit-color-ink-mid);
+      font-size: var(--kit-font-size-sm);
     }
   }
 
