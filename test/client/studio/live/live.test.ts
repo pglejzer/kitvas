@@ -14,7 +14,7 @@ let reloads = 0;
 const stream = new TransformStream<Uint8Array, Uint8Array>();
 const studio = stream.writable.getWriter();
 
-const names = ['document', 'HTMLElement', 'location', 'fetch'] as const;
+const names = ['document', 'HTMLElement', 'location', 'fetch', 'BroadcastChannel'] as const;
 const had = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name));
 before(() => {
   const standIns = {
@@ -31,6 +31,11 @@ before(() => {
     // It does not end with the page's signal, so events still arrive after a stand-in reload.
     fetch: async () =>
       new Response(stream.readable, { headers: { 'content-type': 'text/event-stream' } }),
+    // Nor does the way to the other tabs, of which there are none here.
+    BroadcastChannel: class {
+      postMessage(): void {}
+      close(): void {}
+    },
   };
   for (const name of names) {
     Object.defineProperty(globalThis, name, { configurable: true, value: standIns[name] });

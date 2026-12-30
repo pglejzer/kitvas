@@ -1,6 +1,6 @@
 # 0024. Studio events and jobs
 
-Date: 2026-11-22. Status: accepted.
+Date: 2026-11-22. Status: accepted, changed in part by ADR 0196.
 
 ## Context
 
