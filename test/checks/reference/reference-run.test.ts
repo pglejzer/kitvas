@@ -371,7 +371,7 @@ test('an example the page held whole comes back held whole', async () => {
 
 // Failed while the walk had five minutes whatever the kit: a kit of a few hundred examples ran out
 // of it in its last window, and the examples at its end were read there at rest only.
-test('the page is asked to walk each example as the judge walks a page: four controls, five seconds for each example in each window', async () => {
+test('the page is asked to walk each example as the judge walks a page: four controls, ten seconds for each example in each window', async () => {
   const { deps, runs } = shop();
 
   await referenceRun(deps, request());
@@ -380,14 +380,14 @@ test('the page is asked to walk each example as the judge walks a page: four con
   // In each window the judge reads an original in.
   assert.deepEqual(runs[0]?.walk, {
     controls: 4,
-    ms: 3 * 2 * 5000,
+    ms: 3 * 2 * 10_000,
     windows: [
       { width: 1280, height: 900 },
       { width: 390, height: 900 },
     ],
   });
   // A kit with twice the examples has twice the time.
-  assert.equal(runs[1]?.walk?.ms, 6 * 2 * 5000);
+  assert.equal(runs[1]?.walk?.ms, 6 * 2 * 10_000);
   // The start and the end keep their own time.
   assert.equal(runs[0]?.timeoutMs, 60_000);
 });
@@ -596,7 +596,7 @@ test('each example of a Vue package is drawn on a page of its own, a few at once
   // One bundle and one browser for them all.
   assert.deepEqual([bundles.length, opened(), closed()], [1, 1, 1]);
   const [first] = runs;
-  assert.deepEqual([first?.timeoutMs, first?.walk?.ms], [30_000, 10_000]);
+  assert.deepEqual([first?.timeoutMs, first?.walk?.ms], [30_000, 20_000]);
 });
 
 test("a style written on several pages stands once, and each example names its own page's in their order, whichever ends first", async (t) => {

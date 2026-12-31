@@ -144,7 +144,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0137](0137-a-look-the-package-writes-at-run-time-reaches-the-kit.md) | A look the package writes at run time reaches the kit | 2026-12-05 | accepted |
 | [0138](0138-checks-open-pages-at-a-loopback-address-answered-from-disk.md) | Checks open pages at a loopback address answered from disk | 2026-12-05 | accepted, changed in part by ADR 0158 |
 | [0139](0139-one-compiler-for-each-framework-never-one-for-each-library.md) | One compiler for each framework, never one for each library | 2026-12-06 | accepted |
-| [0140](0140-the-runs-walk-has-time-for-each-example-in-each-window.md) | The run's walk has time for each example in each window | 2026-12-07 | accepted |
+| [0140](0140-the-runs-walk-has-time-for-each-example-in-each-window.md) | The run's walk has time for each example in each window | 2026-12-07 | accepted, changed in part by ADR 0201 |
 | [0141](0141-an-events-handler-is-carried-though-it-reads-a-field-nothing-fills.md) | An event's handler is carried though it reads a field nothing fills | 2026-12-07 | accepted |
 | [0142](0142-a-compiled-kits-page-takes-the-systems-fonts-when-the-theme-names-none.md) | A compiled kit's page takes the system's fonts when the theme names none | 2026-12-07 | accepted, changed in part by ADR 0181 |
 | [0143](0143-the-clis-entry-is-in-scripts-not-bin.md) | The CLI's entry is in scripts/, not bin/ | 2026-12-07 | accepted |
@@ -205,3 +205,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0198](0198-the-widths-at-which-a-page-changes-are-measured.md) | The widths at which a page changes are measured | 2026-12-29 | accepted |
 | [0199](0199-pages-of-one-site-are-one-draft.md) | The pages of one site are one draft | 2026-12-29 | accepted |
 | [0200](0200-a-logo-is-one-fact-and-one-decision.md) | A logo is one fact and one decision, drawn by the agent that sees it | 2026-12-30 | accepted |
+| [0201](0201-the-walk-has-ten-seconds-for-each-example-in-each-window.md) | The walk has ten seconds for each example in each window | 2026-12-31 | accepted |

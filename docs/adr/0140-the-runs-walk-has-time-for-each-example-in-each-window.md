@@ -1,6 +1,6 @@
 # 0140. The run's walk has time for each example in each window
 
-Date: 2026-12-07. Status: accepted. Changes ADR 0129 in part: the walk's time is no longer a fixed five minutes. Plan 45.
+Date: 2026-12-07. Status: accepted, changed in part by ADR 0201. Changes ADR 0129 in part: the walk's time is no longer a fixed five minutes. Plan 45.
 
 ## Context
 

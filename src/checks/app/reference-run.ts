@@ -75,9 +75,10 @@ const PART_MAX: Record<ReferenceRequest['technology'], number> = { angular: 24, 
 /**
  * The walk's time for each example in each window (ADR 0129), each walked as the judge walks an
  * original: the walk of a page has its examples' shares, so one of more has more time. An example
- * that time does not reach is not walked, and the judge says so of it. One takes a fraction of it.
+ * that time does not reach is not walked, and the judge says so of it. One of four controls takes up
+ * to a third of it, and a slow computer twice that.
  */
-const WALK_SHARE_MS = 5000;
+const WALK_SHARE_MS = 10_000;
 /** The windows the judge reads an original in. */
 const WINDOWS = [DESKTOP, PHONE].map((width) => ({ width, height: HEIGHT }));
 /** The global function the bundle leaves in the page. */
