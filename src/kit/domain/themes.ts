@@ -20,6 +20,8 @@ export type KitTheme = {
   added: boolean;
   /** Set on `<html>` and `<body>` while the theme shows (ADR 0114); `{}` for the default theme. */
   attributes: Record<string, string>;
+  /** The project's look this theme is the pair of: `paper` for `paper-dark`, beside a kit's `dark`. */
+  look?: string;
 };
 
 /** The themes of a loaded kit; `list` is empty for a kit without themes. */
@@ -185,7 +187,25 @@ function providerThemeIssues(kit: Kit, defaultId: string): KitIssue[] {
   );
 }
 
-/** The tokens of a theme whose values differ from the base, and the problems of its files. */
+/**
+ * The look an added theme is the pair of, with the attributes of the kit's theme it is named
+ * after: `paper-dark` is the look `paper` while the kit's `dark` shows.
+ */
+function pairOf(id: string, kit: Kit, layers: ReadonlyMap<string, Layer>) {
+  for (const own of kit.tokens.themes?.list ?? []) {
+    const look = id.slice(0, -own.id.length - 1);
+    const layer = layers.get(look);
+    if (layer?.theme.added && id === `${look}-${own.id}`) {
+      return { tree: layer.tree, theme: { look, attributes: own.attributes ?? {} } };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The tokens of a theme whose values differ from the base, and the problems of its files. A look's
+ * pair keeps every value of its file: one that is the base's differs from the look's.
+ */
 function differing(
   layer: Layer | undefined,
   byPath: ReadonlyMap<string, FlatToken>,
@@ -199,7 +219,8 @@ function differing(
     const before = byPath.get(path);
     if (before === undefined) continue;
     if (before.type === token.type) {
-      if (formatTokenValue(token) !== formatTokenValue(before)) tokens.push(token);
+      const set = layer.theme.look !== undefined && layer.brought.has(path);
+      if (set || formatTokenValue(token) !== formatTokenValue(before)) tokens.push(token);
       continue;
     }
     const file = layer.brought.get(path);
@@ -290,8 +311,11 @@ export function layTokens(input: TokenLayers): LaidTokens {
     }
   }
 
-  // The project's values of a theme, after the kit's own; a theme the kit lacks is a new one.
-  for (const [name, raw] of Object.entries(input.additions)) {
+  // The project's values of a theme, after the kit's own; a theme the kit lacks is a new one, and
+  // the pair of a look is laid on that look, which comes first by name (`paper`, `paper-dark`).
+  const stem = (name: string): string => name.replace(/\.json$/, '');
+  const files = Object.entries(input.additions).sort(([a], [b]) => (stem(a) < stem(b) ? -1 : 1));
+  for (const [name, raw] of files) {
     if (name === ADDED_TOKENS_FILE) continue;
     const file = at(name);
     const id = THEME_FILE.exec(name)?.[1];
@@ -313,9 +337,10 @@ export function layTokens(input: TokenLayers): LaidTokens {
     }
     let layer = layers.get(id);
     if (layer === undefined) {
-      const theme: KitTheme = { id, label: capital(id), added: true, attributes: {} };
+      const pair = pairOf(id, input.kit, layers);
+      const theme = { id, label: capital(id), added: true, attributes: {}, ...pair?.theme };
       list.push(theme);
-      layer = { theme, tree: base, brought: new Map() };
+      layer = { theme, tree: pair?.tree ?? base, brought: new Map() };
       layers.set(id, layer);
     }
     // What the kit's own theme file sets.

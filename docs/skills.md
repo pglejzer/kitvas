@@ -5,7 +5,7 @@ A skill is what you type in Claude Code, for example `/kitvas:compose a pricing 
 | Skill | What it is for |
 | --- | --- |
 | [`/kitvas`](#kitvas) | Set up the workspace, see the status, run the doctor, delete and restore drafts. |
-| [`/kitvas:compose`](#kitvascompose) | Build a new screen, or a flow of screens, from a description. |
+| [`/kitvas:compose`](#kitvascompose) | Build a new screen, several pages in one draft, or a flow of screens, from a description. |
 | [`/kitvas:rework`](#kitvasrework) | Redo an existing page, screenshot or Figma frame, keeping what must stay. |
 | [`/kitvas:craft`](#kitvascraft) | Sketch one component, icon or logo: three ideas, you pick one. |
 | [`/kitvas:learn`](#kitvaslearn) | Teach kitvas a design system or an app's look (a kit). |
@@ -70,7 +70,7 @@ Compose builds a screen as a draft, checks it, fixes it, and gives you a link to
 
 ### The brief questions
 
-Compose asks at most three questions, in one message: the goal, the audience, and the content and states. Each has a safe default.
+Compose first says what it thinks fits your screen, in two or three lines, and asks whether you have other ideas. In the same message it asks at most three questions: the goal, the audience, and the content and states. Each has a safe default. It also asks whether to keep your app's look or try a new one; the default is to keep it.
 
 - Compose then waits. A question you leave unanswered takes its default.
 - Say "do not ask" and every default is taken at once.
@@ -83,15 +83,17 @@ The brief is written to `v1/md/brief.md` of the new draft. The draft's name is l
 
 In the same message compose offers options: another layout, and another kind of card. No answer means none. When the kit has a light and a dark theme, the draft always gets the option `theme` with both, without a question.
 
-Each extra value costs one more check pass, at two widths, so more options mean a slower check. A version may hold at most 8 options with at most 6 values each, and at most 12 shared values (a free choice of 2 to 24 values, or a short text of at most 80 characters). See [files.md](files.md) for their shape and [studio.md](studio.md) for how you switch them.
+Each extra value costs one more check pass, at two widths, so more options mean a slower check. A version may hold at most 8 options with at most 10 values each, and at most 12 shared values (a free choice of 2 to 24 values, or a short text of at most 80 characters). See [files.md](files.md) for their shape and [studio.md](studio.md) for how you switch them.
 
 When a screen could take several directions, compose asks: separate drafts, or one draft whose option `direction` switches between them. No answer means the option.
 
-### A page you like, and quick sketches
+### A page you like, and ten sketches
 
-In the same message compose asks for a page you like for how it is built, a link or a picture. It uses the page for its structure and the sizes of its parts against each other, never for its words or pictures. Pictures you keep in `.kitvas/references/<screen kind>/` (for example `.kitvas/references/landing/`) are used the same way for every screen of that kind, and the critic compares the page with them.
+One of your ideas may be a page you like for how it is built, a link or a picture. Compose uses it for its structure and the sizes of its parts against each other, never for its words or pictures. Pictures you keep in `.kitvas/references/<screen kind>/` (for example `.kitvas/references/landing/`) are used the same way for every screen of that kind, and the critic compares the page with them.
 
-For a new screen compose then draws two or three directions as a quick sketch and opens it in the studio at laptop width, one direction at a time, switched by the row of options above the page: only the first screen of each direction, with your words and the kit's components. Nothing is checked in a sketch. Compose says which direction it would take and why, and waits. You pick one, a mix, or none (then it draws other directions). The picked one becomes the page's idea in the brief, and compose builds the whole page in a new version; the sketch stays as version 1. The sketch is skipped when you said not to ask, when you described the composition yourself, for forms, sign-in, sign-up, checkout and settings, and for a next version.
+For a new screen compose then draws ten different sketches of its first screen, with your words and the kit's components. To keep them different it learns the build of each from another page made by people for the same kind of product, never its words or pictures; it finds those pages itself and photographs them on your computer, which takes some minutes. The studio shows all ten side by side. Press one to see it large, and press "Choose this sketch" on the one that fits best, or write its letter in the chat. Two letters make a mix, and with none you get ten new ones.
+
+The sketches are drawn for a laptop and nothing in them is checked. Compose says which one it would take and why, and waits. The one you pick becomes the page's idea in the brief, and compose builds the whole page in a new version. When that page is ready, the sketches are deleted: they are in the trash, and the answer tells you the command that brings them back. To keep them, tick "Keep the other sketches" when you choose, or say so in the chat. There are no sketches when you said not to ask, when you described the composition yourself, for forms, sign-in, sign-up, checkout and settings, and for a next version. A new look gets them for every kind of screen.
 
 ### Layout and states
 
@@ -103,7 +105,7 @@ A draft always has the state "With data". Other states are named so that checks 
 
 - A component the project's kit does not export: compose lists the ones it could use and asks once. On yes it follows [more components](#more-components-for-a-kit). On no, or when it is not exported, it uses the nearest component and says so.
 - Too few spacing steps, sizes of type, radii or shadows: kitvas measures the values the kit's own examples use (`kitvas kit scale`), compose shows you the ones it would add, and on your yes writes them into the additions. A kit styled with Tailwind classes is left alone. The learn skill asks the same at its end.
-- A theme or a token the kit lacks: compose asks once, all gaps in one question. For each you choose to add it to the kit as the project's addition, to use the nearest one, or to leave it out. Additions go to `.kitvas/additions/<kit>/`. When the kit's components take their colours from the design system's own theme and that system has no such scheme, a theme has a fourth answer: design it as a proposal. Compose reads the kit's colours with `kitvas kit colors`, picks a value for each from the system's palette, shows you the list, and on your yes writes the theme into the additions. A system that has such a scheme is used as it is.
+- A theme or a token the kit lacks: compose asks once, all gaps in one question. For each you choose to add it to the kit as the project's addition, to use the nearest one, or to leave it out. Additions go to `.kitvas/additions/<kit>/`. When the kit's components take their colours from the design system's own theme and that system has no such scheme, a theme has a fourth answer: design it as a proposal. Compose reads the kit's colours with `kitvas kit colors`, picks a value for each from the system's palette, shows you the list, and on your yes writes the theme into the additions. A system that has such a scheme is used as it is. With "do not ask", compose still asks about a theme or a token you named. For one you did not name it takes the nearest and offers the addition in the report.
 
 ### Web research
 
@@ -118,7 +120,7 @@ Compose sends one research helper, on Sonnet, before the brief. It asks one to f
 
 Compose builds the sections in parallel, builds the draft, and runs the checks (see [checks](checks.md)). It runs the deep check only when you ask, or when a version is handed over as final.
 
-Then it looks at the pictures of the page (the largest state first, at 390, 1280 and 1920 px, tall pages in parts). It writes down what is largest on the first screen, what a person could describe tomorrow without the logo, and which neighbouring sections are built alike, and holds the answers against the brief's idea. When they do not agree, it changes the layout and builds those sections again, once. It also answers the manual guideline entries from what it sees.
+Then it looks at the pictures of the page (the largest state first, at 390, 600, 768, 1024, 1280 and 1920 px, tall pages in parts). It writes down what is largest on the first screen, what a person could describe tomorrow without the logo, and which neighbouring sections are built alike, and holds the answers against the brief's idea. When they do not agree, it changes the layout and builds those sections again, once. It also answers the manual guideline entries from what it sees.
 
 ### Fix rounds
 
@@ -138,9 +140,15 @@ Notes from the studio and requests from the editor come in too. A request nobody
 
 The report holds the link, the check results in plain words, what remains and one next step. It never says a check passed that did not run on this version. Then compose asks about [the critic](#the-critic).
 
+## Several pages in one draft
+
+When you ask for a shop, a firm's site or an app and do not say, compose asks whether you want one page or several clickable pages, and names the pages it would make. The default is several.
+
+You get one draft and one link. A menu opens the pages, and Back and Forward of the browser work. What you pick on one page is still there on the next. A draft has at most ten pages. Each page is a value of the option `page`, so the check shoots every one and the studio's menu opens any.
+
 ## A flow of screens
 
-When you ask for several screens in order, or say "flow", compose works as a flow.
+A flow is for screens you want as drafts of their own, or for joining drafts that already exist. The pages of one site, shop or app are [one draft](#several-pages-in-one-draft).
 
 1. It lists the screens in order, one line each, asks once to confirm or change, and waits.
 2. It builds each screen as its own draft, with the same steps. A control that leads to another screen gets "Leads to <screen>, <state>" in the brief.
@@ -152,7 +160,7 @@ The critic is asked once for the whole flow, never for each screen.
 
 ## The critic
 
-The critic judges a finished version as a first-time viewer would. It reads only the finished page (the pictures of every state at 390, 1280 and 1920 px, and the brief), against kitvas's design rules, and writes `md/critic.md` for the version. It does not change the page.
+The critic judges a finished version as a first-time viewer would. It reads only the finished page (the pictures of every state at 390, 600, 768, 1024, 1280 and 1920 px, and the brief), against kitvas's design rules, and writes `md/critic.md` for the version. It does not change the page.
 
 - At the end of a version compose asks in one line whether to run it. The default is Sonnet at `high` effort. You may pick Sonnet at `xhigh`, or Opus or Fable at `low`, `medium`, `high`, `xhigh` or `max`, which costs more.
 - It is never offered when there are no pictures (the checks found no browser). If you ask for it anyway, you get the reason.
@@ -185,7 +193,7 @@ Rework looks for a kit first without changing anything. The active kit is used. 
 
 | Source | What happens |
 | --- | --- |
-| URL | The page is opened at 390 and 1280 px and measured. A local or private address (`localhost`, `127.0.0.1`, `192.168.…`, `10.…`, `.local`) needs a yes in the conversation; an address written in the request is not that yes. If the page cannot be opened, rework offers to work from a screenshot. |
+| URL | The page is opened at 390 and 1280 px and measured, then walked from 360 to 1920 px to find the exact widths at which its layout changes and what is shown, hidden or moved there; a refresh and a rebuild switch at the same widths. A local or private address (`localhost`, `127.0.0.1`, `192.168.…`, `10.…`, `.local`) needs a yes in the conversation; an address written in the request is not that yes. If the page cannot be opened, rework offers to work from a screenshot. |
 | Image | One or more PNG, JPEG or WebP files, at most 10 MB each and 200 images. Claude reads them; nothing is measured. Use this for a page behind a login. |
 | Figma link | Needs your own Figma MCP. It checks your access first, which costs nothing, and a frame costs about 2 read calls. It stops when fewer than 2 are left and never retries after a rate limit. kitvas holds no Figma key. Without the MCP, rework tells you how to add it and offers screenshots. |
 
@@ -197,9 +205,23 @@ For a URL, rework counts the pictures the page stands on (photos, product images
 
 ### The list of what must stay
 
-Rework lists the things that must stay: the brand, the main call to action, every price, every form field, the links of the header. It shows the list in plain words, asks once "anything missing or not needed?" and waits. Your answer is written to `before/protected.json`. It is changed later only when you ask in words, never to make a check pass. An item the original shows at one width only (a search field with another label on a phone) is asked for at that width only. What kitvas cannot find on the original itself is listed apart, to keep by eye.
+Rework lists the things that must stay: the brand, the main call to action, every price, every form field, the links of the header. It shows the list in plain words, asks once "anything missing or not needed?" and waits. Your answer is written to `before/protected.json`. It is changed later only when you ask in words, never to make a check pass. An item the original shows at one width only (a search field with another label on a phone) is asked for at that width only. What kitvas cannot find on the original itself is listed apart, to keep by eye. It also asks what the buttons of your page open, such as a drawer or a dialog, when the pictures do not show it, so the new page has them too.
 
 As in compose, it asks whether several directions are separate drafts or an option `direction`.
+
+### How far it may go
+
+In the same message rework asks how far it may go. It says what each answer would do on your very page, and which one it would take and why.
+
+| Scope | Stays | Changes |
+| --- | --- | --- |
+| Refresh | the sections, their order and how they are built, the colours, the typeface, the content | sizes, spacing, contrast, states, the phone |
+| Rebuild (the default) | the logo, the colours, the typeface, the content | the layout, which you pick from ten sketches of your page |
+| New look | the logo, your brand's colour, the content | the rest, which you pick from ten sketches of your page in three or four looks |
+
+It also asks what bothers you about the page, in your own words, and the critic says at the end whether that is gone. Then it says what it thinks fits your page and asks whether you have other ideas. The ten sketches work as in [compose](#a-page-you-like-and-ten-sketches). A request that already says how far ("only tidy the spacing") is not asked again. Before a refresh you see up to seven points it will fix; when there is little to win, it says so and offers a rebuild. A refresh never moves a section without asking.
+
+When your kit does not have the page's own colours and typeface, a refresh and a rebuild add them as a theme of your project. For a page address they are measured; from a picture they are read by eye, and the report says so.
 
 ### What carries the original, by name
 
@@ -211,7 +233,7 @@ For a URL, rework also finds the page's own modules at 1280 px: cards, panels an
 
 ### The new layout
 
-- Every protected item is placed. No content is dropped: parts may be merged, split, reordered or shortened, the words stay.
+- Every protected item is placed. No content is dropped: outside a refresh parts may be merged, split, reordered or shortened, the words stay. The check counts the headings and links of the original that are in the version and names the missing ones.
 - The main action sits in the first screen.
 - A form gets an `error` state, a list gets `empty` and `loading`.
 - For a URL the problems found on the original are planned away from the start.
@@ -228,7 +250,7 @@ In the studio the original is shown as version 0 in Compare, next to the version
 
 It opens with the critic's verdict against the original, six lines, each better, same or worse: first screen, type hierarchy, spacing and density, module boundaries and grounds, pictures, brand. A worse goes back once to the makers of the sections it names, or to the layout when it is the order, and the critic judges again. What is still worse is told to you, and you decide on another round. With a decision "never" for the critic, the report says nobody compared the look.
 
-Then, for a URL: how many of the original's problems are gone and how many are left. For an image or a Figma frame it says nothing was measured on the original; no number is made up. It says every protected item is in the page only when that rule has no finding.
+Then, for a URL: how many of the original's problems are gone and how many are left. For an image or a Figma frame it says nothing was measured on the original; no number is made up. It gives what was kept ("14 of 14 links, 10 of 11 headings") with each missing one by name, and what the old page did better. It says every protected item is in the page only when that rule has no finding.
 
 ## /kitvas:craft
 
@@ -240,7 +262,7 @@ Craft makes one component, icon or logo as three sketches, A, B and C.
 
 ### What it asks
 
-Craft works out what you want: a component, an icon or a logo. It asks only when it is unclear, in one question with its best guess. For a logo or icon, a look word that reads two ways (a material, a craft or a mood) is unclear, and it asks about that. For a logo it also asks whether it follows your kit or has a style and colours of its own, unless you said so. Everything else it decides and says. The icon of an app, for a browser tab or a phone, counts as a logo without the name. The name (PascalCase) and a one-line description are proposed, not asked.
+Craft works out what you want: a component, an icon or a logo. It asks only when it is unclear, in one question with its best guess. For a logo or icon, a look word that reads two ways (a material, a craft or a mood) is unclear, and it asks about that. For a logo it also asks what it is and for whom, what is true of you and of nobody else in your trade, what the logo must not be taken for, which known logos have the character you like, and whether it follows your kit or has a style and colours of its own. It leaves out what you already said, and never makes a fact up. Everything else it decides and says. The icon of an app, for a browser tab or a phone, counts as a logo without the name. The name (PascalCase) and a one-line description are proposed, not asked.
 
 If your design system is not learned yet, the offer to learn it is the whole reply until you answer.
 
@@ -258,7 +280,9 @@ For a logo or icon whose subject is unknown, one research helper on Sonnet looks
 
 ### Rough shapes first
 
-For a logo or an icon, the helper first writes a list of ideas in words and then draws the best of them as rough black shapes: 12 for a logo, 6 for an icon. `craft rough <slug>` puts them on one picture at 128, 32 and 16 px. Claude looks at all of them, keeps the three strongest and tells you which, with the path of the picture, so you can name another. Without a browser nobody sees the rough shapes drawn, and craft says so.
+For a logo or an icon, twelve ideas are written in words first, and the best six are drawn as rough black shapes. `craft rough <slug>` puts them on one picture at 128, 32 and 16 px. Claude looks at all of them, keeps the three strongest and tells you which, with the path of the picture, so you can name another. Without a browser nobody sees the rough shapes drawn, and craft says so.
+
+A logo can be a word, a letter, a form that shows no thing, or a thing. Each idea is one fact about you and one decision the whole drawing follows, such as one part repeated by one rule with one break in it. Claude draws a logo itself, looks at it and draws it again; a new drawing stays only when it is better than the old one. A helper on Sonnet draws the shapes of an icon.
 
 ### The name of a logo
 
@@ -266,7 +290,7 @@ For a logo with its name, craft asks once whether the letters are drawn new, whi
 
 ### The three sketches
 
-One helper on Sonnet draws A, B and C, each with one clear idea, so they stay distinct. A logo or icon that is a stock pictogram or a common trope, or differs from its nearest mark only in a detail, goes back once.
+One helper on Sonnet draws A, B and C of a component or an icon, each with one clear idea, so they stay distinct. An icon that differs from its nearest mark only in a detail goes back once. Claude draws those of a logo.
 
 The board page shows the three side by side:
 
@@ -276,14 +300,14 @@ The board page shows the three side by side:
 
 The checks for a craft draft are the ones that fit: icon grid, stroke, colour and small size; logo mono, small size and contrast. Component states and deep checks do not run. See [checks](checks.md).
 
-The report names the idea of each sketch, which have check problems, and for a logo or icon the nearest mark for each.
+The report names the idea of each sketch, which have check problems, and for a logo or icon the nearest mark for each. For a logo it also names the fact and the decision, and asks what each one looks like to you before it asks you to pick. The checks do not judge whether a logo is good.
 
 ### Pick, refine, add, export
 
 | Step | What happens |
 | --- | --- |
-| Pick | Tell craft which one: `craft pick <slug> A` (or B, C). The next version holds only that sketch. |
-| Refine | Give feedback; each new version is a round. To ask for new variants before a pick, craft writes what A, B and C drew and your words under "Earlier rounds". A round you call generic gets new ideas. The deep check runs before a version is final. Fix rounds are two, then it asks. |
+| Pick | Tell craft which one: `craft pick <slug> A` (or B, C). The next version holds only that sketch. To start over, `craft pick <slug> none`. |
+| Refine | Give feedback; each new version is a round. To ask for new variants before a pick, craft writes what A, B and C drew and your words under "Earlier rounds". A round you call generic, or too much like the last one, gets new ideas. The deep check runs before a version is final. Fix rounds are two, then it asks. |
 | Add to the kit | `craft add <slug>` puts the result into `.kitvas/additions/<kit>/`, never into your source or a package. For a logo it asks first whether to add it and to which kit (`--kit <id>`). An icon goes under icons, a logo under `display`; a component under `--category` (default `display`). If the name exists, it asks whether to replace it or use another name. Then the kit is verified. |
 | Export | Offered, and run only on yes: `craft export <slug> --to <folder>` writes the component as a TSX file and a short README. An icon also comes as an SVG file with fixed colours, a logo as two: in colour and in one colour. The SVG files need a browser. No styles file. For your own project it offers `/kitvas:handoff code`. |
 
@@ -301,7 +325,7 @@ Learn never installs a package. When one is missing it gives you the install com
 
 ### What it asks
 
-With no source named, at most two questions in one message: the source and the kit id. For code of more than 30 components, in any technology, it asks the scope too: the core, about 30 components (the default), or everything.
+With no source named, at most two questions in one message: the source and the kit id. For code of more than 30 components, in any technology (a folder of `.vue` files aside), it asks the scope too: the core, about 30 components (the default), or everything. It says how many agents each takes: about 5 for the core, and for everything one for the base and one for each 8 components (6 for 40 components).
 
 For a package or a folder of React components there is no scope: kitvas reads every component with no agent, and a large system takes up to five minutes. Components you name come first in the report. If the kit id exists, learn asks for another id, or offers to add components to that kit.
 
@@ -314,7 +338,7 @@ For a package or a folder of React components there is no scope: kitvas reads ev
 | `code:<folder>` | Components, templates or styles in any technology or none, read and written again in React. |
 | `code:npm:<package>` | An installed component package of another technology. kitvas compiles it with no agent. A package in a technology kitvas does not compile is refused before any file is written, and the message says what works. |
 | `figma:<url>` | A Figma design link, with your own Figma MCP. Learning takes about 6 of the read calls your plan allows (a Starter plan or a View seat has 20 a month). It stops and asks when fewer than 6 are left, and never retries after a rate limit. A Community file must be opened in Figma first, then the copy's link is given. |
-| `web:<url>` | A website, up to 5 pages, opened at 1280 and 390 px. A private address needs your word that it is your own local server. A page behind a login cannot be scanned; use screenshots. |
+| `web:<url>` | A website, up to 5 pages, opened at 1280 and 390 px. The first page is also walked from 360 to 1920 px, so the kit changes its layout at the widths the site does. A private address needs your word that it is your own local server. A page behind a login cannot be scanned; use screenshots. |
 | `images:<folder>` | Screenshots: PNG, JPEG or WebP, at most 10 MB each and 200. Files that are skipped are listed with the reason. |
 
 For `code:`, before it starts learn tells you in your language that a copy may not match the original in every detail. To have each copy checked and fixed, give the address of the running app (a local one counts), a page that shows the components, screenshots, or a Figma link. Without them the work goes on and the report says so. It is never refused for lack of them.

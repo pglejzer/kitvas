@@ -5,7 +5,7 @@
 // listens on the window in the capture phase, before the page's handlers.
 
 import { MARKED } from '../edit/pick.ts';
-import { pageAddress } from './links.ts';
+import { pageAddress, pressedOf } from './links.ts';
 
 /** What the catch reads of the element a press landed on. */
 export type PressTarget = {
@@ -55,7 +55,7 @@ export function catchLinked(post: (press: Press) => void): { set(ids: readonly s
       }
       // With a key held, or with another button, the press asks the browser for something else.
       if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      const href = pageAddress(event.target);
+      const href = pageAddress(pressedOf(event));
       if (href === null) return;
       event.preventDefault();
       post({ href });

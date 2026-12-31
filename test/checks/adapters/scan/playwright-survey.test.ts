@@ -60,6 +60,21 @@ test('a survey writes the screenshot and returns facts, an inventory and the vie
   assert.ok((height ?? 0) >= 1, 'a screenshot with a height');
 });
 
+test('a survey reads the page’s own colours and typeface', { timeout: TEST_MS }, async (t) => {
+  const result = await survey('/index.html');
+  if (result === undefined) return t.skip(NO_BROWSER);
+  assert.equal(result.report.state, 'surveyed', JSON.stringify(result.report));
+  if (result.report.state !== 'surveyed') return;
+  const { colours, families, roles } = result.report.look;
+  assert.ok(colours.some((colour) => colour.value === '#0f7a52'));
+  // The page is set in a system font only.
+  assert.deepEqual(
+    families.map((family) => family.value),
+    ['system-ui'],
+  );
+  assert.equal(roles.find((role) => role.tag === 'h1')?.family, 'system-ui');
+});
+
 test('a tall page is shot whole, with its parts beside the shot', {
   timeout: TEST_MS,
 }, async (t) => {

@@ -72,6 +72,14 @@ test('a draft and a catalog take the swaps in the kit part, and a changed file b
     assert.ok(!css(dir, 'kit.css').includes('--kit-swap'));
     assert.deepEqual(await build(), [true, true]);
 
+    // The typeface of a theme the project adds: its sheet stands beside the token files.
+    writeText(join(project, '.kitvas', 'additions', 'tiny', 'fonts', 'look.woff2'), 'font');
+    add('fonts.css', '@font-face {\n  font-family: Look;\n  src: url(./fonts/look.woff2);\n}\n');
+    assert.deepEqual(await build(), [false, false]);
+    for (const text of [draftCss(), css(dir, 'index.css')]) {
+      assert.match(text, /font-family: Look;\s+src: url\("?data:font\/woff2;base64,/);
+    }
+
     add('colors.dark.json', colors('#222'));
     assert.deepEqual(await build(), [false, false]);
     assert.ok(draftCss().includes('--kit-swap-ground-ffffff: #222222;'));

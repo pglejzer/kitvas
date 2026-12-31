@@ -58,8 +58,8 @@
       @include mixins.disabled;
     }
 
-    &[aria-current="page"],
-    &[aria-current="page"]:hover {
+    &[aria-current],
+    &[aria-current]:hover {
       border-color: var(--kit-color-accent);
       background: var(--kit-color-accent-soft);
       color: var(--kit-color-ink);

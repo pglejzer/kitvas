@@ -43,9 +43,13 @@ export function acmeKitJson(): Record<string, unknown> {
 }
 
 /** The theme fields of a kit without themes or added tokens; a function, so no fake shares a list. */
-const noThemes = (): Pick<LoadedKit, 'themes' | 'themeTokens' | 'addedTokens' | 'swaps'> => ({
+const noThemes = (): Pick<
+  LoadedKit,
+  'themes' | 'themeTokens' | 'projectThemes' | 'addedTokens' | 'swaps'
+> => ({
   themes: { default: 'default', list: [] },
   themeTokens: {},
+  projectThemes: [],
   addedTokens: [],
   swaps: {},
 });
@@ -277,6 +281,7 @@ export const report = (over: Partial<InspectReport> = {}): InspectReport => ({
   root: [],
   paints: [],
   lacking: { classes: [], fonts: [] },
+  schemes: [],
   ...over,
 });
 

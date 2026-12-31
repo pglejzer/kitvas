@@ -67,7 +67,6 @@ export const SKIN_KIT = `
 .kit-lib-head h3 > a { text-decoration: none; }
 /* The whole card is the link. */
 .kit-lib-head h3 > a::after { content: ""; position: absolute; inset: 0; }
-.kit-lib-head > .k-chip { flex: none; }
 .kit-lib-dots { display: flex; flex: none; padding-left: var(--st-space-6); }
 .kit-lib-dots > span {
   width: var(--st-size-icon);

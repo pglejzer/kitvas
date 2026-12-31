@@ -25,6 +25,7 @@ const LIMITS = {
   radii: 8,
   shadows: 8,
   borders: 8,
+  motion: 16,
   rootVars: 400,
 };
 const VALUE_MAX = 200;
@@ -160,6 +161,10 @@ export function mergeStyles(frames: FrameStyles[]): MergedStyles {
     borders: mergeTallies(
       tallies((frame) => frame.borders),
       LIMITS.borders,
+    ),
+    motion: mergeTallies(
+      tallies((frame) => frame.motion),
+      LIMITS.motion,
     ),
     rootVars: mergeVars(frames),
     breakpoints: [...new Set(widths)]

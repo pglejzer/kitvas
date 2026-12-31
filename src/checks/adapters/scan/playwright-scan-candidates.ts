@@ -284,6 +284,9 @@ export function pickCandidates(options: PickOptions): FrameCandidate[] {
       put('accent-color', paint(style.accentColor));
     }
     if (Number.parseFloat(style.opacity) < 1) put('opacity', style.opacity);
+    if (style.transitionDuration.split(',').some((part) => Number.parseFloat(part) > 0)) {
+      put('transition', style.transition);
+    }
     return out;
   };
 

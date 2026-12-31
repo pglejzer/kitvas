@@ -26,7 +26,7 @@ A check has seven parts. In `checks.json` each is marked `ran` or `skipped`.
 - Kit rules: these read the sources, not the page: imports only from the kit, plain controls where the kit has a component, colours and sizes written by hand instead of tokens, and, for a Tailwind kit, arbitrary or unknown classes. In the page, kit components are held to the kit's catalog: unknown props, bad values, missing props.
 - The browser visit: the page is opened in a real browser at 390 by 844 px and 1280 by 900 px, in every state of the draft, and a screenshot is written for each state and width. It reads accessibility (axe), blank states, console errors and failed requests, and measures the layout for the `ui` and `ux` rules.
 - The wide visit at 1920 by 1080 px: every check of a screen visits it, runs only the rules that look at width (see [Rules that run at other widths](#rules-that-run-at-other-widths)) and writes a screenshot for each state (`build/shots/<state>-1920.png`).
-- The measured visit at 768 px: every check also measures the page at 768 by 1024 px. It takes no screenshot and runs only the rules that look at width (see [Rules that run at other widths](#rules-that-run-at-other-widths)).
+- The visits in between, at 600 by 960, 768 by 1024 and 1024 by 768 px: every check of a screen visits them, runs only the rules that look at width and writes a screenshot for each state and width.
 - The reflow pass at 320 by 568 px: it runs in the 390 px visit and reads whether the page still fits a narrow screen.
 - The text spacing pass: in the main visits the page is read again with line height 1.5, letter spacing 0.12em, word spacing 0.16em and paragraph spacing 2em, to measure `a11y/text-spacing`.
 - The start page picture: the visit of the default state at 1280 px also writes `build/shots/card.webp`: the top 1280 by 1050 px at half size, for the studio's start page. If the capture fails, nothing is written.
@@ -38,7 +38,7 @@ A check has seven parts. In `checks.json` each is marked `ran` or `skipped`.
 
 `kitvas check <draft> --deep` does everything above, and adds:
 
-- measured visits at 1024 by 768, 1440 by 900 and 2560 by 1440 px, where only the width rules run;
+- measured visits at 1440 by 900 and 2560 by 1440 px, where only the width rules run;
 - stress passes in both main visits: the page held sideways at 844 by 390 px (`a11y/orientation`), short texts made much longer (`ui/long-text`), a long number such as `-1,234,567,890.12` put in each price and count (`ui/long-number`), motion that starts by itself (`a11y/motion`) and text over images (`a11y/contrast-on-image`);
 - the followed links described under [Controls](#controls).
 
@@ -50,7 +50,7 @@ The browser checks are skipped with a note, and the build, types and kit rules s
 
 ### A craft board
 
-A craft board is visited at 390 and 1280 px only, never at 1920. Besides the build, types, `ds`, `runtime` and axe, only the craft rules run (`ui/icon-*` and `ui/logo-*`).
+A craft board is visited at 390 and 1280 px only. Besides the build, types, `ds`, `runtime` and axe, only the craft rules run (`ui/icon-*` and `ui/logo-*`).
 
 ## Controls
 
@@ -155,6 +155,7 @@ All `review` unless noted.
 | `ui/sticky-chrome` | review | Fixed and sticky bars take no more than a fifth of the screen height. |
 | `ui/section-edges` | review | The sections of a page start their content at one shared left edge (needs 3 sections). |
 | `ui/sticky-gap` | review | Bars that stick to the top meet each other, with no gap of 1 to 64 px. |
+| `ui/browser-scrollbar` | review | A row of links or buttons, up to 96 px high, that scrolls sideways does not show the browser's scrollbar. |
 | `ui/frame-on-edge` | review | A framed box does not start or end on the line where the ground changes (within 8 px). |
 | `ui/hover-past-lines` | review | What a row is filled with under the pointer ends where the lines beside it end (1 px of slack). |
 | `ui/faint-divider` | review | A 1 px dividing line has contrast of at least 1.1:1 with its ground. |
@@ -181,6 +182,7 @@ All `review` unless noted.
 | `ui/broken-word` | review | No line ends in the middle of a word. |
 | `ui/squeezed-column` | review | Table columns take the width their content needs. |
 | `ui/covered-popup` | fix | A menu, list or panel a control opens is drawn on top of the page. |
+| `ui/overlap-after-use` | review | Text that moves when a control is used does not land on other text. |
 | `ui/long-text` (deep) | review | Short texts (under 40 characters, made three times longer) still fit. |
 | `ui/long-number` (deep) | review | Prices, totals and counts still fit when the number gets long. |
 | `ui/transition-all` | review | A transition names its properties, never `all`. |
@@ -241,12 +243,13 @@ A page captured for a rework gets `ui/no-viewport` (`fix`): the page sets a view
 
 `ux/paste-blocked` and `ux/autofocus` read the sources. The twelve manual entries are `ux/error-says-fix`, `ux/confirm-destructive`, `ux/validate-late`, `ux/one-question`, `ux/toggle-immediate`, `ux/success-feedback`, `ux/headings-specific`, `ux/front-load`, `ux/guest-checkout` (checkout screens only), `ux/listing-card-minimum` (list screens only), `ux/available-first` (list screens only) and `ux/late-content-room`.
 
-A rework draft adds two rules:
+A rework draft adds three rules:
 
 | Rule | Severity | What it asks for |
 | --- | --- | --- |
 | `ux/protected` | fix | An item you asked to keep is missing. An item that shows once you open a menu or a disclosure counts as on the page. An item that names widths is asked for at those widths only. Put it back, or take it off the protected list. |
 | `ux/before-problems` | review | A problem of the original is not gone. The hint says how many times it was on the original and is on the version. |
+| `ux/action-now-link` | review | A control that does something on the original's page is only a link to another address here. Build what it opens or does; keep the link only if the original leads away too. |
 
 The score counts broken output only: text that is cut, overflows or cannot be read, pictures that are distorted, targets too small, names. A rule about taste in arrangement (frames in frames, centred text, the number of sizes, hues or shadows, card sizes, section edges and the like) is marked `composition` in the book. It counts neither as fixed nor as left, `ux/before-problems` does not ask about it, and "Problems in the original" does not count it. `problems.json` still holds every finding, so a draft made before is scored the same when it is computed again.
 
@@ -260,7 +263,7 @@ The score counts broken output only: text that is cut, overflows or cannot be re
 
 ### Rules that run at other widths
 
-At 768 px, at 1920 px and at the deep widths only these 13 rules run: `ui/page-overflow`, `ui/clipped-text`, `ui/line-length`, `ui/card-sizes`, `ui/upscaled-image`, `ui/stretched-field`, `ui/wrapped-action`, `ui/narrow-column`, `ui/section-edges`, `ui/frame-on-edge`, `ui/sticky-gap`, `ui/broken-word` and `ui/squeezed-column`.
+At 600, 768, 1024 and 1920 px and at the deep widths only these 14 rules run: `ui/page-overflow`, `ui/clipped-text`, `ui/line-length`, `ui/card-sizes`, `ui/upscaled-image`, `ui/stretched-field`, `ui/wrapped-action`, `ui/narrow-column`, `ui/section-edges`, `ui/frame-on-edge`, `ui/sticky-gap`, `ui/browser-scrollbar`, `ui/broken-word` and `ui/squeezed-column`.
 
 ## `checks.json`
 

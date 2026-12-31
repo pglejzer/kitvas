@@ -134,6 +134,81 @@ test("each theme's tokens come after the base, under its value of the option the
   );
 });
 
+test("a theme the project adds sets the system's own variable of a mapped token too", () => {
+  const night = flattenTokens({
+    color: { ink: { $type: 'color', $value: { colorSpace: 'srgb', components: [1, 1, 1] } } },
+  }).tokens;
+  const kit = {
+    tokens: tokens.slice(0, 1),
+    cssVarMap: { 'color.ink': '--brand-ink' },
+    themeTokens: { night },
+  };
+  const rule = '[data-opt-theme="night"], [data-opt-theme="night"] body {\n';
+  const own = '  --kit-color-ink: #ffffff;\n';
+  assert.ok(tokenSheet(kit).endsWith(`${rule}${own}}\n`));
+  assert.ok(
+    tokenSheet({ ...kit, projectThemes: ['night'] }).endsWith(
+      `${rule}${own}  --brand-ink: #ffffff;\n}\n`,
+    ),
+  );
+});
+
+test("the pair of a project's look shows while the system's own switch is on, too", () => {
+  const night = flattenTokens({
+    color: { ink: { $type: 'color', $value: { colorSpace: 'srgb', components: [1, 1, 1] } } },
+  }).tokens;
+  const kit = (attributes: Record<string, string>) => ({
+    tokens: tokens.slice(0, 1),
+    cssVarMap: { 'color.ink': '--brand-ink' },
+    themeTokens: { 'paper-dark': night },
+    projectThemes: ['paper', 'paper-dark'],
+    themes: { list: [{ id: 'paper-dark', attributes, look: 'paper' }] },
+  });
+  const rule = (on: string): string =>
+    [
+      '[data-opt-theme="paper-dark"], [data-opt-theme="paper-dark"] body,',
+      `[data-opt-theme="paper"]${on}, [data-opt-theme="paper"]${on} body {\n`,
+    ].join(' ');
+  const own = '  --kit-color-ink: #ffffff;\n  --brand-ink: #ffffff;\n}\n';
+  assert.ok(
+    tokenSheet(kit({ 'data-brand': 'dark' })).endsWith(`${rule('[data-brand="dark"]')}${own}`),
+  );
+  assert.ok(tokenSheet(kit({ class: 'dark dim' })).endsWith(`${rule('.dark.dim')}${own}`));
+});
+
+test("a look's pair with no switch of the app stands under its own id alone, and the look keeps its values", () => {
+  const ink = (value: number) =>
+    flattenTokens({
+      color: {
+        ink: {
+          $type: 'color',
+          $value: { colorSpace: 'srgb', components: [value, value, value] },
+        },
+      },
+    }).tokens;
+  const sheet = tokenSheet({
+    tokens: tokens.slice(0, 1),
+    cssVarMap: {},
+    themeTokens: { paper: ink(0), 'paper-dark': ink(1) },
+    themes: { list: [{ id: 'paper-dark', attributes: {}, look: 'paper' }] },
+  });
+  assert.equal(
+    sheet,
+    [
+      ':root {',
+      '  --kit-color-ink: #1d2025;',
+      '}',
+      '[data-opt-theme="paper"] {',
+      '  --kit-color-ink: #000000;',
+      '}',
+      '[data-opt-theme="paper-dark"] {',
+      '  --kit-color-ink: #ffffff;',
+      '}',
+      '',
+    ].join('\n'),
+  );
+});
+
 test("a theme's colour swaps stand in its rule, after its tokens; without swaps the sheet is the same", () => {
   const dark = flattenTokens({
     color: { ink: { $type: 'color', $value: { colorSpace: 'srgb', components: [1, 1, 1] } } },

@@ -84,6 +84,31 @@ export function requireDeleted(store: DraftStore, slug: string): DeletedDraft[] 
   return copies;
 }
 
+/** What a draft deleted at `now` is called in the trash, under a name no entry has. */
+export function nameDeleted(
+  store: DraftStore,
+  slug: string,
+  title: string,
+  now: Date,
+): DeletedDraft {
+  // Two deletes in one millisecond would share a name: the later one waits a millisecond.
+  const taken = new Set(store.trash.entries());
+  let at = now;
+  while (taken.has(trashEntryName(slug, at))) at = new Date(at.getTime() + 1);
+  return { slug, title, deletedAt: at.toISOString(), entry: trashEntryName(slug, at) };
+}
+
+/** Writes the entry's `deleted.json`. */
+export function writeDeletedFile(store: DraftStore, deleted: DeletedDraft): void {
+  const { slug, title, deletedAt, entry } = deleted;
+  const file: DeletedFile = { schemaVersion: 1, slug, title, deletedAt };
+  try {
+    store.trash.writeText(entry, TRASH_FILE, `${JSON.stringify(file, null, 2)}\n`);
+  } catch {
+    // A copy without this file still lists, by its folder name and its draft.json.
+  }
+}
+
 /**
  * Moves the draft to the trash. A draft whose `draft.json` does not read can be deleted too: its
  * title is then its slug. Two deletes of one slug give two copies.
@@ -92,20 +117,10 @@ export function deleteDraft(store: DraftStore, slug: string, now: Date): Deleted
   requireSlug(slug);
   if (!store.exists(slug, 'draft.json')) throw new KitvasError('DRAFT_NOT_FOUND', { slug });
   const title = titleIn((rel) => store.readText(slug, rel), slug);
-  // Two deletes in one millisecond would share a name: the later one waits a millisecond.
-  const taken = new Set(store.trash.entries());
-  let at = now;
-  while (taken.has(trashEntryName(slug, at))) at = new Date(at.getTime() + 1);
-  const entry = trashEntryName(slug, at);
-  store.trash.put(slug, entry);
-  const deletedAt = at.toISOString();
-  const file: DeletedFile = { schemaVersion: 1, slug, title, deletedAt };
-  try {
-    store.trash.writeText(entry, TRASH_FILE, `${JSON.stringify(file, null, 2)}\n`);
-  } catch {
-    // The draft is in the trash already; a copy without this file still lists, by its folder name.
-  }
-  return { slug, title, deletedAt, entry };
+  const deleted = nameDeleted(store, slug, title, now);
+  store.trash.put(slug, deleted.entry);
+  writeDeletedFile(store, deleted);
+  return deleted;
 }
 
 /**

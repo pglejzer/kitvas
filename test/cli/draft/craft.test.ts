@@ -118,6 +118,7 @@ function harness(
         pictures: [],
         counts: { spacing: [], radii: [], shadows: [], sizes: [] },
         modules: [],
+        look: { colours: [], families: [], roles: [], motion: [] },
         viewportMeta: true,
       };
       if (report.state === 'surveyed') {
@@ -341,6 +342,33 @@ test('pick refuses a rework draft, a screen draft and an unknown sketch', async 
   assert.equal(h.error().code, 'SKETCH_UNKNOWN');
   assert.equal(await h.run('craft', 'pick', 'badge', '--json'), 2);
   assert.equal(await h.run('craft', 'pick', 'missing', 'A', '--json'), 9);
+});
+
+test('pick none clears the pick and starts a new round of three sketches', async () => {
+  const h = harness();
+  await started(h);
+  const template = readFileSync(h.sketch('badge', 1, 'B'), 'utf8');
+  writeFileSync(h.sketch('badge', 1, 'B'), SKETCH_B);
+  const why = (version: number) => join(h.draftDir('badge'), `v${version}`, 'why', 'B.json');
+  mkdirSync(dirname(why(1)), { recursive: true });
+  writeFileSync(why(1), '{}');
+  await h.run('craft', 'pick', 'badge', 'B', '--json');
+  assert.equal(await h.run('craft', 'pick', 'badge', 'none', '--json'), 0);
+  assert.deepEqual(h.data(), { view: 'pick', slug: 'badge', picked: null, version: 3 });
+  for (const name of ['A', 'B', 'C']) assert.ok(existsSync(h.sketch('badge', 3, name)), name);
+  assert.equal(readFileSync(h.sketch('badge', 3, 'B'), 'utf8'), template);
+  assert.equal(existsSync(why(3)), false);
+  assert.ok(existsSync(join(h.draftDir('badge'), 'v3', 'md', 'brief.md')));
+  await h.run('draft', 'show', 'badge', '--json');
+  assert.equal(h.data<{ draft: { craft: { picked: null } } }>().draft.craft.picked, null);
+});
+
+test('pick none with nothing picked is refused', async () => {
+  const h = harness();
+  await started(h);
+  assert.equal(await h.run('craft', 'pick', 'badge', 'none', '--json'), 46);
+  assert.equal(h.error().code, 'SKETCH_NOT_PICKED');
+  assert.equal(existsSync(join(h.draftDir('badge'), 'v2')), false);
 });
 
 test('add before a pick fails; after it the entry goes to the kit writer', async () => {

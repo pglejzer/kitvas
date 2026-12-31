@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { existsSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { createDraftCommand, runCli } from '../../../src/cli/index.ts';
 import { createFsDraftStore } from '../../../src/drafts/adapters/fs-draft-store.ts';
@@ -101,6 +101,56 @@ test('draft restore brings the draft back, or says why not', async () => {
   assert.equal(h.error().code, 'DRAFT_EXISTS');
   assert.equal(await h.run('draft', 'restore', '--json'), 2);
   assert.equal(h.error().code, 'USAGE');
+});
+
+test('draft drop-sketches moves the sketches to the trash once the page is built', async () => {
+  const h = harness();
+  const write = (version: string, file: string): void => {
+    const path = h.kitvas('drafts', 'shop', version, file);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, '');
+  };
+  await h.run('draft', 'new', 'shop', '--title', 'Bike shop');
+  await h.run('draft', 'version', 'shop');
+  write('v1', 'src/tsx/sections/Sketches.tsx');
+  assert.equal(await h.run('draft', 'drop-sketches', 'shop', '--json'), 93);
+  assert.equal(h.error().code, 'SKETCHES_IN_USE');
+
+  write('v2', 'build/html/index.html');
+  assert.equal(await h.run('draft', 'drop-sketches', 'shop', '--json'), 0);
+  const answer = h.data<{
+    view: string;
+    slug: string;
+    deleted: Deleted;
+    path: string;
+    restore: string;
+  }>();
+  assert.equal(answer.view, 'drop-sketches');
+  assert.equal(answer.slug, 'shop');
+  assert.equal(answer.deleted.slug, 'shop-sketches');
+  assert.equal(answer.deleted.title, 'Bike shop: sketches');
+  assert.equal(answer.path, h.kitvas('trash', answer.deleted.entry));
+  assert.ok(existsSync(join(answer.path, 'v1')));
+  assert.equal(answer.restore, 'kitvas draft restore shop-sketches');
+
+  assert.equal(await h.run('draft', 'drop-sketches', 'shop', '--json'), 94);
+  assert.equal(h.error().code, 'SKETCHES_NOT_FOUND');
+  assert.equal(await h.run('draft', 'drop-sketches', '--json'), 2);
+});
+
+test('draft drop-sketches says in words where the sketches are and the command that undoes it', async () => {
+  const h = harness();
+  await h.run('draft', 'new', 'shop');
+  await h.run('draft', 'version', 'shop');
+  for (const file of ['v1/src/tsx/sections/Sketches.tsx', 'v2/build/html/index.html']) {
+    const path = h.kitvas('drafts', 'shop', file);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, '');
+  }
+  assert.equal(await h.run('draft', 'drop-sketches', 'shop'), 0);
+  const [first, second] = (h.out.at(-1) ?? '').split('\n');
+  assert.match(first ?? '', /^Deleted the sketches of "shop"\. .*trash/);
+  assert.equal(second, 'Bring it back with: kitvas draft restore shop-sketches');
 });
 
 test('draft purge removes one slug or all for good and lists what it removed', async () => {

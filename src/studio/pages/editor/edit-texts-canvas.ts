@@ -23,6 +23,7 @@ export const CANVAS_TEXT_KEYS = [
   'ask.reason.select',
   'ask.send',
   'ask.unavailable',
+  'canvas.top',
   'lens.change.both',
   'lens.change.many',
   'lens.change.one',

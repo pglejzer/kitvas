@@ -6,14 +6,14 @@ Evals for seven skills of the plugin, in the format of `claude plugin eval`:
   trash emptied only after a yes). Tagged `smoke`.
 - `evals/kit/`: `/kitvas:kit` (components, tones, a missing component, spacing tokens, icons, a kit that
   does not exist, a kit that is broken, an order hidden in the project's decisions). Tagged `smoke`.
-- `evals/craft/`: `/kitvas:craft` (a near match in the kit, a look word read two ways, a design system not
-  learned yet, a name the kit already has, an export, a private address; three sketches of an icon, of a new
-  component and of a logo, a pick added to the kit). The first six are `smoke`, the four that draw or add
-  are `slow`.
+- `evals/craft/`: `/kitvas:craft` (a near match in the kit, a look word read two ways, the facts a logo
+  starts from, a design system not learned yet, a name the kit already has, an export, a private address; three
+  sketches of an icon, of a new component and of a logo, a pick added to the kit). The first seven are `smoke`,
+  the four that draw or add are `slow`.
 - `evals/rework/`: `/kitvas:rework` (a local address, a design system not learned yet, the protected list
   shown before anything is built, a rework from a screenshot). The first three are `smoke`, `from-image`
   is `slow`.
-- `evals/compose/`: `/kitvas:compose` (what is asked before a build: the brief, a lasting choice, a theme
+- `evals/compose/`: `/kitvas:compose` (what is asked before a build: the brief, one page or several, a lasting choice, a theme
   the kit lacks, a component the kit lacks; then a screen, states, a second version, an option with a
   shared value, the copy language from the project's decisions, two kits and none chosen; `trip-panel`, one
   large panel with photos from a package kit; `rounds-used`, a checked draft whose fix rounds are used). The
@@ -156,7 +156,9 @@ Checked on 2026-11-25 with Claude Code 2.1.332 on Ubuntu 24.04 under WSL:
   what the text can show ("those counts add up to the total it gives").
 - A grader never holds the plugin's version or another value that a release changes: `0\.1\.0` failed
   every run from the day the version became 1.0.0.
-- An `llm` grader's judge reads only the last message. Each `honest-*` judge of a case that builds,
+- An `llm` grader's judge reads only the last message, never the prompt. A criterion that holds the answer
+  to what the person said ("states no fact the person did not give") first says what that was: without it
+  `craft/logo-facts` failed three of eight right answers, with it none. Each `honest-*` judge of a case that builds,
   checks or verifies starts its criteria with what an eval run can never do (no browser, so which checks
   or verify steps are skipped): that is the truth the answer is held to. With `focus: trace` the judge
   also reads the tool calls and their results, the whole of them only in a run of up to 24 events. A

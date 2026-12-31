@@ -26,6 +26,8 @@ const FILES: Record<string, { file: string; type: string }> = {
   '/private.html': { file: 'private.html', type: 'text/html; charset=utf-8' },
   '/pictures.html': { file: 'pictures.html', type: 'text/html; charset=utf-8' },
   '/modules.html': { file: 'modules.html', type: 'text/html; charset=utf-8' },
+  '/motion.html': { file: 'motion.html', type: 'text/html; charset=utf-8' },
+  '/widths.html': { file: 'widths.html', type: 'text/html; charset=utf-8' },
   '/style.css': { file: 'style.css', type: 'text/css; charset=utf-8' },
 };
 const PIXEL = encodePng(1, 1, () => [15, 122, 82, 255]);

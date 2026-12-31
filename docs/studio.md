@@ -11,7 +11,7 @@ The studio is kitvas's local web app: your drafts, their checks, your kits and a
 | Command | What it does |
 | --- | --- |
 | `kitvas studio` | Starts the project's studio if none runs and prints its address. |
-| `kitvas studio <slug>` | Opens that draft (`/drafts/<slug>`) and hands it over: its version is done, so the editor may start. A slug that is not valid is a usage error. |
+| `kitvas studio <slug>` | Opens that draft (`/drafts/<slug>`, or its [sketches](#sketches) while the latest version is a quick sketch) and hands it over: its version is done, so the editor may start. A slug that is not valid is a usage error. |
 | `kitvas studio --kit <id>` | Opens that kit's page (`/kit/<id>`). |
 | `kitvas studio --open` | Also opens the link in your default browser. |
 | `kitvas studio status` | Prints the address, the version and the process id, or "No studio runs for this project." |
@@ -144,8 +144,8 @@ These pages reflow at 640 and 1024 px.
 
 The Kit link opens `/kit`, the kits of the project. How kits are learned and checked is in [kits](kits.md).
 
-- **The list.** On the left: "Search kits", the views "All kits", "With drafts" and, when a kit has problems, "To check", then "Learned from": "Packages", "Project code", "Designs and sites" (a Figma file, a website or screenshots) and "Built in". On the right: "Learn a kit", a menu with the commands `/kitvas:learn` and `kit use <id>`, and the groups "With drafts" and "Without drafts". The project's kit comes first, then the kits with the most drafts.
-- **A card.** Pictures of the drafts made with the kit, its name, the chip "Used by this project" or else up to five of its colours as dots, the number of components and drafts, and the version. A kit with no drafts is a small card without a picture. A kit with problems says "Problems: N". An unreadable kit shows its id and "Cannot be read".
+- **The list.** On the left: "Search kits", the views "All kits", "With drafts" and, when a kit has problems, "To check", then "Learned from": "Packages", "Project code", "Designs and sites" (a Figma file, a website or screenshots) and "Built in". On the right: "Learn a kit", a menu with the commands `/kitvas:learn` and `kit use <id>`, and the groups "Used by this project" (the project's kit, always at the top), "With drafts" and "Without drafts", the kits with the most drafts first. The search looks through every kit, whichever filter is on: the ones the filter leaves out show under "Other kits".
+- **A card.** Pictures of the drafts made with the kit, its name, up to five of its colours as dots, the number of components and drafts, and the version. A kit with no drafts is a small card without a picture. A kit with problems says "Problems: N". An unreadable kit shows its id and "Cannot be read".
 - **Source line.** "Built in", "Package `<name> <version>`", "Folder `<path>`", "Figma file", "Website `<host>`", "Screenshots" or "Code in `<path>`".
 
 A kit's page (`/kit/<id>`) opens with "All kits" (back to the list), the name and one line of facts: the source, the version, the number of components and tokens, the id and, when it is verified as it is now, "Verified on `<date>`". Otherwise a card "Verification" says "Not verified yet.", "The kit changed since it was verified." or "Verification found N problem(s).", with the command `kit verify <id>` and the problems it found. For a kit read from code a line counts the components compared with the app, with the package, with the code, and read only. Problems found when loading the kit show in a card above the parts.
@@ -190,7 +190,7 @@ Everything you see is in the address, so a link shows what you see.
 
 ### The bar
 
-- The logo mark and "Drafts / `<title>`" link home. The version menu lists every version, newest first, "latest" on the newest and a tick on the one you see. A warning on it means the studio refuses a build of an editable version.
+- The logo mark and "Drafts / `<title>`" link home. The version menu lists every version, newest first, "latest" on the newest and a tick on the one you see. A version of quick sketches says "sketches" and leads to them. A warning on it means the studio refuses a build of an editable version.
 - **Preview / Edit.** Edit is off, with the reason in its tooltip: "Stop comparing to edit.", "Only the latest version can be edited." or "This version is not built yet, so it cannot be edited."
 - **Findings.** A dot and the status of the state and width you see: "N to fix", "N to review", "All good", "Partly checked", "Not checked", "Not built", "To fix elsewhere" or "To review elsewhere". "Partly checked" means that some checks did not run, for example because no browser was found; the Checks tab names them. Pressing it opens the Checks tab.
 - **Notes.** The count of open notes, hidden while there is none (a phone always shows it).
@@ -204,7 +204,7 @@ A version that is not built shows "Version N is not built yet." and the command 
 
 ### Widths
 
-The width pill (top right of the canvas) has the presets 390 (Phone), 768 (Tablet), 1280 (Desktop) and 1920 (Wide). A press changes the width in place, without reloading, and swaps the findings and marks to that width. The checks run at these four widths, and only there do their marks show.
+The width pill (top right of the canvas) has the presets 390 (Phone), 768 (Tablet), 1280 (Desktop) and 1920 (Wide). A press changes the width in place, without reloading, and swaps the findings and marks to that width. The checks' marks show only at these four widths.
 
 The pill's **More** menu holds:
 
@@ -233,7 +233,7 @@ A version may have options, such as a light and a dark theme or two or three col
 
 ### Zoom and Fit
 
-The zoom pill (bottom right) has a minus, a percent field, a plus and a menu that opens upward.
+The zoom pill (bottom right) has "Top of the page", which takes a long page back to its start, then a minus, a percent field, a plus and a menu that opens upward.
 
 - **Range and steps.** 10 % to 400 %. Minus and plus step through 10, 25, 50, 75, 100, 125, 150, 200, 300 and 400 %.
 - **Typed value.** `150`, `150%`, `150 %`, `62.5` (a comma works as the point). A number out of range is cut; anything else restores the value. Enter applies, Escape reverts, the arrow keys step.
@@ -362,6 +362,19 @@ The Screens pane is the second icon of the left rail. It shows:
 - under a screen's "Edit" button, its addresses (with a state where the screen has several), "Add address", "Make it the start" and "Leads to", the screens it links to;
 - "Addresses with no screen", the addresses that links use but no screen has, each with a pick of a screen;
 - "Add a screen", a screen and its address.
+
+## Sketches
+
+The Sketches link of the top bar opens `/sketches`: every draft that waits for you to pick a sketch, the last changed first, with a picture of one sketch, how many there are, and Delete in its menu. Such a draft is not under Drafts. When the page made from your pick is built, the draft moves there. Sketches you bring back from Deleted are a draft of their own, "`<title>`: sketches", and show here again.
+
+The sketches page (`/sketches/<slug>`) shows the quick sketches of a draft's first screen: the values of its option `direction`, in a version that has `src/tsx/sections/Sketches.tsx`. A craft draft has none.
+
+Such a version has no Preview or Edit: there is only a choice to make. Its draft page (`/drafts/<slug>`) leads to the sketches page, and the sketches page of any other version leads to the draft page. So an open sketches page goes on to the finished draft once the next version is built.
+
+- All of them stand side by side as small live pictures of a laptop screen (1280 x 800). A sketch's name, or its picture, opens it large (`?show=<value id>`).
+- The large view has "All sketches", the name and the step, and the previous and next sketch. A sketch is at least 1280 px wide there, so a narrower window scrolls it sideways.
+- "Choose this sketch" first asks "Choose "`<sketch>`"?" and says that all the sketches are deleted when the page made from this one is ready, and that you can bring them back from [Deleted](#deleted-drafts). "Keep the other sketches" leaves them where they are. Then it sends your choice to the AI tool as a note in its inbox. You can change your mind and choose another. If nothing happens in the chat, write the choice there.
+- `?version=<N>` shows the sketches of that version; without it the page is about the latest one. An older version has "Open the draft", which leads to the latest.
 
 ## Phone, tablet and desktop
 

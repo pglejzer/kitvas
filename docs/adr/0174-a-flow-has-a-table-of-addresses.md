@@ -1,6 +1,6 @@
 # 0174. A flow has a table of addresses
 
-Date: 2026-12-22. Status: accepted (owner decision). Changes ADR 0151 in part (a flow was only a named first screen, and only an element's link led to another draft).
+Date: 2026-12-22. Status: accepted, changed in part by ADR 0199. Owner decision. Changes ADR 0151 in part (a flow was only a named first screen, and only an element's link led to another draft).
 
 ## Context
 

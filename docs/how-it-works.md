@@ -7,12 +7,12 @@ One screen takes this path:
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="readme/workflow-dark.svg">
-    <img src="readme/workflow.svg" alt="How a screen moves through kitvas, in five steps: you ask in your own words with your project's own kit, pick a direction from two or three quick sketches, get a page built and checked in a real browser, edit it by hand in the local studio, and hand it off to your code or to Figma. Your feedback starts the next version. The checks and the studio run on your machine, with no model" width="776">
+    <img src="readme/workflow.svg" alt="How a screen moves through kitvas, in five steps: you ask in your own words with your project's own kit, pick a direction from ten quick sketches, get a page built and checked in a real browser, edit it by hand in the local studio, and hand it off to your code or to Figma. Your feedback starts the next version. The checks and the studio run on your machine, with no model" width="776">
   </picture>
 </p>
 
 1. A kit supplies the components, tokens and icons: one learned from your project, or the built-in kitvas UI kit.
-2. The skill writes a brief that opens with the page's idea: what leads, how the content is shown, what a person remembers and which page made by people it learns from. For a new screen compose first draws two or three directions as a quick sketch in the studio, with nothing checked, and you pick. Then the skill plans the sections in `layout.md`, each with how it is built. One agent writes the TSX and SCSS of each section; a large section may be split among two or three.
+2. The skill writes a brief that opens with the page's idea: what leads, how the content is shown, what a person remembers and which page made by people it learns from. For most new screens compose first draws ten quick sketches of the first screen, with nothing checked. The studio shows them side by side, and you pick one. Then the skill plans the sections in `layout.md`, each with how it is built. One agent writes the TSX and SCSS of each section; a large section may be split among two or three.
 3. `kitvas build` bundles the version into a page with two scripts: `build/js/vendor.js` holds React, the kit and kitvas's runtime, and `build/js/index.js` holds the draft's own code.
 4. `kitvas check` runs the build, types, the kit's rules and the browser checks, and a fix round follows when there are findings. After two rounds Claude says what is left and asks whether to run one more ([Checks](checks.md)).
 5. The studio shows the version at every width, state and version, with the findings marked on the page. In Edit, a board around the page holds what you try or keep aside ([The board](board.md)).
@@ -88,7 +88,7 @@ Other tools and the reasons of a section go through `/kitvas:edit <draft>`, with
 
 ### Checks
 
-`kitvas check` builds the draft, checks the types and the kit's rules, opens the built page in a headless browser at 390, 1280 and 1920 px and measures it at 768 px. At 1920 px a picture is written and only the width rules run. It writes the findings to `build/json/checks.json` and the screenshots to `build/shots/`. The studio runs the same check as a job (Save version starts one) and shows the findings in the Checks tab and as marks on the canvas. Things on the board are never checked. More in [Checks](checks.md).
+`kitvas check` builds the draft, checks the types and the kit's rules, opens the built page in a headless browser at 390, 600, 768, 1024, 1280 and 1920 px. At 600, 768, 1024 and 1920 px a picture is written and only the width rules run. It writes the findings to `build/json/checks.json` and the screenshots to `build/shots/`. The studio runs the same check as a job (Save version starts one) and shows the findings in the Checks tab and as marks on the canvas. Things on the board are never checked. More in [Checks](checks.md).
 
 ### Hand-off
 
@@ -104,7 +104,7 @@ Other tools and the reasons of a section go through `/kitvas:edit <draft>`, with
 
 ## Agents
 
-Claude Code runs the skills and the commands. The plugin's agents only write files. Each runs on Sonnet; a skill sends an agent that is blocked once more on Opus and tells you, and you choose the critic's model when compose offers it ([The critic](skills.md#the-critic)):
+Claude Code runs the skills and the commands. The plugin's agents only write files. Each runs on Sonnet; a skill sends an agent that is blocked once more on Opus and tells you, and you choose the critic's model when compose offers it ([The critic](skills.md#the-critic)). The maker draws sketches at `medium` effort and writes the sections of a page at `high`, or `xhigh` for a hard one:
 
 | Agent             | Writes                                                      |
 | ----------------- | ----------------------------------------------------------- |
@@ -112,7 +112,7 @@ Claude Code runs the skills and the commands. The plugin's agents only write fil
 | `kitvas:patcher`  | Fixes for check findings in a draft's files                 |
 | `kitvas:learner`  | The base of a kit from an npm package or a folder of components (tokens, themes, icons, fonts), and the descriptions kitvas's compile leaves open |
 | `kitvas:tailor`   | A kit from a Figma file, a website scan, screenshots or a project's code in any technology |
-| `kitvas:sketcher` | Three sketches of a component, icon or logo for craft       |
+| `kitvas:sketcher` | Three sketches of a component or icon for craft             |
 | `kitvas:scout`    | A research note from the public web                         |
 | `kitvas:critic`   | Notes on a finished version, from its screenshots and brief, by kitvas's design rules; for a rework, a verdict against the original |
 | `kitvas:fitter`   | A finished draft in your project's own technology, and a report |

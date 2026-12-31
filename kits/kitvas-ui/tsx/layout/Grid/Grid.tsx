@@ -10,7 +10,9 @@ export type GridProps = HTMLAttributes<HTMLDivElement> & {
   /** Two columns up to 1024px when there are three or more; one column up to 768px. */
   collapse?: boolean;
   /** How many columns stay up to 768px when `collapse` is on. */
-  phoneColumns?: 1 | 2;
+  phoneColumns?: 1 | 2 | 3;
+  /** How many columns stand from 769 to 1024px. No effect with an array of parts. */
+  tabletColumns?: 1 | 2 | 3 | 4;
   /** Columns and rows split by 1px lines instead of a gap; `gap` is the room inside each cell. */
   lines?: boolean;
 };
@@ -20,6 +22,7 @@ export function Grid({
   gap = '12',
   collapse = true,
   phoneColumns = 1,
+  tabletColumns,
   lines = false,
   className,
   style,
@@ -35,13 +38,16 @@ export function Grid({
         collapse && 'kit-grid--collapse',
         collapse && count >= 3 && 'kit-grid--wide',
         parts && 'kit-grid--parts',
-        collapse && phoneColumns === 2 && 'kit-grid--phone-2',
+        tabletColumns && 'kit-grid--tablet',
         lines && 'kit-grid--lines',
         className,
       )}
       style={withVars(style, {
         '--_gap': spaceVar(gap),
         '--_columns': count,
+        // Always set, so a grid inside a grid does not inherit its parent's.
+        '--_phone': phoneColumns,
+        ...(tabletColumns ? { '--_tablet': tabletColumns } : {}),
         ...(parts ? { '--_template': gridColumns(parts) } : {}),
       })}
     />

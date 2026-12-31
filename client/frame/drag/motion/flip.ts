@@ -104,7 +104,7 @@ function carryOn(carry: Carry, last: Box, step: Step): Carry {
 export type Entry = {
   /** Index of the nearest entry the element sits in, or -1. It comes before this one. */
   parent: number;
-  /** Its box before the switch; `undefined` when it was not there. */
+  /** Its box before the switch; `undefined` when it is new: not there, or other content. */
   first: Box | undefined;
   /** Its box now. */
   last: Box;
@@ -138,14 +138,15 @@ export function planMotion(entries: Entry[]): MotionPlan {
     carries[index] = carry;
     fresh[index] = freshParent;
     if (!shows(entry.last)) continue;
-    if (!shows(entry.first)) {
+    const first = shows(entry.first) ? entry.first : undefined;
+    if (!first) {
       fresh[index] = true;
       if (!freshParent) fades.push(index);
-      continue;
     }
     if (entry.kind === 'none') continue;
-    const target = unCarry(carry, startBox(entry.first, entry.last, entry.kind));
-    const step = stepTo(entry.last, target);
+    // A new element is seen where it is laid out, also inside parents that move.
+    const seen = first ? startBox(first, entry.last, entry.kind) : entry.last;
+    const step = stepTo(entry.last, unCarry(carry, seen));
     if (!step) continue;
     moves.push({ index, step });
     carries[index] = carryOn(carry, entry.last, step);

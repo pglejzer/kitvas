@@ -12,6 +12,8 @@ import {
   savePattern,
   savePictures,
   startRework,
+  type WidthsReport,
+  type WidthWalk,
 } from '../../../src/checks/index.ts';
 import type { Browser } from '../../../src/checks/ports/browser.ts';
 import { createDraftCommand, createReworkCommand, runCli } from '../../../src/cli/index.ts';
@@ -22,6 +24,7 @@ import { node, page, text } from '../../checks/rules/facts.ts';
 import { fakeBrowser, t } from '../../helpers/draft/checks.ts';
 import { NOW } from '../../helpers/draft/drafts.ts';
 import { CARD_MODULE } from '../../helpers/draft/module.ts';
+import { BAR_WIDTH } from '../../helpers/draft/widths.ts';
 import { FIXTURE_KITS } from '../../helpers/kit/kits.ts';
 import { tempDir } from '../../helpers/tmp.ts';
 
@@ -124,6 +127,7 @@ const surveyedWith =
       ],
       counts: { spacing: [], radii: [], shadows: [], sizes: [] },
       modules: modulesOf(input.modules),
+      look: { colours: [], families: [], roles: [], motion: [] },
       viewportMeta: true,
     };
   };
@@ -140,10 +144,15 @@ type NewData = {
     inventory: number;
     pictures: number;
     modules: number;
+    widths?: number[];
   };
 };
 
-function harness(survey: (input: Survey) => SurveyReport = surveyed) {
+/** Without `widths` the session cannot walk a page through the widths. */
+function harness(
+  survey: (input: Survey) => SurveyReport = surveyed,
+  widths?: (input: WidthWalk) => WidthsReport,
+) {
   const out: string[] = [];
   const err: string[] = [];
   const io = {
@@ -165,6 +174,7 @@ function harness(survey: (input: Survey) => SurveyReport = surveyed) {
   const browser: Browser = {
     open: async () => ({
       ...(await fake.browser.open()),
+      ...(widths === undefined ? {} : { widths: async (input: WidthWalk) => widths(input) }),
       fetchPictures: async (input) => {
         fetches.push(input);
         return {
@@ -272,12 +282,17 @@ test('rework new --url captures the page and propose lists what it must keep', a
       { id: 'nav-1', kind: 'link', find: 'Docs' },
     ],
     unfound: [],
+    acts: ['Try it', 'Start free trial'],
   });
   await h.run('rework', 'propose', 'pricing');
   const lines = h.out.at(-1)?.split('\n') ?? [];
   assert.equal(lines[0], t('rework.propose.head', { slug: 'pricing', count: 5 }));
   assert.ok(lines[2]?.endsWith(t('rework.propose.widths', { widths: '1280' })));
-  assert.equal(lines.length, 6);
+  assert.deepEqual(lines.slice(6), [
+    t('rework.propose.acts', { count: 2 }),
+    '  Try it',
+    '  Start free trial',
+  ]);
 });
 
 test('rework new tells how many pictures and modules the original shows', async () => {
@@ -288,6 +303,36 @@ test('rework new tells how many pictures and modules the original shows', async 
   const plain = harness();
   await plain.run('rework', 'new', 'pricing', '--url', PAGE);
   assert.match(plain.out.at(-1) ?? '', /Pictures shown: 1\. Modules found: 1\./);
+});
+
+test('rework new keeps the widths at which the original changes its layout, and works without them', async () => {
+  const walks: WidthWalk[] = [];
+  const h = harness(surveyed, (input) => {
+    walks.push(input);
+    return { state: 'walked', widths: [BAR_WIDTH] };
+  });
+  assert.equal(await h.run('rework', 'new', 'pricing', '--url', PAGE, '--json'), 0);
+  assert.deepEqual(h.data<NewData>().before.widths, [970]);
+  const before = join(h.draftDir('pricing'), 'before');
+  assert.deepEqual(JSON.parse(readFileSync(join(before, 'widths.json'), 'utf8')), {
+    widths: [BAR_WIDTH],
+  });
+  assert.deepEqual(
+    walks.map(({ url, shots }) => [url, shots]),
+    [[PAGE, join(before, 'shots')]],
+  );
+  await h.run('rework', 'new', 'again', '--url', PAGE);
+  assert.ok(h.out.at(-1)?.endsWith(t('rework.new.widths', { widths: '970' })));
+
+  // A page that fails in this visit, and a session that cannot make it.
+  for (const without of [
+    harness(surveyed, () => ({ state: 'failed', error: 'late' })),
+    harness(),
+  ]) {
+    assert.equal(await without.run('rework', 'new', 'pricing', '--url', PAGE, '--json'), 0);
+    assert.equal(without.data<NewData>().before.widths, undefined);
+    assert.equal(existsSync(join(without.draftDir('pricing'), 'before', 'widths.json')), false);
+  }
 });
 
 test('rework pattern keeps a module under a name and answers where', async () => {
@@ -361,7 +406,8 @@ test('what the check finds nowhere on the original is listed apart, and not prop
   await h.run('rework', 'propose', 'bare');
   const lines = h.out.at(-1)?.split('\n') ?? [];
   assert.equal(lines[0], t('rework.propose.unfound', { count: 5 }));
-  assert.equal(lines.length, 6);
+  assert.equal(lines[6], t('rework.propose.acts', { count: 2 }));
+  assert.equal(lines.length, 9);
 });
 
 test('rework new --image copies the images and is not measured; its proposal is empty', async () => {

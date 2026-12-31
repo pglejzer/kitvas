@@ -8,9 +8,12 @@ import {
   type ScanFacts,
   type ScanReport,
   scanKit,
+  type WidthsReport,
+  type WidthWalk,
 } from '../../src/checks/index.ts';
 import type { KitStore, KitWriter } from '../../src/kit/index.ts';
 import { KitvasError } from '../../src/shared/index.ts';
+import { BAR_WIDTH } from '../helpers/draft/widths.ts';
 import { tinyKitJson } from '../helpers/kit/kits.ts';
 
 const KIT_DIR = join('kits', 'site');
@@ -32,6 +35,7 @@ const facts = (url: string, width: number, candidates = 1): ScanFacts => ({
   families: [],
   type: [],
   roles: [],
+  motion: [],
   spacing: [],
   radii: [],
   shadows: [],
@@ -66,8 +70,9 @@ function shop(
     state: 'scanned',
     facts: facts(input.url, input.width),
   }),
-  options: { scan?: boolean } = {},
+  options: { scan?: boolean; widths?: (input: WidthWalk) => WidthsReport } = {},
 ): Shop {
+  const { widths } = options;
   const writes: Record<string, string> = {};
   const removed: string[] = [];
   const scans: Scan[] = [];
@@ -104,6 +109,7 @@ function shop(
             return answer(input) ?? { state: 'failed' as const, error: 'no answer' };
           },
         }),
+    ...(widths === undefined ? {} : { widths: async (input: WidthWalk) => widths(input) }),
     async close() {
       closed += 1;
     },
@@ -164,6 +170,34 @@ test('the pages are scanned at both widths, one folder each, and the facts are w
   // The session is closed and kit.json is left alone: no URL was added.
   assert.equal(kit.closed(), 1);
   assert.equal('kit.json' in kit.writes, false);
+});
+
+test('the first page is walked through the widths once, and a walk that fails fails nothing', async () => {
+  const second = 'https://example.org/pricing';
+  const file = 'source/web/widths.json';
+  const walks: WidthWalk[] = [];
+  const widths = (input: WidthWalk): WidthsReport => {
+    walks.push(input);
+    return { state: 'walked', widths: [BAR_WIDTH] };
+  };
+  const kit = shop(webKit([FIRST, second]), undefined, { widths });
+  await scanKit(kit.deps, 'p', 'site', { urls: [], allowPrivate: false });
+  assert.deepEqual(
+    walks.map(({ url, shots }) => [url, shots]),
+    [[FIRST, join(KIT_DIR, 'source', 'web', 'widths')]],
+  );
+  assert.deepEqual(JSON.parse(kit.writes[file] ?? ''), { widths: [BAR_WIDTH] });
+
+  // A scan of another page alone leaves what is known of the first.
+  await scanKit(kit.deps, 'p', 'site', { urls: [second], allowPrivate: false });
+  assert.equal(walks.length, 1);
+
+  const late = shop(webKit(), undefined, { widths: () => ({ state: 'failed', error: 'late' }) });
+  const result = await scanKit(late.deps, 'p', 'site', { urls: [], allowPrivate: false });
+  assert.equal(result.pages.length, 2);
+  assert.equal(file in late.writes, false);
+  // An older list does not stay for a page it may no longer describe.
+  assert.ok(late.removed.includes(file));
 });
 
 test('given URLs are added in order without repeats and kit.json is written back as it was', async () => {

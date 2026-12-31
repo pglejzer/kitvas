@@ -1,8 +1,8 @@
 // The takes of the README's media, played on a real studio, each on the draft it names. `shots` is
-// written for `revenue-overview` (an "Export CSV" button), `demo` for `revenue-idea` (a `LineChart` and
-// an option `theme` with the value `dark`). Another draft needs scenes of its own. `demo` and `chat`
-// ask Claude for a change, so a Claude Code session with kitvas must be open on the computer. Every number a
-// caption shows is read from the page or measured.
+// written for `revenue-overview` (an "Export CSV" button), `editor` for `tamper-lane` (an "Add to cart"
+// button), `demo` for `revenue-idea` (a `LineChart` and an option `theme` with the value `dark`). Another
+// draft needs scenes of its own. `demo` and `chat` ask Claude for a change, so a Claude Code session with
+// kitvas must be open on the computer. Every number a caption shows is read from the page or measured.
 
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -251,6 +251,21 @@ const chat: Spec = {
   },
 };
 
+/** One button of a page selected in Edit. */
+const editor: Spec = {
+  draft: 'tamper-lane',
+  view: { width: 1440, height: 900, scale: 1 },
+  unit: 1,
+  async run(ctx) {
+    await open(ctx, draftUrl(ctx));
+    await ctx.page.locator('[data-shell-mode="edit"]').click();
+    await ctx.stage.rest(5000);
+    await press(ctx, 'button:has-text("Add to cart")');
+    await ctx.page.screenshot({ path: join(ctx.outDir, 'studio-editor.png') });
+    return null;
+  },
+};
+
 const shots: Spec = {
   draft: 'revenue-overview',
   view: { width: 1440, height: 900, scale: 1 },
@@ -268,8 +283,6 @@ const shots: Spec = {
     await open(ctx, draftUrl(ctx));
     await page.locator('[data-shell-mode="edit"]').click();
     await stage.rest(1000);
-    await press(ctx, 'button:has-text("Export CSV")');
-    await shot('editor.png');
     // The prototype alone, as the page it is.
     const built = join(
       versions(ctx.draftDir).at(-1) ?? ctx.draftDir,
@@ -304,4 +317,4 @@ const shots: Spec = {
   },
 };
 
-export const TAKES: Record<string, Spec> = { demo, start, chat, shots };
+export const TAKES: Record<string, Spec> = { demo, start, chat, editor, shots };

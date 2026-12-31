@@ -1,5 +1,6 @@
 // One product: a Card whose title is its one link and covers it. The title takes two lines whatever
-// its length, so the prices of a row start on one line, and the free room is above the action.
+// its length, so the prices of a row start on one line, and the free room is above the action. A name
+// of one line stands at the foot of its two, against the line under it.
 // In a narrow card the badges may take two lines, so their row always keeps the height of two.
 .kit-product-card {
   display: flex;
@@ -23,6 +24,7 @@
   &__title {
     display: -webkit-box;
     min-height: 2lh;
+    align-content: end;
     margin: 0;
     overflow: hidden;
     font-size: var(--kit-font-size-md);
@@ -56,10 +58,10 @@
     margin-top: auto;
   }
 
-  // What speaks for the product, in the tone of good news.
+  // What speaks for the product, in the tone of good news. The icon stands at the first line.
   &__line {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--kit-space-8);
     margin: 0;
     color: var(--kit-color-good);
@@ -67,6 +69,11 @@
 
     svg {
       flex: none;
+      margin-top: calc((1lh - 16px) / 2);
+    }
+
+    &--neutral {
+      color: var(--kit-color-ink);
     }
   }
 }

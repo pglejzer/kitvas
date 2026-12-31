@@ -58,6 +58,18 @@
     color: var(--kit-color-ink);
   }
 
+  // The accent fill stays under the pointer; the edge answers, as on a solid Button.
+  &--solid,
+  &--solid:hover:not(:disabled),
+  &--solid:active:not(:disabled) {
+    background: var(--kit-color-accent);
+    color: var(--kit-color-on-accent);
+  }
+
+  &--solid:hover:not(:disabled) {
+    --_edge: var(--kit-color-on-accent);
+  }
+
   &:active:not(:disabled) {
     background: mixins.quiet-strong();
     color: var(--kit-color-ink);

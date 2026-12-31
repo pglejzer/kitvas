@@ -41,10 +41,12 @@ export { Picture, type PictureProps } from './display/Picture/Picture.tsx';
 export { Pill, type PillProps } from './display/Pill/Pill.tsx';
 export { Price, type PriceProps } from './display/Price/Price.tsx';
 export { ProductCard, type ProductCardProps } from './display/ProductCard/ProductCard.tsx';
+export { ProductRow, type ProductRowProps } from './display/ProductRow/ProductRow.tsx';
 export { PromoTile, type PromoTileProps } from './display/PromoTile/PromoTile.tsx';
 export { Quote, type QuoteProps } from './display/Quote/Quote.tsx';
 export { Reveal, type RevealProps } from './display/Reveal/Reveal.tsx';
 export { RevealText, type RevealTextProps } from './display/RevealText/RevealText.tsx';
+export { ScaleRange, type ScaleRangeProps } from './display/ScaleRange/ScaleRange.tsx';
 export { SplitBar, type SplitBarProps } from './display/SplitBar/SplitBar.tsx';
 export { Stat, type StatProps } from './display/Stat/Stat.tsx';
 export { Swatch, type SwatchProps } from './display/Swatch/Swatch.tsx';
@@ -152,9 +154,11 @@ export {
   type CommandPaletteProps,
 } from './overlay/CommandPalette/CommandPalette.tsx';
 export { Confirm, type ConfirmProps } from './overlay/Confirm/Confirm.tsx';
+export { Consent, type ConsentGroup, type ConsentProps } from './overlay/Consent/Consent.tsx';
 export { Dialog, type DialogProps } from './overlay/Dialog/Dialog.tsx';
 export { Drawer, type DrawerProps } from './overlay/Drawer/Drawer.tsx';
 export { HoverCard, type HoverCardProps } from './overlay/HoverCard/HoverCard.tsx';
+export { Lightbox, type LightboxProps } from './overlay/Lightbox/Lightbox.tsx';
 export { Popover, type PopoverProps } from './overlay/Popover/Popover.tsx';
 export { Toast, type ToastProps } from './overlay/Toast/Toast.tsx';
 export { Toaster, type ToasterMessage, type ToasterProps } from './overlay/Toaster/Toaster.tsx';

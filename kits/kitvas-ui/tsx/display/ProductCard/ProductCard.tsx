@@ -32,6 +32,8 @@ export type ProductCardProps = Omit<HTMLAttributes<HTMLElement>, 'children' | 't
   was?: PriceProps['was'];
   /** A delivery promise, e.g. "Free delivery". */
   delivery?: string | undefined;
+  /** `neutral` for a later day or goods that are sold out: ink, not green. */
+  deliveryTone?: 'good' | 'neutral';
   /** What can be done with the product from the list, such as a button that puts it in the cart. */
   action?: ReactNode;
 };
@@ -51,6 +53,7 @@ export function ProductCard({
   price,
   was,
   delivery,
+  deliveryTone = 'good',
   action,
   className,
   ...rest
@@ -88,7 +91,12 @@ export function ProductCard({
       )}
       <Price className="kit-product-card__price" amount={price} size="sm" was={was} />
       {delivery ? (
-        <p className="kit-product-card__line">
+        <p
+          className={cx(
+            'kit-product-card__line',
+            deliveryTone === 'neutral' && 'kit-product-card__line--neutral',
+          )}
+        >
           <Icon name="truck" size={16} />
           {delivery}
         </p>

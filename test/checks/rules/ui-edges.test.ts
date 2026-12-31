@@ -502,6 +502,50 @@ test('frame-on-edge: a part inside a kit component is not held to a ground outsi
   assert.deepEqual(run('ui/frame-on-edge', nodes), []);
 });
 
+/** A row `height` px high whose own scrollbar shows `over` px of content, holding two links. */
+function scroller(over: number | null, height = 40, inside: FactNode[] = []): FactNode[] {
+  const link = node({
+    tag: 'a',
+    parent: 0,
+    action: {
+      kind: 'link',
+      name: 'Home',
+      text: 'Home',
+      href: '/',
+      submit: false,
+      disabled: false,
+      menu: false,
+      lines: 1,
+    },
+  });
+  return [
+    node({ tag: 'nav', ks: 'sections/Top:nav', box: [0, 0, 878, height], scrollbarOver: over }),
+    link,
+    link,
+    ...inside,
+  ];
+}
+
+test('browser-scrollbar: a row of links that scrolls with the scrollbar shown is reported once', () => {
+  const found = run('ui/browser-scrollbar', scroller(120));
+  assert.equal(found.length, 1);
+  assert.equal(found[0]?.rule, 'ui/browser-scrollbar');
+  assert.equal(found[0]?.severity, 'review');
+  assert.equal(found[0]?.element, 'sections/Top:nav');
+});
+
+test('browser-scrollbar: a hidden scrollbar, a row that fits and a tall panel give nothing', () => {
+  assert.deepEqual(run('ui/browser-scrollbar', scroller(null)), []);
+  assert.deepEqual(run('ui/browser-scrollbar', scroller(1)), []);
+  assert.deepEqual(run('ui/browser-scrollbar', scroller(120, 400)), []);
+});
+
+test('browser-scrollbar: a box with a table, and one with a single link, give nothing', () => {
+  const table = node({ tag: 'table', parent: 0 });
+  assert.deepEqual(run('ui/browser-scrollbar', scroller(120, 40, [table])), []);
+  assert.deepEqual(run('ui/browser-scrollbar', scroller(120).slice(0, 2)), []);
+});
+
 test('faint-divider: a thick border is no divider', () => {
   const card = node({
     tag: 'div',

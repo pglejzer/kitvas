@@ -20,8 +20,8 @@ export type CarouselProps = Omit<HTMLAttributes<HTMLElement>, 'children'> & {
   label: string;
   /** What stands over the row, such as its Heading. */
   head?: ReactNode;
-  /** About 144, 224 or 288 px. */
-  itemWidth?: 'sm' | 'md' | 'lg';
+  /** About 144, 224, 288 or 360 px. */
+  itemWidth?: 'sm' | 'md' | 'lg' | 'xl';
   /** From 1280 px this many whole items fill the row, with the edge of the next one. */
   columns?: 3 | 4 | 5 | 6 | undefined;
   previousLabel?: string;
@@ -125,7 +125,13 @@ export function Carousel({
           ) : null}
         </div>
       ) : null}
-      <ul className="kit-carousel__track" ref={track} onScroll={measure}>
+      {/* The keyboard scrolls it while there is more: under 768 px there are no arrows. */}
+      <ul
+        className="kit-carousel__track"
+        ref={track}
+        onScroll={measure}
+        tabIndex={behind || ahead ? 0 : undefined}
+      >
         {Children.map(children, (child) => (
           <li className="kit-carousel__item">{child}</li>
         ))}

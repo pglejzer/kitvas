@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.9.0-b4571a" alt="Version 1.9.0">
+  <img src="https://img.shields.io/badge/version-1.10.0-b4571a" alt="Version 1.10.0">
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-PolyForm%20Shield%201.0.0-b4571a" alt="License: PolyForm Shield 1.0.0"></a>
   <img src="https://img.shields.io/badge/node-24.24.0%2B%20%7C%2026.15.1%2B-b4571a" alt="Node 24.24.0 or later, or 26.15.1 or later">
   <a href="https://github.com/sponsors/pglejzer"><img src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-b4571a" alt="Sponsor kitvas on GitHub Sponsors"></a>
@@ -41,7 +41,7 @@ You pick a direction from quick sketches, and the finished screen is opened in a
    /kitvas:compose a pricing page with three plans and a FAQ
    ```
 
-3. Answer up to three questions, then pick one of two or three quick sketches made of real components. Name a page you like and kitvas learns from how it is built.
+3. Answer a few questions, then pick one of ten quick sketches made of real components. Name a page you like and kitvas learns from how it is built.
 
 4. Open the link Claude gives you. The finished screen is in the studio, built and checked, and you can click it, compare versions and edit it.
 
@@ -77,7 +77,7 @@ A generated screen that looks right but breaks at phone width, or has a button t
 
 ## Changed by hand, without a prompt
 
-![The editor: layers on the left, the dashboard on the canvas with one element selected, its properties on the right](docs/readme/editor.png)
+![The editor: layers on the left, a coffee grinder shop on the canvas with one button selected, its properties on the right](docs/readme/studio-editor.png)
 
 Select an element and change it, as in a design tool. The change goes into the draft's own TSX and SCSS, or Tailwind classes, with your kit's tokens first and no model involved. Every step can be undone, and two versions can be compared side by side. [The studio editor](docs/editor.md).
 
@@ -124,7 +124,7 @@ Claude Code sends what a session reads, such as kit files, draft files, screensh
 - The studio: [The studio](docs/studio.md), [The editor](docs/editor.md), [Properties](docs/properties.md), [The board](docs/board.md), [Versions and history](docs/history.md), [Claude in the studio](docs/ask-claude.md), [Share a draft](docs/share.md).
 - Reference: [Checks](docs/checks.md), [Commands](docs/commands.md), [Files](docs/files.md), [Security](docs/security.md), [Other tools and local models](docs/other-tools.md) (experimental).
 
-This is version 1.9.0. Ideas for later are in [IDEAS.md](IDEAS.md), and changes in [CHANGELOG.md](CHANGELOG.md).
+This is version 1.10.0. Ideas for later are in [IDEAS.md](IDEAS.md), and changes in [CHANGELOG.md](CHANGELOG.md).
 
 ## Contribute and support
 

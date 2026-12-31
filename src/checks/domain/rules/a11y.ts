@@ -146,10 +146,10 @@ const textSpacing: VisitRule = {
       const onFirst = second === 0 && first !== 0;
       const params = { first: a.text?.sample ?? '', second: b.text?.sample ?? '' };
       found.push(
-        ruleFinding(
-          input,
-          at('a11y/text-spacing', 'fix', onFirst ? first : second, 'a11yTextSpacingPair', params),
-        ),
+        ruleFinding(input, {
+          ...at('a11y/text-spacing', 'fix', onFirst ? first : second, 'a11yTextSpacing'),
+          message: message('a11yTextSpacingPair', params),
+        }),
       );
     }
     return found;

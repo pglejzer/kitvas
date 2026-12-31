@@ -38,7 +38,7 @@ export const VISIT_RULES: readonly VisitRule[] = [
 
 export const STATE_RULES: readonly StatesRule[] = [...UX_FORMS_STATE_RULES, ...UX_FLOW_STATE_RULES];
 
-/** The rules every width visit runs: 768 and 1920 in every check, and the deep widths 1024, 1440, 2560. */
+/** The rules every width visit runs: 600, 768, 1024 and 1920 in every check, and the deep widths 1440 and 2560. */
 export const DEEP_WIDTH_RULE_IDS: readonly string[] = [
   'ui/page-overflow',
   'ui/clipped-text',
@@ -51,6 +51,7 @@ export const DEEP_WIDTH_RULE_IDS: readonly string[] = [
   'ui/section-edges',
   'ui/frame-on-edge',
   'ui/sticky-gap',
+  'ui/browser-scrollbar',
   'ui/broken-word',
   'ui/squeezed-column',
 ];

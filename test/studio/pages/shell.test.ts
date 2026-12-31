@@ -59,6 +59,24 @@ test('a page has the icons, then the bar: the logo, the links, the status and Vi
   assert.ok(!text.includes('k-mark'));
 });
 
+test('the studio has three links, and the current one is marked', () => {
+  const linksOf = (current: 'drafts' | 'sketches' | 'kit' | null): string =>
+    /<nav class="k-nav"[^>]*>(.*?)<\/nav>/.exec(
+      page({ ...frame, nav: { t, current }, skin: '' }),
+    )?.[1] ?? '';
+  const link = (href: string, key: string, on = false): string =>
+    `<a class="k-btn" href="${href}"${on ? ' aria-current="page"' : ''}>${t(key)}</a>`;
+  assert.equal(
+    linksOf('sketches'),
+    link('/', 'studio.nav.drafts') +
+      link('/sketches', 'studio.nav.sketches', true) +
+      link('/kit', 'studio.nav.kit'),
+  );
+  assert.equal(linksOf('drafts').match(/aria-current/g)?.length, 1);
+  assert.equal(linksOf('kit').match(/aria-current/g)?.length, 1);
+  assert.ok(!linksOf(null).includes('aria-current'));
+});
+
 test('the logo in the bar is a link home with a name, and shows that Claude works', () => {
   const home = homeLink(t, 'full').text;
   assert.ok(

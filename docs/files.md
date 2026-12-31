@@ -190,9 +190,9 @@ At least one state. A state id starts with a lower-case letter, then letters, di
 | Options | At most 8, ids unique |
 | Option id | Starts with a lower-case letter, at most 31 characters |
 | Value id | Letters, digits and hyphens, at most 31 characters |
-| Values | 2 to 6 per option; the default is one of them |
+| Values | 2 to 10 per option; the default is one of them |
 
-The option `theme` has no upper bound on values; its values must be the kit's theme ids. The page's root carries `data-opt-<id>="<value>"`, and an address picks a value with `?opt-<id>=<value>`.
+The option `theme` holds one value or as many as the kit has themes, and its values must be the kit's theme ids. The studio draws no switch for an option with one value. The page's root carries `data-opt-<id>="<value>"`, and an address picks a value with `?opt-<id>=<value>`.
 
 #### shared.json
 
@@ -228,6 +228,7 @@ A flow names only its first screen; the others are found by following the links 
 
 `kitvas draft delete` keeps a copy. It moves the draft to `.kitvas/trash/<slug>~<stamp>/`, where the stamp looks like `20261210T101500123Z`. Inside, `deleted.json` holds `{ "schemaVersion": 1, "slug", "title", "deletedAt" }`. A folder in `trash/` that kitvas did not name is never read or removed. Two deletes in the same millisecond get two names.
 
+- `kitvas draft drop-sketches <slug>` moves only the versions that are sketches, as a draft of their own, `<slug>-sketches`. The versions left keep their numbers, so a draft can start at version 2.
 - `kitvas draft list --deleted` lists the trash, newest first.
 - `kitvas draft restore <slug>` brings the newest copy back. It fails when a live draft has the slug.
 - `kitvas draft purge <slug>` or `--all` removes copies for good. A live draft is never touched.

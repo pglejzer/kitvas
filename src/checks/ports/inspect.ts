@@ -192,4 +192,6 @@ export type InspectReport = {
   paints: string[];
   /** With `Inspect.root`, what the page has no style and no font for; else empty lists. */
   lacking: Lacking;
+  /** With `Inspect.root`, what switches each other colour scheme its sheets hold; else empty. */
+  schemes: string[];
 };

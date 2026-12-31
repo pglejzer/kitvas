@@ -62,7 +62,7 @@
       @include thumb;
 
       appearance: none;
-      margin-top: -4px;
+      margin-top: calc((8px - var(--_thumb)) / 2);
       cursor: pointer;
       pointer-events: auto;
     }

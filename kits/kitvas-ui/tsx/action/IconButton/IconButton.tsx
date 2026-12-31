@@ -10,7 +10,8 @@ type Look = {
   label: string;
   /** The control height and width: 28, 36 or 44 px; `touch` is 36 px, and 44 px up to 768 px wide. */
   size?: 'sm' | 'md' | 'lg' | 'touch';
-  variant?: 'plain' | 'soft' | 'outline';
+  /** `solid` is the accent fill, for the one main action where only an icon fits. */
+  variant?: 'plain' | 'soft' | 'outline' | 'solid';
   /** Fills the icon, for a saved heart or a full star. */
   filled?: boolean;
   /** A count at the icon's top right corner, hidden from assistive technology; nothing at 0. */

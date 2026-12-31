@@ -55,6 +55,13 @@ export type SceneShot = {
   options?: FindingOption[] | undefined;
 };
 
+export type KeptCount = { kept: number; of: number };
+export type Kept = {
+  headings: KeptCount;
+  links: KeptCount;
+  missing: { kind: 'heading' | 'link'; text: string }[];
+};
+
 export type ChecksFile = {
   schemaVersion: 1;
   slug: string;
@@ -68,6 +75,8 @@ export type ChecksFile = {
    * gone and how many are left in this version (ADR 0045).
    */
   rework?: { fixed: number; left: number } | undefined;
+  /** A rework draft: the original's headings and links still on the page; a count, never a finding. */
+  kept?: Kept | undefined;
   /** `waived`: how many accepted findings are listed apart; absent when there are none. */
   summary: { fix: number; review: number; waived?: number | undefined };
   /** The browser the page checks ran in; null when they did not run. */

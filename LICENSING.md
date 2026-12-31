@@ -6,7 +6,7 @@ This file says which terms cover which part of kitvas. The license files it name
 
 - The kitvas UI kit, the folder `kits/kitvas-ui/`: the MIT License in [`kits/kitvas-ui/LICENSE`](kits/kitvas-ui/LICENSE). You may use it, change it, copy it and distribute it for any purpose, including in a product that competes with kitvas, as long as its copyright and permission notice stay with it. The typeface Figtree in `kits/kitvas-ui/fonts/` is third-party material under the SIL Open Font License; its text is in [`kits/kitvas-ui/fonts/LICENSE`](kits/kitvas-ui/fonts/LICENSE).
 - The kitvas name and logo: all rights reserved, except for the limited permissions in [The kitvas name and logo](#the-kitvas-name-and-logo).
-- Third-party dependencies, assets and other third-party materials: their own licenses, which this file does not change.
+- Third-party dependencies, assets and other third-party materials: their own licenses, which this file does not change. What kitvas took from other projects into its rules and lists is named, with their notices, in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 - Everything else in this repository: the PolyForm Shield License 1.0.0 in [`LICENSE.md`](LICENSE.md).
 
 ## What you make with kitvas

@@ -89,3 +89,10 @@
     font-size: var(--_phone-size);
   }
 }
+
+// `wideSize` of a Heading: another step, from 1280px wide.
+@media (min-width: 1280px) {
+  .kit-heading--wide {
+    font-size: var(--_wide-size);
+  }
+}

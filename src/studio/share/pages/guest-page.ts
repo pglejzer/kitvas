@@ -19,6 +19,7 @@ const CANVAS_KEYS = [
   'canvas.minimap',
   'canvas.size.preset',
   'canvas.size.custom',
+  'canvas.top',
   'canvas.width.390',
   'canvas.width.768',
   'canvas.width.1280',

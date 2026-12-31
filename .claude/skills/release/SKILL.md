@@ -21,8 +21,10 @@ Take both from his words. When his date is not today, say so in one line. When o
 ## 3. Gate
 
 1. Run `git status --short` and `git branch --show-current`. A file you did not change means another session is at work: leave its files as they are.
-2. When another session already ran the gate on this exact content (no other files in the tree, and `git diff --quiet <the commit it gated>` exits 0), use its result and do not run a second one.
-3. Otherwise run `npx biome check --write` on the files you changed, then `npm run check` with `run_in_background` and its output in a scratchpad log. Read the counts from the log.
+2. Run `npx biome check --write` on the files you changed.
+3. Never run `npm run check` a second time on code it has already checked, in this session or another. Look first at what changed since that run (`git diff --stat <the commit it checked>`):
+   - Nothing, or only the bump of section 2 and texts (docs, changelog, skills): its result stands. Run only the test files the bump changed, `test/guards/*.test.ts`, `npm run lint` and `npm run types`.
+   - Code, or no such run: `npm run check` once, with `run_in_background` and its output in a scratchpad log. Read the counts from the log.
 4. Run `command claude plugin validate . --strict`.
 5. When another session's files were in the tree, the gate ran on them too: tell him so with the counts. When it fails only in their files, say so and wait for his word.
 
@@ -69,7 +71,7 @@ Steps 5 and 6 are the last and cannot be undone. When he asks for one line, join
 | Bare `claude plugin …`                                                           | A wrapper function swallows the subcommand and the release stops halfway | `command claude plugin …`             |
 | A grep for the literal `X.Y.Z` only                                              | Tests that pin `X\.Y\.Z` as a regex keep the old number and fail         | Grep both spellings                   |
 | `biome check --write .` or `git add -A` with another session's files in the tree | Their work is reformatted or committed                                   | Name your own files                   |
-| A second gate on content another session already gated                           | Minutes of waste                                                         | `git diff --quiet <its commit>` first |
+| A second gate after the bump or a change of texts                                | Twenty minutes of waste                                                  | The changed tests and the guards only |
 | Notes from a scratchpad file                                                     | A cleanup removes the file before he publishes                           | `awk` from the merged `CHANGELOG.md`  |
 | A tag on the branch commit, or before his merge                                  | The tag misses the merge commit                                          | Tag only on `main` after `git pull`   |
 | Steps joined with `;`                                                            | Later steps run after a failed one                                       | One block per step, or `&&`           |

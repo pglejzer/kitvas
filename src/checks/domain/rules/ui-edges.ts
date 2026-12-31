@@ -1,15 +1,17 @@
 // Rules: ui-edges. What the parts of a page share or must show: the left edge of the sections'
-// text, sticky bars that meet, a divider a person can see. All of them are `review`; the first two
-// run at every width visit.
+// text, sticky bars that meet, rows that show no scrollbar, a divider a person can see. All of them
+// are `review`; `DEEP_WIDTH_RULE_IDS` names those that run at every width visit.
 
 import type { RawFinding } from '../findings/finding.ts';
 import {
+  UI_BROWSER_SCROLLBAR,
   UI_FAINT_DIVIDER,
   UI_FRAME_ON_EDGE,
   UI_HOVER_PAST_LINES,
   UI_SECTION_EDGES,
   UI_STICKY_GAP,
 } from '../guidelines/ui-edges.ts';
+import { NON_TEXT_TYPES } from '../guidelines/ux-forms.ts';
 import type { FactNode } from '../page/facts.ts';
 import { contrast } from './colour.ts';
 import { ancestorsOf, cuesOf, frameOf, hasFill } from './geometry.ts';
@@ -126,6 +128,37 @@ const stickyGap: VisitRule = {
       );
     }
     return found;
+  },
+};
+
+const browserScrollbar: VisitRule = {
+  id: UI_BROWSER_SCROLLBAR.id,
+  run(input) {
+    const { maxHeight, minActions, tolerance } = UI_BROWSER_SCROLLBAR.thresholds;
+    const { nodes } = input.facts;
+    return nodes.flatMap((row, index) => {
+      if (row.hidden || row.scrollbarOver === null || row.scrollbarOver <= tolerance) return [];
+      if (row.box[3] > maxHeight) return [];
+      const held = [row, ...nodes.filter((_, at) => ancestorsOf(input.facts, at).includes(index))];
+      const content = held.some(
+        ({ tag, field }) =>
+          tag === 'table' ||
+          tag === 'pre' ||
+          (field !== null && !NON_TEXT_TYPES.includes(field.type) && field.type !== 'select'),
+      );
+      const actions = held.filter((one) => one.action !== null || one.role === 'tab');
+      if (content || actions.length < minActions) return [];
+      return [
+        ruleFinding(input, {
+          rule: UI_BROWSER_SCROLLBAR.id,
+          severity: 'review',
+          node: index,
+          message: { key: `checkRule.${UI_BROWSER_SCROLLBAR.key}`, params: {} },
+          hint: { key: `checkHint.${UI_BROWSER_SCROLLBAR.key}`, params: {} },
+          kit: 'keep',
+        }),
+      ];
+    });
   },
 };
 
@@ -305,6 +338,7 @@ const faintDivider: VisitRule = {
 export const UI_EDGES_RULES: VisitRule[] = [
   sectionEdges,
   stickyGap,
+  browserScrollbar,
   frameOnEdge,
   hoverPastLines,
   faintDivider,

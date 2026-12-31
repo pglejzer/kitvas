@@ -34,6 +34,22 @@ export const UI_STICKY_GAP = {
   key: 'uiStickyGap',
 } as const satisfies Guideline;
 
+export const UI_BROWSER_SCROLLBAR = {
+  id: 'ui/browser-scrollbar',
+  check: 'ui',
+  chapter: 'chrome',
+  mode: 'auto',
+  severity: 'review',
+  basis: 'heuristic',
+  // A row at most `maxHeight` px high with `minActions` or more links, buttons or tabs, whose
+  // content is more than `tolerance` px wider than it: a taller box is a panel, where a
+  // scrollbar is expected.
+  thresholds: { maxHeight: 96, minActions: 2, tolerance: 1 },
+  sources: [],
+  screens: null,
+  key: 'uiBrowserScrollbar',
+} as const satisfies Guideline;
+
 export const UI_FRAME_ON_EDGE = {
   id: 'ui/frame-on-edge',
   check: 'ui',
@@ -83,6 +99,7 @@ export const UI_FAINT_DIVIDER = {
 export const UI_EDGES_GUIDELINES: readonly Guideline[] = [
   UI_SECTION_EDGES,
   UI_STICKY_GAP,
+  UI_BROWSER_SCROLLBAR,
   UI_FRAME_ON_EDGE,
   UI_HOVER_PAST_LINES,
   UI_FAINT_DIVIDER,

@@ -65,17 +65,14 @@ test("the catch stops a keyboard click and a link's own navigation", () => {
       this.inner = new Stand(id);
     }
     href: string | null = null;
+    matches(): boolean {
+      return this.href !== null;
+    }
     closest(selector: string): PressTarget | null {
-      if (selector !== '[data-ks]') {
-        const { href } = this;
-        return href === null
-          ? null
-          : { getAttribute: () => href, closest: () => null, parentElement: null };
-      }
       return this.inner.closest(selector);
     }
     getAttribute(name: string): string | null {
-      return this.inner.getAttribute(name);
+      return name === 'href' ? this.href : this.inner.getAttribute(name);
     }
     parentElement = null;
   }
@@ -87,6 +84,7 @@ test("the catch stops a keyboard click and a link's own navigation", () => {
     const click = (target: Link, keys: Record<string, unknown> = {}) => {
       const event = {
         target,
+        composedPath: () => [target, window],
         detail: 0,
         button: 0,
         ctrlKey: false,
@@ -133,6 +131,12 @@ test("the catch stops a keyboard click and a link's own navigation", () => {
       assert.equal(event.prevented, false);
     }
     assert.equal(posted.length, 2);
+
+    // Of a link inside an open shadow root the window sees the host; the event's path holds it.
+    const host = new Link('index:card');
+    const inside = click(host, { composedPath: () => [to('/orders/8'), {}, host, window] });
+    assert.equal(inside.prevented, true);
+    assert.deepEqual(posted.at(-1), { href: '/orders/8' });
 
     // A linked element wins over the address of a link around it.
     click(Object.assign(new Link('index:link'), { href: '/a' }));

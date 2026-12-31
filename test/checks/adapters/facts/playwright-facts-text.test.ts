@@ -1,10 +1,11 @@
-// What the facts walk reads of text and of fixed bars in a real browser: the lines of a text with
-// inline chips, the word a line break cuts, and where a sticky bar sits. The pages are
-// test/fixtures/checks/chips.html, broken-word.html and sticky-gap.html (read its README). Skips
-// when this machine has no browser.
+// What the facts walk reads of text, fixed bars and scrolling rows in a real browser: the lines of
+// a text with inline chips, the word a line break cuts, where a sticky bar sits and whether a row
+// shows its scrollbar. The pages are test/fixtures/checks/chips.html, broken-word.html,
+// sticky-gap.html and scroll-row.html (read its README). Skips when this machine has no browser.
 
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { measureFacts } from '../../../../src/checks/adapters/facts/playwright-facts.ts';
 import type { FactNode, PageFacts } from '../../../../src/checks/domain/page/facts.ts';
 import { NO_BROWSER } from '../site.ts';
 import { closeBrowser, openBrowser, withFixture } from './fixture-page.ts';
@@ -65,6 +66,41 @@ test('a line that ends at a hyphen or at a space cuts no word', {
   if (facts === undefined) return t.skip(NO_BROWSER);
   assert.equal(textOf(facts, 'hyphen').broken, null);
   assert.equal(textOf(facts, 'plain').broken, null);
+});
+
+test('a line break separates words in a text block and in the name of a link', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const facts = await withFixture('broken-word.html', async (page) => {
+    await page.setContent(
+      `<!doctype html><body id="root">
+        <p id="bare">Foo<br>Bar</p>
+        <p id="bold"><b>Foo</b><br>Bar</p>
+        <a id="link" href="/a">Free delivery<br>Details</a>
+      </body>`,
+    );
+    return measureFacts(page);
+  });
+  if (facts === undefined) return t.skip(NO_BROWSER);
+  for (const id of ['bare', 'bold']) {
+    assert.equal(textOf(facts, id).whole, 'Foo Bar', id);
+    assert.equal(textOf(facts, id).sample, 'Foo Bar', id);
+  }
+  const action = find(facts, 'link').action;
+  assert.deepEqual(
+    [action?.name, action?.text],
+    ['Free delivery Details', 'Free delivery Details'],
+  );
+});
+
+test('a row that scrolls with its scrollbar shown says by how much, a hidden scrollbar says nothing', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const facts = await withFixture('scroll-row.html', async (_page, read) => read);
+  if (facts === undefined) return t.skip(NO_BROWSER);
+  assert.equal(find(facts, 'bar').scrollbarOver, 100);
+  assert.equal(find(facts, 'thin-none').scrollbarOver, null);
+  assert.equal(find(facts, 'webkit-none').scrollbarOver, null);
 });
 
 test('a sticky bar is read with its top edge in the viewport', {

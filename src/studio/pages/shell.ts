@@ -27,7 +27,7 @@ export type PageFrame = {
   chrome?: 'page' | 'screen';
 };
 
-export type NavCurrent = 'drafts' | 'kit' | null;
+export type NavCurrent = 'drafts' | 'sketches' | 'kit' | null;
 
 /**
  * The logo of a bar, a link home: the full logo in a page's bar, the mark alone in the editor's.
@@ -49,8 +49,9 @@ export function barStatusSlot(t: Translate): Html {
 function navBar(nav: { t: Translate; current: NavCurrent }): Html {
   const here = trusted(' aria-current="page"');
   const drafts = nav.current === 'drafts' ? here : '';
+  const sketches = nav.current === 'sketches' ? here : '';
   const kit = nav.current === 'kit' ? here : '';
-  return html`<header class="k-bar"><div class="k-bar-start">${homeLink(nav.t, 'full')}<nav class="k-nav" aria-label="${nav.t('studio.nav.label')}"><a class="k-btn" href="/"${drafts}>${nav.t('studio.nav.drafts')}</a><a class="k-btn" href="/kit"${kit}>${nav.t('studio.nav.kit')}</a></nav></div><div class="k-bar-mid"></div><div class="k-bar-end">${barStatusSlot(nav.t)}${viewButton(nav.t)}</div></header>`;
+  return html`<header class="k-bar"><div class="k-bar-start">${homeLink(nav.t, 'full')}<nav class="k-nav" aria-label="${nav.t('studio.nav.label')}"><a class="k-btn" href="/"${drafts}>${nav.t('studio.nav.drafts')}</a><a class="k-btn" href="/sketches"${sketches}>${nav.t('studio.nav.sketches')}</a><a class="k-btn" href="/kit"${kit}>${nav.t('studio.nav.kit')}</a></nav></div><div class="k-bar-mid"></div><div class="k-bar-end">${barStatusSlot(nav.t)}${viewButton(nav.t)}</div></header>`;
 }
 
 /**

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FADE_MS } from '../../../../client/frame/drag/motion/flip.ts';
 import { createMotion, MAX_MEASURED } from '../../../../client/frame/drag/motion/motion.ts';
-import { Marked, type Step, standing } from '../fake-page.ts';
+import { type Child, Marked, type Step, standing } from '../fake-page.ts';
 
 const BLOCK = { left: 0, top: 0, width: 10, height: 10 };
 
@@ -34,6 +34,9 @@ async function switched(before: Marked[], after: Marked[] = before) {
     },
   };
   const globals = {
+    // The window's size: an element below 500 is out of sight.
+    innerWidth: 1000,
+    innerHeight: 500,
     document: { querySelectorAll: () => page, getElementById: () => root },
     getComputedStyle() {
       styles += 1;
@@ -49,6 +52,96 @@ async function switched(before: Marked[], after: Marked[] = before) {
   await standing(globals, () => createMotion().change(render));
   return { renders, styles, fades };
 }
+
+/** A marked element with nodes of its own; `played` says what each animation on it changes. */
+class Shown extends Marked {
+  played: string[] = [];
+
+  constructor(nodes: Child[], top: number) {
+    super('x:Text', { ...BLOCK, top }, []);
+    this.childNodes = nodes;
+  }
+
+  animate(keyframes: object[]) {
+    this.played.push(Object.keys(keyframes[0] ?? {})[0] ?? '');
+    return { finished: Promise.resolve(), cancel: () => undefined };
+  }
+}
+
+const text = (words: string): Child => ({ nodeType: 3, nodeValue: words });
+
+/** An element inside a marked one that has no mark of its own. */
+const inner = (words: string): Child => ({
+  nodeType: 1,
+  childNodes: [text(words)],
+  getAttribute: () => null,
+});
+
+/** Elements that say `words`, one under another, the first at `top`. */
+const worded = (words: string[], top: number): Shown[] =>
+  words.map((word, index) => new Shown([text(word)], top + index * 20));
+
+const played = (elements: Shown[]): string[][] => elements.map((element) => element.played);
+
+const GLIDES = ['transform'];
+const FADES = ['opacity'];
+
+test('an element that says something else fades where it is; the others glide', async () => {
+  const after = worded(['Cart', '2', 'Buy', 'Help', 'Terms'], 50);
+  const { fades } = await switched(worded(['Cart', '1', 'Buy', 'Help', 'Terms'], 0), after);
+  assert.deepEqual(fades, [], 'the root does not fade');
+  assert.deepEqual(played(after), [GLIDES, FADES, GLIDES, GLIDES, GLIDES]);
+});
+
+test('the words of an unmarked inner element are its own, those of a marked one not', async () => {
+  const page = (words: string, top: number): Shown[] => {
+    const marked = new Shown([text(words)], top + 20);
+    const kept = worded(['Cart', 'Help', 'Terms'], top + 60);
+    return [new Shown([inner(words)], top), new Shown([marked], top + 40), marked, ...kept];
+  };
+  const after = page('Steel', 50);
+  await switched(page('Oak', 0), after);
+  assert.deepEqual(played(after), [FADES, GLIDES, FADES, GLIDES, GLIDES, GLIDES]);
+});
+
+test('a picture that is another picture fades instead of stretching', async () => {
+  const picture = (src: string, top: number): Shown[] => {
+    const element = new Shown([], top);
+    element.src = src;
+    return [element, ...worded(['Cart', 'Help'], top + 20)];
+  };
+  const after = picture('steel.png', 50);
+  await switched(picture('oak.png', 0), after);
+  assert.deepEqual(played(after), [FADES, GLIDES, GLIDES]);
+});
+
+/** Three elements that say `words`, then `kept` that say the same before and after, at `keptTop`. */
+const mixed = (words: string[], top: number, kept: number, keptTop = top + 60): Shown[] => [
+  ...worded(words, top),
+  ...worded(Array<string>(kept).fill('Help'), keptTop),
+];
+
+const OLD = ['Lamp', 'Oak', '40 cm'];
+const NEW = ['Kettle', 'Steel', '2 l'];
+
+test('when most of what is in sight is new, the root fades and nothing else plays', async () => {
+  const after = mixed(NEW, 50, 2);
+  const { fades } = await switched(mixed(OLD, 0, 2), after);
+  assert.deepEqual(fades, [FADE_MS]);
+  assert.deepEqual(played(after), [[], [], [], [], []]);
+});
+
+test('with most of what is in sight unchanged, the root does not fade', async () => {
+  const after = mixed(NEW, 50, 6);
+  const { fades } = await switched(mixed(OLD, 0, 6), after);
+  assert.deepEqual(fades, []);
+  assert.deepEqual(played(after), [FADES, FADES, FADES, ...Array<string[]>(6).fill(GLIDES)]);
+});
+
+test('unchanged elements out of sight do not count', async () => {
+  const { fades } = await switched(mixed(OLD, 0, 20, 600), mixed(NEW, 50, 20, 650));
+  assert.deepEqual(fades, [FADE_MS]);
+});
 
 test('a page of more than MAX_MEASURED marked elements fades without measuring', async () => {
   const log: Step[] = [];

@@ -81,7 +81,7 @@ const placesOf = (findings: RawFinding[], rule: string) =>
     .filter((finding) => finding.rule === rule)
     .map((finding) => [finding.states[0], finding.widths[0]]);
 
-test('every state is visited at 390 with reflow, at 1280 and 1920 with a screenshot, and at 768 measured only', async () => {
+test('every state is visited at 390 and 1280 with their passes, and at 600, 768, 1024 and 1920 with a screenshot', async () => {
   const fake = fakeBrowser();
   const result = await browserChecks(
     fake.browser,
@@ -93,11 +93,15 @@ test('every state is visited at 390 with reflow, at 1280 and 1920 with a screens
     [
       ['filled', 390, 844, ['reflow', 'focus', 'states', 'spacing', 'reveal', 'graphics']],
       ['filled', 1280, 900, ['focus', 'states', 'spacing', 'reveal', 'graphics', 'press', 'forms']],
+      ['filled', 600, 960, []],
       ['filled', 768, 1024, []],
+      ['filled', 1024, 768, []],
       ['filled', 1920, 1080, []],
       ['empty', 390, 844, ['reflow', 'focus', 'states', 'spacing', 'reveal', 'graphics']],
       ['empty', 1280, 900, ['focus', 'states', 'spacing', 'reveal', 'graphics', 'press', 'forms']],
+      ['empty', 600, 960, []],
       ['empty', 768, 1024, []],
+      ['empty', 1024, 768, []],
       ['empty', 1920, 1080, []],
     ],
   );
@@ -108,9 +112,15 @@ test('every state is visited at 390 with reflow, at 1280 and 1920 with a screens
     [
       'build/shots/filled-390.png',
       'build/shots/filled-1280.png',
+      'build/shots/filled-600.png',
+      'build/shots/filled-768.png',
+      'build/shots/filled-1024.png',
       'build/shots/filled-1920.png',
       'build/shots/empty-390.png',
       'build/shots/empty-1280.png',
+      'build/shots/empty-600.png',
+      'build/shots/empty-768.png',
+      'build/shots/empty-1024.png',
       'build/shots/empty-1920.png',
     ],
   );
@@ -118,10 +128,10 @@ test('every state is visited at 390 with reflow, at 1280 and 1920 with a screens
   assert.equal(result.truncated, false);
 });
 
-test('a craft board is not visited at 1920, and the option values keep to the two main widths', async () => {
+test('a craft board and the option values keep to the two main widths', async () => {
   const craft = fakeBrowser();
   await browserChecks(craft.browser, input({ kind: 'craft', deep: true }), NO_RULES);
-  assert.ok(craft.visits.every((one) => one.width !== 1920));
+  assert.ok(craft.visits.every((one) => one.width === 390 || one.width === 1280));
   const options = fakeBrowser();
   await browserChecks(
     options.browser,
@@ -200,9 +210,10 @@ test('deep adds its pass at 390 and 1280, and the deep widths with no pass and n
         ['focus', 'states', 'spacing', 'reveal', 'graphics', 'press', 'forms', 'deep', 'views'],
         true,
       ],
-      [768, 1024, [], false],
+      [600, 960, [], true],
+      [768, 1024, [], true],
+      [1024, 768, [], true],
       [1920, 1080, [], true],
-      [1024, 768, [], false],
       [1440, 900, [], false],
       [2560, 1440, [], false],
     ],
@@ -214,16 +225,17 @@ test('deep adds its pass at 390 and 1280, and the deep widths with no pass and n
     [
       [390, false],
       [1280, false],
-      [768, true],
+      [600, false],
+      [768, false],
+      [1024, false],
       [1920, false],
-      [1024, true],
       [1440, true],
       [2560, true],
     ],
   );
   assert.deepEqual(
     result.shots.map((shot) => shot.width),
-    [390, 1280, 1920],
+    [390, 1280, 600, 768, 1024, 1920],
   );
 });
 
@@ -249,16 +261,18 @@ test('each visit with facts gets the rules with its screen, state kind, catalog 
   assert.deepEqual(where(wide.inputs), [
     ['filled', 390],
     ['filled', 1280],
+    ['filled', 600],
     ['filled', 768],
-    ['filled', 1920],
     ['filled', 1024],
+    ['filled', 1920],
     ['filled', 1440],
     ['filled', 2560],
     ['empty-orders', 390],
     ['empty-orders', 1280],
+    ['empty-orders', 600],
     ['empty-orders', 768],
-    ['empty-orders', 1920],
     ['empty-orders', 1024],
+    ['empty-orders', 1920],
     ['empty-orders', 1440],
     ['empty-orders', 2560],
   ]);
@@ -395,7 +409,7 @@ test('facts cut at the node cap are reported, and the rules still run on them', 
   const rules = { ...NO_RULES, visit: [all.rule], deepWidth: ['ui/any'] };
   const cut = await browserChecks(fake.browser, input({ deep: true }), rules);
   assert.equal(cut.truncated, true);
-  assert.equal(all.inputs.length, 7);
+  assert.equal(all.inputs.length, 8);
   const whole = await browserChecks(fake.browser, input(), rules);
   assert.equal(whole.truncated, false);
 });

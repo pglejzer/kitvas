@@ -44,6 +44,8 @@ export type BarInput = {
   choice: DraftChoice;
   link: ChoiceLink;
   latest: number;
+  /** The versions that hold quick sketches: their link leads to the sketches, not to a page. */
+  sketches: readonly number[];
   block: EditBlock | null;
   /** What the checks found at the state and width shown: the bar's findings count. */
   status: DraftStatus;
@@ -67,16 +69,20 @@ function pickMenu(region: string, name: string, summary: Html, items: Html[], en
   return html`<details class="bar-menu" data-shell="${region}"><summary class="k-btn">${summary}${icon('chevron-down')}</summary><ul class="${list}" role="list" aria-label="${name}">${entries}</ul></details>`;
 }
 
-/** Every version, newest first, the one shown marked; the latest says so. */
+/** Every version, newest first, the one shown marked; the latest and one of sketches say so. */
 function versionMenu(input: BarInput): Html {
   const { t, draft, choice, link } = input;
   const latest = t('studio.edit.shell.latest');
+  const tagOf = (version: number): string | null => {
+    if (input.sketches.includes(version)) return t('studio.edit.shell.sketches');
+    return version === input.latest ? latest : null;
+  };
   const items = [...draft.versions]
     .sort((a, b) => b.number - a.number)
     .map((entry) =>
       pickLink({
         label: t('studio.draft.versionCaption', { version: entry.number }),
-        tag: entry.number === input.latest ? latest : null,
+        tag: tagOf(entry.number),
         href: link({ version: entry.number }),
         current: entry.number === choice.version,
       }),

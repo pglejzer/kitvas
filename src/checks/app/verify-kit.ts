@@ -105,6 +105,25 @@ type PageInput = {
 /** The name of the component an example key (`Button.2`) belongs to. */
 const componentOf = (key: string): string => key.slice(0, key.lastIndexOf('.'));
 
+/** A kit learned from pages that move, with no motion of its own: the stills of `look` hide that. */
+function lostMotion(deps: VerifyDeps, loaded: LoadedKit, kitId: string): boolean {
+  if (loaded.kit.source.type !== 'web') return false;
+  const scans = join(loaded.dir, 'source', 'web');
+  const { fs } = deps.render;
+  const moved = fs.listFiles(scans).some((file) => {
+    if (!file.endsWith('/facts.json')) return false;
+    const facts: unknown = JSON.parse(fs.readText(join(scans, file)) ?? 'null');
+    return isRecord(facts) && Array.isArray(facts.motion) && facts.motion.length > 0;
+  });
+  if (!moved) return false;
+  const declares = /(?:^|[;{\s])(?:transition|animation)(?:-[a-z]+)*\s*:/;
+  return !['components', 'styles'].some((dir) =>
+    Object.entries(deps.kits.readTree?.(kitId, dir) ?? {}).some(
+      ([path, css]) => path.endsWith('.css') && declares.test(css),
+    ),
+  );
+}
+
 /** `render`, `tokens` and `look`: one catalog build and one browser for both, closed whatever happens. */
 async function pageSteps(deps: VerifyDeps, input: PageInput): Promise<PageSteps> {
   const { loaded, kitId, dir, examples, reported, only } = input;
@@ -193,6 +212,7 @@ async function pageSteps(deps: VerifyDeps, input: PageInput): Promise<PageSteps>
         notes: [...notes, 'kits.verify.notWritten'],
       };
     }
+    if (lostMotion(deps, loaded, kitId)) notes.push('kits.verify.noMotion');
     // A written kit is held to its references; a browser that cannot capture says so.
     const { capture, measure } = session;
     const isCode = loaded.kit.source.type === 'code';

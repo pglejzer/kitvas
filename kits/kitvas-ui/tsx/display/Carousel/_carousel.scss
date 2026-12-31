@@ -1,3 +1,5 @@
+@use "../../../scss/core/mixins";
+
 // A row of equal items, several in view, that scrolls sideways. A line over it holds its head at
 // the start and its arrows at the end, each arrow there while there is more that way. The track's
 // padding, taken back by a negative margin, keeps a hover edge and a focus ring of an item from
@@ -18,6 +20,10 @@
     --_item: calc(var(--kit-space-48) * 6);
   }
 
+  &--xl {
+    --_item: calc(var(--kit-space-40) * 9);
+  }
+
   &__line {
     display: grid;
     grid-template-columns: minmax(0, 1fr) repeat(2, var(--kit-size-control-md));
@@ -26,6 +32,8 @@
 
     // A finger scrolls a phone: the line is there for its head alone.
     @media (max-width: 767px) {
+      grid-template-columns: minmax(0, 1fr);
+
       &:not(:has(> .kit-carousel__head)) {
         display: none;
       }
@@ -51,6 +59,13 @@
 
     &::-webkit-scrollbar {
       display: none;
+    }
+
+    // Inside: the track already reaches past the section's edges.
+    &:focus-visible {
+      @include mixins.focus-ring;
+
+      outline-offset: -2px;
     }
   }
 

@@ -52,6 +52,7 @@ function setup(
         pictures,
         counts: { spacing: [], radii: [], shadows: [], sizes: [] },
         modules: [],
+        look: { colours: [], families: [], roles: [], motion: [] },
         viewportMeta: true,
       }),
     fetchPictures: (input) => {

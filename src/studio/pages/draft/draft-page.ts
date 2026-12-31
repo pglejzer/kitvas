@@ -11,6 +11,7 @@ import {
   loadDraft,
   readOptions,
   readVersionBoard,
+  sketchesOption,
   versionFolder,
   versionInfo,
 } from '../../../drafts/index.ts';
@@ -280,7 +281,10 @@ export function draftPage(deps: DraftPageDeps, slug: string, request: PageReques
   const additions = additionsOf(t, deps.kits, draft.kit.id);
 
   const status = shownStatus(info.built, checks, shown, places);
-  const bar = editorBar({ t, draft, choice, link, latest, block, status });
+  const sketches = draft.versions
+    .map((entry) => entry.number)
+    .filter((number) => sketchesOption(deps.drafts, slug, number));
+  const bar = editorBar({ t, draft, choice, link, latest, sketches, block, status });
   const sides = {
     t,
     locked: block === null ? null : lockedNote({ t, block, link, latest, slug }),

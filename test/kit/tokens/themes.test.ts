@@ -254,6 +254,27 @@ test('a theme id the kit lacks is an added theme; a kit without themes gets its 
   ]);
 });
 
+test("an added look's pair takes the attributes of the kit's theme it is named after", () => {
+  const shop = project(true);
+  const ink = { color: { ink: { $value: srgb(0.4, 0.2, 0) } } };
+  shop.add('tokens.sepia.json', ink);
+  shop.add('tokens.sepia-dark.json', ink);
+  // No look of this name: a theme like any other.
+  shop.add('tokens.mist-dark.json', ink);
+  const loaded = shop.load();
+  assert.deepEqual(loaded.issues, []);
+  const added = new Map(loaded.themes.list.map((theme) => [theme.id, theme]));
+  assert.deepEqual(added.get('sepia-dark'), {
+    id: 'sepia-dark',
+    label: 'Sepia-dark',
+    added: true,
+    attributes: { 'data-tiny-scheme': 'dark' },
+    look: 'sepia',
+  });
+  assert.deepEqual(added.get('sepia')?.attributes, {});
+  assert.deepEqual(added.get('mist-dark')?.attributes, {});
+});
+
 test('an added value of a kit theme: one the kit sets is refused, one it does not marks the theme', () => {
   const shop = project(true);
   shop.add('tokens.dark.json', {

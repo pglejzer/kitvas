@@ -1,3 +1,14 @@
+// `upTo="tablet"` of a NavDrawer: the button and the fold reach 1024 px.
+@media (max-width: 1024px) {
+  .kit-icon-button.kit-nav-drawer--tablet {
+    display: inline-grid;
+  }
+
+  :root:has(.kit-nav-drawer--tablet) .kit-nav--row {
+    display: none;
+  }
+}
+
 @media (max-width: 768px) {
   .kit-icon-button.kit-nav-drawer {
     display: inline-grid;

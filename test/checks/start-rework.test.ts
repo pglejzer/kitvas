@@ -40,6 +40,14 @@ const inventoryAt = (width: number): InventoryItem[] => [
   { kind: 'price', text: '$1,299.00', width, read: 'measured' },
 ];
 
+/** A page's own look, told apart by the width it was read at. */
+const lookAt = (width: number) => ({
+  colours: [{ value: '#111111', count: width === 1280 ? 9 : 3, where: ['text' as const] }],
+  families: [{ value: width === 1280 ? 'Inter' : 'Roboto', count: 1 }],
+  roles: [],
+  motion: [],
+});
+
 /** A survey that writes its shot as the adapter does and measures these nodes. */
 function surveyed(
   options: {
@@ -68,6 +76,7 @@ function surveyed(
         sizes: [],
       },
       modules: input.modules === undefined ? [] : (options.modules ?? []),
+      look: lookAt(input.width),
       viewportMeta: options.viewportMeta ?? true,
     };
   };
@@ -173,6 +182,9 @@ test('a page is surveyed at 390 and 1280: shots, inventory and every problem, un
     shadows: [],
     sizes: [],
   });
+  // So is the page's own look.
+  assert.deepEqual(before?.look, lookAt(1280));
+  assert.ok(existsSync(join(s.store.dir('shop'), 'before', 'look.json')));
   // Seven at each width: the per-rule cap of a draft's check does not apply to the original.
   assert.equal(before?.problems?.counts['ux/placeholder-text'], 14);
   const findings = before?.problems?.findings ?? [];
@@ -363,7 +375,10 @@ test('images are copied as 1.png, 2.jpg; the original is not measured and no bro
     protected: null,
     counts: null,
     modules: [],
+    look: null,
+    widths: null,
   });
+  assert.equal(existsSync(join(dir, 'look.json')), false);
   assert.equal(existsSync(join(dir, 'note.md')), false);
   assert.equal(s.fake.closed(), 0);
 });

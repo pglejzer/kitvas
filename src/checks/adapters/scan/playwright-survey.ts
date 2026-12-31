@@ -14,6 +14,7 @@ import { readInventory } from '../facts/playwright-inventory.ts';
 import { type FoundModule, readModules } from '../facts/playwright-modules.ts';
 import { readPictures } from '../facts/playwright-pictures.ts';
 import { readCounts } from './playwright-counts.ts';
+import { readLook } from './playwright-scan.ts';
 import { openGuarded, withViewContext } from './playwright-scan-view.ts';
 
 type PlaywrightBrowser = import('playwright-core').Browser;
@@ -22,7 +23,7 @@ type BrowserContext = import('playwright-core').BrowserContext;
 const blocked = (url: string): SurveyReport => ({ state: 'blocked', url });
 
 /** Runs in the page: whether a viewport meta with a `width=` is there. */
-function hasViewportMeta(): boolean {
+export function hasViewportMeta(): boolean {
   const meta = document.querySelector('meta[name="viewport"]');
   return (meta?.getAttribute('content') ?? '').includes('width=');
 }
@@ -36,6 +37,7 @@ async function surveyIn(context: BrowserContext, input: Survey): Promise<SurveyR
   const inventory = await page.evaluate(readInventory, { width: input.width });
   const pictures = await page.evaluate(readPictures, { width: input.width });
   const counts = await readCounts(page, 'body');
+  const look = await readLook(page);
   const found: FoundModule[] =
     input.modules === undefined
       ? []
@@ -55,7 +57,7 @@ async function surveyIn(context: BrowserContext, input: Survey): Promise<SurveyR
     });
   }
   const modules = found.map(({ module }) => module);
-  return { state: 'surveyed', facts, inventory, pictures, counts, modules, viewportMeta };
+  return { state: 'surveyed', facts, inventory, pictures, counts, modules, look, viewportMeta };
 }
 
 /** One page at `input.width`; whatever happens, the context is closed before the answer. */

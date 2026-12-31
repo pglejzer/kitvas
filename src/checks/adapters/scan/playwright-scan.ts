@@ -10,6 +10,7 @@ import {
   CROPS_MAX,
   PAGE_BYTES_MAX,
   PAGE_HEIGHT_MAX,
+  type PageLook,
   PER_KIND_MAX,
   ROLE_TAGS,
   SCAN_TIMEOUT_MS,
@@ -86,6 +87,14 @@ function originOf(url: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** The page's own colours, typeface and motion, of its main frame. */
+export async function readLook(page: Page): Promise<PageLook> {
+  const { colours, families, roles, motion } = mergeStyles([
+    await page.evaluate(collectStyles, STYLE_OPTIONS),
+  ]);
+  return { colours, families, roles, motion };
 }
 
 /** The main frame first, then each frame of the same origin; a frame that cannot be read is left out. */

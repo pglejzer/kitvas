@@ -27,10 +27,18 @@ const ids = (kits: readonly LibraryKit[]): string[] => kits.map((item) => item.i
 const rows = (links: readonly { key: string; href: string; count: number; current: boolean }[]) =>
   links.map((link) => [link.key, link.href, link.count, link.current]);
 
-test('the project kit comes first in its group, then the most drafts, then the name', () => {
-  const { used, unused } = library();
-  assert.deepEqual(ids(used), ['mine', 'busy', 'alpha', 'delta']);
+test('the project kit stands alone, the others by the most drafts, then the name', () => {
+  const { chosen, used, unused, others } = library();
+  assert.deepEqual(ids(chosen), ['mine']);
+  assert.deepEqual(ids(used), ['busy', 'alpha', 'delta']);
   assert.deepEqual(ids(unused), ['broken', 'zulu']);
+  assert.deepEqual(ids(others), []);
+});
+
+test('the kits a filter leaves out are kept apart for the search', () => {
+  const { chosen, used, unused, others } = library('show=drafts&from=package');
+  assert.deepEqual(ids([...chosen, ...used, ...unused]), ['busy', 'delta']);
+  assert.deepEqual(ids(others), ['alpha', 'mine', 'broken', 'zulu']);
 });
 
 test('the views count every kit, the sources the kits the view leaves', () => {
@@ -71,7 +79,7 @@ test('a chosen source keeps the view and leads back without it; a view link drop
 test('unknown values count as not given, and "To check" is only there with problems', () => {
   const unknown = library('show=nope&from=nope');
   assert.equal(unknown.views[0]?.current, true);
-  assert.equal(unknown.used.length + unknown.unused.length, 6);
+  assert.equal(unknown.others.length, 0);
   const fine = library('show=problems', [kit('a')]);
   assert.deepEqual(
     fine.views.map((link) => [link.key, link.current]),

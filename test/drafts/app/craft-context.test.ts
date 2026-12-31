@@ -48,7 +48,7 @@ test('each subject has its own headings', () => {
     [...craftBriefTemplate('Spark', subject).matchAll(/^## (.+)$/gm)].map(
       (match) => match[1] ?? '',
     );
-  assert.deepEqual(heads('logo'), ['Goal', 'Name', 'Look', 'Uses', 'Example']);
+  assert.deepEqual(heads('logo'), ['Goal', 'Facts', 'Name', 'Look', 'Uses', 'Example']);
   assert.deepEqual(heads('icon'), ['Goal', 'Uses', 'Example']);
   assert.deepEqual(heads('component'), ['Goal', 'Content', 'States', 'Example']);
 });

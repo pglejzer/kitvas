@@ -50,6 +50,7 @@ const kitOf = (workspace: string | undefined, hash = 'h1'): LoadedKit => {
     entry: '/kits/acme/generated/kit.ts',
     themes: { default: 'default', list: [] },
     themeTokens: {},
+    projectThemes: [],
     addedTokens: [],
     swaps: {},
   };

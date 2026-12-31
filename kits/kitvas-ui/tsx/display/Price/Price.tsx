@@ -6,7 +6,7 @@ export type PriceProps = Omit<HTMLAttributes<HTMLParagraphElement>, 'children'> 
   amount: string;
   /** What the amount covers, e.g. "a month". */
   period?: string | undefined;
-  size?: 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl';
   /** Earlier prices under the amount, each struck through, with what is saved on it and what it was. */
   was?: { amount: string; saved?: string | undefined; note?: string | undefined }[] | undefined;
 };

@@ -1,5 +1,5 @@
-// The custom properties `kit verify` and the trial of `kit compile` read on a catalog page
-// (`BrowserSession.inspect`).
+// The custom properties and colour schemes `kit verify` and the trial of `kit compile` read on a
+// catalog page (`BrowserSession.inspect`).
 
 import type { InspectReport } from '../../ports/browser.ts';
 
@@ -86,6 +86,131 @@ export function readRootProperties(): InspectReport['root'] {
   ];
   probe.remove();
   return properties;
+}
+
+/**
+ * Runs in the page: what switches each other colour scheme its sheets hold, once each in the order
+ * met: a class or attribute that names `dark` or `light` and that the root does not have now, or a
+ * `prefers-color-scheme` query that does not match now, on a rule for the root that sets a custom
+ * property (not a `--kit-` one) the root holds now to another value there, each `var()` resolved. A
+ * rule for a component alone is no scheme, nor is a switch that changes under a fifth of the
+ * properties the widest one does: a variant's class (`.btn-outline-dark`).
+ */
+export function readSchemes(): string[] {
+  /** Each switch with the properties it changes. */
+  const found = new Map<string, Set<string>>();
+  const onRoot = (selector: string): boolean => {
+    try {
+      return document.documentElement.matches(selector) || document.body.matches(selector);
+    } catch {
+      return false;
+    }
+  };
+  const probe = document.body.appendChild(document.createElement('div'));
+  const held = getComputedStyle(document.body);
+  const there = getComputedStyle(probe);
+  const changedBy = (style: CSSStyleDeclaration): string[] => {
+    // All of the rule at once: a `var()` of it reads the rule's own values.
+    probe.style.cssText = style.cssText;
+    return Array.from(style).filter((name) => {
+      if (!/^--(?!kit-)/.test(name)) return false;
+      const now = held.getPropertyValue(name).trim();
+      return now !== '' && there.getPropertyValue(name).trim() !== now;
+    });
+  };
+  const add = (token: string, names: string[]): void => {
+    found.set(token, new Set([...(found.get(token) ?? []), ...names]));
+  };
+  /** `part` of a selector list; `other` is the scheme of the query around it that does not match. */
+  const judge = (part: string, names: string[], other: string | undefined): void => {
+    if (onRoot(part)) {
+      if (other !== undefined) add(`@media (prefers-color-scheme: ${other})`, names);
+      return;
+    }
+    for (const match of part.matchAll(/\[[^\]=]*=([^\]]*)\]|\.((?:\\.|[\w-])+)/g)) {
+      const [token, value, name] = match;
+      // A class with an escaped character is a utility's (`.dark\:wide`).
+      if (name?.includes('\\')) continue;
+      if (!/(?<![a-z\d])(dark|light)(?![a-z\d])/i.test(value ?? name ?? '')) continue;
+      const rest = `${part.slice(0, match.index)}${part.slice(match.index + token.length)}`.trim();
+      if (rest === '' || onRoot(rest)) add(token, names);
+    }
+  };
+  const read = (rules: CSSRuleList, other: string | undefined): void => {
+    for (const rule of Array.from(rules)) {
+      if ('selectorText' in rule && 'style' in rule) {
+        const { selectorText, style } = rule as CSSStyleRule;
+        const names = changedBy(style);
+        if (names.length === 0) continue;
+        // The list split at the commas outside brackets.
+        const parts = selectorText.match(/(?:\[[^\]]*\]|\((?:[^()]|\([^()]*\))*\)|[^,[(])+/g);
+        for (const part of parts ?? []) judge(part.trim(), names, other);
+      } else if ('cssRules' in rule) {
+        const query = (rule as Partial<CSSMediaRule>).media?.mediaText ?? '';
+        const scheme = /prefers-color-scheme:\s*(dark|light)/.exec(query)?.[1];
+        const off = scheme && !matchMedia(`(prefers-color-scheme: ${scheme})`).matches;
+        read(rule.cssRules as CSSRuleList, off ? scheme : other);
+      }
+    }
+  };
+  for (const sheet of Array.from(document.styleSheets)) {
+    try {
+      read(sheet.cssRules, undefined);
+    } catch {
+      // A sheet of another origin cannot be read.
+    }
+  }
+  probe.remove();
+  const widest = Math.max(...[...found.values()].map((names) => names.size));
+  return [...found].flatMap(([token, names]) => (names.size * 5 < widest ? [] : [token]));
+}
+
+/**
+ * Runs in the page: how many distinct custom properties the style rules whose selector matches the
+ * first element carrying an element id read with `var()` and no fallback, that compute to nothing
+ * on it. Grouping and nested rules are walked into; pseudo-elements are stripped from a selector
+ * before it is matched, and a selector the browser refuses is skipped.
+ */
+export function readUnresolved(): number {
+  const first = document.querySelector('[data-ks]');
+  if (first === null) return 0;
+  const names = new Set<string>();
+  const read = (rules: CSSRuleList): void => {
+    for (let index = 0; index < rules.length; index += 1) {
+      const rule = rules[index];
+      if (rule === undefined) continue;
+      if ('selectorText' in rule && 'style' in rule) {
+        const { selectorText, style } = rule as CSSStyleRule;
+        const element = selectorText.replace(
+          /::[\w-]+(\([^)]*\))?|:(before|after|first-line|first-letter)\b/g,
+          () => '',
+        );
+        let matches = false;
+        try {
+          matches = first.matches(element);
+        } catch {
+          // A selector the browser refuses matches nothing.
+        }
+        if (matches) {
+          for (const found of style.cssText.matchAll(/var\(\s*(--[^\s,)]+)\s*\)/g)) {
+            if (found[1] !== undefined) names.add(found[1]);
+          }
+        }
+      }
+      const inner = (rule as { cssRules?: CSSRuleList }).cssRules;
+      if (inner !== undefined) read(inner);
+    }
+  };
+  for (let index = 0; index < document.styleSheets.length; index += 1) {
+    try {
+      const sheet = document.styleSheets[index];
+      if (sheet !== undefined) read(sheet.cssRules);
+    } catch {
+      // A sheet of another origin cannot be read.
+    }
+  }
+  const style = getComputedStyle(first);
+  return [...names].filter((name) => style.getPropertyValue(name).trim() === '').length;
 }
 
 /**

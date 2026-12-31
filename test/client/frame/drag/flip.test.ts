@@ -194,6 +194,18 @@ test('new elements fade in, once for a new element and everything new inside it'
   assert.deepEqual(planMotion(entries), { moves: [], fades: [0, 2], crowded: false });
 });
 
+test('a new element inside a growing parent is seen at its own place from the start', () => {
+  const entries = [
+    entry(box(0, 0, 100, 50), box(0, 0, 100, 100)),
+    entry(undefined, box(10, 20, 30, 40), 0),
+    entry(box(15, 30, 10, 10), box(15, 30, 10, 10), 1),
+  ];
+  const plan = planMotion(entries);
+  assert.deepEqual(plan.fades, [1]);
+  assertNear(seenAtStart(entries, plan, 1), box(10, 20, 30, 40), 'new child');
+  assertNear(seenAtStart(entries, plan, 2), box(15, 30, 10, 10), 'kept grandchild');
+});
+
 test('too many moving parts make the plan crowded', () => {
   const moved = (count: number): Entry[] =>
     Array.from({ length: count }, (_, index) =>

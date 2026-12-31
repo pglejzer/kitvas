@@ -1,6 +1,6 @@
 # 0074. The tablet width in every check
 
-Date: 2026-11-25. Status: accepted. Changes in part ADR 0073 (the deep widths) and ADR 0044 (the default widths).
+Date: 2026-11-25. Status: accepted, changed in part by ADR 0197. Changes in part ADR 0073 (the deep widths) and ADR 0044 (the default widths).
 
 ## Context
 

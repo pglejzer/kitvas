@@ -38,7 +38,7 @@ export type StudioEvent = { id: number; type: EventType | 'reset'; data: unknown
 export type EventLimits = {
   /** Events kept for tabs that reconnect. */
   buffer: number;
-  /** Streams open at once; one per studio tab. */
+  /** Streams open at once; one per browser, which its studio tabs share. */
   streams: number;
   /** A comment line this often keeps an idle stream open. */
   heartbeatMs: number;

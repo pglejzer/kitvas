@@ -1,9 +1,9 @@
 // Use case: the trial of `kit compile` for an `npm` or `repo` kit. The examples read from the types
 // are drawn in the kit's catalog round after round, by the compiler's rules (`nextRound`), and
-// kit.json is written with what drew: a page provider when the kit has none, each component's
-// example, the icon and font sheets the pages lack and a package of the project has, the package's
-// theme as tokens when the kit has none, and the page sheet when the page of an example kit.json ends
-// with has no font and the kit no base.
+// kit.json is written with what drew: the page providers it needs, each component's example, the icon
+// and font sheets the pages lack and a package of the project has, the package's theme as tokens when
+// the kit has none, and the page sheet when the page of an example kit.json ends with has no font and
+// the kit no base.
 // After a compile with names only what takes part is drawn and written, and no provider is tried and
 // no sheet written.
 
@@ -14,7 +14,6 @@ import {
   chosenExamples,
   type Described,
   type DescribedExample,
-  type DescribedProvider,
   type Drawing,
   elementRound,
   endRound,
@@ -39,6 +38,8 @@ import { pageSheet } from '../domain/base/theme-tokens.ts';
 import { drawnFields } from '../domain/compiled-entry.ts';
 import { exampleKey, parseKit } from '../domain/contract.ts';
 import { deprecatedBy } from '../domain/described/deprecated.ts';
+import type { RootAround } from '../domain/described/root-base.ts';
+import { withPackages } from '../domain/sources.ts';
 import type { DrawExamples, DrawnExample } from '../ports/draw.ts';
 import type { KitStore } from '../ports/kit-store.ts';
 import type { KitWriter } from '../ports/kit-writer.ts';
@@ -47,41 +48,16 @@ import { lifted, type Named, recordOf } from './compile-described.ts';
 import { syncGeneratedEntry } from './generated.ts';
 import { withLackingSheets } from './lacking-sheets.ts';
 import { loadKit } from './load-kit.ts';
-import { type BaseFiles, drawnBase, EMPTY_TOKENS, exportedBase, PAGE } from './new-base.ts';
-import { keptProvider } from './trial-provider.ts';
-
-export type TrialReport = {
-  /** False when no browser opened: nothing was tried and kit.json is as the compile wrote it. */
-  browser: boolean;
-  /** The provider the trial put around the page, by name; none when it kept none. */
-  providers: string[];
-  /** The rounds after round 0. */
-  rounds: number;
-  /** How many components have an example that drew. */
-  drawn: number;
-  /** The components none of whose variants drew: their compiled example stays. */
-  open: string[];
-  /** The components whose category was `display` with the place open, and what they drew now names one. */
-  categorised: string[];
-  /**
-   * `kept`: the page has a font or the kit a base; `system`: the trial wrote the page sheet, with
-   * the font of the theme it read or else the system's; `none`: no browser. Always `kept` with names.
-   */
-  base: 'kept' | 'system' | 'none';
-  /** How many tokens the kit, which had none, took from the pages or the package's exports. */
-  tokens: number;
-};
-
-const NO_BROWSER: TrialReport = {
-  browser: false,
-  providers: [],
-  rounds: 0,
-  drawn: 0,
-  open: [],
-  categorised: [],
-  base: 'none',
-  tokens: 0,
-};
+import {
+  type BaseFiles,
+  drawnBase,
+  EMPTY_TOKENS,
+  exportedBase,
+  PAGE,
+  packagesOf,
+} from './new-base.ts';
+import { heldProviders, wrapPages } from './trial-provider.ts';
+import { NO_BROWSER, type TrialReport } from './trial-report.ts';
 
 /** What an example the catalog did not draw (its code does not parse) counts as. */
 const MISSED: Drawing = {
@@ -121,7 +97,7 @@ const keysOf = (round: Map<string, Variant[]>): string[] =>
  * Tries the examples of kit `id`, which `compileDescribedKit` just wrote from `described`, and
  * writes kit.json with what drew, every round drawn in one drawing session closed at the end.
  * Without a browser kit.json stays as it is. `named`: only what takes part is tried, and one that
- * did not draw keeps the entry kit.json held before the compile.
+ * did not draw keeps the entry kit.json held before the compile. `around`: the root file's providers.
  */
 export async function trialKit(
   deps: {
@@ -134,6 +110,7 @@ export async function trialKit(
   id: string,
   described: Described,
   named?: Named,
+  around: RootAround[] = [],
 ): Promise<TrialReport> {
   const files = deps.kits.read(id);
   if (files === undefined) throw new KitvasError('KIT_NOT_FOUND', { id });
@@ -144,7 +121,8 @@ export async function trialKit(
   let runtime = recordOf(raw.runtime);
   const { files: listed } = recordOf(runtime.styles);
   const sheets: unknown[] = Array.isArray(listed) ? listed : [];
-  const own: unknown[] = Array.isArray(runtime.providers) ? runtime.providers : [];
+  const rooted = around.map((one) => one.provider);
+  const own = heldProviders(runtime.providers, rooted);
   const entries: unknown[] = Array.isArray(raw.components) ? raw.components : [];
   /** The package's functions the trial calls to show a component. */
   const calls = new Set<unknown>(
@@ -165,6 +143,7 @@ export async function trialKit(
   const drawnAs = new Map<string, ReturnType<typeof drawnFields>>();
   /** The entries a write puts back as kit.json held them, by name. */
   const restored = new Map<string, unknown>();
+  const disk = deps.projectFiles(files.project ?? project);
   /** The map of the tokens read from the pages, for the last write. */
   let cssVars: BaseFiles['cssVars'] | undefined;
 
@@ -185,6 +164,13 @@ export async function trialKit(
       ...raw,
       runtime: {
         ...runtime,
+        packages: withPackages(
+          runtime.packages,
+          packagesOf(
+            disk,
+            rooted.filter((one) => providers.includes(one)).map((one) => one.import.from),
+          ),
+        ),
         providers,
         styles: { ...recordOf(runtime.styles), files: styleFiles },
       },
@@ -231,23 +217,22 @@ export async function trialKit(
       new Map([...round].filter(([name]) => taking.has(name)));
     // Round 0: every compiled example.
     const zero = taken(firstRound(components));
-    let drawn = await session.draw(named === undefined ? undefined : keysOf(zero));
+    const first = await session.draw(named === undefined ? undefined : keysOf(zero));
 
-    // A page provider, only for a kit with none and never with names.
-    let kept: DescribedProvider | undefined;
-    if (named === undefined && own.length === 0) {
-      kept = await keptProvider(described, [...zero.keys()], drawn, (candidate, keys) => {
-        write([candidate], none);
-        return session.draw(keys);
-      });
-      if (kept !== undefined) {
-        write([kept], none);
-        drawn = await session.draw(undefined);
-      }
-    }
-    const providers = kept === undefined ? own : [kept];
+    // The page providers, never with names.
+    const { providers, kept, drawn } =
+      named === undefined
+        ? await wrapPages(
+            { own, around: rooted, candidates: described.providers },
+            [...zero.keys()],
+            first,
+            (tried, keys) => {
+              write(tried, none);
+              return session.draw(keys);
+            },
+          )
+        : { providers: own, kept: [], drawn: first };
     if (named === undefined) {
-      const disk = deps.projectFiles(files.project ?? project);
       runtime = withLackingSheets(
         disk,
         runtime,
@@ -456,13 +441,19 @@ export async function trialKit(
     syncGeneratedEntry(deps.kitWriter, loadKit(deps.kits, id));
     return {
       browser: true,
-      providers: kept === undefined ? [] : [kept.import.name],
+      providers: kept.map((one) => one.import.name),
+      unset: around.flatMap((one) => (kept.includes(one.provider) ? one.open : [])),
+      left: rooted.filter((one) => !providers.includes(one)).map((one) => one.import.name),
       rounds,
       drawn: zero.size - open.length,
       open,
       categorised: [...drawnAs].filter(([, one]) => one.category).map(([name]) => name),
       base: system ? 'system' : 'kept',
       tokens: theme?.count ?? 0,
+      schemes:
+        named === undefined && recordOf(raw.tokens).themes === undefined
+          ? [...new Set(pages.flatMap((one) => one.schemes))]
+          : [],
     };
   } finally {
     await session.close();

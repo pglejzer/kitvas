@@ -81,7 +81,7 @@ A bad value is `DECISION_INVALID` (65). `replace` with no match, or with several
 | `build [id]` | Builds the kit's examples into `.kitvas/cache/catalog/<id>` for the kit page. Prints how many were shown and skipped and the page's path; build errors are listed as `file:line:col`. |
 | `previews [id]` | Shoots one image per component's first example and the icon sheet into the catalog folder's `previews/`, for the editor's Insert pane. `PREVIEWS_FAILED` (64) when the examples do not build. |
 | `new <id> --from <source>` | Starts a project kit in `.kitvas/kits/<id>/`. |
-| `scan <id> --url <address>` | Reads pages of a running site in the browser for a kit from a website. |
+| `scan <id> --url <address>` | Reads pages of a running site in the browser for a kit from a website, and finds the widths at which the first page changes its layout (`source/web/widths.json`). |
 | `crop <id>` | Cuts the reference images for a kit from images. |
 | `images <id> --from <folder>` | Copies screenshots into a written kit's `source/images/` and lists skipped files with the reason. |
 | `compile <id>` | Writes a package kit again from its installed package, with no agent. Prints counts, removed files, how many examples the package drew itself, and components not compiled or left out, with reasons. For an `npm` or `repo` kit it rewrites kit.json from the types of the package or folder instead, and prints what it read, removed, could not resolve and left out; with `--names` only those components and their families are tried and written. |
@@ -158,6 +158,7 @@ A kit whose examples do not build is `KIT_INVALID`, and no browser is `BROWSER_M
 | `draft version <slug>` | Starts the next version: copies `md/`, `src/`, `why/` and `board/` of the latest, never `build/`, and marks it as being written by a skill. |
 | `draft reference <slug> --url <address> [--url …] [--allow-private]` | Shoots each page at 1280 px into `reference/shots/<name>.png`, the name made from the address, so a second run adds to the folder. A tall page leaves its parts beside the shot. A page that fails or is refused is told (`SCAN_FAILED`, `SCAN_BLOCKED` text) and the others are still shot. `USAGE` (2) without `--url` or for an address that is not http or https, `BROWSER_MISSING` without a browser. |
 | `draft delete <slug>` | Moves the draft to `.kitvas/trash/<slug>~<stamp>/` and says where, and how to bring it back. It never destroys anything. Through the running studio when there is one, so open pages hear it. `DRAFT_LOCKED` (61) when another program holds the files; on Windows kitvas retries for about a second first. |
+| `draft drop-sketches <slug>` | Moves the sketches of a draft to the trash once the page made from the pick is built. They become a deleted draft of their own, `<slug>-sketches`, and the answer says how to bring it back; the draft keeps its other versions and their numbers. `SKETCHES_IN_USE` (93) while the latest version is the sketches or is not built, `SKETCHES_NOT_FOUND` (94) when it has none. The compose and rework skills run it. |
 | `draft restore <slug>` | Brings the newest deleted copy back. `DRAFT_EXISTS` when a live draft has the slug, `DRAFT_NOT_DELETED` (62) when there is no deleted copy. |
 | `draft purge <slug>` | Removes every deleted copy of a slug for good and says what went. A live draft is never touched. |
 
@@ -179,7 +180,7 @@ The files of a draft and their shapes are in [files.md](files.md).
 | `craft new <slug>` | Starts a craft draft with the sketches A, B and C. |
 | `craft rough <slug>` | Draws the rough shapes of the latest version (`v<N>/rough/1.svg`, `2.svg`, …) on one picture, each at 128, 32 and 16 px. Needs a browser. |
 | `craft letters <slug>` | Sets the name of a logo in a font and writes its letters as outlines, `v<N>/letters/<font>-<weight>.json`, with a picture of the word beside it (`.svg`). Answers the font, its weight and its licence, with a warning when kitvas cannot tell the licence. |
-| `craft pick <slug> <A\|B\|C>` | Picks a sketch. The next version holds it alone. Another letter is `SKETCH_UNKNOWN` (44). |
+| `craft pick <slug> <A\|B\|C\|none>` | Picks a sketch. The next version holds it alone. Another letter is `SKETCH_UNKNOWN` (44). `none` clears the pick and starts a version with three new sketches; before a pick it is `SKETCH_NOT_PICKED` (46). |
 | `craft add <slug>` | Adds the picked final to `.kitvas/additions/<kit>/`. `SKETCH_NOT_PICKED` (46) before a pick. |
 | `craft export <slug> --to <folder>` | Writes the picked final and a README into a folder, relative to where you run it; for an icon also `<Name>.svg`, for a logo `<Name>.svg` and `<Name>-mono.svg`, when there is a browser to draw them. `EXPORT_EXISTS` (45) when a file is already there. |
 
@@ -206,8 +207,9 @@ The files of a draft and their shapes are in [files.md](files.md).
 
 | Command | What it does |
 | --- | --- |
-| `rework new <slug>` | A page address is measured, giving an inventory and problems. Images and a Figma frame are only kept: read them, write `before/inventory.json`, then run `rework propose`. |
-| `rework propose <slug>` | Lists the items the reworked page must keep, each with an id, a kind and what to find, from `before/inventory.json`. |
+| `rework new <slug>` | A page address is measured, giving an inventory, problems, the page's own colours and typeface (`before/look.json`), and the widths at which its layout changes (`before/widths.json`; `--json` gives them as `before.widths`, left out when they could not be measured). Images and a Figma frame are only kept: read them, write `before/inventory.json`, then run `rework propose`. |
+| `rework propose <slug>` | Lists the items the reworked page must keep, each with an id, a kind and what to find, from `before/inventory.json`, and names the controls that do something on the page itself, which kitvas did not press (`acts`). |
+| `rework images <slug>` | Saves the pictures of the original's page address into the version, and names the ones it left out with the reason. |
 | `rework pattern <slug> <module> --name <name>` | Saves a module found on the original (`module-1` and on, from `rework new`) as a pattern of the project's kit. The name is lower-case words joined by `-`; a name that exists is an error. |
 
 | Flag | Used by | Value | Default | What it does |
@@ -291,7 +293,7 @@ With `--json` each finding carries an `options` list, for example `[{"id":"colum
 
 | Flag | Value | Default | What it does |
 | --- | --- | --- | --- |
-| `--deep` | none | off, or on when decisions say `check: deep` | The slower checks: stress passes and the extra widths 1024, 1440 and 2560. `--deep` always wins over the setting. |
+| `--deep` | none | off, or on when decisions say `check: deep` | The slower checks: stress passes and the extra widths 1440 and 2560. `--deep` always wins over the setting. |
 
 ## handoff
 
@@ -515,3 +517,5 @@ Success exits 0. An error exits with the number of its code. The studio's API us
 | `STUDIO_NOT_STOPPED` | 90 | The studio is busy and still runs. | Try again in a moment, or end the process named in the message. |
 | `VERSION_TAKEN` | 91 | Another command, or the studio, started the same version of the draft at the same moment. | Look at that version, or try again in a minute. |
 | `FILE_UNREADABLE` | 92 | A file kitvas was about to write (notes, locks, accepted findings, links, flows, requests) does not read, so it was left as it is. | Repair the file named in the message: a git conflict, or a newer kitvas wrote it. |
+| `SKETCHES_IN_USE` | 93 | The page made from the chosen sketch is not built yet, so the sketches stay. | Build that page, then run the command again. |
+| `SKETCHES_NOT_FOUND` | 94 | The draft has no sketches to delete. | Nothing to do. |

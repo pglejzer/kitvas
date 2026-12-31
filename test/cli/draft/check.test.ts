@@ -3,9 +3,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { createTscChecker } from '../../../src/checks/adapters/tsc-checker.ts';
-import type { Browser } from '../../../src/checks/index.ts';
+import { type Browser, writeBefore } from '../../../src/checks/index.ts';
 import { createCheckCommand, createDraftCommand, runCli } from '../../../src/cli/index.ts';
 import { createFsDraftStore } from '../../../src/drafts/adapters/fs-draft-store.ts';
+import { createDraft } from '../../../src/drafts/index.ts';
 import { createFolderKitStore } from '../../../src/kit/adapters/folder-store.ts';
 import {
   initWorkspace,
@@ -13,7 +14,9 @@ import {
   PLUGIN_ROOT,
   workspaceDir,
 } from '../../../src/shared/index.ts';
+import { node, page, text } from '../../checks/rules/facts.ts';
 import { fakeBrowser } from '../../helpers/draft/checks.ts';
+import { NOW, TINY } from '../../helpers/draft/drafts.ts';
 import { renderTools, writeShopSections } from '../../helpers/draft/render.ts';
 import { FIXTURE_KITS } from '../../helpers/kit/kits.ts';
 import { tempDir } from '../../helpers/tmp.ts';
@@ -135,6 +138,49 @@ test('check needs a slug and an existing draft', async () => {
   assert.equal(failure.error.code, 'DRAFT_NOT_FOUND');
 });
 
+test('a rework says what it kept of the original and names what is missing', async () => {
+  const fake = fakeBrowser((shown) => ({
+    facts: page([node({ tag: 'h1', heading: 1, text: text('Pricing') })], {
+      viewport: [shown.width, shown.height],
+      scrollWidth: shown.width,
+    }),
+  }));
+  const h = await harness(fake.browser);
+  const store = createFsDraftStore(join(workspaceDir(h.cwd), 'drafts'));
+  createDraft(store, {
+    slug: 'page',
+    title: 'Page',
+    kit: TINY,
+    now: NOW,
+    kind: 'rework',
+    rework: { source: 'url' },
+  });
+  writeShopSections(join(workspaceDir(h.cwd), 'drafts', 'page'));
+  const item = { width: 390, read: 'measured' as const };
+  writeBefore(store, 'page', {
+    source: {
+      schemaVersion: 1,
+      source: 'url',
+      url: 'https://example.com/',
+      files: [],
+      capturedAt: NOW.toISOString(),
+      widths: [390, 1280],
+      measured: true,
+    },
+    inventory: {
+      items: [
+        { ...item, kind: 'heading', text: 'Pricing', level: 1 },
+        { ...item, kind: 'link', text: 'Docs' },
+        { ...item, kind: 'link', text: 'About' },
+      ],
+    },
+  });
+  assert.equal(await h.run('check', 'page'), 0, h.err.join('\n'));
+  const lines = (h.out.at(-1) ?? '').split('\n');
+  assert.ok(lines.includes('Kept from the original: 0 of 2 links, 1 of 1 headings.'));
+  assert.ok(lines.includes('Missing: "Docs", "About"'));
+});
+
 test('with a browser, its findings and screenshots are listed', async () => {
   const browser: Browser = {
     async open() {
@@ -181,8 +227,8 @@ test('with a browser, its findings and screenshots are listed', async () => {
       '          Images must have alternative text',
       '          Add alt text.',
       // The fake measured no facts, which the report says.
-      'Not measured: filled-390, filled-1280, filled-768, filled-1920. The ui and ux rules saw nothing there.',
-      `Screenshots: 3 in ${join(h.draftDir, 'v1', 'build', 'shots')}`,
+      'Not measured: filled-390, filled-1280, filled-600, filled-768, filled-1024, filled-1920. The ui and ux rules saw nothing there.',
+      `Screenshots: 6 in ${join(h.draftDir, 'v1', 'build', 'shots')}`,
       `Results: ${join(json, 'checks.json')}`,
     ].join('\n'),
   );
@@ -220,16 +266,17 @@ test('--deep visits the deep widths too, writes deep: true and says so', async (
     [
       [390, true, join(h.draftDir, 'v1', 'build', 'shots', 'filled-390.png')],
       [1280, true, join(h.draftDir, 'v1', 'build', 'shots', 'filled-1280.png')],
-      [768, false, null],
+      [600, false, join(h.draftDir, 'v1', 'build', 'shots', 'filled-600.png')],
+      [768, false, join(h.draftDir, 'v1', 'build', 'shots', 'filled-768.png')],
+      [1024, false, join(h.draftDir, 'v1', 'build', 'shots', 'filled-1024.png')],
       [1920, false, join(h.draftDir, 'v1', 'build', 'shots', 'filled-1920.png')],
-      [1024, false, null],
       [1440, false, null],
       [2560, false, null],
     ],
   );
   assert.deepEqual((h.out.at(-1) ?? '').split('\n').slice(-3), [
-    'Deep check: the stress passes ran, and the widths 1024, 1440, 2560 were checked too.',
-    `Screenshots: 3 in ${join(h.draftDir, 'v1', 'build', 'shots')}`,
+    'Deep check: the stress passes ran, and the widths 1440, 2560 were checked too.',
+    `Screenshots: 6 in ${join(h.draftDir, 'v1', 'build', 'shots')}`,
     `Results: ${join(h.draftDir, 'v1', 'build', 'json', 'checks.json')}`,
   ]);
   assert.equal(savedDeep(h.draftDir), true);

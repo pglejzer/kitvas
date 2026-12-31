@@ -126,6 +126,29 @@ test('a kit whose pages hold a theme does not ask for the exports', async () => 
   assert.equal(exports.read, 0);
 });
 
+test('the other colour schemes of the pages are named once; none for a kit with themes or with names', async () => {
+  const { draw } = drawing(({ code }) => ({
+    schemes: code.includes('<Card') ? ['.dark'] : ['.dark', '[data-acme="dark"]'],
+  }));
+  const project = npmProject([CARD, BADGE]);
+  assert.deepEqual((await trial(project, describedOf([CARD, BADGE]), draw)).schemes, [
+    '.dark',
+    '[data-acme="dark"]',
+  ]);
+
+  const themed = npmProject([CARD]);
+  const themes = { default: 'light', list: [{ id: 'light', label: 'Light' }] };
+  const kit = jsonOf(themed, 'kit.json') as { tokens: object };
+  writeKitFile(themed, 'kit.json', JSON.stringify({ ...kit, tokens: { ...kit.tokens, themes } }));
+  assert.deepEqual((await trial(themed, describedOf([CARD]), draw)).schemes, []);
+
+  const part = npmProject([CARD]);
+  const { kits, kitWriter } = compileDeps(part, fakeCompiler());
+  const named = { taking: new Set(['Card']), held: new Map<string, unknown>() };
+  const deps = { kits, kitWriter, draw, projectFiles: createProjectFiles };
+  assert.deepEqual((await trialKit(deps, part, KIT_ID, describedOf([CARD]), named)).schemes, []);
+});
+
 test('a kit with tokens of its own, pages with no theme and a compile with names write none', async () => {
   const themed = drawing(() => ({ root: [INK] })).draw;
   const own = npmProject([CARD]);

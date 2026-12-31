@@ -37,7 +37,13 @@ export type ReworkView =
   | ({ view: 'new' } & StartReworkResult)
   | ({ view: 'images' } & SavePicturesResult)
   | { view: 'pattern'; slug: string; name: string; path: string }
-  | { view: 'propose'; slug: string; items: ProtectedItem[]; unfound: ProtectedItem[] };
+  | {
+      view: 'propose';
+      slug: string;
+      items: ProtectedItem[];
+      unfound: ProtectedItem[];
+      acts: string[];
+    };
 
 const usage = (ctx: CommandContext, key: string, params: Record<string, string> = {}) =>
   new KitvasError('USAGE', { detail: ctx.t(key, params) });
@@ -72,6 +78,9 @@ function renderView(data: ReworkView, t: Translate): string {
               modules: before.modules,
             })
           : t('rework.new.read', { slug: data.draft.slug }),
+        ...(before.widths?.length
+          ? [t('rework.new.widths', { widths: before.widths.join(', ') })]
+          : []),
       ].join('\n');
     }
     case 'images':
@@ -88,8 +97,8 @@ function renderView(data: ReworkView, t: Translate): string {
     case 'pattern':
       return t('rework.pattern.saved', { name: data.name, path: data.path });
     case 'propose': {
-      const { items, unfound } = data;
-      if (items.length === 0 && unfound.length === 0) {
+      const { items, unfound, acts } = data;
+      if (items.length === 0 && unfound.length === 0 && acts.length === 0) {
         return t('rework.propose.empty', { slug: data.slug });
       }
       const rows = (list: ProtectedItem[]): string[] =>
@@ -109,6 +118,9 @@ function renderView(data: ReworkView, t: Translate): string {
           : []),
         ...(unfound.length > 0
           ? [t('rework.propose.unfound', { count: unfound.length }), ...rows(unfound)]
+          : []),
+        ...(acts.length > 0
+          ? [t('rework.propose.acts', { count: acts.length }), ...acts.map((name) => `  ${name}`)]
           : []),
       ].join('\n');
     }

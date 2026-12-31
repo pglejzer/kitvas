@@ -1,5 +1,5 @@
 // The thinness part of the `craft` pass (`playwright-craft.ts`): the svgs `readSvgs` left in the
-// page are drawn again at one size in clones over the page, shot on white and on black, and the
+// page are drawn again at one height in clones over the page, shot on white and on black, and the
 // thinnest painted line of each is read from the pixels.
 //
 // The functions passed to `page.evaluate` use nothing from this module.
@@ -20,7 +20,7 @@ export type Box = [number, number, number, number];
 /** The thinnest line, in device pixels, by the index of the svg in the page's list. */
 export type Thin = Map<number, number | null>;
 
-type Cell = { at: number; x: number; y: number };
+type Cell = { at: number; x: number; y: number; width: number };
 
 /** The box the clones are drawn in, over the page, while the pass runs. */
 export const CLONES_ID = 'kitvas-craft-clones';
@@ -35,7 +35,23 @@ const PAINT_MIN = 0.05;
 const REACH = 2;
 
 /**
- * Runs in the page: the listed svgs drawn again at `size` px, each in its cell of a box fixed over
+ * Runs in the page: the width of each listed svg drawn `size` px high, in the proportions of its
+ * viewBox, else of its box on the board.
+ */
+function widthsOf(input: { ats: readonly number[]; size: number }): number[] {
+  const listed = (window as unknown as CraftWindow).__KITVAS_CRAFT__ ?? [];
+  return input.ats.map((at) => {
+    const svg = listed[at];
+    if (svg === undefined) return input.size;
+    const view = svg.viewBox.baseVal;
+    const hasView = svg.hasAttribute('viewBox') && view.width > 0 && view.height > 0;
+    const box = hasView ? view : svg.getBoundingClientRect();
+    return Math.ceil((input.size * box.width) / box.height) || input.size;
+  });
+}
+
+/**
+ * Runs in the page: the listed svgs drawn again `size` px high, each in its cell of a box fixed over
  * the page. Each element of a clone takes the paint it had on the board, whatever selectors gave
  * it. The box goes on the root element, so a transformed body cannot move it.
  */
@@ -93,7 +109,7 @@ function placeClones(input: {
       position: 'absolute',
       left: `${cell.x}px`,
       top: `${cell.y}px`,
-      width: `${input.size}px`,
+      width: `${cell.width}px`,
       height: `${input.size}px`,
       display: 'block',
       margin: '0',
@@ -104,7 +120,7 @@ function placeClones(input: {
       'max-width': 'none',
       'max-height': 'none',
     });
-    clone.setAttribute('width', String(input.size));
+    clone.setAttribute('width', String(cell.width));
     clone.setAttribute('height', String(input.size));
     holder.append(clone);
     placed += 1;
@@ -211,7 +227,7 @@ export function thinnestLine(grid: Grid): number | null {
 }
 
 /**
- * Each listed svg (by its index in the page's list) drawn at `size` px, shot on white and on
+ * Each listed svg (by its index in the page's list) drawn `size` px high, shot on white and on
  * black: its thinnest line in device pixels. As many as fit the window are drawn; the rest, and
  * any whose shots cannot be read, have no entry. The clones are taken away; the list stays.
  */
@@ -219,17 +235,23 @@ export async function thinAt(page: Page, ats: readonly number[], size: number): 
   const found: Thin = new Map();
   if (ats.length === 0) return found;
   const room = await page.evaluate(roomOf);
-  const cell = size + GAP;
-  const columns = Math.max(1, Math.floor((room.width - GAP) / cell));
-  const rows = Math.max(1, Math.floor((room.height - GAP) / cell));
-  const shown = ats.slice(0, columns * rows);
-  const cells: Cell[] = shown.map((at, index) => ({
-    at,
-    x: GAP + (index % columns) * cell,
-    y: GAP + Math.floor(index / columns) * cell,
-  }));
-  const width = GAP + Math.min(shown.length, columns) * cell;
-  const height = GAP + Math.ceil(shown.length / columns) * cell;
+  const widths = await page.evaluate(widthsOf, { ats, size });
+  // Left to right, then the next row; a clone is never wider than the room.
+  const cells: Cell[] = [];
+  let x = GAP;
+  let y = GAP;
+  for (const [index, at] of ats.entries()) {
+    const wide = Math.min(widths[index] ?? size, room.width - 2 * GAP);
+    if (x > GAP && x + wide + GAP > room.width) {
+      x = GAP;
+      y += size + GAP;
+    }
+    if (y > GAP && y + size + GAP > room.height) break;
+    cells.push({ at, x, y, width: wide });
+    x += wide + GAP;
+  }
+  const width = Math.max(...cells.map((cell) => cell.x + cell.width + GAP));
+  const height = (cells.at(-1)?.y ?? GAP) + size + GAP;
   try {
     const props = PAINT_PROPS;
     await page.evaluate(placeClones, { id: CLONES_ID, size, width, height, cells, props });
@@ -247,8 +269,8 @@ export async function thinAt(page: Page, ats: readonly number[], size: number): 
     // Device pixels per CSS pixel.
     const scale = white.width / width;
     const device = (value: number): number => Math.round(value * scale);
-    for (const { at, x, y } of cells) {
-      const grid = coverage(white, black, [device(x), device(y), device(size), device(size)]);
+    for (const { at, x, y, width: wide } of cells) {
+      const grid = coverage(white, black, [device(x), device(y), device(wide), device(size)]);
       found.set(at, grid === null ? null : thinnestLine(grid));
     }
     return found;

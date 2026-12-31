@@ -145,19 +145,21 @@ async function readOnce(connection: Connection): Promise<boolean> {
 /**
  * Reads the event stream at `url` until `signal` aborts, reconnecting after 2 s, 4, 8, up to 30 s
  * and sending `Last-Event-ID`, so the studio replays what was missed (or sends `reset`). The pause
- * starts again at 2 s after a stream opened. `health` hears each open and each loss. Never rejects.
+ * starts again at 2 s after a stream opened. `health` hears each open and each loss; `lastId` is the
+ * last event heard before, by another tab. Never rejects.
  */
 export async function readEvents(
   url: string,
   onEvent: (event: StreamEvent) => void,
   signal: AbortSignal,
   health?: StreamHealth,
+  lastId = '',
 ): Promise<void> {
   let attempt = 0;
   const connection: Connection = {
     url,
     signal,
-    lastId: '',
+    lastId,
     onOpen: () => {
       attempt = 0;
       health?.opened();

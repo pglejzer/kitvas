@@ -6,36 +6,16 @@ export type IconShape =
   | { tag: 'rect'; x: number; y: number; width: number; height: number; rx?: number };
 
 export const ICON_SHAPES = {
-  'chevron-down': [
-    { tag: 'path', d: 'M4 6l4 4 4-4' },
-  ],
-  'chevron-up': [
-    { tag: 'path', d: 'M4 10l4-4 4 4' },
-  ],
-  'chevron-left': [
-    { tag: 'path', d: 'M10 4L6 8l4 4' },
-  ],
-  'chevron-right': [
-    { tag: 'path', d: 'M6 4l4 4-4 4' },
-  ],
-  'arrow-up': [
-    { tag: 'path', d: 'M8 13V3M4 7l4-4 4 4' },
-  ],
-  'arrow-right': [
-    { tag: 'path', d: 'M3 8h10M10 5l3 3-3 3' },
-  ],
-  'arrow-left': [
-    { tag: 'path', d: 'M13 8H3M6 5L3 8l3 3' },
-  ],
-  'arrow-down': [
-    { tag: 'path', d: 'M8 3v10M5 10l3 3 3-3' },
-  ],
-  'undo': [
-    { tag: 'path', d: 'M5 4L2 7l3 3M2 7h7.5a3.5 3.5 0 010 7H7' },
-  ],
-  'redo': [
-    { tag: 'path', d: 'M11 4l3 3-3 3M14 7H6.5a3.5 3.5 0 000 7H9' },
-  ],
+  'chevron-down': [{ tag: 'path', d: 'M4 6l4 4 4-4' }],
+  'chevron-up': [{ tag: 'path', d: 'M4 10l4-4 4 4' }],
+  'chevron-left': [{ tag: 'path', d: 'M10 4L6 8l4 4' }],
+  'chevron-right': [{ tag: 'path', d: 'M6 4l4 4-4 4' }],
+  'arrow-up': [{ tag: 'path', d: 'M8 13V3M4 7l4-4 4 4' }],
+  'arrow-right': [{ tag: 'path', d: 'M3 8h10M10 5l3 3-3 3' }],
+  'arrow-left': [{ tag: 'path', d: 'M13 8H3M6 5L3 8l3 3' }],
+  'arrow-down': [{ tag: 'path', d: 'M8 3v10M5 10l3 3 3-3' }],
+  'undo': [{ tag: 'path', d: 'M5 4L2 7l3 3M2 7h7.5a3.5 3.5 0 010 7H7' }],
+  'redo': [{ tag: 'path', d: 'M11 4l3 3-3 3M14 7H6.5a3.5 3.5 0 000 7H9' }],
   'sliders': [
     { tag: 'path', d: 'M2.5 5h5M11.5 5h2M2.5 11h2M8.5 11h5' },
     { tag: 'circle', cx: 9.5, cy: 5, r: 1.8 },
@@ -46,12 +26,8 @@ export const ICON_SHAPES = {
     { tag: 'circle', cx: 8, cy: 8, r: 0.6 },
     { tag: 'circle', cx: 12.5, cy: 8, r: 0.6 },
   ],
-  'compare': [
-    { tag: 'path', d: 'M2.5 5.5h9M9 3l2.5 2.5L9 8M13.5 10.5h-9M7 8l-2.5 2.5L7 13' },
-  ],
-  'play': [
-    { tag: 'path', d: 'M5 3l8 5-8 5z' },
-  ],
+  'compare': [{ tag: 'path', d: 'M2.5 5.5h9M9 3l2.5 2.5L9 8M13.5 10.5h-9M7 8l-2.5 2.5L7 13' }],
+  'play': [{ tag: 'path', d: 'M5 3l8 5-8 5z' }],
   'keyboard': [
     { tag: 'rect', x: 1.5, y: 4, width: 13, height: 8, rx: 1.5 },
     { tag: 'path', d: 'M4 6.6h.2M6.6 6.6h.2M9.2 6.6h.2M11.8 6.6h.2M5 9.5h6' },
@@ -60,27 +36,19 @@ export const ICON_SHAPES = {
     { tag: 'circle', cx: 8, cy: 8, r: 6 },
     { tag: 'path', d: 'M6.3 6.3a1.8 1.8 0 113 1.4c-.7.5-1.3.9-1.3 1.8M8 11.6v.2' },
   ],
-  'layers': [
-    { tag: 'path', d: 'M8 2l6 3-6 3-6-3 6-3zM2 8l6 3 6-3M2 11l6 3 6-3' },
-  ],
+  'layers': [{ tag: 'path', d: 'M8 2l6 3-6 3-6-3 6-3zM2 8l6 3 6-3M2 11l6 3 6-3' }],
   'insert': [
     { tag: 'rect', x: 2.5, y: 2.5, width: 11, height: 11, rx: 2.5 },
     { tag: 'path', d: 'M8 5.5v5M5.5 8h5' },
   ],
-  'file': [
-    { tag: 'path', d: 'M3.5 2H9l3.5 3.5V14h-9zM9 2v3.5h3.5' },
-  ],
+  'file': [{ tag: 'path', d: 'M3.5 2H9l3.5 3.5V14h-9zM9 2v3.5h3.5' }],
   'screens': [
     { tag: 'rect', x: 2, y: 2.5, width: 6, height: 5, rx: 1 },
     { tag: 'rect', x: 8, y: 8.5, width: 6, height: 5, rx: 1 },
     { tag: 'path', d: 'M8 5h3v3.5' },
   ],
-  'why': [
-    { tag: 'path', d: 'M3 3h10v8H7l-3 2.5V11H3z' },
-  ],
-  'note': [
-    { tag: 'path', d: 'M3 2.5h10v8l-3 3H3zM10 13.5v-3h3' },
-  ],
+  'why': [{ tag: 'path', d: 'M3 3h10v8H7l-3 2.5V11H3z' }],
+  'note': [{ tag: 'path', d: 'M3 2.5h10v8l-3 3H3zM10 13.5v-3h3' }],
   'comments': [
     { tag: 'path', d: 'M2 2.5h8.5v5.7H6L3.8 10.2V8.2H2z' },
     { tag: 'path', d: 'M12.7 5.5H14v6h-1.6v1.9l-2.2-1.9H6.8' },
@@ -94,9 +62,7 @@ export const ICON_SHAPES = {
     { tag: 'path', d: 'M2.5 12h3.5M10 12h3.5' },
     { tag: 'circle', cx: 8, cy: 12, r: 1.5 },
   ],
-  'tab-changes': [
-    { tag: 'path', d: 'M3 5h4M5 3v4M9.5 5h4M3 11.5h4M9.5 11.5h4' },
-  ],
+  'tab-changes': [{ tag: 'path', d: 'M3 5h4M5 3v4M9.5 5h4M3 11.5h4M9.5 11.5h4' }],
   'tab-checks': [
     { tag: 'path', d: 'M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z' },
     { tag: 'path', d: 'M5.8 8l1.7 1.7 2.8-3' },
@@ -118,34 +84,24 @@ export const ICON_SHAPES = {
     { tag: 'circle', cx: 7, cy: 7, r: 4 },
     { tag: 'path', d: 'M10 10l3.5 3.5' },
   ],
-  'filter': [
-    { tag: 'path', d: 'M2.5 3.5h11l-4.2 5v4l-2.6-1.3V8.5z' },
-  ],
+  'filter': [{ tag: 'path', d: 'M2.5 3.5h11l-4.2 5v4l-2.6-1.3V8.5z' }],
   'clock': [
     { tag: 'circle', cx: 8, cy: 8, r: 6 },
     { tag: 'path', d: 'M8 4.5V8l2.3 1.6' },
   ],
-  'component': [
-    { tag: 'path', d: 'M8 2.5l5.5 5.5L8 13.5 2.5 8z' },
-  ],
+  'component': [{ tag: 'path', d: 'M8 2.5l5.5 5.5L8 13.5 2.5 8z' }],
   'section': [
     { tag: 'rect', x: 2, y: 3, width: 12, height: 4, rx: 1 },
     { tag: 'rect', x: 2, y: 9, width: 12, height: 4, rx: 1 },
   ],
-  'box': [
-    { tag: 'rect', x: 3, y: 3, width: 10, height: 10, rx: 2 },
-  ],
-  'text': [
-    { tag: 'path', d: 'M4 3.5h8M8 3.5v9' },
-  ],
+  'box': [{ tag: 'rect', x: 3, y: 3, width: 10, height: 10, rx: 2 }],
+  'text': [{ tag: 'path', d: 'M4 3.5h8M8 3.5v9' }],
   'image': [
     { tag: 'rect', x: 2, y: 3, width: 12, height: 10, rx: 2 },
     { tag: 'circle', cx: 5.8, cy: 6.5, r: 1 },
     { tag: 'path', d: 'M2.5 11.5l3.5-3 2.5 2 2-1.5 3 2.5' },
   ],
-  'star': [
-    { tag: 'path', d: 'M8 2l1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.4l-3.7 2.1.8-4.2L2 6.4l4.2-.5z' },
-  ],
+  'star': [{ tag: 'path', d: 'M8 2l1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.4l-3.7 2.1.8-4.2L2 6.4l4.2-.5z' }],
   'lock': [
     { tag: 'rect', x: 3.5, y: 7, width: 9, height: 6.5, rx: 1.5 },
     { tag: 'path', d: 'M5.5 7V5a2.5 2.5 0 015 0v2' },
@@ -170,9 +126,7 @@ export const ICON_SHAPES = {
     { tag: 'rect', x: 2.5, y: 2.5, width: 8, height: 8, rx: 1.5 },
     { tag: 'path', d: 'M13.5 6v6a1.5 1.5 0 01-1.5 1.5H6M6.5 5v3M5 6.5h3' },
   ],
-  'trash': [
-    { tag: 'path', d: 'M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5' },
-  ],
+  'trash': [{ tag: 'path', d: 'M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5' }],
   'drag': [
     { tag: 'circle', cx: 6, cy: 4, r: 0.6 },
     { tag: 'circle', cx: 10, cy: 4, r: 0.6 },
@@ -181,44 +135,24 @@ export const ICON_SHAPES = {
     { tag: 'circle', cx: 6, cy: 12, r: 0.6 },
     { tag: 'circle', cx: 10, cy: 12, r: 0.6 },
   ],
-  'pin': [
-    { tag: 'path', d: 'M8 14V9.5M4.5 9.5h7L10 6V2.5H6V6z' },
-  ],
-  'upload': [
-    { tag: 'path', d: 'M8 10.5V3M5 6l3-3 3 3M3 10.5v2.5h10v-2.5' },
-  ],
-  'external': [
-    { tag: 'path', d: 'M9.5 2.5h4v4M13.5 2.5l-6 6M11.5 9.5v4h-9v-9h4' },
-  ],
-  'refresh': [
-    { tag: 'path', d: 'M13 3v3.5H9.5M3 13V9.5h3.5M12.6 6.5A5 5 0 004 5.2L3 6.5M3.4 9.5A5 5 0 0012 10.8l1-1.3' },
-  ],
-  'plus': [
-    { tag: 'path', d: 'M8 4v8M4 8h8' },
-  ],
-  'minus': [
-    { tag: 'path', d: 'M4 8h8' },
-  ],
-  'close': [
-    { tag: 'path', d: 'M4 4l8 8M12 4l-8 8' },
-  ],
-  'check': [
-    { tag: 'path', d: 'M3.5 8.5l3 3 6-6.5' },
-  ],
+  'pin': [{ tag: 'path', d: 'M8 14V9.5M4.5 9.5h7L10 6V2.5H6V6z' }],
+  'upload': [{ tag: 'path', d: 'M8 10.5V3M5 6l3-3 3 3M3 10.5v2.5h10v-2.5' }],
+  'external': [{ tag: 'path', d: 'M9.5 2.5h4v4M13.5 2.5l-6 6M11.5 9.5v4h-9v-9h4' }],
+  'refresh': [{ tag: 'path', d: 'M13 3v3.5H9.5M3 13V9.5h3.5M12.6 6.5A5 5 0 004 5.2L3 6.5M3.4 9.5A5 5 0 0012 10.8l1-1.3' }],
+  'plus': [{ tag: 'path', d: 'M8 4v8M4 8h8' }],
+  'minus': [{ tag: 'path', d: 'M4 8h8' }],
+  'close': [{ tag: 'path', d: 'M4 4l8 8M12 4l-8 8' }],
+  'check': [{ tag: 'path', d: 'M3.5 8.5l3 3 6-6.5' }],
   'check-circle': [
     { tag: 'circle', cx: 8, cy: 8, r: 5.5 },
     { tag: 'path', d: 'M5.5 8.2l1.7 1.7 3.3-3.6' },
   ],
-  'alert': [
-    { tag: 'path', d: 'M8 4.5v4.2M8 11.3v.2' },
-  ],
+  'alert': [{ tag: 'path', d: 'M8 4.5v4.2M8 11.3v.2' }],
   'info': [
     { tag: 'circle', cx: 8, cy: 8, r: 6 },
     { tag: 'path', d: 'M8 7.3v3.7M8 5v.2' },
   ],
-  'fit': [
-    { tag: 'path', d: 'M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10' },
-  ],
+  'fit': [{ tag: 'path', d: 'M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10' }],
   'phone': [
     { tag: 'rect', x: 5, y: 2, width: 6, height: 12, rx: 1.5 },
     { tag: 'path', d: 'M7 11.5h2' },
@@ -235,40 +169,24 @@ export const ICON_SHAPES = {
     { tag: 'rect', x: 1.5, y: 2.5, width: 13, height: 8.5, rx: 1 },
     { tag: 'path', d: 'M8 11v2.5M5 13.5h6' },
   ],
-  'align-start': [
-    { tag: 'path', d: 'M2.5 2.5v11M5.5 5h7M5.5 9h4' },
-  ],
-  'align-center': [
-    { tag: 'path', d: 'M8 2.5v11M4 5.5h8M5.5 10h5' },
-  ],
-  'align-end': [
-    { tag: 'path', d: 'M13.5 2.5v11M3.5 5h7M6.5 9h4' },
-  ],
-  'align-stretch': [
-    { tag: 'path', d: 'M2.5 2.5v11M13.5 2.5v11M5 6h6M5 10h6' },
-  ],
-  'align-between': [
-    { tag: 'path', d: 'M2.5 2.5v11M13.5 2.5v11M5 5.5h3.5M7.5 10.5h3.5' },
-  ],
-  'pipette': [
-    { tag: 'path', d: 'M9.5 4.5l2 2M11.6 2.4a1.4 1.4 0 012 2L11.5 6.5l-2-2zM9 5L3.5 10.5v2h2L11 7' },
-  ],
+  'align-start': [{ tag: 'path', d: 'M2.5 2.5v11M5.5 5h7M5.5 9h4' }],
+  'align-center': [{ tag: 'path', d: 'M8 2.5v11M4 5.5h8M5.5 10h5' }],
+  'align-end': [{ tag: 'path', d: 'M13.5 2.5v11M3.5 5h7M6.5 9h4' }],
+  'align-stretch': [{ tag: 'path', d: 'M2.5 2.5v11M13.5 2.5v11M5 6h6M5 10h6' }],
+  'align-between': [{ tag: 'path', d: 'M2.5 2.5v11M13.5 2.5v11M5 5.5h3.5M7.5 10.5h3.5' }],
+  'pipette': [{ tag: 'path', d: 'M9.5 4.5l2 2M11.6 2.4a1.4 1.4 0 012 2L11.5 6.5l-2-2zM9 5L3.5 10.5v2h2L11 7' }],
   'home': [
     { tag: 'path', d: 'M2.5 7.5L8 2.5l5.5 5v6h-11z' },
     { tag: 'path', d: 'M6.5 13.5v-4h3v4' },
   ],
-  'menu': [
-    { tag: 'path', d: 'M2.5 4.5h11M2.5 8h11M2.5 11.5h11' },
-  ],
+  'menu': [{ tag: 'path', d: 'M2.5 4.5h11M2.5 8h11M2.5 11.5h11' }],
   'grid': [
     { tag: 'rect', x: 2.5, y: 2.5, width: 4.5, height: 4.5, rx: 1 },
     { tag: 'rect', x: 9, y: 2.5, width: 4.5, height: 4.5, rx: 1 },
     { tag: 'rect', x: 2.5, y: 9, width: 4.5, height: 4.5, rx: 1 },
     { tag: 'rect', x: 9, y: 9, width: 4.5, height: 4.5, rx: 1 },
   ],
-  'list': [
-    { tag: 'path', d: 'M6 4.5h7.5M6 8h7.5M6 11.5h7.5M2.6 4.5h.3M2.6 8h.3M2.6 11.5h.3' },
-  ],
+  'list': [{ tag: 'path', d: 'M6 4.5h7.5M6 8h7.5M6 11.5h7.5M2.6 4.5h.3M2.6 8h.3M2.6 11.5h.3' }],
   'settings': [
     { tag: 'path', d: 'M6.66 3.6L6.8 1.82h2.4L9.34 3.6a4.6 4.6 0 011.8 1.04l1.61-.77 1.21 2.08-1.48 1.02a4.6 4.6 0 010 2.06l1.48 1.02-1.21 2.08-1.61-.77a4.6 4.6 0 01-1.8 1.04l-.14 1.78H6.8l-.14-1.78a4.6 4.6 0 01-1.8-1.04l-1.61.77-1.21-2.08 1.48-1.02a4.6 4.6 0 010-2.06L2.04 5.95l1.21-2.08 1.61.77a4.6 4.6 0 011.8-1.04z' },
     { tag: 'circle', cx: 8, cy: 8, r: 2 },
@@ -320,6 +238,10 @@ export const ICON_SHAPES = {
     { tag: 'circle', cx: 4.5, cy: 12, r: 1.4 },
     { tag: 'circle', cx: 11.7, cy: 12, r: 1.4 },
   ],
+  'package': [
+    { tag: 'path', d: 'M8 2l5.5 3v6L8 14l-5.5-3V5z' },
+    { tag: 'path', d: 'M2.5 5L8 8l5.5-3M8 8v6' },
+  ],
   'gift': [
     { tag: 'rect', x: 2.5, y: 6, width: 11, height: 7.5, rx: 1 },
     { tag: 'path', d: 'M8 6v7.5M8 6C7 3.2 4.4 2.6 4.4 4.4 4.4 5.6 6.4 6 8 6zM8 6c1-2.8 3.6-3.4 3.6-1.6C11.6 5.6 9.6 6 8 6z' },
@@ -332,9 +254,7 @@ export const ICON_SHAPES = {
     { tag: 'path', d: 'M2.5 3.5h11V11h-6l-3 2.5V11h-2z' },
     { tag: 'path', d: 'M5.5 7.2h.2M8 7.2h.2M10.5 7.2h.2' },
   ],
-  'send': [
-    { tag: 'path', d: 'M14 2L7 9M14 2L9.5 14 7 9 2 6.5z' },
-  ],
+  'send': [{ tag: 'path', d: 'M14 2L7 9M14 2L9.5 14 7 9 2 6.5z' }],
   'share': [
     { tag: 'circle', cx: 12, cy: 3.8, r: 1.8 },
     { tag: 'circle', cx: 4, cy: 8, r: 1.8 },
@@ -358,12 +278,8 @@ export const ICON_SHAPES = {
     { tag: 'path', d: 'M7.5 3A5.5 5.5 0 1013 8.5H7.5z' },
     { tag: 'path', d: 'M10 2.4A5.2 5.2 0 0113.6 6H10z' },
   ],
-  'trending-up': [
-    { tag: 'path', d: 'M2 11.5l4-4 2.5 2.5L14 4.5M10 4.5h4v4' },
-  ],
-  'trending-down': [
-    { tag: 'path', d: 'M2 4.5l4 4L8.5 6 14 11.5M10 11.5h4v-4' },
-  ],
+  'trending-up': [{ tag: 'path', d: 'M2 11.5l4-4 2.5 2.5L14 4.5M10 4.5h4v4' }],
+  'trending-down': [{ tag: 'path', d: 'M2 4.5l4 4L8.5 6 14 11.5M10 11.5h4v-4' }],
   'calendar': [
     { tag: 'rect', x: 2.5, y: 3.5, width: 11, height: 10, rx: 1.5 },
     { tag: 'path', d: 'M2.5 6.8h11M5.5 2v3M10.5 2v3' },
@@ -376,44 +292,24 @@ export const ICON_SHAPES = {
     { tag: 'circle', cx: 8, cy: 8, r: 6 },
     { tag: 'path', d: 'M2 8h12M8 2C6 3.8 5.4 5.8 5.4 8S6 12.2 8 14c2-1.8 2.6-3.8 2.6-6S10 3.8 8 2z' },
   ],
-  'building': [
-    { tag: 'path', d: 'M3.5 14V2.5h9V14M2 14h12M6 5.2h.2M9.8 5.2h.2M6 8h.2M9.8 8h.2M7 14v-3h2v3' },
-  ],
-  'folder': [
-    { tag: 'path', d: 'M2 4.5a1 1 0 011-1h3.2l1.5 1.7H13a1 1 0 011 1v6.3a1 1 0 01-1 1H3a1 1 0 01-1-1z' },
-  ],
-  'download': [
-    { tag: 'path', d: 'M8 3v7.5M5 7.5l3 3 3-3M3 10.5V13h10v-2.5' },
-  ],
-  'paperclip': [
-    { tag: 'path', d: 'M13 7.3l-5.2 5.2a3.2 3.2 0 01-4.5-4.5l5.4-5.4a2.1 2.1 0 013 3L6.4 10.9a1 1 0 01-1.5-1.5L9.6 4.8' },
-  ],
-  'cloud': [
-    { tag: 'path', d: 'M4.8 12.5a3 3 0 01-.4-6A4 4 0 0112 7.2a2.7 2.7 0 01-.4 5.3z' },
-  ],
+  'building': [{ tag: 'path', d: 'M3.5 14V2.5h9V14M2 14h12M6 5.2h.2M9.8 5.2h.2M6 8h.2M9.8 8h.2M7 14v-3h2v3' }],
+  'folder': [{ tag: 'path', d: 'M2 4.5a1 1 0 011-1h3.2l1.5 1.7H13a1 1 0 011 1v6.3a1 1 0 01-1 1H3a1 1 0 01-1-1z' }],
+  'download': [{ tag: 'path', d: 'M8 3v7.5M5 7.5l3 3 3-3M3 10.5V13h10v-2.5' }],
+  'paperclip': [{ tag: 'path', d: 'M13 7.3l-5.2 5.2a3.2 3.2 0 01-4.5-4.5l5.4-5.4a2.1 2.1 0 013 3L6.4 10.9a1 1 0 01-1.5-1.5L9.6 4.8' }],
+  'cloud': [{ tag: 'path', d: 'M4.8 12.5a3 3 0 01-.4-6A4 4 0 0112 7.2a2.7 2.7 0 01-.4 5.3z' }],
   'briefcase': [
     { tag: 'rect', x: 2, y: 5, width: 12, height: 8.5, rx: 1.5 },
     { tag: 'path', d: 'M5.8 5V3.5a1 1 0 011-1h2.4a1 1 0 011 1V5M2 9h12' },
   ],
-  'edit': [
-    { tag: 'path', d: 'M2.5 13.5l.7-3L10.6 3a1.6 1.6 0 012.3 2.3L5.5 12.8zM9.3 4.3l2.3 2.3' },
-  ],
-  'heart': [
-    { tag: 'path', d: 'M8 13.5C4.5 11 2.2 8.9 2.2 6.3A3 3 0 018 4.9a3 3 0 015.8 1.4c0 2.6-2.3 4.7-5.8 7.2z' },
-  ],
-  'bookmark': [
-    { tag: 'path', d: 'M4 2.5h8V14l-4-3-4 3z' },
-  ],
-  'flag': [
-    { tag: 'path', d: 'M3.5 14V2.5M3.5 3h8L9.9 5.8l1.6 2.7h-8' },
-  ],
+  'edit': [{ tag: 'path', d: 'M2.5 13.5l.7-3L10.6 3a1.6 1.6 0 012.3 2.3L5.5 12.8zM9.3 4.3l2.3 2.3' }],
+  'heart': [{ tag: 'path', d: 'M8 13.5C4.5 11 2.2 8.9 2.2 6.3A3 3 0 018 4.9a3 3 0 015.8 1.4c0 2.6-2.3 4.7-5.8 7.2z' }],
+  'bookmark': [{ tag: 'path', d: 'M4 2.5h8V14l-4-3-4 3z' }],
+  'flag': [{ tag: 'path', d: 'M3.5 14V2.5M3.5 3h8L9.9 5.8l1.6 2.7h-8' }],
   'key': [
     { tag: 'circle', cx: 5.2, cy: 10.8, r: 2.7 },
     { tag: 'path', d: 'M7.2 8.8l6.3-6.3M11 5l2 2M9.2 6.8l1.4 1.4' },
   ],
-  'zap': [
-    { tag: 'path', d: 'M9 1.8L3.5 9H8l-1 5.2L12.5 7H8z' },
-  ],
+  'zap': [{ tag: 'path', d: 'M9 1.8L3.5 9H8l-1 5.2L12.5 7H8z' }],
   'pause': [
     { tag: 'rect', x: 4, y: 3, width: 2.6, height: 10, rx: 0.6 },
     { tag: 'rect', x: 9.4, y: 3, width: 2.6, height: 10, rx: 0.6 },
@@ -434,9 +330,7 @@ export const ICON_SHAPES = {
     { tag: 'circle', cx: 8, cy: 8, r: 2.8 },
     { tag: 'path', d: 'M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9' },
   ],
-  'moon': [
-    { tag: 'path', d: 'M13.2 9.4a5.6 5.6 0 01-6.6-6.6 5.6 5.6 0 106.6 6.6z' },
-  ],
+  'moon': [{ tag: 'path', d: 'M13.2 9.4a5.6 5.6 0 01-6.6-6.6 5.6 5.6 0 106.6 6.6z' }],
   'warning': [
     { tag: 'path', d: 'M8 2.5L14 13H2z' },
     { tag: 'path', d: 'M8 6.5v3M8 11.3h.2' },
@@ -445,27 +339,19 @@ export const ICON_SHAPES = {
     { tag: 'rect', x: 2.5, y: 2.5, width: 2.5, height: 6, rx: 0.5 },
     { tag: 'path', d: 'M5 8.5l2.6 5a1.5 1.5 0 001.9-1.8L9.1 9.5h3.5a1.2 1.2 0 001.2-1.4l-.8-4.5a1.4 1.4 0 00-1.4-1.1H5z' },
   ],
-  'wifi': [
-    { tag: 'path', d: 'M2 6.2a8.5 8.5 0 0112 0M4.3 8.8a5.3 5.3 0 017.4 0M6.6 11.2a2 2 0 012.8 0M8 13.4h.2' },
-  ],
+  'wifi': [{ tag: 'path', d: 'M2 6.2a8.5 8.5 0 0112 0M4.3 8.8a5.3 5.3 0 017.4 0M6.6 11.2a2 2 0 012.8 0M8 13.4h.2' }],
   'pool': [
     { tag: 'path', d: 'M6 9.5v-6M10 9.5v-6M6 5.5h4M6 7.8h4' },
     { tag: 'path', d: 'M2 12.5c1-1.2 3-1.2 4 0s3 1.2 4 0 3-1.2 4 0' },
   ],
-  'kitchen': [
-    { tag: 'path', d: 'M3.5 8v4a1.5 1.5 0 001.5 1.5h6a1.5 1.5 0 001.5-1.5V8M3 8h10M6.5 5.5h3M3.5 10H2M12.5 10H14' },
-  ],
+  'kitchen': [{ tag: 'path', d: 'M3.5 8v4a1.5 1.5 0 001.5 1.5h6a1.5 1.5 0 001.5-1.5V8M3 8h10M6.5 5.5h3M3.5 10H2M12.5 10H14' }],
   'car': [
     { tag: 'path', d: 'M2 11V8l1.5-3.1a1 1 0 01.9-.6h7.2a1 1 0 01.9.6L14 8v3zM2 8h12' },
     { tag: 'circle', cx: 4.8, cy: 12, r: 1.3 },
     { tag: 'circle', cx: 11.2, cy: 12, r: 1.3 },
   ],
-  'snowflake': [
-    { tag: 'path', d: 'M8 2v12M2.8 5l10.4 6M2.8 11l10.4-6M6.3 3.3L8 5l1.7-1.7M6.3 12.7L8 11l1.7 1.7' },
-  ],
-  'coffee': [
-    { tag: 'path', d: 'M3 6.5h8v4a3 3 0 01-3 3H6a3 3 0 01-3-3zM11 7.5h1a1.5 1.5 0 010 3h-1M5.5 2.5v1.8M8 2.5v1.8' },
-  ],
+  'snowflake': [{ tag: 'path', d: 'M8 2v12M2.8 5l10.4 6M2.8 11l10.4-6M6.3 3.3L8 5l1.7-1.7M6.3 12.7L8 11l1.7 1.7' }],
+  'coffee': [{ tag: 'path', d: 'M3 6.5h8v4a3 3 0 01-3 3H6a3 3 0 01-3-3zM11 7.5h1a1.5 1.5 0 010 3h-1M5.5 2.5v1.8M8 2.5v1.8' }],
   'hot-tub': [
     { tag: 'path', d: 'M2 8h12l-1 4.2a1.5 1.5 0 01-1.5 1.3h-7A1.5 1.5 0 013 12.2z' },
     { tag: 'circle', cx: 5, cy: 5.5, r: 1 },
@@ -478,6 +364,37 @@ export const ICON_SHAPES = {
     { tag: 'circle', cx: 6.2, cy: 3.9, r: 1 },
     { tag: 'circle', cx: 9.8, cy: 3.9, r: 1 },
     { tag: 'circle', cx: 12.2, cy: 6.6, r: 1 },
+  ],
+  'call': [{ tag: 'path', d: 'M3.4 2.6h2.2l1.2 3-1.5 1.2a8 8 0 003.9 3.9l1.2-1.5 3 1.2v2.2a1.1 1.1 0 01-1.2 1.1A10.3 10.3 0 012.3 3.8a1.1 1.1 0 011.1-1.2z' }],
+  'bike': [
+    { tag: 'circle', cx: 4.3, cy: 10.6, r: 2.7 },
+    { tag: 'circle', cx: 11.7, cy: 10.6, r: 2.7 },
+    { tag: 'path', d: 'M4.3 10.6l2-4.1h4.1L7.8 10.6zM7.8 10.6L5.7 4.4M4.8 4.4h1.9M11.7 10.6L9.7 3.4h1.8' },
+  ],
+  'wrench': [{ tag: 'path', d: 'M13.3 4.7a3.5 3.5 0 01-4.7 4.4l-4.2 4.2a1.2 1.2 0 01-1.7-1.7l4.2-4.2a3.5 3.5 0 014.4-4.7L9.2 4.8l.3 1.7 1.7.3z' }],
+  'ski': [
+    { tag: 'circle', cx: 10.7, cy: 3.8, r: 1.3 },
+    { tag: 'path', d: 'M4.4 5.6l4-.6 1.7 2.4h2.3M8.4 5L6.3 8l2.6 1.6-.9 2.3' },
+    { tag: 'path', d: 'M2.5 10.2l9.3 3.2c.8.3 1.5.1 2-.5' },
+  ],
+  'facebook': [{ tag: 'path', d: 'M11 2.5H9.7a2.5 2.5 0 00-2.5 2.5v8.5M5 7.6h5.2' }],
+  'instagram': [
+    { tag: 'rect', x: 2.5, y: 2.5, width: 11, height: 11, rx: 3 },
+    { tag: 'circle', cx: 8, cy: 8, r: 2.5 },
+    { tag: 'path', d: 'M11.1 4.9h.01' },
+  ],
+  'helmet': [
+    { tag: 'path', d: 'M2 9.6c.2-3.7 3-6.2 6.6-6.2 2.8 0 4.9 1.5 5.4 4.2L11.6 9z' },
+    { tag: 'path', d: 'M5 7.2h2.2M8.6 6.4H11M4.8 9.6l2 3.6 2.8-3.8' },
+  ],
+  'coins': [
+    { tag: 'circle', cx: 6, cy: 6, r: 3.8 },
+    { tag: 'path', d: 'M11 6.5a3.8 3.8 0 11-4.5 4.5M6 4.6v2.8' },
+  ],
+  'lifebuoy': [
+    { tag: 'circle', cx: 8, cy: 8, r: 5.8 },
+    { tag: 'circle', cx: 8, cy: 8, r: 2.4 },
+    { tag: 'path', d: 'M3.9 3.9l2.4 2.4M9.7 9.7l2.4 2.4M12.1 3.9L9.7 6.3M6.3 9.7l-2.4 2.4' },
   ],
 } as const satisfies Record<string, readonly IconShape[]>;
 

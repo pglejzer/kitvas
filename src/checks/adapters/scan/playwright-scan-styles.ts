@@ -21,6 +21,7 @@ export type FrameStyles = {
   radii: Tally[];
   shadows: Tally[];
   borders: Tally[];
+  motion: Tally[];
   rootVars: { name: string; value: string }[];
   breakpoints: number[];
 };
@@ -110,9 +111,38 @@ export function collectStyles(options: StyleOptions): FrameStyles {
     'column-gap',
   ];
 
+  const motion = new Map<string, number>();
+  // The computed lists are split outside brackets: `cubic-bezier(…)` holds commas.
+  const list = (value: string): string[] => value.split(/,(?![^(]*\))/).map((part) => part.trim());
+  const readMotion = (style: CSSStyleDeclaration, into: Set<string>): void => {
+    const durations = list(style.transitionDuration);
+    const easings = list(style.transitionTimingFunction);
+    for (const [index, property] of list(style.transitionProperty).entries()) {
+      // The shorter lists repeat, as CSS reads them.
+      const duration = durations[index % durations.length] ?? '';
+      if (!(Number.parseFloat(duration) > 0)) continue;
+      into.add(`${property} ${duration} ${easings[index % easings.length]}`);
+    }
+    const lengths = list(style.animationDuration);
+    const curves = list(style.animationTimingFunction);
+    for (const [index, name] of list(style.animationName).entries()) {
+      const duration = lengths[index % lengths.length] ?? '';
+      if (name === 'none' || !(Number.parseFloat(duration) > 0)) continue;
+      into.add(`animation ${duration} ${curves[index % curves.length]}`);
+    }
+  };
+
   const visible = new Set<Element>();
   const elements = Array.from(document.querySelectorAll(`${root} *`)).slice(0, elementsMax);
   for (const element of elements) {
+    // Before the visibility test: a closed drawer or menu carries the motion that opens it.
+    const moves = new Set<string>();
+    readMotion(getComputedStyle(element), moves);
+    for (const pseudo of ['::before', '::after']) {
+      const style = getComputedStyle(element, pseudo);
+      if (style.content !== 'none') readMotion(style, moves);
+    }
+    for (const move of moves) add(motion, move);
     const rect = element.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) continue;
     if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
@@ -274,6 +304,7 @@ export function collectStyles(options: StyleOptions): FrameStyles {
     radii: top(radii),
     shadows: top(shadows),
     borders: top(borders),
+    motion: top(motion),
     rootVars,
     breakpoints: Array.from(widths),
   };

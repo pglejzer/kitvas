@@ -4,6 +4,8 @@
 
 import { IMAGE_FILE, type Zod, z } from '../../../shared/index.ts';
 import { CHECKS } from '../findings/finding.ts';
+import type { LayoutWidth } from '../scan/layout-widths.ts';
+import type { PageLook } from '../scan/scan-facts.ts';
 import type { StyleCounts } from '../scan/style-counts.ts';
 import { INVENTORY_KINDS, InventoryItemSchema, PagePictureSchema } from './inventory.ts';
 import type { PageModule } from './modules.ts';
@@ -84,4 +86,8 @@ export type Before = {
   counts: StyleCounts | null;
   /** The cards, list rows and panels of the original at 1280 px; [] for a draft with no file. */
   modules: PageModule[];
+  /** The original's own colours and typeface at 1280 px; null for a draft with no file. */
+  look: PageLook | null;
+  /** The widths at which the original changes its layout; null when they were not measured. */
+  widths: LayoutWidth[] | null;
 };

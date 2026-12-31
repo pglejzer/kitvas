@@ -1,4 +1,4 @@
-// The confirm of a delete and of "Delete forever" (ADR 0064): a modal `<dialog>`, so the browser
+// The studio's confirm, of a delete (ADR 0064) and of a sketch's pick: a modal `<dialog>`, so the browser
 // holds the focus inside it and Escape closes it. The focus starts on Cancel, the safe answer, and
 // goes back to where it was when the dialog closes.
 
@@ -7,6 +7,10 @@ export type ConfirmOptions = {
   body: string;
   confirm: string;
   cancel: string;
+  /** Stands between the body and the buttons. */
+  extra?: HTMLElement;
+  /** The confirming button is the main one, not the one that destroys. */
+  primary?: boolean;
 };
 
 let counter = 0;
@@ -37,11 +41,12 @@ export function confirmDialog(options: ConfirmOptions): Promise<boolean> {
   body.id = bodyId;
   const cancel = make('button', 'k-btn', options.cancel);
   cancel.type = 'button';
-  const confirm = make('button', 'k-btn k-btn-line trash-danger', options.confirm);
+  const kind = options.primary ? 'k-btn-primary' : 'k-btn-line trash-danger';
+  const confirm = make('button', `k-btn ${kind}`, options.confirm);
   confirm.type = 'button';
   const actions = make('div', 'trash-dialog-actions');
   actions.append(cancel, confirm);
-  box.append(title, body, actions);
+  box.append(title, body, ...(options.extra ? [options.extra] : []), actions);
 
   return new Promise((resolve) => {
     cancel.addEventListener('click', () => box.close('cancel'));

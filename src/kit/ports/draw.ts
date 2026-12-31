@@ -31,6 +31,8 @@ export type DrawnExample = Drawing & {
   paints: string[];
   /** What the page lacks, in a draw of every example: `InspectReport.lacking`. */
   lacking: Lacking;
+  /** The other colour schemes the page holds, in a draw of every example: `InspectReport.schemes`. */
+  schemes: string[];
 };
 
 /** One browser kept for a whole trial, so the pages it keeps serve every round. */

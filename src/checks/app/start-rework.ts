@@ -1,6 +1,7 @@
 // Use case: `kitvas rework new`. Starts a rework draft and captures its original into `before/`
-// (ADR 0045): a live page surveyed at the phone and laptop widths, with its inventory and the
-// problems the visit rules find on it, or the person's images, which the skill reads later.
+// (ADR 0045): a live page surveyed at the phone and laptop widths, with its inventory, the problems
+// the visit rules find on it and the widths at which its layout changes, or the person's images,
+// which the skill reads later.
 
 import { join } from 'node:path';
 import { createDraft, type Draft, type DraftStore, isSlug } from '../../drafts/index.ts';
@@ -19,9 +20,10 @@ import type { PageFacts } from '../domain/page/facts.ts';
 import { VIEWPORTS } from '../domain/page/page.ts';
 import { BEFORE_DIR } from '../domain/rework/before.ts';
 import { type InventoryItem, joinPictures } from '../domain/rework/inventory.ts';
-import { countedProblems, onPage } from '../domain/rework/rework.ts';
+import { countedProblems, lookedFor, onPage } from '../domain/rework/rework.ts';
 import type { VisitInput } from '../domain/rules/index.ts';
 import { scanPolicy } from '../domain/scan/addresses.ts';
+import type { LayoutWidth } from '../domain/scan/layout-widths.ts';
 import type { Browser, SurveyReport } from '../ports/browser.ts';
 import { problemsOf, uncappedFindings, writeBefore } from './before.ts';
 
@@ -71,6 +73,8 @@ export type StartReworkResult = {
     pictures: number;
     /** The cards, list rows and panels found on the original; 0 for images. */
     modules: number;
+    /** The widths at which the original changes its layout; absent when they were not measured. */
+    widths?: number[];
   };
 };
 
@@ -196,7 +200,7 @@ export function heldItems(surveyed: Surveyed[]): InventoryItem[] {
   }));
   return surveyed.flatMap(({ report }) =>
     report.inventory.map((item) => {
-      const find = { kind: item.kind, find: item.text.trim() };
+      const find = lookedFor(item);
       const held = checks
         .filter((check) => check.truncated || check.present(find))
         .map((check) => check.width);
@@ -207,14 +211,15 @@ export function heldItems(surveyed: Surveyed[]): InventoryItem[] {
 
 /**
  * The page at both widths in one browser, closed whatever happens. Shots go to `before/shots/`, the
- * pictures of the modules, read at the desktop width only, to `before/modules/`.
+ * pictures of the modules, read at the desktop width only, to `before/modules/`. Then the page is
+ * walked through the widths; a walk that fails leaves them out (null) and fails nothing.
  */
 async function surveyAll(
   deps: StartReworkDeps,
   slug: string,
   url: string,
   allowPrivate: boolean,
-): Promise<Surveyed[]> {
+): Promise<{ surveyed: Surveyed[]; widths: LayoutWidth[] | null }> {
   const policy = scanPolicy(deps.lookup, allowPrivate);
   const folder = join(deps.drafts.dir(slug), BEFORE_DIR);
   const surveyed: Surveyed[] = [];
@@ -237,10 +242,11 @@ async function surveyAll(
       }
       surveyed.push({ width, report });
     }
+    const walked = await session.widths?.({ url, shots: join(folder, 'shots'), policy });
+    return { surveyed, widths: walked?.state === 'walked' ? walked.widths : null };
   } finally {
     await session.close();
   }
-  return surveyed;
 }
 
 async function capture(
@@ -250,13 +256,14 @@ async function capture(
 ): Promise<StartReworkResult['before']> {
   const capturedAt = deps.now().toISOString();
   if (plan.type === 'url') {
-    const surveyed = await surveyAll(deps, slug, plan.url, plan.allowPrivate);
+    const { surveyed, widths } = await surveyAll(deps, slug, plan.url, plan.allowPrivate);
     const items = heldItems(surveyed);
     const pictures = joinPictures(
       surveyed.map(({ width, report }) => ({ width, pictures: report.pictures })),
     );
     const problems = problemsOf(originalProblems(surveyed));
     const modules = surveyed.flatMap(({ report }) => report.modules);
+    const desktop = surveyed.find(({ width }) => width === DESKTOP.width)?.report;
     writeBefore(deps.drafts, slug, {
       source: {
         schemaVersion: 1,
@@ -269,8 +276,10 @@ async function capture(
       },
       inventory: { items, pictures },
       problems,
-      counts: surveyed.find(({ width }) => width === DESKTOP.width)?.report.counts ?? null,
+      counts: desktop?.counts ?? null,
       modules,
+      look: desktop?.look ?? null,
+      widths,
     });
     return {
       measured: true,
@@ -278,6 +287,7 @@ async function capture(
       inventory: items.length,
       pictures: pictures.length,
       modules: modules.length,
+      ...(widths === null ? {} : { widths: widths.map(({ width }) => width) }),
     };
   }
   const images = join(deps.drafts.dir(slug), BEFORE_DIR, 'images');

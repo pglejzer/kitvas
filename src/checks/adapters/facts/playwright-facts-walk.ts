@@ -2,9 +2,8 @@
 // the root (a box of some size, visibility not hidden), in document order and at most `cap` of
 // them: the style as the browser paints it, the nearest landmark and whether the element is
 // visually hidden. The root is a draft's #root, or the body of any page (`root: 'page'`, a live
-// page measured for `rework`). Text, controls and bars are read after it, over the same list. The
-// element list stays on the page as `window.__KITVAS_NODES__` and the helpers the later reads share
-// as `window.__KITVAS_TOOLS__`, so axe and every pass name the same node by the same index.
+// page measured for `rework`). Text, controls and bars are read after it, over the same list: it
+// stays on the page as `window.__KITVAS_NODES__`, the later reads' helpers as `__KITVAS_TOOLS__`.
 //
 // Everything here is serialized into the page: it uses no name from outside the function.
 
@@ -447,6 +446,7 @@ export function walkNodes(options: { cap: number; root: FactsRoot }): Walked {
         cut(style.overflowX) || cut(style.overflowY)
           ? [element.scrollWidth, element.clientWidth, element.scrollHeight, element.clientHeight]
           : null,
+      scrollbarOver: null, // Filled in by `readScrollbars` (`playwright-facts.ts`).
       field: null,
       action: null,
       image: null,

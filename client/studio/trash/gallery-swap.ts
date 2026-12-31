@@ -1,4 +1,4 @@
-// The start page after a change (a delete, a restore, a purge, an ended job, the flows): the
+// The start page, or the list of sketches (which has no filters), after a change (a delete, a restore, a purge, an ended job, the flows): the
 // server's page is fetched and its filters and its body take the place of the old ones, so the
 // counts, the groups and the empty state are the server's own words, and the search field, the
 // scroll and an open "New draft" stay.
@@ -13,7 +13,7 @@ const OPENED = 'details.lib-more[open]:not([data-search-opened])';
 
 /**
  * Takes the server's filters and body. When the page cannot be fetched, or either page is no
- * library (the first run, a deleted draft's page), the page loads itself again instead: the person
+ * list (the first run, a deleted draft's page), the page loads itself again instead: the person
  * never keeps a stale list.
  */
 export async function swapGallery(): Promise<void> {
@@ -22,14 +22,14 @@ export async function swapGallery(): Promise<void> {
   const body = document.querySelector(BODY);
   const nextNav = page?.querySelector(NAV);
   const nextBody = page?.querySelector(BODY);
-  if (!nav || !body || !nextNav || !nextBody) {
+  if (!body || !nextBody) {
     location.reload();
     return;
   }
   for (const more of body.querySelectorAll(OPENED)) {
     nextBody.querySelector(`[id="${more.id}"]`)?.setAttribute('open', '');
   }
-  nav.replaceWith(document.importNode(nextNav, true));
+  if (nav && nextNav) nav.replaceWith(document.importNode(nextNav, true));
   body.replaceWith(document.importNode(nextBody, true));
   // The Deleted view is gone with the last deleted draft: the address says all the drafts again.
   if (location.search.includes('show=deleted') && !document.querySelector('[data-trash-list]')) {

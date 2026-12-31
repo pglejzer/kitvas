@@ -48,8 +48,9 @@ import {
   type ReferenceReport,
   referenceReport,
 } from '../compile-kit.ts';
-import { type TrialReport, trialKit } from '../compile-trial.ts';
+import { trialKit } from '../compile-trial.ts';
 import { folderApplication, projectAppUses } from '../project-calls.ts';
+import type { TrialReport } from '../trial-report.ts';
 import { NO_COMPONENT, readVueSource, refuse, type VueSource, wayToProject } from './vue-source.ts';
 
 export type CompileVueDeps = CompileKitDeps & {

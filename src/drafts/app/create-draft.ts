@@ -33,6 +33,22 @@ export type NewDraftInput = {
 
 const EMPTY_FOLDERS = ['src/tsx/sections', 'src/scss/sections', 'src/img'];
 
+/** The three sketches of a new round, as templates, under the version folder `base`. */
+export function writeSketches(
+  store: DraftStore,
+  slug: string,
+  base: string,
+  craft: NonNullable<Draft['craft']>,
+): void {
+  for (const sketch of SKETCHES) {
+    store.writeText(
+      slug,
+      `${base}/src/tsx/sketches/${sketch}.tsx`,
+      sketchTemplate(craft.name, sketch, craft.subject),
+    );
+  }
+}
+
 export function createDraft(store: DraftStore, input: NewDraftInput): Draft {
   const { slug, title, kit } = input;
   if (!isSlug(slug)) throw new KitvasError('DRAFT_INVALID', { slug, detail: 'slug' });
@@ -64,13 +80,7 @@ export function createDraft(store: DraftStore, input: NewDraftInput): Draft {
   const brief = draft.craft ? craftBriefTemplate(title, draft.craft.subject) : briefTemplate(title);
   store.writeText(slug, `${base}/md/brief.md`, brief);
   if (draft.craft) {
-    for (const sketch of SKETCHES) {
-      store.writeText(
-        slug,
-        `${base}/src/tsx/sketches/${sketch}.tsx`,
-        sketchTemplate(draft.craft.name, sketch, draft.craft.subject),
-      );
-    }
+    writeSketches(store, slug, base, draft.craft);
   } else {
     store.writeText(slug, `${base}/md/layout.md`, layoutTemplate(title));
   }

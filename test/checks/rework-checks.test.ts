@@ -8,6 +8,7 @@ import {
   type Browser,
   ChecksFileSchema,
   type FactNode,
+  type InventoryItem,
   problemsOf,
   runChecks,
   uncappedFindings,
@@ -52,7 +53,25 @@ const PROBLEMS = problemsOf(
   ]).filter((finding) => finding.rule === 'ux/placeholder-text'),
 );
 
-type Setup = { kind?: 'screen' | 'rework'; confirmed?: boolean; browser?: boolean };
+type Setup = {
+  kind?: 'screen' | 'rework';
+  confirmed?: boolean;
+  browser?: boolean;
+  inventory?: InventoryItem[];
+  problems?: null;
+};
+
+/** A heading the shop keeps and a link it does not have. */
+const INVENTORY: InventoryItem[] = [
+  { kind: 'heading', text: 'Pro plan', level: 1, width: 390, read: 'measured' },
+  { kind: 'link', text: 'Docs', width: 390, read: 'measured' },
+];
+
+const KEPT = {
+  headings: { kept: 1, of: 1 },
+  links: { kept: 0, of: 1 },
+  missing: [{ kind: 'link', text: 'Docs' }],
+};
 
 /**
  * A `shop` draft built and checked with the real tools; its `before/` protects the price
@@ -79,8 +98,8 @@ function setup(nodes: FactNode[], options: Setup = {}) {
       widths: [390, 1280],
       measured: true,
     },
-    inventory: { items: [] },
-    problems: PROBLEMS,
+    inventory: { items: options.inventory ?? [] },
+    ...(options.problems === null ? {} : { problems: PROBLEMS }),
     protected: { confirmed, items: [{ id: 'price-1', kind: 'price', find: '$1,299.00' }] },
   });
   const fake = fakeBrowser((shown) => ({
@@ -181,6 +200,38 @@ test('without a browser nothing is held against the original', async () => {
     assert.equal(report.rework, undefined);
   } finally {
     await s.close();
+  }
+});
+
+test('the report and checks.json say what was kept of the original', async () => {
+  const s = setup([priced('Pro plan: $1,299.00')], { inventory: INVENTORY });
+  try {
+    const report = await s.check();
+    assert.deepEqual(report.kept, KEPT);
+    const saved = ChecksFileSchema.parse(JSON.parse(readFileSync(report.path, 'utf8')));
+    assert.deepEqual(saved.kept, KEPT);
+  } finally {
+    await s.close();
+  }
+});
+
+test('what was kept is counted when the original was not measured for problems', async () => {
+  const s = setup([priced('Pro plan: $1,299.00')], { inventory: INVENTORY, problems: null });
+  try {
+    assert.deepEqual((await s.check()).kept, KEPT);
+  } finally {
+    await s.close();
+  }
+});
+
+test('a screen draft and a rework without a browser count nothing kept', async () => {
+  for (const options of [{ kind: 'screen' as const }, { browser: false }]) {
+    const s = setup([priced('Pro plan: $1,299.00')], { ...options, inventory: INVENTORY });
+    try {
+      assert.equal((await s.check()).kept, undefined);
+    } finally {
+      await s.close();
+    }
   }
 });
 

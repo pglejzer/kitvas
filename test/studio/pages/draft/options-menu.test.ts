@@ -13,7 +13,7 @@ const DRAFT: Draft = {
   slug: 'shop',
   title: 'Shop',
   kind: 'screen',
-  kit: { id: 'kitvas-ui', version: '1.9.0', hash: 'a'.repeat(64) },
+  kit: { id: 'kitvas-ui', version: '1.10.0', hash: 'a'.repeat(64) },
   createdAt: '2026-11-22T10:00:00.000Z',
   versions: [{ number: 1, createdAt: '2026-11-22T10:00:00.000Z' }],
 };
@@ -246,4 +246,15 @@ test('a theme with colour swaps carries the proposal note, a theme of tokens onl
     ).test(menu),
   );
   assert.ok(proposalNote.includes('the design system needs these changes'));
+});
+
+test('an option with one value is no choice: it is not counted, and alone it draws no pill', () => {
+  const theme: DraftOption = {
+    id: 'theme',
+    label: 'Theme',
+    default: 'own',
+    values: [{ id: 'own', label: 'Own' }],
+  };
+  assert.equal(docked(CHOICE, [...OPTIONS, theme]), docked());
+  assert.equal(docked(CHOICE, [theme]), docked(CHOICE, []));
 });

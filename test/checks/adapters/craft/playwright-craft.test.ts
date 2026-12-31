@@ -238,6 +238,18 @@ test('logo board: the mono variant, the 32 px drawing and the contrast on both g
   assert.equal(result.after.clones, false);
 });
 
+test('logo board: a wide logo is drawn by its height, in its own proportions', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const craft = await withBoard('#wide', (page) => craftPass(page, { subject: 'logo' }), false);
+  if (craft === undefined) return t.skip(NO_BROWSER);
+  const [a = 0, b = 0, c = 0] = craft.sketches.map((svg) => svg.thinnestPx32 ?? 0);
+  assert.ok(a >= 1 && a <= 2.2, `A: ${a}`);
+  assert.ok(b >= 1 && b <= 2.2, `B: ${b}`);
+  // Each clone is read from its own box: C's hairline is not taken from a neighbour.
+  assert.ok(c > 0 && c < 1, `C: ${c}`);
+});
+
 test('a page with no board: nothing measured, and the subject is a component', {
   timeout: TEST_MS,
 }, async (t) => {

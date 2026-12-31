@@ -43,6 +43,11 @@ export type SectionOriginal = {
     natural: [number, number] | null;
     drawn: [number, number];
   }[];
+  /**
+   * Each width at which the original changes its layout: what changes there, and absolute paths of
+   * its pictures one pixel under it, then at it. Absent when the widths were not measured.
+   */
+  widths?: { width: number; changes: object[]; shots: string[] }[];
 };
 
 /** A module of an earlier rework the project kept for this kit: how its card, row or panel is built. */

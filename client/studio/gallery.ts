@@ -1,4 +1,4 @@
-// Entry of the start page's script, served as `/assets/gallery.js`: the search, the menus, and the
+// Entry of the script of the start page and of `/sketches`, served as `/assets/gallery.js`: the search, the menus, and the
 // list takes the studio's new version of itself once any build or check has ended or the flows
 // changed, so pictures, statuses and flows stay current. The page works without it.
 

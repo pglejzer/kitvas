@@ -1,5 +1,5 @@
-// Use case: what a rework's makers see of the original, from its `before/`: the shots, their parts
-// and the pictures saved into the version. The drafts module may not read checks, so the CLI hands
+// Use case: what a rework's makers see of the original, from its `before/`: the shots, their parts,
+// the pictures saved into the version and the widths at which the layout changes. The drafts module may not read checks, so the CLI hands
 // the answer to the section context.
 
 import { join } from 'node:path';
@@ -22,7 +22,11 @@ export function originalOf(store: DraftStore, slug: string): SectionOriginal | u
   const before = readBefore(store, slug);
   if (before === null) return undefined;
   const folder = join(store.dir(slug), BEFORE_DIR);
-  const { source, inventory } = before;
+  const { source, inventory, widths } = before;
+  const shotsAt = (width: number): string[] => {
+    const parts = partsAt(store, slug, width);
+    return parts.length > 0 ? parts : [join(folder, 'shots', `${width}.png`)];
+  };
   const shots =
     source.source === 'url'
       ? source.widths.map((width) => join(folder, 'shots', `${width}.png`))
@@ -35,5 +39,14 @@ export function originalOf(store: DraftStore, slug: string): SectionOriginal | u
         ? []
         : [{ file, near, ...(alt === undefined ? {} : { alt }), natural, drawn }],
     ),
+    ...(widths === null
+      ? {}
+      : {
+          widths: widths.map(({ width, changes }) => ({
+            width,
+            changes,
+            shots: [width - 1, width].flatMap(shotsAt),
+          })),
+        }),
   };
 }

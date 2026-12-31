@@ -12,10 +12,13 @@ type Extra =
   | {
       /** Opens in a new tab, with an icon and a hidden note for assistive technology. */
       external?: boolean;
+      /** The hidden note of an external link, for a page in another language. */
+      externalNote?: string;
       trailing?: undefined;
     }
   | {
       external?: false;
+      externalNote?: undefined;
       /** An icon after the text that slides a few px right on hover and focus. */
       trailing: 'arrow' | 'chevron';
     };
@@ -23,11 +26,7 @@ type Extra =
 /** Without `href` and with `onClick` it is a button with a link's look, for a view of the same page. */
 export type LinkProps =
   | (Shared & Extra & Omit<ComponentPropsWithRef<'a'>, 'href' | 'children'> & { href: string })
-  | (Shared &
-      Omit<ComponentPropsWithRef<'button'>, 'children'> & {
-        href?: undefined;
-        onClick: NonNullable<ComponentPropsWithRef<'button'>['onClick']>;
-      });
+  | (Shared & Omit<ComponentPropsWithRef<'button'>, 'children'> & { href?: undefined });
 
 export function Link(props: LinkProps) {
   if (props.href === undefined) {
@@ -42,7 +41,16 @@ export function Link(props: LinkProps) {
       </button>
     );
   }
-  const { href, external = false, trailing, cover, className, children, ...rest } = props;
+  const {
+    href,
+    external = false,
+    externalNote = '(opens in a new tab)',
+    trailing,
+    cover,
+    className,
+    children,
+    ...rest
+  } = props;
   return (
     <a
       {...rest}
@@ -62,7 +70,7 @@ export function Link(props: LinkProps) {
           {/* A word joiner: the line never breaks between the last word and the icon. */}
           {'⁠'}
           <Icon name="external" size={12} className="kit-link__icon" />
-          <span className="kit-visually-hidden"> (opens in a new tab)</span>
+          <span className="kit-visually-hidden">{` ${externalNote}`}</span>
         </>
       ) : null}
       {trailing ? (

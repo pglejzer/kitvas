@@ -417,6 +417,47 @@ test("a provider the trial picked gives way to the root's", async () => {
   ]);
 });
 
+const LOOK: DescribedProvider = {
+  import: { from: 'react', name: 'LookProvider' },
+  props: {},
+  bindings: {},
+};
+/** The root with a provider of another package of the project around the source's own. */
+const LOOK_ROOT: RootFacts = {
+  ...ROOT,
+  elements: [{ name: 'LookProvider', from: 'react', props: [] }, ...ROOT.elements],
+};
+const compiledIn = async (project: string, facts: RootFacts) =>
+  compileDescribedKit(
+    deps(project, describing(described()), undefined, rooted(facts).root),
+    KIT_ID,
+    undefined,
+  );
+
+test("a root's provider of another package goes to the trial, and one it picked is judged again", async () => {
+  const project = npmProject();
+  const first = await compiledIn(project, LOOK_ROOT);
+  const own = runtimeOf(project).providers;
+  assert.deepEqual(
+    first?.around.map((one) => one.provider.import.name),
+    ['LookProvider', 'PaintProvider'],
+  );
+  assert.deepEqual(own, [first?.around[1]?.provider]);
+
+  const picked = npmProject([], [], [LOOK, ...(own as Json[])]);
+  const again = await compiledIn(picked, LOOK_ROOT);
+  assert.deepEqual(runtimeOf(picked).providers, own);
+  assert.deepEqual(again?.around, first?.around);
+});
+
+test("beside a provider the root does not hold, every one of the kit's stays and none is tried", async () => {
+  const tone = { import: { from: PACKAGE_NAME, name: 'ToneProvider' }, props: {}, bindings: {} };
+  const project = npmProject([], [], [LOOK, tone]);
+  const written = await compiledIn(project, LOOK_ROOT);
+  assert.deepEqual(runtimeOf(project).providers, [LOOK, tone]);
+  assert.deepEqual(written?.around, []);
+});
+
 test('a candidate a person changed stays', async () => {
   const changed = {
     ...CANDIDATE,

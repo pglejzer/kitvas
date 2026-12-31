@@ -21,6 +21,12 @@ export interface DraftTrash {
    */
   put(slug: string, entry: string): void;
   /**
+   * Moves these version folders of a live draft into an entry that has its files already, the
+   * newest first. When one cannot be moved, those before it go back and the failure is thrown,
+   * DRAFT_LOCKED as for `put`; a folder that cannot go back either stays whole in the entry.
+   */
+  putVersions(slug: string, versions: readonly number[], entry: string): void;
+  /**
    * Moves a deleted draft back as `slug` and drops its `deleted.json`. DRAFT_EXISTS when a draft of
    * that slug is there, DRAFT_NOT_FOUND when the entry is not; DRAFT_LOCKED as for `put`.
    */

@@ -108,6 +108,26 @@ test('the facts of the fixture page: main first, the banner last, crops widened 
   assert.deepEqual(facts.breakpoints, [600]);
 });
 
+test('how the page moves is counted, closed panels and pseudo-elements too', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const report = await scan('/motion.html');
+  if (report === undefined) return t.skip(NO_BROWSER);
+  const facts = scanned(report);
+  assert.doesNotThrow(() => ScanFactsSchema.parse(facts));
+  const curve = 'cubic-bezier(0.4, 0, 0.2, 1)';
+  assert.deepEqual(facts.motion, [
+    { value: 'transform 0.3s ease', count: 2 },
+    { value: 'animation 2s linear', count: 1 },
+    { value: 'background-color 0.3s ease', count: 1 },
+    { value: `opacity 0.15s ${curve}`, count: 1 },
+    { value: `padding-bottom 0.15s ${curve}`, count: 1 },
+    { value: 'width 0.3s ease', count: 1 },
+  ]);
+  const button = facts.candidates.find((candidate) => candidate.kind === 'button');
+  assert.match(button?.style.transition ?? '', /^background-color 0\.3s/);
+});
+
 test('the phone width keeps the same order', { timeout: TEST_MS }, async (t) => {
   const report = await scan('/index.html', { width: 390 });
   if (report === undefined) return t.skip(NO_BROWSER);

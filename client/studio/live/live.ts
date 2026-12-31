@@ -5,19 +5,21 @@
 // again when it is back. After work has ended, the reload waits while it would take something for
 // good: an open dialog, something unsaved in an open popover, a text half written.
 //
-// A page has one events stream (`openStudioStream`), opened by the first part that needs it: the
-// reload, the kit page's catalog, or the bar's status (`client/studio/shell/bar-status.ts`). Its
-// events reach every `onStudioEvent` listener and its health every `onStudioHealth` listener.
+// A page hears one events stream (`openStudioStream`), which all the studio's tabs share
+// (`shared.ts`), from the first part that needs it on: the reload, the kit page's catalog, or the
+// bar's status (`client/studio/shell/bar-status.ts`). Its events reach every `onStudioEvent`
+// listener and its health every `onStudioHealth` listener.
 
 import { needsReload } from './job-events.ts';
 import { watchPause } from './paused.ts';
-import { readEvents, type StreamEvent, type StreamHealth } from './sse.ts';
+import { hearEvents } from './shared.ts';
+import type { StreamEvent, StreamHealth } from './sse.ts';
 
 const EVENTS_URL = '/api/v1/events';
 /** Jobs often end close together; one reload, this long after the last of them, covers them. */
 const RELOAD_DELAY_MS = 300;
 
-/** Other parts of the page that hear the stream: one stream per tab, never a second one. */
+/** Other parts of the page that hear the stream: a page hears it once, never twice. */
 const listeners = new Set<(event: StreamEvent) => void>();
 /** Parts of the page that hear when the stream opened and when it was lost. */
 const healths = new Set<StreamHealth>();
@@ -98,7 +100,7 @@ export function openStudioStream(): AbortController {
   const stream = new AbortController();
   pageStream = stream;
   const pause = watchStudio(stream);
-  readEvents(EVENTS_URL, tell, stream.signal, {
+  hearEvents(EVENTS_URL, tell, stream.signal, {
     opened: () => {
       pause?.opened();
       tellHealth((health) => health.opened());

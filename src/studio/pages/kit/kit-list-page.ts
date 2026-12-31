@@ -1,5 +1,6 @@
-// `/kit`: the library of kits. Filters on the left, a card for each kit on the right, with the
-// pictures of the drafts made with it when there are any.
+// `/kit`: the library of kits. Filters on the left, a card for each kit on the right, the project's
+// kit first, with the pictures of the drafts made with it when there are any. The kits a filter
+// leaves out are in the page too, shown only while words are typed: the search finds every kit.
 
 import { type DraftStore, latestVersion, readDrafts } from '../../../drafts/index.ts';
 import type { Translate } from '../../../shared/index.ts';
@@ -81,10 +82,9 @@ function draftsWords(t: Translate, count: number): string {
 function card(
   t: Translate,
   row: Row,
-  input: { pictures: CardPicture[]; colors: string[]; used: boolean },
+  { pictures, colors }: { pictures: CardPicture[]; colors: string[] },
 ): Html {
   const { entry } = row;
-  const { pictures, colors, used } = input;
   const words = [row.id];
   // A kit without drafts stands under a heading that says so.
   const facts = row.drafts === 0 ? [] : [draftsWords(t, row.drafts)];
@@ -100,14 +100,11 @@ function card(
     colors.length === 0
       ? ''
       : html`<span class="kit-lib-dots" aria-hidden="true">${colors.map((color) => html`<span data-color="${color}"></span>`)}</span>`;
-  const mark = used
-    ? html`<span class="k-chip" data-tone="accent">${t('studio.kit.usedBy')}</span>`
-    : dots;
   const tag = tagOf(t, entry);
   // With no picture to sit on, the tag stands under the facts.
   const [picture, under] = pictures.length === 0 ? ['', tag] : [pictureBox(pictures, tag), ''];
   const meta = facts.map((fact) => html`<span>${fact}</span>`);
-  return html`<li class="kit-lib-card" data-search="${words.join(' ')}">${picture}<div class="kit-lib-text"><div class="kit-lib-head"><h3><a href="/kit/${row.id}">${row.name}</a></h3>${mark}</div><p class="kit-lib-meta k-meta">${meta}</p>${under}</div></li>`;
+  return html`<li class="kit-lib-card" data-search="${words.join(' ')}">${picture}<div class="kit-lib-text"><div class="kit-lib-head"><h3><a href="/kit/${row.id}">${row.name}</a></h3>${dots}</div><p class="kit-lib-meta k-meta">${meta}</p>${under}</div></li>`;
 }
 
 /** The two commands that get a kit: learn one, and use one. */
@@ -124,19 +121,22 @@ function learnMenu(t: Translate): Html {
 export function kitListPage(deps: ListDeps, request: ListRequest): string {
   const { t } = deps;
   const title = t('studio.kit.title');
-  const projectKit = deps.projectKit();
-  const library = kitLibrary(rowsOf(deps), request.query, projectKit);
+  const library = kitLibrary(rowsOf(deps), request.query, deps.projectKit());
 
   const colorsUsed = new Set<string>();
   const cardOf = (row: Row): Html => {
     const colors = row.entry.kind === 'kit' ? kitColors(row.entry.tokens).slice(0, DOTS) : [];
     for (const color of colors) colorsUsed.add(color);
     const pictures = picturesOf(deps, request.host, row.made);
-    return card(t, row, { pictures, colors, used: row.id === projectKit });
+    return card(t, row, { pictures, colors });
   };
   const groups = cardGroups(t, [
+    { id: 'chosen', title: t('studio.kit.usedBy'), cards: library.chosen.map(cardOf) },
     { id: 'used', title: t('studio.kit.view.drafts'), cards: library.used.map(cardOf) },
     { id: 'unused', title: t('studio.kit.group.unused'), cards: library.unused.map(cardOf) },
+  ]);
+  const others = cardGroups(t, [
+    { id: 'others', title: t('studio.kit.group.others'), cards: library.others.map(cardOf) },
   ]);
 
   const side = librarySide({
@@ -166,7 +166,7 @@ export function kitListPage(deps: ListDeps, request: ListRequest): string {
     .join('\n');
   const style = html`<style nonce="${request.nonce}">${trusted(rules)}</style>`;
   const head = html`<header class="lib-head"><h1>${title}</h1><div class="lib-actions">${learnMenu(t)}</div></header>`;
-  const body = html`<div data-library-body>${groups}<p class="k-quiet" data-search-empty hidden>${t('studio.kit.library.noMatch')}</p></div>`;
+  const body = html`<div data-library-body>${groups}<div data-search-only>${others}</div><p class="k-quiet" data-search-empty hidden>${t('studio.kit.library.noMatch')}</p></div>`;
   return page({
     title,
     nonce: request.nonce,

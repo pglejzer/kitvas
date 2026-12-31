@@ -13,7 +13,7 @@ import {
 import { type DeclaredResolve, isRecord, KitvasError, TAILWIND_SHEET } from '../../shared/index.ts';
 import { type KitSource, parseKit, parseKitResolve, parseKitSource } from '../domain/contract.ts';
 import { describedEntry, filledPlaces } from '../domain/described/entry.ts';
-import { rootBase } from '../domain/described/root-base.ts';
+import { type RootAround, rootAround, rootBase } from '../domain/described/root-base.ts';
 import { openGaps } from '../domain/fragments.ts';
 import { packageOf, usesProjectTailwind } from '../domain/sources.ts';
 import type { KitFiles } from '../ports/kit-store.ts';
@@ -70,6 +70,8 @@ export type Written = {
   report: DescribedReport;
   described: Described;
   named: Named | undefined;
+  /** The root's providers the trial may put around the examples; none when the kit has its own. */
+  around: RootAround[];
 };
 
 /** The open places once the trial ended: a category its drawing named (`categorised`) is no longer open. */
@@ -275,10 +277,6 @@ export async function writeDescribed(
   const runtime = recordOf(raw.runtime);
   const styles = recordOf(runtime.styles);
   const kept = Array.isArray(styles.imports) ? styles.imports : [];
-  // A provider equal to a candidate as the compiler offers it is the trial's pick, not the kit's own.
-  const own = (Array.isArray(runtime.providers) ? runtime.providers : []).filter(
-    (one) => !described.providers.some((candidate) => same(one, candidate)),
-  );
   const packages = Array.isArray(runtime.packages)
     ? runtime.packages
         .map((one) => recordOf(one).name)
@@ -286,6 +284,16 @@ export async function writeDescribed(
     : [];
   // The root gives only what the kit does not hold yet, and nothing with names.
   const facts = named === undefined ? await deps.root(project, workspace, 'react') : undefined;
+  const known = [...packages, ...declaredPackages(disk)];
+  // A provider equal to a candidate as the compiler offers it is the trial's pick, not the kit's
+  // own; so is one as the root holds it, while every one the kit holds is.
+  const unpicked = (Array.isArray(runtime.providers) ? runtime.providers : []).filter(
+    (one) => !described.providers.some((candidate) => same(one, candidate)),
+  );
+  const rooted = rootAround({ facts, source, packages: known });
+  const own = unpicked.every((one) => rooted.some(({ provider }) => same(one, provider)))
+    ? []
+    : unpicked;
   const tailwindStyled =
     named === undefined &&
     styles.tailwind === undefined &&
@@ -297,7 +305,7 @@ export async function writeDescribed(
       styles: kept.length === 0 ? facts.styles : [],
     },
     source,
-    packages: [...packages, ...declaredPackages(disk)],
+    packages: known,
     // On every page of the project's own components; a package knows nothing of them.
     own:
       source.type === 'repo'
@@ -410,5 +418,5 @@ export async function writeDescribed(
   // The trial goes on with the description as written: a component the kit does not offer would
   // break the catalog's build in another's example.
   const written = described.components.filter((one) => now.has(one.name));
-  return { report, described: { ...described, components: written }, named };
+  return { report, described: { ...described, components: written }, named, around: base.around };
 }

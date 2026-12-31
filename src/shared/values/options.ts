@@ -5,6 +5,8 @@
 
 /** The option whose values are the kit's themes. */
 export const THEME_OPTION = 'theme';
+/** The option whose values are the quick sketches of a draft's first screen. */
+export const DIRECTION_OPTION = 'direction';
 
 /** An option's id: it becomes a part of an attribute name (`data-opt-<id>`). */
 export const OPTION_ID = /^[a-z][a-z0-9-]{0,30}$/;
@@ -13,7 +15,7 @@ export const OPTION_VALUE = /^[a-z0-9][a-z0-9-]{0,30}$/;
 
 export const MAX_OPTIONS = 8;
 export const MIN_VALUES = 2;
-export const MAX_VALUES = 6;
+export const MAX_VALUES = 10;
 
 /** What an address names a value with: `opt-columns=2`. */
 export const OPTION_PARAM = 'opt-';

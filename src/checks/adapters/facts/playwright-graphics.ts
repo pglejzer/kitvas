@@ -5,7 +5,8 @@
 // (`graphicShare`). Raster images are photos and screenshots and stay out, and so does a graphic
 // with a background colour of its own and no mask, which the inverted shot would flip too, a
 // picture that fills its box (`fill`), which is a picture whatever its colour, and one in a control
-// that is switched off, which WCAG 1.4.11 leaves out. The page is left as it was.
+// that is switched off, which WCAG 1.4.11 leaves out, and a backdrop: hidden from a screen reader,
+// with text that stands on it. The page is left as it was.
 //
 // Functions passed to `page.evaluate` run in the page: they use no name from outside themselves.
 
@@ -17,6 +18,7 @@ import { settle } from '../browser/settle.ts';
 import { STILL } from '../browser/still.ts';
 import { pixelsIn } from '../images/playwright-images.ts';
 import { CONTRAST_NODES_MAX, INK_MARK, markNode, readInk } from './playwright-deep.ts';
+import type { FactsWindow } from './playwright-facts-walk.ts';
 
 type Page = import('playwright-core').Page;
 
@@ -30,8 +32,9 @@ const INVERT = `${AT} { filter: invert(1) !important; transition: none !importan
 
 /** Runs in the page: the listed nodes that draw a graphic of their own, at most `max`. */
 function findGraphics(max: number): Candidate[] {
-  const listed = (window as unknown as { __KITVAS_NODES__?: unknown }).__KITVAS_NODES__;
-  const nodes: unknown[] = Array.isArray(listed) ? listed : [];
+  const scope = window as unknown as FactsWindow;
+  const nodes = scope.__KITVAS_NODES__ ?? [];
+  const tools = scope.__KITVAS_TOOLS__;
   const vector = /^data:image\/svg\+xml|\.svg([?#]|$)/i;
   const found: Candidate[] = [];
   nodes.forEach((element, node) => {
@@ -61,7 +64,31 @@ function findGraphics(max: number): Candidate[] {
     const svg = element.tagName.toLowerCase() === 'svg' && !element.parentElement?.closest('svg');
     if (svg || element.getAttribute('role') === 'img') found.push({ node, background: false });
   });
-  return found;
+  const range = document.createRange();
+  /** A line of seen text that is not the graphic's own overlaps its box. */
+  const stoodOn = (graphic: Element): boolean => {
+    const box = graphic.getBoundingClientRect();
+    const onBox = (rect: DOMRect): boolean =>
+      rect.left < box.right &&
+      box.left < rect.right &&
+      rect.top < box.bottom &&
+      box.top < rect.bottom;
+    return nodes.some(
+      (holder) =>
+        !graphic.contains(holder) &&
+        tools?.hidden(holder) !== true &&
+        Array.from(holder.childNodes).some((child) => {
+          if (!(child instanceof Text) || child.data.trim() === '') return false;
+          range.selectNodeContents(child);
+          return Array.from(range.getClientRects()).some(onBox);
+        }),
+    );
+  };
+  return found.filter(({ node }) => {
+    const graphic = nodes[node];
+    if (!graphic?.closest('[aria-hidden="true"]')) return true;
+    return !stoodOn(graphic);
+  });
 }
 
 type Box = [number, number, number, number];

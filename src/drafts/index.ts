@@ -22,6 +22,7 @@ export * from './app/options.ts';
 export * from './app/rename-log.ts';
 export * from './app/scenes/scenes.ts';
 export * from './app/shared-values.ts';
+export * from './app/sketches/drop-sketches.ts';
 export * from './app/tailwind-facts.ts';
 export * from './app/trash.ts';
 export * from './app/version-info.ts';

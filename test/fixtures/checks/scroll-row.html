@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Rows that scroll sideways</title>
+<style>
+  nav { display: flex; overflow-x: auto; width: 200px; }
+  a { flex: 0 0 150px; }
+  #thin-none { scrollbar-width: none; }
+  #webkit-none::-webkit-scrollbar { display: none; }
+</style>
+<body id="root">
+  <nav id="bar"><a href="/a">First</a><a href="/b">Second</a></nav>
+  <nav id="thin-none"><a href="/a">First</a><a href="/b">Second</a></nav>
+  <nav id="webkit-none"><a href="/a">First</a><a href="/b">Second</a></nav>
+</body>
+</html>

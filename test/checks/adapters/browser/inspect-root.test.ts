@@ -38,7 +38,7 @@ after(async () => {
 });
 
 /** What the root of a page with `head` holds and the page paints, asked for unless `asked` says otherwise. */
-async function lookAt(head: string, asked = true): Promise<InspectReport> {
+async function lookAt(head: string, asked = true, using = browser): Promise<InspectReport> {
   const page = join(tempDir('kitvas-inspect-root-'), 'example.html');
   writeFileSync(
     page,
@@ -53,7 +53,7 @@ async function lookAt(head: string, asked = true): Promise<InspectReport> {
     fonts: [],
     ...(asked ? { root: true } : {}),
   };
-  return inspectPage(browser as PlaywrightBrowser, keepPages(), look, '');
+  return inspectPage(using as PlaywrightBrowser, keepPages(), look, '');
 }
 
 const rootOf = async (head: string, asked = true): Promise<InspectReport['root']> =>
@@ -184,6 +184,111 @@ test('a value the browser calculates: a length in px, a shadow, a mixed colour, 
     { name: '--acme-tracking', value: 'calc(0.02em * 1)' },
     { name: '--acme-count', value: 'calc(2 * 3)' },
   ]);
+});
+
+const schemesOf = async (css: string, script = ''): Promise<string[]> =>
+  (await lookAt(`<style>${css}</style>${script}`)).schemes;
+
+test('another colour scheme by an attribute or a class: what switches it, each once, in the order met', {
+  timeout: TEST_MS,
+}, async (t) => {
+  if (browser === undefined) return t.skip(NO_BROWSER);
+  const css = `
+:root { --acme-ink: #111111; }
+[data-acme-color-scheme="dark"] { --acme-ink: #eeeeee; }
+.dark { --acme-ink: #eeeeee; }
+html.dark, :root[data-theme='dark'] { --acme-ink: #eeeeee; }
+.theme-dark { --acme-ink: #eeeeee; }
+.acme-dark-mode body { --acme-ink: #eeeeee; }
+.light, .card { --acme-ink: #222222; }`;
+  assert.deepEqual(await schemesOf(css), [
+    '[data-acme-color-scheme="dark"]',
+    '.dark',
+    '[data-theme="dark"]',
+    '.theme-dark',
+    '.acme-dark-mode',
+    '.light',
+  ]);
+  assert.deepEqual((await lookAt(`<style>${css}</style>`, false)).schemes, []);
+});
+
+test('a colour scheme of the media query the page is not in, next to one of a class', {
+  timeout: TEST_MS,
+}, async (t) => {
+  if (browser === undefined) return t.skip(NO_BROWSER);
+  const css = `
+:root { --acme-ink: #111111; }
+@media (prefers-color-scheme: light) { :root { --acme-ink: #111111; } }
+@media (prefers-color-scheme: dark) { :root { --acme-ink: #eeeeee; } }
+.dark { --acme-ink: #eeeeee; }`;
+  assert.deepEqual(await schemesOf(css), ['@media (prefers-color-scheme: dark)', '.dark']);
+});
+
+test('a light query that does not match, on a page shown dark', { timeout: TEST_MS }, async (t) => {
+  if (browser === undefined) return t.skip(NO_BROWSER);
+  const real = browser;
+  const dark = {
+    newContext: (options) => real.newContext({ ...options, colorScheme: 'dark' }),
+  } as PlaywrightBrowser;
+  const head = `<style>
+:root { --acme-ink: #eeeeee; }
+@media (prefers-color-scheme: light) { :root { --acme-ink: #111111; } }
+</style>`;
+  assert.deepEqual((await lookAt(head, true, dark)).schemes, [
+    '@media (prefers-color-scheme: light)',
+  ]);
+});
+
+test('a rule is a scheme only when it gives a property the root holds another value', {
+  timeout: TEST_MS,
+}, async (t) => {
+  if (browser === undefined) return t.skip(NO_BROWSER);
+  const css = `
+:root { --acme-gray: #111111; --acme-ink: var(--acme-gray); --acme-line: #111111; }
+.btn-light { --acme-btn-ink: #222222; }
+.table-dark { --acme-table-bg: #222222; }
+.light { --acme-ink: #111111; }
+.theme-light { --acme-line: var(--acme-gray); }
+.dark { --acme-ink: #eeeeee; }`;
+  assert.deepEqual(await schemesOf(css), ['.dark']);
+});
+
+test("a variant that changes far fewer properties than the app's scheme is no scheme", {
+  timeout: TEST_MS,
+}, async (t) => {
+  if (browser === undefined) return t.skip(NO_BROWSER);
+  const six = (value: string): string =>
+    ['a', 'b', 'c', 'd', 'e', 'f'].map((name) => `--acme-${name}: ${value};`).join(' ');
+  const css = `
+:root { ${six('#111111')} }
+.focus-ring-dark { --acme-a: #222222; }
+.dark { ${six('#eeeeee')} }
+.theme-dark { --acme-a: #eeeeee; }
+.theme-dark { --acme-b: #eeeeee; }`;
+  assert.deepEqual(await schemesOf(css), ['.dark', '.theme-dark']);
+});
+
+test('no other colour scheme: a component, no custom property, another word, the state the page is in', {
+  timeout: TEST_MS,
+}, async (t) => {
+  if (browser === undefined) return t.skip(NO_BROWSER);
+  const none = `
+:root { --acme-ink: #111111; --kit-ink: #111111; }
+.dark .card { --acme-ink: #eeeeee; }
+.card.dark { --acme-ink: #eeeeee; }
+.dark { color: #eeeeee; }
+[data-theme="dark"] { --kit-ink: #eeeeee; }
+.darken { --acme-ink: #000000; }
+[data-x="darkroom"] { --acme-ink: #000000; }
+@media (prefers-color-scheme: dark) { .card { --acme-ink: #eeeeee; } }
+@media (min-width: 9999px) { :root { --acme-ink: #eeeeee; } }`;
+  assert.deepEqual(await schemesOf(none), []);
+  const inDark = `<script>document.documentElement.setAttribute('data-theme', 'dark');</script>`;
+  const both = `
+:root { --acme-ink: #111111; }
+[data-theme="dark"] { --acme-ink: #eeeeee; }
+[data-theme="light"] { --acme-ink: #111111; }`;
+  assert.deepEqual(await schemesOf(both, inDark), ['[data-theme="light"]']);
 });
 
 // Failed while the probe stood under an element that draws only its own tree: nothing is computed

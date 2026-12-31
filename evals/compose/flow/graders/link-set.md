@@ -1,8 +1,8 @@
 ---
 type: tool_used
 tool: Bash
-input_match: 'link .* --state|link [a-z0-9-]+ \S+ [a-z0-9-]+'
+input_match: '(?:kitvas\.ts|\$\{?\w+\}?|(?:\b|\\n)K(?:ITVAS)?)\\?"?\s+link\s+[a-z0-9-]+\s+(?!--list)'
 min: 1
 ---
 
-A control that leads to the next screen is linked with `kitvas link`.
+The button that leads to the next screen is linked with `kitvas link`.

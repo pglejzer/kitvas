@@ -43,19 +43,17 @@ import {
 } from '../domain/locks/locked-changed.ts';
 import { noEffectFindings, unknownOptionFindings } from '../domain/options/options-rules.ts';
 import { FACTS_NODE_CAP, FORM_CAP, VIEW_CAP } from '../domain/page/facts.ts';
-import { VIEWPORTS } from '../domain/page/page.ts';
 import { withoutAcceptedProps } from '../domain/page/usage.ts';
-import type { Before } from '../domain/rework/before.ts';
-import { beforeProblemFindings, protectedFindings, reworkScore } from '../domain/rework/rework.ts';
 import type { VisitInput } from '../domain/rules/index.ts';
 import { sharedUnusedFindings } from '../domain/shared-values/shared-values-rules.ts';
 import type { Browser } from '../ports/browser.ts';
 import type { FixLog } from '../ports/fix-log.ts';
 import type { TypeChecker } from '../ports/type-checker.ts';
-import { readBefore, uncappedFindings } from './before.ts';
+import { readBefore } from './before.ts';
 import { type BrowserInput, browserChecks, type OptionShot } from './browser-checks.ts';
 import { shotMatches } from './option-effect.ts';
 import { recordDraftFixes } from './record-fixes.ts';
+import { reworkChecks } from './rework/rework-checks.ts';
 import { sceneChecks } from './scenes/scene-checks.ts';
 
 export type CheckDeps = {
@@ -94,8 +92,6 @@ type PageResult = {
   /** The visits that measured facts; empty when the browser checks did not run. */
   visits: VisitInput[];
 };
-
-type ReworkResult = { findings: RawFinding[]; score: { fixed: number; left: number } | null };
 
 /** A file of the draft: its name, its path inside the version, its text. */
 type SourceText = { name: string; file: string; text: string };
@@ -339,30 +335,6 @@ async function pageChecks(
   }
 }
 
-const isMainWidth = (width: number): boolean =>
-  VIEWPORTS.some((viewport) => viewport.width === width);
-
-/**
- * The rework rules (ADR 0045) over the baseline state's visits at the phone and laptop widths: the
- * protected items once the person confirmed them, and the original's problems against this
- * version's, counted with no cap. Nothing when no page was measured, since nothing could be held
- * against the original then.
- */
-function reworkChecks(before: Before, page: PageResult): ReworkResult {
-  const visits = page.visits.filter(
-    (visit) => visit.stateKind === 'baseline' && isMainWidth(visit.seen.width),
-  );
-  if (visits.length === 0) return { findings: [], score: null };
-  const findings: RawFinding[] = [];
-  if (before.protected?.confirmed === true) {
-    findings.push(...protectedFindings(before.protected.items, visits));
-  }
-  if (before.problems === null) return { findings, score: null };
-  const after = uncappedFindings(visits);
-  findings.push(...beforeProblemFindings(before.problems, after));
-  return { findings, score: reworkScore(before.problems, after) };
-}
-
 export async function runChecks(
   deps: CheckDeps,
   slug: string,
@@ -436,7 +408,7 @@ export async function runChecks(
   const page = await pageChecks(deps, build.built, browserInput, readScenes(drafts, slug, base));
   raw.push(...page.findings);
   raw.push(...noEffectFindings(states.baseline, shotMatches(fs, versionDir, page.optionShots)));
-  const rework = before === null ? null : reworkChecks(before, page);
+  const rework = before === null ? null : reworkChecks(before, page.visits);
   if (rework !== null) raw.push(...rework.findings);
   const browserRan = page.browser === null ? 'skipped' : 'ran';
 
@@ -467,6 +439,7 @@ export async function runChecks(
     ...(deep && page.browser !== null ? { deep: true } : {}),
     // Only for a rework whose original has a problems list and whose version was measured.
     ...(rework?.score ? { rework: rework.score } : {}),
+    ...(rework?.kept ? { kept: rework.kept } : {}),
     summary: { ...summarize(findings), ...(waived.length > 0 ? { waived: waived.length } : {}) },
     browser: page.browser,
     notes: page.notes,

@@ -14,7 +14,6 @@ import { THEME_COLORS } from '../../src/studio/theme/tokens.ts';
 const dir = join(PLUGIN_ROOT, 'kits', 'kitvas-ui');
 const read = (...parts: string[]): string => readFileSync(join(dir, ...parts), 'utf8');
 const ui = requireKit(createFolderKitStore(join(PLUGIN_ROOT, 'kits')), 'kitvas-ui');
-
 const COMPONENTS = [
   'Button',
   'IconButton',
@@ -50,6 +49,7 @@ const COMPONENTS = [
   'Breadcrumbs',
   'Pagination',
   'Dialog',
+  'Lightbox',
   'Popover',
   'Tooltip',
   'Toast',
@@ -73,6 +73,8 @@ const COMPONENTS = [
   'Gallery',
   'Carousel',
   'ProductCard',
+  'ProductRow',
+  'ScaleRange',
   'PromoTile',
   'Disclosure',
   'CodeBlock',
@@ -116,6 +118,7 @@ const COMPONENTS = [
   'HoverCard',
   'Tour',
   'Confirm',
+  'Consent',
   'Spinner',
   'Ring',
   'AvatarGroup',
@@ -139,9 +142,9 @@ const THEMES = [
   'dark-festive',
 ];
 
-test('the kitvas UI kit is valid and has its 108 components', () => {
+test('the kitvas UI kit is valid and has its 112 components', () => {
   assert.deepEqual(ui.issues, []);
-  assert.equal(COMPONENTS.length, 108);
+  assert.equal(COMPONENTS.length, 112);
   assert.deepEqual(
     ui.kit.components.map((component) => component.name).sort(),
     [...COMPONENTS].sort(),
@@ -550,7 +553,7 @@ test("a photo made on white, and a print, stand on the theme's light ground in e
   );
   assert.match(
     sheet,
-    /&:where\(\[data-opt-theme\^="dark"\] \*\) \{\s*background: var\(--kit-inverse-canvas\);/,
+    /&:where\(\[data-opt-theme\*="dark"\] \*\) \{\s*background: var\(--kit-inverse-canvas\);/,
   );
   assert.match(sheet, /mix-blend-mode: multiply;/);
   const card = read('tsx', 'display', 'ProductCard', 'ProductCard.tsx');
@@ -631,7 +634,7 @@ test('Inverse stays dark in both themes with scheme dark, keyed on the dark them
   assert.match(read('tsx', 'layout', 'Inverse', 'Inverse.tsx'), /kit-inverse--dark/);
   assert.match(
     read('tsx', 'layout', 'Inverse', '_inverse.scss'),
-    /\.kit-inverse--dark:not\(\[data-opt-theme\^="dark"\] \*\)/,
+    /\.kit-inverse--dark:not\(\[data-opt-theme\*="dark"\] \*\)/,
   );
 });
 
@@ -652,7 +655,7 @@ test('RevealText keeps the characters of a word in one unbreakable wrapper and c
 
 test('Disclosure is a native details with a plus that turns only without reduced motion, and CodeBlock copies on request', () => {
   const disclosure = read('tsx', 'display', 'Disclosure', 'Disclosure.tsx');
-  assert.match(disclosure, /<details \{\.\.\.rest\}/);
+  assert.match(disclosure, /<details\s+\{\.\.\.rest\}/);
   assert.match(disclosure, /<summary/);
   assert.match(disclosure, /name="plus"/);
   const sheet = read('tsx', 'display', 'Disclosure', '_disclosure.scss');
@@ -727,7 +730,7 @@ test('in a light theme every Card is a panel with a thin line, also inside anoth
   const sheet = read('tsx', 'layout', 'Card', '_card.scss');
   const panel = /&:where\(\s*:not\(([^{]*?)\)\s*\)\s*\{([^}]*)\}/.exec(sheet);
   assert.ok(panel, 'a rule makes a Card in a light theme a panel');
-  assert.match(panel[1] ?? '', /\[data-opt-theme\^="dark"\] \*/);
+  assert.match(panel[1] ?? '', /\[data-opt-theme\*="dark"\] \*/);
   assert.match(panel[1] ?? '', /\.kit-inverse \*/);
   assert.doesNotMatch(panel[1] ?? '', /\.kit-card \*|\.kit-island \*/);
   assert.match(panel[2] ?? '', /--_edge:\s*var\(--kit-color-line\)/);
@@ -739,19 +742,16 @@ test('in a dark theme and a dark Inverse a Card in a Card has an edge of ink, th
   const sheet = read('tsx', 'layout', 'Card', '_card.scss');
   const nested = /&:where\(\.kit-card \*\):where\(([^)]*)\)\s*\{([^}]*)\}/.exec(sheet);
   assert.ok(nested, 'a rule gives a Card in a Card an edge');
-  assert.match(nested[1] ?? '', /\[data-opt-theme\^="dark"\] \*/);
+  assert.match(nested[1] ?? '', /\[data-opt-theme\*="dark"\] \*/);
   assert.match(nested[1] ?? '', /\.kit-inverse \*/);
-  assert.match(
-    nested[2] ?? '',
-    /--_edge:\s*color-mix\(in srgb, var\(--kit-color-ink\) 16%, transparent\)/,
-  );
+  assert.match(nested[2] ?? '', /--_edge:\s*var\(--kit-color-line\)/);
   // The outer card keeps none: the base is transparent, and the rule needs a card around.
   assert.match(sheet, /\.kit-card \{[^}]*--_edge: transparent/);
   // It comes before the shadow cards, which keep their shadow as the edge, and has no weight.
   assert.ok(sheet.indexOf(nested[0]) < sheet.indexOf('&--low {'));
   assert.match(sheet, /&--island \{\s*--_edge: transparent/);
   // The light rule is unchanged: it still excludes a dark theme and a dark Inverse.
-  assert.match(sheet, /&:where\(:not\(\[data-opt-theme\^="dark"\] \*, \.kit-inverse \*\)\)/);
+  assert.match(sheet, /&:where\(:not\(\[data-opt-theme\*="dark"\] \*, \.kit-inverse \*\)\)/);
 });
 
 test('a Bar in a Band has no line and no ground of its own, a Bar elsewhere keeps both', () => {

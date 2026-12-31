@@ -48,7 +48,7 @@ export type CraftView =
   | ({ view: 'rough' } & RoughSheet)
   /** `warning` when kitvas cannot tell the font's licence. */
   | ({ view: 'letters'; warning: string | null } & LettersWritten)
-  | { view: 'pick'; slug: string; picked: string; version: number }
+  | { view: 'pick'; slug: string; picked: string | null; version: number }
   | ({ view: 'add' } & CraftAdded)
   | {
       view: 'export';
@@ -73,7 +73,9 @@ function renderView(data: CraftView, t: Translate): string {
       return `${done} ${warning ?? t('craft.letters.licence', { licence: licence ?? '' })}`;
     }
     case 'pick':
-      return t('craft.pick.ok', { slug: data.slug, sketch: data.picked, version: data.version });
+      return data.picked === null
+        ? t('craft.pick.round', { slug: data.slug, version: data.version })
+        : t('craft.pick.ok', { slug: data.slug, sketch: data.picked, version: data.version });
     case 'add':
       return t('craft.add.ok', { name: data.name, kit: data.kit, files: data.files.join(', ') });
     case 'export': {
@@ -144,7 +146,10 @@ export function createCraftCommand(deps: CraftCommandDeps): Command {
           const slug = slugAt(ctx, 1);
           const sketch = ctx.positionals[2];
           if (!sketch) throw usage(ctx, 'craft.usage.sketch');
-          return { view: 'pick', ...pickSketch(drafts, slug, sketch) };
+          const result = pickSketch(drafts, slug, sketch);
+          // A new round is a version a skill writes, as after `draft version`.
+          if (result.picked === null) markWriting(drafts, slug, result.version);
+          return { view: 'pick', ...result };
         }
         case 'add': {
           const slug = slugAt(ctx, 1);
