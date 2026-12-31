@@ -77,7 +77,7 @@ A generated screen that looks right but breaks at phone width, or has a button t
 
 ## Changed by hand, without a prompt
 
-![The editor: layers on the left, the dashboard on the canvas with one element selected, its properties on the right](docs/readme/editor.png)
+![The editor: layers on the left, a coffee grinder shop on the canvas with one button selected, its properties on the right](docs/readme/studio-editor.png)
 
 Select an element and change it, as in a design tool. The change goes into the draft's own TSX and SCSS, or Tailwind classes, with your kit's tokens first and no model involved. Every step can be undone, and two versions can be compared side by side. [The studio editor](docs/editor.md).
 
