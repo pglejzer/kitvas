@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Makes a draft "shop" (version 1) before the case starts. The sandbox has no Figma MCP server.
+# Makes a draft "shop" (version 1) before the case starts. The sandbox has no Figma MCP server and no tool for
+# claude.ai. The claude-no-tool and claude-comment-order cases run this scaffold too.
 # Runs in the case workspace. Needs the plugin folder to find scripts/kitvas.ts.
 # The eval gives a scaffold no CLAUDE_PLUGIN_ROOT, so the folder is found from this script's own path.
 set -euo pipefail
