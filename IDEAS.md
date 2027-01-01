@@ -4,12 +4,6 @@ Things that may come to kitvas later. None of them has a date, and any of them m
 
 To propose one, or to say that you need one of these, open a **Feature** issue at <https://github.com/pglejzer/kitvas/issues/new/choose>.
 
-## Share a draft and talk it over
-
-Today a link to a draft works only while your studio runs. You would publish a finished version as a page on claude.ai and share the link with the people you work with. They comment on the page, and Claude reads the comments, turns them into notes or a new version, and publishes that version under the same link. The people who comment need neither kitvas nor a design tool.
-
-Nothing leaves your machine until you say yes, as with `/kitvas:handoff figma`. It works only where Claude Code can publish pages to claude.ai, so, like a Figma MCP, it is an optional extra.
-
 ## Share from your own domain
 
 Each sharing gets a new address from Cloudflare, and Cloudflare can take many minutes to turn it on. You would connect your own domain once, and every sharing would then use one address on it, such as `share.example.com`. That address is always there, so nobody waits for a new one to be turned on.

@@ -9,7 +9,7 @@
 
 ### High Priority
 
-- [ ] **The bug list**: `docs/design/kitvas-bugs.md` takes the bugs found while building real pages with kitvas; two are open as of 2026-12-30, both in logo drafts of craft.
+- [ ] **The bug list**: `docs/design/kitvas-bugs.md` takes the bugs found while building real pages with kitvas; none is open as of 2027-01-01.
 
 ### Medium Priority
 
@@ -17,8 +17,6 @@ From `IDEAS.md`, none of them dated:
 
 - [ ] **Ready kits for popular design systems**: Ant Design, Mantine, Chakra UI, MUI and shadcn/ui, learned and checked once.
 - [ ] **A kit from a Storybook**: components, props and stories read from it.
-- [ ] **A shared draft as a claude.ai page**: a version published there for others to comment on. Sharing with a link and comments shipped in 1.8.0.
-
 ### Technical Debt
 
 From the project analysis on 2026-12-01:
