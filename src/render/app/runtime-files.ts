@@ -9,6 +9,7 @@ import { PLUGIN_ROOT } from '../../shared/index.ts';
  */
 export const RUNTIME_FILES: readonly string[] = [
   ...[
+    'frame/alone.ts',
     'channel/canvas-protocol.ts',
     'channel/edit-protocol.ts',
     'channel/gesture-protocol.ts',
@@ -21,6 +22,7 @@ export const RUNTIME_FILES: readonly string[] = [
     'channel/structure-protocol.ts',
     'channel/studio-origin.ts',
     'frame/page/busy.ts',
+    'frame/page/first-render.ts',
     'frame/page/canvas.ts',
     'frame/edit/edit.ts',
     'frame/edit/copy-reads.ts',

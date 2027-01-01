@@ -1,6 +1,7 @@
 // The package's manifest (`manifest.json`): the steps of a send to Figma in order, as the skill runs
 // them, and what `kitvas handoff figma --json` answers about the package. Types only.
 
+import type { HandoffChecks } from '../checks.ts';
 import type { HandoffTree } from './tree.ts';
 
 export type FigmaStep =
@@ -37,7 +38,7 @@ export type FigmaPackage = {
   };
   unbound: number;
   fonts: { family: string; weights: number[] }[];
-  checks: { state: 'clean' | 'findings' | 'stale' | 'none'; errors: number; warnings: number };
+  checks: HandoffChecks;
   /** Earlier sends of this draft to Figma, newest first. */
   earlier: { at: string; version: number; url: string; state: 'sent' | 'partial' }[];
 };

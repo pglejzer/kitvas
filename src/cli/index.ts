@@ -10,6 +10,7 @@ export * from './commands/draft/layout.ts';
 export * from './commands/draft/link.ts';
 export * from './commands/draft/rework.ts';
 export * from './commands/handoff/handoff.ts';
+export * from './commands/handoff/handoff-claude.ts';
 export * from './commands/handoff/handoff-code.ts';
 export * from './commands/handoff/handoff-figma.ts';
 export * from './commands/kit/guidelines.ts';

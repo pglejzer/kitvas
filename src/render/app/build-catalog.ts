@@ -40,6 +40,7 @@ import type { BuildFs } from '../ports/build-fs.ts';
 import type { Bundler } from '../ports/bundler.ts';
 import type { StylePipeline } from '../ports/style-pipeline.ts';
 import type { UtilityCss } from '../ports/utility-css.ts';
+import { FIND_DOM_NODE_RUNTIME } from './draft-entry.ts';
 import {
   addedFonts,
   joinSheets,
@@ -107,16 +108,6 @@ const CONTEXTS_RUNTIME = join(PLUGIN_ROOT, 'client', 'frame', 'page', 'react', '
 
 /** What the entry imports as `kitvas-effects`, after the contexts reader and before the kit. */
 const EFFECTS_RUNTIME = join(PLUGIN_ROOT, 'client', 'frame', 'page', 'react', 'effects.ts');
-
-/** What the entry imports as `kitvas-find-dom-node`: `findDOMNode` given back to react-dom. */
-const FIND_DOM_NODE_RUNTIME = join(
-  PLUGIN_ROOT,
-  'client',
-  'frame',
-  'page',
-  'react',
-  'find-dom-node.ts',
-);
 
 /** Inside the catalog folder: the examples alone, where a utility build reads their class names. */
 const EXAMPLES_SOURCE = join('build', 'json', 'examples.tsx');
@@ -342,7 +333,7 @@ export async function buildCatalog(
       join(dir, 'build', 'img', 'refs', `${key}${extension}`),
     );
   }
-  fs.writeText(page, pageHtml({ title: `${kit.name} examples`, scripts: ['index.js'] }));
+  fs.writeText(page, pageHtml({ title: `${kit.name} examples`, scripts: ['../js/index.js'] }));
   writeTailwindFile(fs, dir, utility);
   // The stamp goes last: a half-written build never looks finished.
   fs.writeText(stampFile, serializeJson(stamp));

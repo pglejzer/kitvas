@@ -1,6 +1,8 @@
 // Public API of the hand-off module: a draft to Figma (plan 21) and into the project's code
 // (plan 22). Adapters are wired in src/main.ts, not exported here.
 
+export * from './app/checks.ts';
+export * from './app/claude/prepare.ts';
 export * from './app/code/brief.ts';
 export * from './app/code/compare.ts';
 export * from './app/code/env.ts';
@@ -13,6 +15,8 @@ export * from './app/figma/bundle.ts';
 export * from './app/figma/prepare.ts';
 export * from './app/record.ts';
 export * from './app/states.ts';
+export type * from './domain/checks.ts';
+export * from './domain/claude/page.ts';
 export * from './domain/code/brief.ts';
 export * from './domain/code/compare.ts';
 export * from './domain/code/env.ts';

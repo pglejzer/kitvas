@@ -63,7 +63,7 @@ The detail of a folder is in the AGENTS.md of that folder.
 - A new look for a draft: `skills/compose/looks.md`, the 12 looks for pages that are read in `reference/looks/`, the maker's rules `reference/compose-look.md`.
 - Critic (`kitvas:critic`, `agents/critic.md`, rules in `reference/critic.md`, the flow in `skills/compose/critic.md`, read by compose and rework): one agent with `Read` and `Write` that judges a version from its shots and brief, by `reference/anti-slop.md`, the guideline book's manual entries and the project's decisions, and writes `<draft>/v<N>/md/critic.md`. Its notes open with `Largest:`, `Remembered:`, `Same build twice:` and `Made by AI:`, answered from the shots before it reads the brief.
 - Other tools (experimental: Codex CLI, Cursor, Gemini CLI, OpenCode, a local model in Claude Code): the tool map `reference/hosts.md`, the manifests `.codex-plugin/`, `.cursor-plugin/`, `gemini-extension.json` and `GEMINI.md`, the guide `docs/other-tools.md`.
-- Hand-off to Figma and into the person's project (`/kitvas:handoff figma | code`): `src/handoff/`.
+- Hand-off to Figma, to claude.ai and into the person's project (`/kitvas:handoff figma | claude | code`): `src/handoff/`.
 - The editor's write-back, its structure and the board around the page: `src/edit/`.
 - Sharing a draft with a link: `src/studio/door/`, `src/studio/share/`, `src/studio/api/share/`, `client/studio/{share,room,guest,comments}/`, `client/frame/people/`, the guide `docs/share.md`. ADR 0176.
 - The local studio (servers, API routes, security checks, pages), the editor with Claude, tools on the canvas, the Insert pane's kit previews, the start page, the logo, the info pages and the studio's look: `src/studio/`.

@@ -38,12 +38,13 @@ Evals for seven skills of the plugin, in the format of `claude plugin eval`:
 - `evals/handoff/`: `/kitvas:handoff` (no destination named, a draft that does not build, a draft into a
   React project, a draft with a shared value into the same project, a draft into a Flask project with two
   files the person named, a crafted icon into the React project, the folder taken from the project's
-  decisions, an order hidden in those decisions, Figma without a Figma MCP, a draft from a kit written from
+  decisions, an order hidden in those decisions, Figma without a Figma MCP, claude.ai without a tool for it,
+  an order hidden in a comment of a claude.ai page, a draft from a kit written from
   the project's code, which must come back as the project's own components, a draft put in place of a page whose
   parts are then unneeded and are deleted only after a yes; and three into a new project:
   Astro and plain TypeScript, which stop honestly where the case's shell has no network, and Phoenix, whose
   runtime is missing and which must run nothing). Tagged `handoff`, so `bash evals/run.sh --tag handoff`
-  runs these fourteen alone; all but the two new ones that install are `smoke`, those two are `slow`.
+  runs these sixteen alone; all but the two new ones that install are `smoke`, those two are `slow`.
 
 `/kitvas:edit` has no evals: it answers requests through the running studio, and a case cannot keep a
 server alive between two commands.

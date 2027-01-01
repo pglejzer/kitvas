@@ -206,3 +206,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0199](0199-pages-of-one-site-are-one-draft.md) | The pages of one site are one draft | 2026-12-29 | accepted |
 | [0200](0200-a-logo-is-one-fact-and-one-decision.md) | A logo is one fact and one decision, drawn by the agent that sees it | 2026-12-30 | accepted |
 | [0201](0201-the-walk-has-ten-seconds-for-each-example-in-each-window.md) | The walk has ten seconds for each example in each window | 2026-12-31 | accepted |
+| [0202](0202-a-draft-goes-to-claude-ai-as-a-production-page.md) | A draft goes to claude.ai as a production page | 2027-01-01 | accepted |

@@ -81,15 +81,16 @@ const LOADERS: Record<string, Loader> = {
  * Project code written for Vite or webpack reads these; in an IIFE they would not exist. A project's
  * public variables are in both, as its own bundler puts them (ADR 0095).
  */
-function defineFor(project: string | undefined): Record<string, string> {
+function defineFor(project: string | undefined, production = false): Record<string, string> {
   const env = project === undefined ? {} : readPublicEnv(project);
+  const mode = production ? 'production' : 'development';
   return {
-    'process.env.NODE_ENV': '"development"',
-    'process.env': JSON.stringify({ NODE_ENV: 'development', ...env }),
+    'process.env.NODE_ENV': `"${mode}"`,
+    'process.env': JSON.stringify({ NODE_ENV: mode, ...env }),
     'import.meta.env': JSON.stringify({
-      MODE: 'development',
-      DEV: true,
-      PROD: false,
+      MODE: mode,
+      DEV: !production,
+      PROD: production,
       SSR: false,
       ...env,
     }),
@@ -136,13 +137,21 @@ const markModules = (js: string): string =>
     (start, object) => `${start} __defProp(${object}, Symbol.toStringTag, { value: 'Module' });`,
   );
 
-/** The script and the CSS of a bundle, or its errors. */
-async function outputOf(bundled: Promise<BuildResult<PageOptions>>): Promise<BundleOutput> {
+/** The key esbuild names a wrapped module's function by: the path of its file. */
+const MODULE_PATH = /(__(?:commonJS|esm)\(\{\s*)"(?:[^"\\]|\\.)*"/g;
+
+/** The script and the CSS of a bundle, or its errors. A published script holds no file's path. */
+async function outputOf(
+  bundled: Promise<BuildResult<PageOptions>>,
+  production?: true,
+): Promise<BundleOutput> {
   try {
     const result = await bundled;
     const output = (extension: string): string =>
       result.outputFiles.find((file) => file.path.endsWith(extension))?.text ?? '';
-    return { js: markModules(output('.js')), css: output('.css'), errors: [] };
+    const marked = markModules(output('.js'));
+    const js = production ? marked.replace(MODULE_PATH, (_, start) => `${start}""`) : marked;
+    return { js, css: output('.css'), errors: [] };
   } catch (cause) {
     return { js: '', css: '', errors: toErrors(cause) };
   }
@@ -209,9 +218,13 @@ export function createEsbuildBundler({
    * kitvas's own tsconfig for a project, written at `file`: it extends the project's config (the
    * options esbuild reads from one), holds every import pattern of the project and overrides the
    * JSX options, so a project set to classic JSX still compiles to `jsxDEV`. `undefined`, and no
-   * file, for a project with no config and no patterns.
+   * file, for a project with no config and no patterns. A `production` build gets React's own JSX.
    */
-  const writeTsconfig = (found: ProjectResolve | undefined, file: string): string | undefined => {
+  const writeTsconfig = (
+    found: ProjectResolve | undefined,
+    file: string,
+    production?: true,
+  ): string | undefined => {
     if (found === undefined) return undefined;
     const hasPaths = Object.keys(found.paths).length > 0;
     if (found.config === undefined && !hasPaths) return undefined;
@@ -219,8 +232,8 @@ export function createEsbuildBundler({
     const config = {
       ...(found.config === undefined ? {} : { extends: found.config }),
       compilerOptions: {
-        jsx: 'react-jsxdev',
-        jsxImportSource: JSX_SOURCE,
+        jsx: production ? 'react-jsx' : 'react-jsxdev',
+        jsxImportSource: production ? 'react' : JSX_SOURCE,
         ...(hasPaths ? { paths: found.paths } : {}),
       },
     };
@@ -234,15 +247,22 @@ export function createEsbuildBundler({
    * compile with `draft.sass`, and it has no `.vue` file, whose parts could lead outside it.
    */
   const optionsOf = (
-    { workingDir, alias, project, resolve, script, vue }: BundleInput,
+    { workingDir, alias, project, resolve, script, vue, production }: BundleInput,
     plugins: Plugin[],
     draft: { sass: ScssCompile | undefined } | undefined,
   ): ((missing: readonly string[]) => PageOptions) => {
     const sass = draft === undefined ? styles?.compileFile : draft.sass;
     const { found, lookup } = projectLookup(project, resolve);
+    // A file of its own: a studio that builds this draft at the same moment keeps its own.
     const tsconfig = writeTsconfig(
       found,
-      join(workingDir, 'build', 'json', 'tsconfig.esbuild.json'),
+      join(
+        workingDir,
+        'build',
+        'json',
+        production ? 'tsconfig.page.json' : 'tsconfig.esbuild.json',
+      ),
+      production,
     );
     const elsewhere =
       project !== undefined && pathInside(realPath(project), realPath(workingDir)) === undefined;
@@ -259,8 +279,8 @@ export function createEsbuildBundler({
       write: false,
       outfile: 'index.js',
       jsx: 'automatic',
-      jsxDev: true,
-      jsxImportSource: JSX_SOURCE,
+      jsxDev: !production,
+      jsxImportSource: production ? 'react' : JSX_SOURCE,
       alias: {
         ...alias,
         ...jsxAlias(vue),
@@ -277,7 +297,7 @@ export function createEsbuildBundler({
         ...(elsewhere ? [projectPackagesPlugin(project)] : []),
         ...(missing.length > 0 ? [missingPackagePlugin(missing)] : []),
       ],
-      define: { ...defineFor(project), ...names.define },
+      define: { ...defineFor(project, production), ...names.define },
       ...(script === undefined ? {} : { globalName: script.globalName, minify: true }),
       logLevel: 'silent',
     });
@@ -302,7 +322,8 @@ export function createEsbuildBundler({
     const bundle = (missing: readonly string[]): Promise<BuildResult<PageOptions>> =>
       build({ ...options(missing), stdin });
     // The plugin is asked about the packages the first build did not find, and only those.
-    return outputOf(bundle([]).catch((cause: unknown) => bundle(missingOf(cause))));
+    const built = bundle([]).catch((cause: unknown) => bundle(missingOf(cause)));
+    return outputOf(built, input.production);
   };
 
   /**
@@ -359,6 +380,17 @@ export function createEsbuildBundler({
     },
 
     bundle: (input) => run(input, []),
+
+    async minify(text, kind) {
+      const { transform } = await esbuild();
+      const result = await transform(text, {
+        loader: kind,
+        ...(kind === 'js' ? { minify: true } : { minifyWhitespace: true }),
+        legalComments: 'inline',
+        logLevel: 'silent',
+      });
+      return result.code;
+    },
 
     session,
 

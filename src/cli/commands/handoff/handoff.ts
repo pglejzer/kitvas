@@ -1,9 +1,11 @@
-// `kitvas handoff …`: a finished draft to Figma (plan 21: `figma`, `sent`, `list`) and into the
-// project's code (plan 22: `target`, `brief`, `changes`, `compare`, `sent`; ADR 0097: `env`). The router of the
-// subcommands; each lives in its own file. `sent` keeps both kinds of send in the draft's record.
+// `kitvas handoff …`: a finished draft to Figma (plan 21: `figma`, `sent`, `list`), to claude.ai
+// (`claude`) and into the project's code (plan 22: `target`, `brief`, `changes`, `compare`, `sent`;
+// ADR 0097: `env`). The router of the subcommands; each lives in its own file. `sent` keeps every
+// kind of send in the draft's record.
 
 import { KitvasError } from '../../../shared/index.ts';
 import { type Command, defineCommand } from '../../registry.ts';
+import { type ClaudeView, renderClaude, runClaude } from './handoff-claude.ts';
 import {
   type CodeCommandDeps,
   type CodeView,
@@ -26,6 +28,7 @@ import {
 /** Every subcommand, in the order the skill uses them. */
 export const HANDOFF_SUBCOMMANDS = [
   'figma',
+  'claude',
   'sent',
   'list',
   'env',
@@ -37,7 +40,7 @@ export const HANDOFF_SUBCOMMANDS = [
 export type HandoffSubcommand = (typeof HANDOFF_SUBCOMMANDS)[number];
 
 export type HandoffDeps = FigmaCommandDeps & CodeCommandDeps & EnvCommandDeps;
-export type HandoffView = FigmaView | CodeView;
+export type HandoffView = FigmaView | ClaudeView | CodeView;
 
 const isSubcommand = (text: string): text is HandoffSubcommand =>
   (HANDOFF_SUBCOMMANDS as readonly string[]).includes(text);
@@ -60,6 +63,8 @@ export function createHandoffCommand(deps: HandoffDeps): Command {
       switch (sub) {
         case 'figma':
           return runFigma(deps, ctx);
+        case 'claude':
+          return runClaude(deps, ctx);
         case 'sent':
           return runSent(deps, ctx);
         case 'list':
@@ -76,6 +81,9 @@ export function createHandoffCommand(deps: HandoffDeps): Command {
           return runCompare(deps, ctx);
       }
     },
-    render: (data, t) => (isFigmaView(data) ? renderFigma(data, t) : renderCode(data, t)),
+    render(data, t) {
+      if (data.view === 'claude') return renderClaude(data, t);
+      return isFigmaView(data) ? renderFigma(data, t) : renderCode(data, t);
+    },
   });
 }

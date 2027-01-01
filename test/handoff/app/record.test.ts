@@ -60,6 +60,17 @@ test('a draft with no sends has an empty record', () => {
   assert.deepEqual(readRecord(store, 'shop'), { schemaVersion: 1, sends: [] });
 });
 
+test('a claude send needs no brief and stays in the record', () => {
+  const { store, deps } = setup();
+  recordSend(deps, 'shop', {
+    target: 'claude',
+    version: 1,
+    state: 'sent',
+    page: { id: 'abcdefgh1234', url: 'https://claude.ai/artifact/CVrJgPb7', version: null },
+  });
+  assert.equal(readRecord(store, 'shop').sends[0]?.target, 'claude');
+});
+
 test('a sent result is stamped with the command clock and written beside the draft', () => {
   const { store, deps } = setup();
   const record = recordSend(deps, 'shop', figma('sent'));

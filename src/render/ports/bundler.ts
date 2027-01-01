@@ -27,6 +27,11 @@ export type BundleInput = {
    * package's components run on React.
    */
   vue?: 'own' | undefined;
+  /**
+   * The page leaves the studio: the production code of React and of every package, and no element
+   * ids. No path of a file is in the script.
+   */
+  production?: true;
 };
 
 export type BundleOutput = {
@@ -107,6 +112,12 @@ export interface Bundler {
   transform(source: string, file: string): Promise<string | undefined>;
   /** One script of the entry and everything it imports. */
   bundle(input: BundleInput): Promise<BundleOutput>;
+  /**
+   * A script or a sheet made small, without its comments but the legal ones; a sheet's rules stay
+   * as they are written. A step of its own and no option of `bundle`: a bundle's module marks are
+   * put in by the written name of the bundler's helper.
+   */
+  minify(text: string, kind: 'js' | 'css'): Promise<string>;
   /**
    * A draft's own part (ADR 0102): every import that leads outside `own` is read at run time from
    * the vendor part (`__KITVAS_VENDOR__`), and its file is named in `outside`. Each module of code

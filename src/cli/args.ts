@@ -76,6 +76,8 @@ export type Flags = {
   resume: boolean;
   /** `handoff sent --result <file>`: the result file the skill wrote. */
   result: string | undefined;
+  /** `handoff claude --about <text>`: one to three sentences about the page, for claude.ai. */
+  about: string | undefined;
   /** `handoff target|brief --in <folder>`: the folder of the project to read. */
   in: string | undefined;
   /** `handoff brief --scope new|named|open`: where the fitter may write. */
@@ -172,6 +174,7 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
         sections: { type: 'string' },
         resume: { type: 'boolean' },
         result: { type: 'string' },
+        about: { type: 'string' },
         in: { type: 'string' },
         scope: { type: 'string' },
         files: { type: 'string' },
@@ -238,6 +241,7 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
         sections: values.sections,
         resume: values.resume === true,
         result: values.result,
+        about: values.about,
         in: values.in,
         scope: values.scope,
         files: values.files,

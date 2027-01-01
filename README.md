@@ -83,7 +83,7 @@ Select an element and change it, as in a design tool. The change goes into the d
 
 You can also select an element, write what to change, and [Claude changes it on the page while you watch](docs/ask-claude.md). For a bigger change, several agents can share out the page between them.
 
-To show a draft to somebody, [send them a link](docs/share.md). They open it in a browser with no account, watch it change and leave comments on the page itself, and they cannot edit it.
+To show a draft to somebody, [send them a link](docs/share.md). They open it in a browser with no account, watch it change and leave comments on the page itself, and they cannot edit it. For comments while your computer is off, [put the draft on claude.ai](docs/share.md#a-page-on-claudeai) and invite people who have a Claude account.
 
 ## Then into your project
 
@@ -107,7 +107,7 @@ This is from their own pages on 21 December 2026. [The whole comparison](docs/co
 
 ## What it does not do
 
-- It does not host a draft, and it builds no backend. A link you share works only while your studio runs. If you need a link that stays or a working app, one of the tools above fits better.
+- It does not host a draft, and it builds no backend. A live link works only while your studio runs; a page on claude.ai stays, for people you invite. If you need a public link that stays or a working app, one of the tools above fits better.
 - Prototypes are React, whatever your project is written in. The hand-off writes your technology.
 - It copies nothing exactly. A page or a screenshot you show it gives the idea and the style.
 - The model is not local. Drafts are built within your Claude plan and its usage limits.
@@ -116,7 +116,7 @@ This is from their own pages on 21 December 2026. [The whole comparison](docs/co
 
 The studio is a process on 127.0.0.1 and needs no account. Your drafts, kits and decisions stay in `.kitvas/` in your project, and the plugin's packages and settings in `~/.kitvas/`. kitvas writes into your application only through `/kitvas:handoff code`, and only where you say.
 
-Claude Code sends what a session reads, such as kit files, draft files, screenshots and your notes, to the model, as in any session. kitvas itself calls the network only to install its own packages, to download Chromium when you ask for it, and to read a page you ask it to read. Research goes through Claude Code's own web tools, with public terms only. kitvas sends your drafts to nobody, with two exceptions that you start yourself. `/kitvas:handoff figma` sends one to your own Figma file, through your own Figma MCP, after you say yes. A draft you share goes from your computer through Cloudflare's tunnel to the people you gave a link. [Security](docs/security.md) has the rest.
+Claude Code sends what a session reads, such as kit files, draft files, screenshots and your notes, to the model, as in any session. kitvas itself calls the network only to install its own packages, to download Chromium when you ask for it, and to read a page you ask it to read. Research goes through Claude Code's own web tools, with public terms only. kitvas sends your drafts to nobody, with three exceptions that you start yourself. `/kitvas:handoff figma` sends one to your own Figma file, through your own Figma MCP, after you say yes. `/kitvas:handoff claude` puts one on claude.ai as a [private page](docs/share.md#a-page-on-claudeai). A draft you share goes from your computer through Cloudflare's tunnel to the people you gave a link. [Security](docs/security.md) has the rest.
 
 ## Documentation
 

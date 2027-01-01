@@ -63,7 +63,7 @@ test("the examples are drawn 24 a page, a few pages at once, and come back in th
   // Each page has its own examples' time to walk them.
   assert.deepEqual(
     runs.map(({ walk }) => walk?.ms),
-    [240_000, 240_000, 20_000],
+    [480_000, 480_000, 40_000],
   );
 });
 
