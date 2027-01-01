@@ -16,6 +16,7 @@ test('the entry hands the frame runtime the states, its stamp and a way to mount
       things: false,
       runtime: 'abc123',
       unmarked: [],
+      kit: true,
     }),
     [
       "import { flushSync } from 'react-dom';",
@@ -73,6 +74,7 @@ test('options go to the runtime as data and to the draft as the choice it is ren
     things: false,
     runtime: 'r',
     unmarked: [],
+    kit: true,
   });
   assert.ok(source.includes('const OPTIONS = [{"id":"columns","label":"Columns \\"x\\"",'));
   assert.ok(!source.includes('THEMES'));
@@ -108,6 +110,7 @@ test('with the option theme, the attributes of the themes that have some go to t
     things: false,
     runtime: 'r',
     unmarked: [],
+    kit: true,
   });
   assert.ok(source.includes('const THEMES = {"dark":{"data-mui-color-scheme":"dark"}};'));
   assert.ok(
@@ -146,6 +149,7 @@ test('with the option theme, a provider gets the props of the theme that shows',
     things: false,
     runtime: 'r',
     unmarked: [],
+    kit: true,
   };
   const source = mountSource({
     ...input,
@@ -187,6 +191,7 @@ test('the entry makes no root itself: only `mount` does, when the runtime calls 
     things: false,
     runtime: 'r',
     unmarked: [],
+    kit: true,
   });
   const body = source.slice(source.indexOf('if (element) {'));
   assert.equal(body.match(/createRoot\(/g)?.length, 1);
@@ -205,6 +210,7 @@ test('the stamp of the runtime is written as a string, whatever it holds', () =>
     things: false,
     runtime: '"x',
     unmarked: [],
+    kit: true,
   });
   assert.ok(source.includes('const RUNTIME = "\\"x";'));
 });
@@ -223,6 +229,7 @@ test('the providers of the kit wrap the draft, the first outermost', () => {
     things: false,
     runtime: 'abc123',
     unmarked: [],
+    kit: true,
   });
   assert.match(source, /^import \{ Theme as Provider0 \} from "@kit";$/m);
   assert.match(source, /^import Provider1 from "some-lib";$/m);
@@ -252,6 +259,7 @@ test('a provider bound to a theme export gets it as a prop, its import after the
     things: false,
     runtime: 'abc123',
     unmarked: [],
+    kit: true,
   });
   assert.ok(
     source.includes(
@@ -278,9 +286,41 @@ test('the page links the sheet and its scripts in their order, and escapes the t
   const at = (file: string): number => html.indexOf(`<script src="../js/${file}"></script>`);
   assert.ok(html.indexOf('<div id="root"></div>') < at('vendor.js'));
   assert.ok(at('vendor.js') < at('index.js'), 'the vendor part runs first');
-  const one = pageHtml({ title: 'Tiny examples', scripts: ['index.js'] });
+  const one = pageHtml({ title: 'Tiny examples', scripts: ['../js/index.js'] });
   assert.ok(one.includes('</div>\n<script src="../js/index.js"></script>\n</body>'));
   assert.ok(!one.includes('vendor.js'));
+  assert.ok(!one.includes('<meta name="about"'));
+});
+
+test('a page may stand beside its files and say about itself what is text, never markup', () => {
+  const html = pageHtml({
+    title: 'Bikes',
+    scripts: ['index.js'],
+    style: 'index.css',
+    meta: { name: 'about', content: 'A "new" <page> & more' },
+  });
+  assert.ok(html.includes('<link rel="stylesheet" href="index.css">'));
+  assert.ok(html.includes('<script src="index.js"></script>'));
+  assert.ok(
+    html.includes('<meta name="about" content="A &quot;new&quot; &lt;page&gt; &amp; more">'),
+  );
+});
+
+test('an entry for a page that leaves the studio holds no kit', () => {
+  const source = mountSource({
+    providers: [],
+    states: ['filled'],
+    defaultState: 'filled',
+    options: [],
+    shared: [],
+    themes: [],
+    things: false,
+    runtime: '',
+    unmarked: [],
+    kit: false,
+  });
+  assert.ok(!source.includes('@kit'));
+  assert.ok(!source.includes('__KITVAS_KIT__'));
 });
 
 test("the page has no browser margin, and the kit's own sheet comes after that and wins", () => {
@@ -321,6 +361,7 @@ test('shared values are held by the entry and the draft is drawn through Held', 
     things: false,
     runtime: 'r',
     unmarked: [],
+    kit: true,
   });
   assert.ok(source.includes("import { useState } from 'react';"));
   assert.ok(source.includes("import { holdShared, startFrame } from 'kitvas-frame';"));
@@ -348,6 +389,7 @@ test('with options and shared values Held takes the choice too', () => {
     things: false,
     runtime: 'r',
     unmarked: [],
+    kit: true,
   });
   assert.ok(source.includes('props: { state: string; options: Record<string, string> }'));
   assert.ok(source.includes('root.render(<Held state={shown} options={choice} />)'));
@@ -364,6 +406,7 @@ test('a draft with no shared values has no trace of them in the entry', () => {
     things: false,
     runtime: 'r',
     unmarked: [],
+    kit: true,
   });
   for (const word of ['holdShared', 'useState', 'Held', 'SHARED']) {
     assert.ok(!source.includes(word), word);
@@ -379,6 +422,7 @@ const UNMARKED_BASE = {
   themes: [],
   things: false,
   runtime: 'r',
+  kit: true,
 };
 
 test('the entry lists the unmarked kit components after the kit; with none it has no trace', () => {
@@ -400,6 +444,7 @@ const THINGS = {
   themes: [],
   unmarked: [],
   runtime: 'r',
+  kit: true,
 };
 
 test('a bundle asked for ?thing= of a name it has imports Board; one with no thing has no trace of it', () => {

@@ -1,4 +1,4 @@
-// build/html/index.html. Classic scripts, so the page also opens from disk.
+// A page of a build, and of a published draft. Classic scripts, so the page also opens from disk.
 
 const escapeHtml = (text: string): string =>
   text
@@ -8,15 +8,18 @@ const escapeHtml = (text: string): string =>
     .replaceAll('"', '&quot;');
 
 /** A draft's page loads its vendor part, then its own part (ADR 0102). */
-export const DRAFT_SCRIPTS = ['vendor.js', 'index.js'] as const;
+export const DRAFT_SCRIPTS = ['../js/vendor.js', '../js/index.js'] as const;
 
 type Page = {
   title: string;
-  /** Files of `build/js`, run in this order. */
+  /** Addresses of the scripts, run in this order. */
   scripts: readonly string[];
+  /** The sheet's address; a build's own by default. */
+  style?: string;
+  meta?: { name: string; content: string } | undefined;
 };
 
-export function pageHtml({ title, scripts }: Page): string {
+export function pageHtml({ title, scripts, style = '../css/index.css', meta }: Page): string {
   return [
     '<!doctype html>',
     '<html lang="en">',
@@ -24,12 +27,15 @@ export function pageHtml({ title, scripts }: Page): string {
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<title>${escapeHtml(title)}</title>`,
+    ...(meta
+      ? [`<meta name="${escapeHtml(meta.name)}" content="${escapeHtml(meta.content)}">`]
+      : []),
     '<style>body { margin: 0; }</style>',
-    '<link rel="stylesheet" href="../css/index.css">',
+    `<link rel="stylesheet" href="${style}">`,
     '</head>',
     '<body>',
     '<div id="root"></div>',
-    ...scripts.map((script) => `<script src="../js/${script}"></script>`),
+    ...scripts.map((script) => `<script src="${script}"></script>`),
     '</body>',
     '</html>',
     '',

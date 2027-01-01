@@ -52,6 +52,11 @@ export type MountInput = {
   unmarked: string[];
   /** Changes whenever a file of the frame runtime does. */
   runtime: string;
+  /**
+   * The studio's runtime names components by the kit on `globalThis`; a page that leaves the studio
+   * has none, and then only what the draft uses is bundled.
+   */
+  kit: boolean;
 };
 
 /** The entry's line that lists the unmarked kit components for the JSX runtime; none for an empty list. */
@@ -72,6 +77,7 @@ export function mountSource({
   things,
   unmarked,
   runtime,
+  kit,
 }: MountInput): string {
   const withThemes = options.some((option) => option.id === THEME_OPTION);
   // The render is handed the choice, so a provider takes the props of the theme that shows.
@@ -102,10 +108,10 @@ export function mountSource({
       ? "import { holdShared, startFrame } from 'kitvas-frame';"
       : "import { startFrame } from 'kitvas-frame';",
     things ? "import { Board, Draft } from '@draft';" : "import { Draft } from '@draft';",
-    "import * as Kit from '@kit';",
+    ...(kit ? ["import * as Kit from '@kit';"] : []),
     ...imports,
     '',
-    '(globalThis as { __KITVAS_KIT__?: unknown }).__KITVAS_KIT__ = Kit;',
+    ...(kit ? ['(globalThis as { __KITVAS_KIT__?: unknown }).__KITVAS_KIT__ = Kit;'] : []),
     ...unmarkedLine(unmarked),
     `const STATES: string[] = ${JSON.stringify(states)};`,
     `const OPTIONS = ${JSON.stringify(options)};`,

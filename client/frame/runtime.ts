@@ -20,7 +20,6 @@
 // tells the studio its thing's box (`page/thing.ts`) after every render. Any frame told `only`
 // (plan 31) shows one element alone for the board while a drag is carried (`page/only.ts`).
 
-import { choiceFromQuery } from '../../src/shared/values/options.ts';
 import { isCanvasStudio } from '../channel/canvas-protocol.ts';
 import { type LensPin, readLensStudio } from '../channel/lens-protocol.ts';
 import {
@@ -48,17 +47,16 @@ import { createForce } from './live/force.ts';
 import { createLive } from './live/live.ts';
 import { createPins } from './live/pins.ts';
 import { createCanvas } from './page/canvas.ts';
+import { firstRender } from './page/first-render.ts';
 import { groundOf } from './page/ground.ts';
 import { hushed } from './page/hush.ts';
 import { keepPage } from './page/links.ts';
 import { createMarks } from './page/marks.ts';
 import { measureElements, settle } from './page/measure.ts';
 import { createOnly } from './page/only.ts';
-import { createChoices } from './page/options.ts';
 import { catchLinked } from './page/press.ts';
 import { createShow } from './page/show.ts';
 import { type Bundle, createSwap, pagePorts, register, running } from './page/swap.ts';
-import { createThemeSwitch } from './page/theme-attributes.ts';
 import { createThing, thingOf } from './page/thing.ts';
 import { createPeople } from './people/people.ts';
 import { refreshRender } from './refresh/refresh.ts';
@@ -86,21 +84,9 @@ export function startFrame(input: FrameInput): void {
   }
   const { initial, runtime } = input;
   let { states } = input;
-  // The values of the options the address asks for (else the defaults) are on the root before the
-  // first render, which gets them as its prop; the theme's own attributes are on the root and the
-  // body.
-  const themeSwitch = createThemeSwitch(
-    [document.documentElement, document.body],
-    input.themes ?? {},
-  );
-  const choices = createChoices(
-    document.documentElement,
-    input.options,
-    choiceFromQuery(input.options, new URLSearchParams(location.search)),
-    themeSwitch,
-  );
-  let mounted = input.mount();
-  mounted.render(initial, choices.get());
+  const started = firstRender(input);
+  const { themeSwitch, choices } = started;
+  let { mounted } = started;
   const link = readHash(location.hash);
   // A page the studio loaded again opens where it was, once; a shorter page ends at its bottom.
   if (link?.scroll) {

@@ -317,6 +317,7 @@ const bundler: Bundler = {
   draftPart: async () => ({ js: '', css: '', errors: [], outside: [], setup: '', read: [] }),
   vendorPart: async () => ({ js: '', css: '', errors: [] }),
   exportNames: async () => ({ names: [], errors: [] }),
+  minify: async (text) => text,
   dispose: async () => {},
 };
 const styles: StylePipeline = {

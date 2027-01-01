@@ -137,6 +137,9 @@ export function shop(options: ShopOptions = {}): Shop {
     async exportNames() {
       return { names: [], errors: [] };
     },
+    async minify(text) {
+      return text;
+    },
     async dispose() {},
   };
   return {

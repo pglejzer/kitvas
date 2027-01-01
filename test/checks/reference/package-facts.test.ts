@@ -120,6 +120,9 @@ function shop(options: Options = {}) {
     async exportNames() {
       return { names: [], errors: [] };
     },
+    async minify(text) {
+      return text;
+    },
     async dispose() {},
   };
   const deps: PackagePageDeps = {

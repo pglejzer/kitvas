@@ -170,6 +170,9 @@ export function fakeBundler(
     async exportNames() {
       return { names: [], errors: [] };
     },
+    async minify(text) {
+      return text;
+    },
     async dispose() {},
   };
 }

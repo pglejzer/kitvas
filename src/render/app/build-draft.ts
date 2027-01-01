@@ -7,13 +7,9 @@ import { createHash } from 'node:crypto';
 import { join, relative, sep } from 'node:path';
 import {
   checkLayout,
-  DEFAULT_STATES,
   type DraftStore,
   drawnThings,
   inspectLayout,
-  readOptions,
-  readSharedValues,
-  StatesSchema,
   serializeJson,
 } from '../../drafts/index.ts';
 import {
@@ -35,10 +31,10 @@ import type { BuildFs } from '../ports/build-fs.ts';
 import type { Bundler, DraftPartOutput } from '../ports/bundler.ts';
 import type { StylePipeline } from '../ports/style-pipeline.ts';
 import type { UtilityCss } from '../ports/utility-css.ts';
+import { draftInputs, FIND_DOM_NODE_RUNTIME } from './draft-entry.ts';
 import { draftPart, type PartStamp, readPartStamp } from './draft-part.ts';
 import {
   joinSheets,
-  mountProviders,
   probeNames,
   projectInputs,
   sameFiles,
@@ -77,19 +73,6 @@ export type RenderDeps = {
  * draft names, ADR 0186).
  */
 const OUTPUT_FORMAT = 13;
-
-/** What the entry imports as `kitvas-frame`: the prototype's end of the studio channel. */
-const FRAME_RUNTIME = join(PLUGIN_ROOT, 'client', 'frame', 'runtime.ts');
-
-/** The vendor part's first module: `findDOMNode` back in react-dom before any module reads it. */
-const FIND_DOM_NODE_RUNTIME = join(
-  PLUGIN_ROOT,
-  'client',
-  'frame',
-  'page',
-  'react',
-  'find-dom-node.ts',
-);
 
 /** The first module of the vendor part: React Refresh, before react-dom starts (ADR 0103). */
 const REFRESH_PROLOGUE = join(PLUGIN_ROOT, 'client', 'frame', 'refresh', 'prologue.ts');
@@ -209,29 +192,13 @@ export async function buildDraft(deps: RenderDeps, slug: string): Promise<BuildR
     return { ...report, cached: true, elements: previous.elements, script: previous.script };
   }
 
-  const parsed = StatesSchema.safeParse(drafts.readJson(slug, `${base}/src/json/states.json`));
-  const states = parsed.success ? parsed.data : DEFAULT_STATES;
-  const common = {
-    workingDir: versionDir,
-    alias: {
-      // The kit's entry, or the one kitvas writes for a built-in kit with additions.
-      '@kit': kit.entry,
-      '@draft': join(tsxDir, 'index.tsx'),
-      'kitvas-frame': FRAME_RUNTIME,
-    },
-    project: kit.project,
-    resolve: kit.kit.resolve,
-  };
+  const { common, mount } = draftInputs(drafts, fs, kit, slug, base);
   const entry = {
     name: 'kitvas-mount.tsx',
     source: mountSource({
-      providers: mountProviders(fs, kit),
-      states: states.states.map((state) => state.id),
-      defaultState: states.default,
-      options: readOptions(drafts, slug, base),
-      shared: readSharedValues(drafts, slug, base),
+      ...mount,
+      kit: true,
       things: drawnThings(drafts, slug, base).length > 0,
-      themes: kit.themes.list,
       unmarked: kit.kit.components.filter((c) => c.unmarked === true).map((c) => c.name),
       // A page takes a later build in place only from the runtime that runs it (ADR 0058).
       runtime: sourceHash(fs, {
