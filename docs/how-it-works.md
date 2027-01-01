@@ -92,7 +92,7 @@ Other tools and the reasons of a section go through `/kitvas:edit <draft>`, with
 
 ### Hand-off
 
-`/kitvas:handoff code` gives the `kitvas:fitter` agent a brief made from the draft, and the fitter writes it into your project in the project's own technology, only where you say. `/kitvas:handoff figma` writes scripts that build editable layers, and the skill sends them through your own Figma MCP after you say yes. Both take the page only: things on the board stay out.
+`/kitvas:handoff code` gives the `kitvas:fitter` agent a brief made from the draft, and the fitter writes it into your project in the project's own technology, only where you say. `/kitvas:handoff figma` writes scripts that build editable layers, and the skill sends them through your own Figma MCP after you say yes. `/kitvas:handoff claude` builds the page for production, and the skill puts it on claude.ai. All three take the page only: things on the board stay out.
 
 ## Where things live
 

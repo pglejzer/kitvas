@@ -93,7 +93,8 @@ The kitvas studio is a local HTTP server that shows UI prototypes in the user's 
 - The `kitvas:learner` agent may use a documentation MCP (Context7) for a well-known package, when you have one installed. Without it the agent reads the package alone.
 - A new project for a code hand-off is made by the stack's own generator, which Claude runs after your yes and which downloads from the registries that stack uses. `kitvas handoff env` only runs the version commands of programs already on your machine and calls no network. The documentation lookup sends only public terms: the stack's name and "create a project".
 - Figma is read, and a draft is sent to it, only through your own Figma MCP. A send starts after you say yes, unless a line in the `## Handoff` section of the project's `.kitvas/decisions.md` says to send without asking. kitvas holds no key and calls no Figma API itself.
-- Apart from a Figma send you asked for and a sharing you started, kitvas sends your drafts to nobody. Claude Code itself sends what it reads to the model, as in any session. That is not a kitvas feature, and it applies to the files of a draft Claude reads.
+- A draft is put on claude.ai only by Claude Code's own tools or an MCP server of your session. A send starts after you say yes, unless a line in the `## Handoff` section of the project's `.kitvas/decisions.md` says to send to claude.ai without asking; an update of a page others can open is always asked. The page holds the public env values the draft's kit reads, and no source paths. kitvas holds no key and calls nothing on claude.ai itself.
+- Apart from a Figma or claude.ai send you asked for and a sharing you started, kitvas sends your drafts to nobody. Claude Code itself sends what it reads to the model, as in any session. That is not a kitvas feature, and it applies to the files of a draft Claude reads.
 
 ## Reporting
 

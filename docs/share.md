@@ -1,10 +1,19 @@
-# Share a draft with a link
+# Share a draft
 
-Show one draft to other people while you work on it. Up to 10 of them open it in their browser, see every change as you make it, point, select and comment. They need no account and install nothing.
+Show one draft to other people, in one of two ways.
 
-Sharing is tried on Windows. On Linux and macOS it is **experimental**.
+| Way | Who can comment | What they need | When it works |
+| --- | --- | --- | --- |
+| Live, through Cloudflare | Up to 10 guests with your link | A browser, no account | While your studio runs |
+| [A page on claude.ai](#a-page-on-claudeai) | People you invite by email | A Claude account | Also with your computer off |
 
-## Before you start
+## Live, through Cloudflare
+
+Guests open the draft in their browser while you work on it, see every change as you make it, point, select and comment. They need no account and install nothing.
+
+Sharing live is tried on Windows. On Linux and macOS it is **experimental**.
+
+### Before you start
 
 kitvas uses `cloudflared`, Cloudflare's free program for the tunnel. Install it once, no account needed. The Share panel shows the command for your system, with the others under "Your system".
 
@@ -33,9 +42,9 @@ On another system, use [Cloudflare's downloads page](https://developers.cloudfla
 
 Keep `cloudflared` at 2026.10.2 or newer: older versions trust [certificates that were compromised](https://blog.cloudflare.com/emudhra-certificate-compromise/) in October 2026.
 
-## Start sharing
+### Start sharing
 
-1. Open the draft in the studio and press **Share** in its bar.
+1. Open the draft in the studio, press **Share** in its bar and keep **Live, through Cloudflare**, which is chosen at first.
 2. Read the notice. Check the page for customer data, prices and unreleased work.
 3. Tick "I understand that I am sharing this draft on the internet." and press **Start sharing**. Opening the tunnel takes about 10 seconds.
 
@@ -43,7 +52,7 @@ The button says **Starting** until Cloudflare has turned the new address on. Tha
 
 One draft is shared at a time. Only your click starts a sharing: no command does.
 
-## Give each person a link
+### Give each person a link
 
 Type a name for the person under "Guest's name, letters only" and press **Add guest**. Under "Your name for guests" you set what they call you. Pick how to hand the link over:
 
@@ -52,7 +61,7 @@ Type a name for the person under "Guest's name, letters only" and press **Add gu
 | Magic link | **Copy magic link** and send it. It works once, and whoever opens it first is in. | You send it straight to the person. |
 | Link and code | **Copy link**, and tell the code another way, such as by phone. | The message may be seen or passed on: the link alone opens nothing. |
 
-## What guests see and do
+### What guests see and do
 
 A guest opens the link, types their name (the one you gave is filled in) and, without a magic link, the code, then presses **Join**. A name has letters of any alphabet, at most 20, and no one else there may have it. They can change it later under **People**, and you always see whose link it is: "Here now, as Kasia".
 
@@ -63,7 +72,7 @@ A guest opens the link, types their name (the one you gave is filled in) and, wi
 
 They cannot edit the draft, open your other drafts, reach Claude or follow a link to another screen ("This screen is not shared.").
 
-## Comments
+### Comments
 
 While you share, you and your guests write comments on the page itself. Right-click an element and pick **Add comment**. On a phone, a long press opens the list to write about that element. One element takes as many comments as people write.
 
@@ -76,7 +85,7 @@ While you share, you and your guests write comments on the page itself. Right-cl
 - **Limits.** A comment or a reply has at most 500 characters, and a draft holds at most 500 of both.
 - **Where they are kept.** They stay on your computer, in kitvas's data folder and not in your project, so Claude does not read them. Guests also see the ones that were there before the sharing. Deleting the draft for good deletes them.
 
-## End it
+### End it
 
 - **One person.** **End access** beside their name works at once.
 - **Everyone.** **Stop sharing**, or `kitvas share stop` in the terminal.
@@ -86,7 +95,7 @@ When it ends, the draft leaves the guests' screens and one sentence stays.
 
 The next sharing has a new address, so old links are dead. `kitvas share` says whether a draft is shared and who is in (see [commands](commands.md#share)).
 
-## When something does not work
+### When something does not work
 
 | You see | Why and what to do |
 | --- | --- |
@@ -98,7 +107,7 @@ The next sharing has a new address, so old links are dead. `kitvas share` says w
 | "The tunnel did not open." | The message says why. When `cloudflared` ended by itself, try again in a few minutes. When it did not reach Cloudflare, check your internet connection: a company network may block tunnels. |
 | **Starting** stays | Wait: starting again gets a new address, and its wait begins again. When your network blocks `trycloudflare.com`, kitvas cannot see whether the address works, so after a few minutes it lets you add guests anyway, and the first link may need some minutes more. |
 
-## What to be careful about
+### What to be careful about
 
 - Cloudflare carries the traffic and could read it.
 - The draft's own code runs in your guests' browsers. kitvas closes the network to it, but no page policy covers WebRTC, so that code could send out what the page shows, your guests' names and where they point. Share only a draft whose code you trust.
@@ -107,3 +116,21 @@ The next sharing has a new address, so old links are dead. `kitvas share` says w
 - Do not let Claude drive the studio's page while you share.
 
 What you share, with whom and why is your decision. kitvas takes no responsibility for it. How the sharing is protected is in [security](security.md).
+
+## A page on claude.ai
+
+The other way puts the latest version of a draft on claude.ai as a private page. People comment when it suits them, and Claude turns the comments you pick into a new version at the same address.
+
+You need Claude Code signed in with `/login` on a Pro, Max, Ultra, Team or Enterprise plan. With an API key, Bedrock, Google Cloud or Foundry it is off ([Claude Code's page](https://code.claude.com/docs/en/artifacts)).
+
+1. In Claude Code, type `/kitvas:handoff claude <slug>`. In the studio, **Share** and then **A page on claude.ai** shows the steps and the command to copy. The studio itself puts nothing on claude.ai.
+2. Claude says what goes up and who can open the page now. It waits for your yes, unless your project's decisions say to send without asking. When others can open the page, it always asks. claude.ai keeps the page, so check it for customer data, prices and unreleased work.
+3. You get the link. The page is private.
+
+**Invite people.** On the page, open **Share**, add their email (at most 50 people) and give the role Commenter. To comment, each person needs a Claude account and the role Commenter or Editor. While the page is also open to "Anyone with the link", invited people cannot comment, and a visitor with only the link sees no comments ([sharing on claude.ai](https://support.claude.com/en/articles/9547008-share-artifacts)).
+
+**Apply the comments.** Say "apply the comments" to Claude. It lists the open comments with numbers, you pick, and it makes a new version and puts it on the same page. Your own comment that you send to Claude on the page reaches an open session by itself. Other people's comments wait until you ask.
+
+**What the page does not show.** It opens in the draft's default state with the default options, and has no switch for states, options or versions. A comment names its element, but not which inner page or state was open.
+
+claude.ai reviews every file. One file it cannot review, such as an AVIF or HEIC picture, closes that version to everybody outside your organization. Claude names such files before it sends.

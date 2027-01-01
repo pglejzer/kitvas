@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- **A draft on claude.ai:** You can put a finished draft on claude.ai as a private page and invite people by email to comment when it suits them. Claude turns the comments you pick into a new version at the same address. The **Share** button now lets you choose between this and the live link, and the people you invite need a Claude account.
+
 ## [1.10.0] - 2026-12-30
 
 ### Highlights

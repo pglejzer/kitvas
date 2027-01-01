@@ -297,13 +297,14 @@ With `--json` each finding carries an `options` list, for example `[{"id":"colum
 
 ## handoff
 
-`handoff` puts a finished draft into Figma or into the person's project. The flows are in [skills.md](skills.md). Another word after `handoff` is a usage error that lists the sub-commands.
+`handoff` puts a finished draft into Figma, on claude.ai or into the person's project. The flows are in [skills.md](skills.md). Another word after `handoff` is a usage error that lists the sub-commands.
 
 | Command | What it does |
 | --- | --- |
 | `handoff figma <slug>` | Writes the Figma package to `v<N>/handoff/figma/`. Works offline. A build that fails is `HANDOFF_BUILD_FAILED` (67); a page with too many layers is `HANDOFF_TOO_LARGE` (68): send a part with `--sections <ids>`. |
+| `handoff claude <slug>` | Builds the latest version for production and writes the page to `v<N>/handoff/claude/`, replaced on every call. Works offline. A build that fails is `HANDOFF_BUILD_FAILED` (67); over 32 MiB a file, 64 MiB in all or 256 files is `HANDOFF_TOO_LARGE` (68). |
 | `handoff sent <slug> --result <file>` | Reads the result file the skill wrote and keeps the send in the draft's `handoff.json` (at most 50, newest first). A missing or bad file is `HANDOFF_INVALID` (69). |
-| `handoff list <slug>` | Lists the sends: time, target, version, state, and where (the Figma file, or the folder and scope), and "new project (stack)". |
+| `handoff list <slug>` | Lists the sends: time, target, version, state, and where (the Figma file, the claude.ai page, or the folder and scope), and "new project (stack)". |
 | `handoff env` | Asks each program on the PATH for its version and prints the system, WSL, shell and what was found. No network, nothing installed. |
 | `handoff target` | Reads facts about the project's folder: top names, package files and their scripts, file types, fullest folders, token files, rule files, whether it is a git work tree. Says "A cap cut the reading" when it was partial. |
 | `handoff brief <slug> --to <folder>` | Writes the fitter's brief to `v<N>/handoff/code/`. Says when the project is too large to watch. A version with options hands off the default combination only. |
@@ -315,6 +316,7 @@ With `--json` each finding carries an `options` list, for example `[{"id":"colum
 | `--widths` | `figma`, `compare` | whole numbers 200 to 4000, comma separated, each once, at most five | `1280,390` for `figma` | The widths to send or compare. |
 | `--state` | `figma`, `compare` | a state id of the draft | the draft's baseline state | The state to send or compare. |
 | `--sections` | `figma` | layout section ids, comma separated | all | Sends only these sections. |
+| `--about` | `claude` | one to three sentences on what the page is | none | Goes into the page's `claude:search` description. |
 | `--resume` | `figma` | none | off | Answers with the package already on disk. |
 | `--result` | `sent` | a file | none, required | The result file the skill wrote. |
 | `--only` | `env` | program names, comma separated, at most 20, each `^[a-z][a-z0-9._-]{0,31}$` | all | Asks only for these programs. |

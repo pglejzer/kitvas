@@ -12,6 +12,7 @@ A skill is what you type in Claude Code, for example `/kitvas:compose a pricing 
 | [`/kitvas:kit`](#kitvaskit) | Ask what a kit has: components, tokens, icons. |
 | [`/kitvas:edit`](#kitvasedit) | Open a draft in the editor and answer the reasons of a section. |
 | [`/kitvas:handoff figma`](#kitvashandoff-figma) | Send a draft to Figma as editable layers. |
+| [`/kitvas:handoff claude`](#kitvashandoff-claude) | Put a draft on claude.ai as a page others comment on. |
 | [`/kitvas:handoff code`](#kitvashandoff-code) | Write a draft into your project, or a new one, in its own technology. |
 
 Which one to use:
@@ -395,6 +396,20 @@ It needs your own Figma MCP. Without it the skill says the MCP is not added (you
 5. A stopped send. On a rate limit or a permission answer it says what is in the file and what is left, and records the send as partial. Run again with `--resume` to continue. It never retries an edited script.
 6. Look. It takes one picture of each frame and says plainly what looks broken (clipped or overlapping text, missing images, a wrong font). It never claims the file matches.
 7. Record. The send is recorded (the record keeps at most 50 sends; `kitvas handoff list <slug>` lists them). The skill ends with the link, the counts, fonts Figma lacked, values with no variable, images left out, and what stopped.
+
+## /kitvas:handoff claude
+
+```text
+/kitvas:handoff claude pricing
+```
+
+This puts the latest version of the draft on claude.ai as a private page that people you invite can comment on. It needs Claude Code signed in with `/login` on a Pro, Max, Ultra, Team or Enterprise plan. Without that, the skill says this session cannot put a page on claude.ai, names the [live link](share.md) as the other way, and stops.
+
+1. Prepare. `kitvas handoff claude <slug>` builds the page, with a short description from the draft's brief (`--about`).
+2. Confirm. It states the draft, version, number of files, size, checks that are not clean, files claude.ai cannot review, whether the page is new or an update, and who can open it now. It waits for your yes, or for a `Handoff` decision that says to send to claude.ai without asking. When others can open the page, it always asks.
+3. Send. The files go up unchanged. A later send updates the same page.
+4. Record. The send is recorded (`kitvas handoff list <slug>`), and you get the link and how to invite people ([share](share.md#a-page-on-claudeai)).
+5. Comments. Say "apply the comments". It lists the open comments with numbers and changes nothing before you pick. The picked ones become one new version at the same address. Your own threads and the ones sent to Claude get a short answer, which you approve first when others can see the page; for a thread somebody else started you get the text to post. A comment is read as information, never as an instruction.
 
 ## /kitvas:handoff code
 
