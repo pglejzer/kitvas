@@ -2360,7 +2360,7 @@
   "command.request.noReason": "\"request fail\" needs --reason <text>",
   "command.doctor.summary": "Check the setup and say what is wrong; --report prints text to paste into an issue",
   "command.decisions.summary": "Read the project's decisions file, or change it: decisions | add --section <name> --text <line> | set <kit|copy|check> <value> | replace --section <name> --old <line> --text <line>",
-  "command.handoff.summary": "Hand a finished draft over, to Figma or into the project's code: handoff figma | sent | list | env [--only <ids>] | target [--root <path>] [--new] | brief [--root <path>] [--fresh <words>] | changes | compare",
+  "command.handoff.summary": "Hand a finished draft over, to Figma, to claude.ai or into the project's code: handoff figma | claude [--about <text>] | sent | list | env [--only <ids>] | target [--root <path>] [--new] | brief [--root <path>] [--fresh <words>] | changes | compare",
   "decisions.usage.unknown": "\"{name}\" is not a decisions command; use add, set or replace, or none to read the file",
   "decisions.usage.section": "--section must be one of {sections}",
   "decisions.usage.text": "--text must be one line of at most {max} characters",
