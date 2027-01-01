@@ -1,5 +1,6 @@
-// The notice before a sharing: opens the page's `<dialog>` (`src/studio/pages/share/notice.ts`),
-// checks for the tunnel's program and starts. Only its Start starts a sharing.
+// The notice before a sharing: opens the page's `<dialog>` (`src/studio/pages/share/notice.ts`) on
+// its two ways, goes to the one picked and back, checks for the tunnel's program and starts. Only its
+// Start starts a sharing.
 
 import type { SharingView, Show, ToolView } from '../../../src/shared/values/share.ts';
 import { call } from '../api/request.ts';
@@ -93,16 +94,28 @@ function wire(): ((deps: NoticeDeps) => void) | undefined {
   const cancel = box?.querySelector<HTMLButtonElement>('[data-share-cancel]');
   const start = box?.querySelector<HTMLButtonElement>('[data-share-start]');
   const confirm = box?.querySelector<HTMLInputElement>('[data-share-confirm]');
-  const stage = box?.querySelector<HTMLElement>('.share-stage');
-  if (!box || !toolSlot || !error || !cancel || !start || !confirm || !stage) return undefined;
+  const live = box?.querySelector<HTMLElement>('[data-share-view="live"]');
+  const stage = live?.querySelector<HTMLElement>('.share-stage');
+  const back = live?.querySelector<HTMLButtonElement>('[data-share-back]');
+  if (!box || !toolSlot || !error || !cancel || !start || !confirm || !stage || !back) {
+    return undefined;
+  }
   playThreads(stage);
 
   let deps: NoticeDeps;
-  let back: HTMLElement | null = null;
+  let opener: HTMLElement | null = null;
   let tool: ToolView | undefined;
   let system: ToolView['system'] | undefined;
   let still = false;
   let opening = false;
+
+  /** Shows one view and puts the focus on `first` in it. */
+  const go = (id: string, first: string): void => {
+    for (const view of box.querySelectorAll<HTMLElement>('[data-share-view]')) {
+      view.hidden = view.dataset.shareView !== id;
+    }
+    box.querySelector<HTMLElement>(`[data-share-view="${id}"] ${first}`)?.focus();
+  };
 
   const focusOn = (selector: string): void =>
     toolSlot.querySelector<HTMLElement>(selector)?.focus();
@@ -166,11 +179,13 @@ function wire(): ((deps: NoticeDeps) => void) | undefined {
     error.textContent = '';
     drawStart();
     cancel.disabled = true;
+    back.disabled = true;
     start.textContent = text('opening');
     const answer = await call<SharingView>('POST', '/api/v1/share', { slug: deps.slug, show });
     opening = false;
     drawStart();
     cancel.disabled = false;
+    back.disabled = false;
     start.textContent = text('start');
     if (answer.ok) {
       box.close();
@@ -181,6 +196,13 @@ function wire(): ((deps: NoticeDeps) => void) | undefined {
   });
   confirm.addEventListener('change', drawStart);
   cancel.addEventListener('click', () => box.close());
+  box.addEventListener('click', ({ target }) => {
+    if (!(target instanceof Element)) return;
+    const pick = target.closest<HTMLElement>('[data-share-pick]')?.dataset.sharePick;
+    const from = target.closest<HTMLElement>('[data-share-back]')?.dataset.shareBack;
+    if (pick) go(pick, 'h2');
+    else if (from) go('ways', `[data-share-pick="${from}"]`);
+  });
   // While the tunnel opens the notice stays: closing it would not stop the sharing.
   box.addEventListener('cancel', (event) => {
     if (opening) event.preventDefault();
@@ -189,19 +211,19 @@ function wire(): ((deps: NoticeDeps) => void) | undefined {
     if (event.key === 'Escape') event.stopPropagation();
   });
   box.addEventListener('close', () => {
-    if (back?.isConnected) back.focus();
+    if (opener?.isConnected) opener.focus();
   });
 
   return (next) => {
     deps = next;
-    back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     system = undefined;
     tool = undefined;
     still = false;
     confirm.checked = false;
     drawTool();
     box.showModal();
-    cancel.focus();
+    go('ways', '[data-share-pick]');
     void look();
   };
 }

@@ -44,7 +44,7 @@ Keep `cloudflared` at 2026.10.2 or newer: older versions trust [certificates tha
 
 ### Start sharing
 
-1. Open the draft in the studio, press **Share** in its bar and keep **Live, through Cloudflare**, which is chosen at first.
+1. Open the draft in the studio, press **Share** in its bar and pick **Live, through Cloudflare**.
 2. Read the notice. Check the page for customer data, prices and unreleased work.
 3. Tick "I understand that I am sharing this draft on the internet." and press **Start sharing**. Opening the tunnel takes about 10 seconds.
 
