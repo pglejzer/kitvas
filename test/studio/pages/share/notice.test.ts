@@ -9,7 +9,13 @@ import { shareNotice } from '../../../../src/studio/pages/share/notice.ts';
 import { t } from '../../../helpers/translate.ts';
 
 const PICTURE = 'https://example.invalid/card.webp';
-const notice = shareNotice(t, 'Orders <today>', PICTURE).text;
+const notice = shareNotice(t, 'orders<b>', 'Orders <today>', PICTURE).text;
+/** One way's part of the window; the claude.ai part stands last, before the foot. */
+const part = (way: 'live' | 'claude'): string =>
+  notice.slice(
+    notice.indexOf(`data-share-way="${way}"`),
+    notice.indexOf(way === 'live' ? 'data-share-way="claude"' : 'share-foot'),
+  );
 
 const says = (key: string, params: Record<string, number> = {}): void => {
   assert.ok(notice.includes(escapeHtml(t(`studio.share.${key}`, params))), key);
@@ -22,7 +28,34 @@ test('the notice says who does what, the steps and what to check first', () => {
     says(`step.${step}`);
     says(`step.${step}.text`, { minutes: 10 });
   }
-  says('lead', { max: MAX_GUESTS });
+  says('lead');
+});
+
+test('two ways to share, one choice of the two, the live one chosen at first', () => {
+  const radios = [...notice.matchAll(/<input type="radio"[^>]*>/g)].map((match) => match[0]);
+  assert.deepEqual(radios, [
+    '<input type="radio" name="share-way" value="live" checked>',
+    '<input type="radio" name="share-way" value="claude">',
+  ]);
+  assert.ok(notice.includes(`<legend class="k-sr">${escapeHtml(t('studio.share.ways'))}</legend>`));
+  for (const key of ['way.live', 'way.claude', 'way.claude.text']) says(key);
+  says('way.live.text', { max: MAX_GUESTS });
+});
+
+test('each way has its own part: the tunnel and the box in one, three steps in the other', () => {
+  assert.match(part('live'), /data-share-tool.*data-share-confirm/s);
+  const claude = part('claude');
+  const keys = ['claude.guests', 'claude.guests.more', 'before', 'claude.before.text'];
+  for (const step of ['ask', 'invite', 'apply']) {
+    keys.push(`claude.step.${step}`, `claude.step.${step}.text`);
+  }
+  for (const key of keys) assert.ok(claude.includes(escapeHtml(t(`studio.share.${key}`))), key);
+  assert.doesNotMatch(claude, /<input/);
+});
+
+test('the command to copy names the draft, escaped', () => {
+  assert.ok(part('claude').includes('<code>/kitvas:handoff claude orders&lt;b&gt;</code>'));
+  assert.match(part('claude'), /data-copy /);
 });
 
 test('the three screens hold the title under the picture, and no frame', () => {
@@ -33,7 +66,7 @@ test('the three screens hold the title under the picture, and no frame', () => {
 });
 
 test('with no picture the screens hold the title alone, and there is no image', () => {
-  const bare = shareNotice(t, 'Orders', null).text;
+  const bare = shareNotice(t, 'orders', 'Orders', null).text;
   assert.equal(bare.split('aria-hidden="true"><span>Orders</span></div>').length - 1, 3);
   assert.doesNotMatch(bare, /<img/);
 });

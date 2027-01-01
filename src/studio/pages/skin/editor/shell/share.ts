@@ -123,7 +123,16 @@ ${TOGETHER_RULES}
 }
 @keyframes share-pulse { 8%, to { stroke-dashoffset: -1.1; } }
 .share-side { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; max-height: calc(100vh - var(--st-space-32)); }
-.share-in { display: grid; align-content: space-between; gap: var(--st-space-24); padding: var(--st-space-32) var(--st-space-32) var(--st-space-8); overflow: auto; line-height: 1.45; }
+.share-in { display: grid; grid-template-rows: auto 1fr; gap: var(--st-space-24); padding: var(--st-space-32) var(--st-space-32) var(--st-space-8); overflow: auto; line-height: 1.45; }
+/* The two ways of sharing, a radio card each, and what each one takes. Both parts stand in one
+   cell, so the window keeps its height and place, and the one not chosen is hidden from the eye,
+   the tab order and assistive technology. */
+.share-ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--st-space-8); min-width: 0; margin: 0; padding: 0; border: 0; }
+.share-how { display: grid; }
+.share-how > div { grid-area: 1 / 1; display: grid; align-content: space-between; gap: var(--st-space-24); min-width: 0; }
+.share-how > [data-share-way="claude"], .share-notice:has([value="claude"]:checked) [data-share-way="live"] { visibility: hidden; }
+.share-notice:has([value="claude"]:checked) [data-share-way="claude"] { visibility: visible; }
+.share-notice:has([value="claude"]:checked) :is([data-share-start], .share-error) { display: none; }
 .share-guests-can { color: var(--st-color-ink-mid); font-size: var(--st-font-size-xl); line-height: 1.4; }
 .share-guests-can > strong { color: var(--st-color-ink); font-weight: var(--st-font-weight-medium); }
 /* The three steps as parts of a kit, joined as the logo's two are: a tail in the next one's socket. */
@@ -154,20 +163,25 @@ ${TOGETHER_RULES}
 .share-missing { display: grid; gap: var(--st-space-8); }
 .share-found > .k-seg { margin-left: auto; }
 /* The dialog's ground is too close to the raised fill. */
-.share-tool .k-cmd, .share-tool .k-seg { background: var(--st-color-raised-strong); }
+.share-how .k-cmd, .share-tool .k-seg { background: var(--st-color-raised-strong); }
 .share-links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--st-space-8); }
 .share-link { margin-left: auto; color: var(--st-color-ink); font-size: var(--st-font-size-sm); line-height: var(--st-size-target); text-underline-offset: 3px; }
 /* What to look at first and the yes to it: one card, with the accent's edge once it is given. */
 .share-consent { display: grid; gap: var(--st-space-12); padding: var(--st-space-16); border-radius: var(--st-radius-md); box-shadow: inset 0 0 0 1px var(--st-color-line-strong); }
 .share-consent:has(:checked) { box-shadow: inset 0 0 0 2px var(--st-color-accent); }
-.share-consent > p, .share-confirm span > span { color: var(--st-color-ink-mid); }
+.share-consent > p, .share-confirm span > span, .share-way span > span { color: var(--st-color-ink-mid); }
 .share-consent > p > strong { color: var(--st-color-ink); font-weight: var(--st-font-weight-medium); }
-.share-confirm { display: flex; align-items: flex-start; gap: var(--st-space-10); font-size: var(--st-font-size-md); line-height: 1.4; cursor: pointer; }
-.share-confirm strong, .share-confirm span > span { display: block; }
-.share-confirm strong { font-size: 14px; font-weight: var(--st-font-weight-medium); }
+.share-confirm, .share-way { display: flex; align-items: flex-start; gap: var(--st-space-10); font-size: var(--st-font-size-md); line-height: 1.4; cursor: pointer; }
+.share-confirm strong, .share-confirm span > span, .share-way strong, .share-way span > span { display: block; }
+.share-confirm strong, .share-way strong { font-size: 14px; font-weight: var(--st-font-weight-medium); }
+/* A way's card has the accent's edge when chosen, as the box's card has, and the focus of its radio. */
+.share-way { padding: var(--st-space-14); border-radius: var(--st-radius-md); box-shadow: inset 0 0 0 1px var(--st-color-line-strong); }
+.share-way:hover { background: var(--st-color-raised-strong); }
+.share-way:has(:checked) { box-shadow: inset 0 0 0 2px var(--st-color-accent); }
+.share-way:has(:focus-visible) { outline: 2px solid var(--st-color-accent); outline-offset: 2px; }
 .share-foot { flex-wrap: wrap; row-gap: var(--st-space-12); padding: var(--st-space-16) var(--st-space-32) var(--st-space-24); border: 0; background: none; }
 .share-foot > .share-error { flex: 0 0 100%; }
-.share-confirm > input {
+.share-confirm > input, .share-way > input {
   display: grid;
   place-items: center;
   flex: none;
@@ -180,9 +194,11 @@ ${TOGETHER_RULES}
   background: none;
   cursor: inherit;
 }
-.share-confirm:hover > input { border-color: var(--st-color-ink); }
-.share-confirm > input:checked { border-color: var(--st-color-accent); background: var(--st-color-accent); }
-.share-confirm > input:checked::before {
+.share-way > input { border-radius: var(--st-radius-full); }
+.share-way > input:focus-visible { outline: none; }
+.share-confirm:hover > input, .share-way:hover > input { border-color: var(--st-color-ink); }
+.share-confirm > input:checked, .share-way > input:checked { border-color: var(--st-color-accent); background: var(--st-color-accent); }
+.share-confirm > input:checked::before, .share-way > input:checked::before {
   content: "";
   width: 12px;
   height: 12px;
