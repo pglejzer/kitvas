@@ -3,13 +3,8 @@
 // files under the draft's version, and opens no network connection. The skill sends the files.
 
 import { join } from 'node:path';
-import {
-  LAYERS_NODE_CAP,
-  type LayerFacts,
-  type MeasuredLayers,
-  readChecks,
-} from '../../../checks/index.ts';
-import { type DraftStore, inspectLayout, versionFolder } from '../../../drafts/index.ts';
+import { LAYERS_NODE_CAP, type LayerFacts, type MeasuredLayers } from '../../../checks/index.ts';
+import { type DraftStore, inspectLayout } from '../../../drafts/index.ts';
 import type { FlatToken, KitStore } from '../../../kit/index.ts';
 import type { Bundler, IdsFile } from '../../../render/index.ts';
 import { KitvasError, type Translate, z } from '../../../shared/index.ts';
@@ -26,6 +21,7 @@ import {
 import { type FigmaVariable, figmaVariables } from '../../domain/figma/variables.ts';
 import { SEND_ID } from '../../domain/record.ts';
 import type { HandoffFiles, PackageFile } from '../../ports/handoff-files.ts';
+import { checksOf } from '../checks.ts';
 import { readRecord } from '../record.ts';
 import { draftStates } from '../states.ts';
 import { collectAssets, type LeftOut } from './assets.ts';
@@ -74,21 +70,6 @@ function readIds(drafts: DraftStore, slug: string, base: string): IdsFile {
     })
     .safeParse(drafts.readJson(slug, `${base}/build/json/ids.json`));
   return { schemaVersion: 1, ids: parsed.success ? parsed.data.ids : {} };
-}
-
-/** `none`, `stale`, `findings` or `clean`: the date of the shots against the date of the sources. */
-function checksOf(drafts: DraftStore, slug: string, version: number): FigmaPackage['checks'] {
-  const file = readChecks(drafts, slug, version);
-  if (file === undefined) return { state: 'none', errors: 0, warnings: 0 };
-  const base = versionFolder(version);
-  const shots = drafts.modifiedAt(slug, `${base}/build/shots`);
-  const source = drafts.modifiedAt(slug, `${base}/src`);
-  const errors = file.summary.fix;
-  const warnings = file.summary.review;
-  if (shots === undefined || (source !== undefined && source > shots)) {
-    return { state: 'stale', errors, warnings };
-  }
-  return { state: errors + warnings === 0 ? 'clean' : 'findings', errors, warnings };
 }
 
 function earlierSends(drafts: DraftStore, slug: string): FigmaPackage['earlier'] {

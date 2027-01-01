@@ -1,5 +1,6 @@
-// `kitvas handoff figma | sent | list`: the hand-over package of a draft for Figma, and the record of
-// what was sent (plan 21). Offline: the skill calls Figma's tools and sends the package's files.
+// `kitvas handoff figma | sent | list`: the hand-over package of a draft for Figma (plan 21), and the
+// record of what was sent, to Figma, into code or to claude.ai. Offline: the skill calls Figma's
+// tools and sends the package's files.
 
 import { resolve } from 'node:path';
 import type { MeasuredLayers } from '../../../checks/index.ts';
@@ -126,6 +127,7 @@ export function runList(deps: FigmaCommandDeps, ctx: CommandContext): FigmaView 
 
 function sendWhere(send: HandoffSend): string {
   if (send.target === 'figma') return send.file.url;
+  if (send.target === 'claude') return send.page.url;
   const inside = `${send.to || '.'} (${send.scope})`;
   return send.root === undefined ? inside : `${send.root}: ${inside}`;
 }
@@ -186,7 +188,7 @@ export function renderFigma(data: FigmaView, t: Translate): string {
       characters: counts.characters,
       manifest: data.manifest,
     }),
-    t('handoff.figma.checks', {
+    t('handoff.checks', {
       state: data.checks.state,
       errors: data.checks.errors,
       warnings: data.checks.warnings,

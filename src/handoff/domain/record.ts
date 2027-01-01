@@ -1,6 +1,6 @@
 // The record of a draft's hand-offs, `.kitvas/drafts/<slug>/handoff.json` (plan 21 goal A6, plan 22
-// goal B6): one entry per send to Figma or into the project's code, newest first, at most
-// MAX_SENDS. The skill writes a result file and `kitvas handoff sent` reads it here: the time is
+// goal B6): one entry per send to Figma, into the project's code or to claude.ai, newest first, at
+// most MAX_SENDS. The skill writes a result file and `kitvas handoff sent` reads it here: the time is
 // the command's, never the file's. Pure: `app/record.ts` reads and writes the file.
 
 import { err, KitvasError, ok, type Result, type Zod, z } from '../../shared/index.ts';
@@ -73,7 +73,23 @@ const CodeResultSchema = z.strictObject({
   look: z.array(look).max(20).nullable(),
 });
 
+const ClaudeResultSchema = z.strictObject({
+  target: z.literal('claude'),
+  version,
+  state: z.literal('sent'),
+  page: z.strictObject({
+    id: z.string().regex(/^[A-Za-z0-9-]{8,64}$/),
+    url: z
+      .string()
+      .max(2000)
+      .regex(/^https:\/\/claude\.ai\/\S*$/),
+    /** What claude.ai calls the version it holds; null when the tool gave none. */
+    version: oneLine(100).nullable(),
+  }),
+});
+
 export const FigmaSendSchema = FigmaResultSchema.extend({ at: time });
+export const ClaudeSendSchema = ClaudeResultSchema.extend({ at: time });
 /**
  * A code send. `root` and `created` are kitvas's, put in from the version's brief by `handoff sent`
  * (ADR 0097): the result file the skill writes may not carry them.
@@ -87,7 +103,11 @@ export const CodeSendSchema = CodeResultSchema.extend({
     .optional(),
   created: z.strictObject({ stack: oneLine(80) }).optional(),
 });
-export const HandoffSendSchema = z.discriminatedUnion('target', [FigmaSendSchema, CodeSendSchema]);
+export const HandoffSendSchema = z.discriminatedUnion('target', [
+  FigmaSendSchema,
+  CodeSendSchema,
+  ClaudeSendSchema,
+]);
 export const HandoffRecordSchema = z.strictObject({
   schemaVersion: z.literal(1),
   sends: z.array(HandoffSendSchema).max(MAX_SENDS),
@@ -95,11 +115,16 @@ export const HandoffRecordSchema = z.strictObject({
 
 export type FigmaSend = Zod.infer<typeof FigmaSendSchema>;
 export type CodeSend = Zod.infer<typeof CodeSendSchema>;
+export type ClaudeSend = Zod.infer<typeof ClaudeSendSchema>;
 export type HandoffSend = Zod.infer<typeof HandoffSendSchema>;
 export type HandoffRecord = Zod.infer<typeof HandoffRecordSchema>;
 
 /** What the skill's result file may hold: a send without its time. */
-const SendResultSchema = z.discriminatedUnion('target', [FigmaResultSchema, CodeResultSchema]);
+const SendResultSchema = z.discriminatedUnion('target', [
+  FigmaResultSchema,
+  CodeResultSchema,
+  ClaudeResultSchema,
+]);
 
 /** The record of a draft that has none yet. */
 export const emptyRecord = (): HandoffRecord => ({ schemaVersion: 1, sends: [] });

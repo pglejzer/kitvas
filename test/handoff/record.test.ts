@@ -49,6 +49,17 @@ const codeResult = {
   ],
 };
 
+const claudeResult = {
+  target: 'claude',
+  version: 2,
+  state: 'sent',
+  page: {
+    id: '5d1bbc69-dae9-4a28-94c0-8aa0634089f7',
+    url: 'https://claude.ai/artifact/CVrJgPb7',
+    version: '1798799880-3b3b',
+  },
+};
+
 function refusal(raw: unknown, at = AT): KitvasError {
   const read = readSend(raw, at);
   assert.equal(read.ok, false);
@@ -93,6 +104,27 @@ test('a code send comes back as given, and the record holds it beside a Figma se
   }
   // Nothing compared, a partial send.
   assert.equal(accepted({ ...codeResult, look: null, state: 'partial' }).state, 'partial');
+});
+
+test('a claude result becomes a send, kept beside the others, with or without a page version', () => {
+  const send = accepted(claudeResult);
+  assert.deepEqual(send, { ...claudeResult, at: AT });
+  const page = { ...claudeResult.page, version: null };
+  assert.equal(accepted({ ...claudeResult, page }).target, 'claude');
+  const record = withSend(withSend(withSend(emptyRecord(), send), send), figmaSend('k7x2m9qa'));
+  assert.deepEqual(
+    HandoffRecordSchema.parse(JSON.parse(JSON.stringify(record))).sends.map((one) => one.target),
+    ['figma', 'claude', 'claude'],
+  );
+});
+
+test('a claude result with another address, a short id or another state is refused', () => {
+  const page = claudeResult.page;
+  for (const url of ['https://evil.example/artifact/x', 'http://claude.ai/artifact/x']) {
+    assert.equal(refusal({ ...claudeResult, page: { ...page, url } }).params.at, 'page.url', url);
+  }
+  assert.equal(refusal({ ...claudeResult, page: { ...page, id: 'short' } }).params.at, 'page.id');
+  assert.equal(refusal({ ...claudeResult, state: 'partial' }).params.at, 'state');
 });
 
 test('a bad file key is refused', () => {
